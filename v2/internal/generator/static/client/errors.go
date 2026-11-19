@@ -4,191 +4,127 @@ package client
 import (
 	"errors"
 	"fmt"
+	"net/http"
+	"strings"
 	"time"
 )
 
-// Sentinel errors for common HTTP status codes to use in errors.Is() checks
+// Sentinel errors for classes of API errors. Match them with errors.Is:
+//
+//	if errors.Is(err, client.ErrNotFound) { ... }
+//
+// Every non-2xx response is returned as an *APIError, which matches the sentinel for its status.
 var (
-	// ErrUnauthorized indicates a 401 Unauthorized response
+	// ErrBadRequest matches a 400 Bad Request response.
+	ErrBadRequest = errors.New("bad request")
+
+	// ErrUnauthorized matches a 401 Unauthorized response.
 	ErrUnauthorized = errors.New("unauthorized")
 
-	// ErrForbidden indicates a 403 Forbidden response
+	// ErrForbidden matches a 403 Forbidden response.
 	ErrForbidden = errors.New("forbidden")
 
-	// ErrNotFound indicates a 404 Not Found response
+	// ErrNotFound matches a 404 Not Found response.
 	ErrNotFound = errors.New("not found")
 
-	// ErrConflict indicates a 409 Conflict response
+	// ErrConflict matches a 409 Conflict response.
 	ErrConflict = errors.New("conflict")
 
-	// ErrUnprocessableEntity indicates a 422 Unprocessable Entity response
+	// ErrUnprocessableEntity matches a 422 Unprocessable Entity response.
 	ErrUnprocessableEntity = errors.New("unprocessable entity")
 
-	// ErrTooManyRequests indicates a 429 Too Many Requests response
+	// ErrTooManyRequests matches a 429 Too Many Requests response.
 	ErrTooManyRequests = errors.New("too many requests")
+
+	// ErrServerError matches any 5xx response.
+	ErrServerError = errors.New("server error")
 )
 
-// UnauthorizedError represents a 401 Unauthorized response
-type UnauthorizedError struct {
-	Message    string
+// APIError is returned for any non-2xx response from the API.
+//
+// Use errors.Is with the sentinels above to check the kind of error, and errors.As to
+// get the details:
+//
+//	var apiErr *client.APIError
+//	if errors.As(err, &apiErr) {
+//		for _, e := range apiErr.Errors {
+//			log.Printf("%s: %s", e.Source.Pointer, e.Detail)
+//		}
+//	}
+type APIError struct {
+	// StatusCode is the HTTP status code of the response.
 	StatusCode int
-	// Underlying JSONAPIError if available
-	Err error
+	// Method is the HTTP method of the request, e.g. "GET".
+	Method string
+	// Path is the request path relative to the API base URL, without the query string.
+	Path string
+	// Errors holds every JSON:API error object from the response body.
+	// It is empty when the body is not a JSON:API error document.
+	Errors []JSONAPIError
+	// Body is the raw response body (at most 1 MiB) when it is not a JSON:API error
+	// document, e.g. an HTML page from a proxy. It is empty otherwise.
+	Body string
+	// Header holds the response headers, e.g. request IDs and rate-limit headers.
+	Header http.Header
+	// RetryAfter is the delay requested by the Retry-After header; zero if absent.
+	RetryAfter time.Duration
 }
 
-func (e *UnauthorizedError) Error() string {
-	if e.Err != nil {
-		return fmt.Sprintf("unauthorized: %s", e.Err.Error())
+// maxBodyInMessage limits how much of a non-JSON:API body Error includes.
+const maxBodyInMessage = 256
+
+// Error formats the request, the status and the error details, e.g.
+//
+//	GET /workspaces/ws-1: 404 Not Found: Not found: Workspace ws-1 not found
+func (e *APIError) Error() string {
+	var b strings.Builder
+	if e.Method != "" || e.Path != "" {
+		fmt.Fprintf(&b, "%s %s: ", e.Method, e.Path)
 	}
-	if e.Message != "" {
-		return fmt.Sprintf("unauthorized: %s", e.Message)
-	}
-	return "unauthorized"
-}
+	fmt.Fprintf(&b, "%d %s", e.StatusCode, http.StatusText(e.StatusCode))
 
-// Unwrap returns the underlying error.
-func (e *UnauthorizedError) Unwrap() error { return e.Err }
-
-// Is reports whether target matches ErrUnauthorized.
-func (e *UnauthorizedError) Is(target error) bool { return target == ErrUnauthorized }
-
-// ForbiddenError represents a 403 Forbidden response
-type ForbiddenError struct {
-	Message    string
-	StatusCode int
-	Err        error
-}
-
-func (e *ForbiddenError) Error() string {
-	if e.Err != nil {
-		return fmt.Sprintf("forbidden: %s", e.Err.Error())
-	}
-	if e.Message != "" {
-		return fmt.Sprintf("forbidden: %s", e.Message)
-	}
-	return "forbidden"
-}
-
-// Unwrap returns the underlying error.
-func (e *ForbiddenError) Unwrap() error { return e.Err }
-
-// Is reports whether target matches ErrForbidden.
-func (e *ForbiddenError) Is(target error) bool { return target == ErrForbidden }
-
-// NotFoundError represents a 404 Not Found response
-type NotFoundError struct {
-	Message    string
-	StatusCode int
-	Err        error
-}
-
-func (e *NotFoundError) Error() string {
-	if e.Err != nil {
-		return fmt.Sprintf("not found: %s", e.Err.Error())
-	}
-	if e.Message != "" {
-		return fmt.Sprintf("not found: %s", e.Message)
-	}
-	return "not found"
-}
-
-// Unwrap returns the underlying error.
-func (e *NotFoundError) Unwrap() error { return e.Err }
-
-// Is reports whether target matches ErrNotFound.
-func (e *NotFoundError) Is(target error) bool { return target == ErrNotFound }
-
-// ConflictError represents a 409 Conflict response
-type ConflictError struct {
-	Message    string
-	StatusCode int
-	Err        error
-}
-
-func (e *ConflictError) Error() string {
-	if e.Err != nil {
-		return fmt.Sprintf("conflict: %s", e.Err.Error())
-	}
-	if e.Message != "" {
-		return fmt.Sprintf("conflict: %s", e.Message)
-	}
-	return "conflict"
-}
-
-// Unwrap returns the underlying error.
-func (e *ConflictError) Unwrap() error { return e.Err }
-
-// Is reports whether target matches ErrConflict.
-func (e *ConflictError) Is(target error) bool { return target == ErrConflict }
-
-// UnprocessableEntityError represents a 422 Unprocessable Entity response
-type UnprocessableEntityError struct {
-	Message    string
-	StatusCode int
-	Err        error
-}
-
-func (e *UnprocessableEntityError) Error() string {
-	if e.Err != nil {
-		return fmt.Sprintf("unprocessable entity: %s", e.Err.Error())
-	}
-	if e.Message != "" {
-		return fmt.Sprintf("unprocessable entity: %s", e.Message)
-	}
-	return "unprocessable entity"
-}
-
-// Unwrap returns the underlying error.
-func (e *UnprocessableEntityError) Unwrap() error { return e.Err }
-
-// Is reports whether target matches ErrUnprocessableEntity.
-func (e *UnprocessableEntityError) Is(target error) bool { return target == ErrUnprocessableEntity }
-
-// TooManyRequestsError represents a 429 Too Many Requests response.
-// RetryAfter is populated when the server sent a Retry-After header;
-// zero means the server did not specify a delay.
-type TooManyRequestsError struct {
-	Message    string
-	StatusCode int
-	RetryAfter time.Duration // from Retry-After header; zero if absent
-	Err        error
-}
-
-func (e *TooManyRequestsError) Error() string {
-	base := "too many requests"
-	if e.Message != "" {
-		base = fmt.Sprintf("too many requests: %s", e.Message)
-	} else if e.Err != nil {
-		base = fmt.Sprintf("too many requests: %s", e.Err.Error())
+	switch {
+	case len(e.Errors) > 0:
+		msgs := make([]string, len(e.Errors))
+		for i := range e.Errors {
+			msgs[i] = e.Errors[i].Error()
+		}
+		b.WriteString(": ")
+		b.WriteString(strings.Join(msgs, "; "))
+	case e.Body != "":
+		body := strings.Join(strings.Fields(e.Body), " ")
+		if len(body) > maxBodyInMessage {
+			body = body[:maxBodyInMessage] + "…"
+		}
+		b.WriteString(": ")
+		b.WriteString(body)
 	}
 	if e.RetryAfter > 0 {
-		return fmt.Sprintf("%s (retry after %s)", base, e.RetryAfter)
+		fmt.Fprintf(&b, " (retry after %s)", e.RetryAfter)
 	}
-	return base
+	return b.String()
 }
 
-// Unwrap returns the underlying error.
-func (e *TooManyRequestsError) Unwrap() error { return e.Err }
-
-// Is reports whether target matches ErrTooManyRequests.
-func (e *TooManyRequestsError) Is(target error) bool { return target == ErrTooManyRequests }
-
-// HTTPError represents a generic HTTP error response for status codes
-// that don't have specific error types
-type HTTPError struct {
-	StatusCode int
-	Message    string
-	Err        error
-}
-
-func (e *HTTPError) Error() string {
-	if e.Err != nil {
-		return fmt.Sprintf("HTTP %d: %s", e.StatusCode, e.Err.Error())
+// Is reports whether the error matches target, one of the sentinel errors of this package.
+func (e *APIError) Is(target error) bool {
+	switch target {
+	case ErrBadRequest:
+		return e.StatusCode == http.StatusBadRequest
+	case ErrUnauthorized:
+		return e.StatusCode == http.StatusUnauthorized
+	case ErrForbidden:
+		return e.StatusCode == http.StatusForbidden
+	case ErrNotFound:
+		return e.StatusCode == http.StatusNotFound
+	case ErrConflict:
+		return e.StatusCode == http.StatusConflict
+	case ErrUnprocessableEntity:
+		return e.StatusCode == http.StatusUnprocessableEntity
+	case ErrTooManyRequests:
+		return e.StatusCode == http.StatusTooManyRequests
+	case ErrServerError:
+		return e.StatusCode >= 500 && e.StatusCode <= 599
+	default:
+		return false
 	}
-	if e.Message != "" {
-		return fmt.Sprintf("HTTP %d: %s", e.StatusCode, e.Message)
-	}
-	return fmt.Sprintf("HTTP %d", e.StatusCode)
 }
-
-func (e *HTTPError) Unwrap() error { return e.Err }

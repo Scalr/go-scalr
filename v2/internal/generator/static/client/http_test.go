@@ -290,9 +290,12 @@ func TestHTTPClient401Error(t *testing.T) {
 		t.Fatal("Expected error, got nil")
 	}
 
-	var authErr *UnauthorizedError
-	if !errors.As(err, &authErr) {
-		t.Fatalf("Error type = %T, want *UnauthorizedError", err)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("Error type = %T, want *APIError", err)
+	}
+	if apiErr.StatusCode != http.StatusUnauthorized {
+		t.Errorf("StatusCode = %d, want 401", apiErr.StatusCode)
 	}
 
 	if !errors.Is(err, ErrUnauthorized) {
@@ -315,9 +318,12 @@ func TestHTTPClient404Error(t *testing.T) {
 		t.Fatal("Expected error, got nil")
 	}
 
-	var notFoundErr *NotFoundError
-	if !errors.As(err, &notFoundErr) {
-		t.Fatalf("Error type = %T, want *NotFoundError", err)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("Error type = %T, want *APIError", err)
+	}
+	if apiErr.StatusCode != http.StatusNotFound {
+		t.Errorf("StatusCode = %d, want 404", apiErr.StatusCode)
 	}
 
 	if !errors.Is(err, ErrNotFound) {
@@ -501,10 +507,10 @@ func TestHTTPClientMaxRetriesExhausted(t *testing.T) {
 		t.Errorf("Expected 3 attempts (1 initial + 2 retries), got %d", attempts)
 	}
 
-	// After exhausting retries on 429, the caller gets a typed TooManyRequestsError.
-	var tooManyErr *TooManyRequestsError
-	if !errors.As(err, &tooManyErr) {
-		t.Errorf("Expected *TooManyRequestsError after exhausted 429 retries, got %T: %v", err, err)
+	// After exhausting retries on 429, the caller gets the last response as an *APIError.
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusTooManyRequests {
+		t.Errorf("Expected a 429 *APIError after exhausted retries, got %T: %v", err, err)
 	}
 	if !errors.Is(err, ErrTooManyRequests) {
 		t.Error("Error should match ErrTooManyRequests sentinel")
@@ -526,12 +532,12 @@ func TestTooManyRequestsErrorRetryAfter(t *testing.T) {
 	)
 	_, err := c.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 
-	var tooManyErr *TooManyRequestsError
-	if !errors.As(err, &tooManyErr) {
-		t.Fatalf("Expected *TooManyRequestsError, got %T: %v", err, err)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("Expected *APIError, got %T: %v", err, err)
 	}
-	if tooManyErr.RetryAfter != 60*time.Second {
-		t.Errorf("RetryAfter = %v, want 60s", tooManyErr.RetryAfter)
+	if apiErr.RetryAfter != 60*time.Second {
+		t.Errorf("RetryAfter = %v, want 60s", apiErr.RetryAfter)
 	}
 	if !strings.Contains(err.Error(), "retry after") {
 		t.Errorf("Error message should mention retry after, got: %s", err.Error())
@@ -965,8 +971,8 @@ func TestHTTPClientClose(t *testing.T) {
 	c.Close()
 }
 
-// TestHTTPClientMultiError verifies that all JSON:API errors are joined into the
-// returned error, not just the first one.
+// TestHTTPClientMultiError verifies that all JSON:API errors are kept, in the message
+// and as structured data, not just the first one.
 func TestHTTPClientMultiError(t *testing.T) {
 	body := `{"errors":[{"title":"first","detail":"d1"},{"title":"second","detail":"d2"}]}`
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -986,10 +992,13 @@ func TestHTTPClientMultiError(t *testing.T) {
 		t.Errorf("expected both errors in message, got: %s", msg)
 	}
 
-	// Underlying errors should be accessible as *JSONAPIError via errors.As
-	var apiErr *JSONAPIError
+	// Every JSON:API error is available as structured data.
+	var apiErr *APIError
 	if !errors.As(err, &apiErr) {
-		t.Error("expected to find *JSONAPIError via errors.As")
+		t.Fatalf("errors.As(*APIError) failed for %T", err)
+	}
+	if len(apiErr.Errors) != 2 || apiErr.Errors[0].Detail != "d1" || apiErr.Errors[1].Detail != "d2" {
+		t.Errorf("Errors = %+v, want both JSON:API errors", apiErr.Errors)
 	}
 }
 
@@ -1252,12 +1261,15 @@ func TestServerErrorRetryByMethod(t *testing.T) {
 			)
 			_, err := c.Do(context.Background(), tt.method, "/test", nil, nil)
 
-			var httpErr *HTTPError
-			if !errors.As(err, &httpErr) {
-				t.Fatalf("errors.As(*HTTPError) failed for %T: %v", err, err)
+			var apiErr *APIError
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("errors.As(*APIError) failed for %T: %v", err, err)
 			}
-			if httpErr.StatusCode != http.StatusServiceUnavailable {
-				t.Errorf("StatusCode = %d, want 503", httpErr.StatusCode)
+			if apiErr.StatusCode != http.StatusServiceUnavailable {
+				t.Errorf("StatusCode = %d, want 503", apiErr.StatusCode)
+			}
+			if !errors.Is(err, ErrServerError) {
+				t.Errorf("errors.Is(ErrServerError) = false for %v", err)
 			}
 			if !strings.Contains(err.Error(), "maintenance") {
 				t.Errorf("error %q lost the JSON:API detail", err)
@@ -1270,7 +1282,7 @@ func TestServerErrorRetryByMethod(t *testing.T) {
 }
 
 // TestRetriesExhaustedKeepTypedError checks that the last rate-limit response is returned
-// as a typed error with its message and Retry-After once retries run out.
+// as an *APIError with its JSON:API errors and Retry-After once retries run out.
 func TestRetriesExhaustedKeepTypedError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Retry-After", "7")
@@ -1285,14 +1297,14 @@ func TestRetriesExhaustedKeepTypedError(t *testing.T) {
 	if !errors.Is(err, ErrTooManyRequests) {
 		t.Errorf("errors.Is(ErrTooManyRequests) = false for %v", err)
 	}
-	var rateErr *TooManyRequestsError
-	if !errors.As(err, &rateErr) {
-		t.Fatalf("errors.As(*TooManyRequestsError) failed for %T: %v", err, err)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("errors.As(*APIError) failed for %T: %v", err, err)
 	}
-	if rateErr.RetryAfter != 7*time.Second {
-		t.Errorf("RetryAfter = %v, want 7s", rateErr.RetryAfter)
+	if apiErr.RetryAfter != 7*time.Second {
+		t.Errorf("RetryAfter = %v, want 7s", apiErr.RetryAfter)
 	}
-	if !strings.Contains(rateErr.Message, "slow down") {
-		t.Errorf("Message = %q, want the JSON:API detail", rateErr.Message)
+	if len(apiErr.Errors) != 1 || apiErr.Errors[0].Detail != "slow down" {
+		t.Errorf("Errors = %+v, want the JSON:API error with detail %q", apiErr.Errors, "slow down")
 	}
 }

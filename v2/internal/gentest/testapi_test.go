@@ -631,7 +631,8 @@ func TestErrorResponses(t *testing.T) {
 	jsonAPIErrors := func(details ...string) string {
 		var errs []string
 		for _, d := range details {
-			errs = append(errs, `{"status": "422", "title": "Unprocessable Entity", "detail": "`+d+`"}`)
+			errs = append(errs, `{"status": "422", "title": "Unprocessable Entity", "detail": "`+d+`",`+
+				` "source": {"pointer": "/data/attributes/`+strings.Fields(d)[0]+`"}}`)
 		}
 		return `{"errors": [` + strings.Join(errs, ",") + `]}`
 	}
@@ -640,41 +641,40 @@ func TestErrorResponses(t *testing.T) {
 		name     string
 		status   int
 		body     string
-		sentinel error
-		check    func(*testing.T, error)
+		sentinel error // nil: no sentinel applies
+		check    func(*testing.T, *client.APIError)
 	}{
+		{name: "400", status: http.StatusBadRequest, sentinel: client.ErrBadRequest},
 		{name: "401", status: http.StatusUnauthorized, sentinel: client.ErrUnauthorized},
 		{name: "403", status: http.StatusForbidden, sentinel: client.ErrForbidden},
 		{name: "404", status: http.StatusNotFound, sentinel: client.ErrNotFound},
 		{name: "409", status: http.StatusConflict, sentinel: client.ErrConflict},
+		{name: "503", status: http.StatusServiceUnavailable, sentinel: client.ErrServerError},
 		{
 			name:     "422 keeps every JSON:API error",
 			status:   http.StatusUnprocessableEntity,
 			body:     jsonAPIErrors("name is required", "priority is invalid"),
 			sentinel: client.ErrUnprocessableEntity,
-			check: func(t *testing.T, err error) {
-				var ue *client.UnprocessableEntityError
-				if !errors.As(err, &ue) {
-					t.Fatalf("errors.As(*UnprocessableEntityError) failed for %T", err)
+			check: func(t *testing.T, apiErr *client.APIError) {
+				var pointers []string
+				for _, e := range apiErr.Errors {
+					pointers = append(pointers, e.Source.Pointer)
 				}
-				for _, d := range []string{"name is required", "priority is invalid"} {
-					if !strings.Contains(err.Error(), d) {
-						t.Errorf("error %q does not mention %q", err, d)
-					}
+				if want := []string{"/data/attributes/name", "/data/attributes/priority"}; !slices.Equal(
+					pointers,
+					want,
+				) {
+					t.Errorf("source pointers = %v, want %v", pointers, want)
 				}
 			},
 		},
 		{
-			name:   "other status is an HTTPError",
+			name:   "status without a sentinel keeps the raw body",
 			status: http.StatusTeapot,
 			body:   "short and stout",
-			check: func(t *testing.T, err error) {
-				var he *client.HTTPError
-				if !errors.As(err, &he) {
-					t.Fatalf("errors.As(*HTTPError) failed for %T: %v", err, err)
-				}
-				if he.StatusCode != http.StatusTeapot {
-					t.Errorf("StatusCode = %d", he.StatusCode)
+			check: func(t *testing.T, apiErr *client.APIError) {
+				if apiErr.Body != "short and stout" {
+					t.Errorf("Body = %q", apiErr.Body)
 				}
 			},
 		},
@@ -683,15 +683,24 @@ func TestErrorResponses(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c, _ := newClient(t, respond(tt.status, tt.body))
-			_, err := c.Widget.GetWidget(ctx, "wg-1", nil)
-			if err == nil {
-				t.Fatal("expected an error")
+			_, err := c.Widget.GetWidget(ctx, "wg-1", &widget.GetWidgetOptions{Include: []string{"account"}})
+
+			var apiErr *client.APIError
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("errors.As(*APIError) failed for %T: %v", err, err)
+			}
+			if apiErr.StatusCode != tt.status {
+				t.Errorf("StatusCode = %d, want %d", apiErr.StatusCode, tt.status)
+			}
+			// The message names the request; the query string is left out.
+			if prefix := "GET /widgets/wg-1: "; !strings.HasPrefix(err.Error(), prefix) {
+				t.Errorf("error %q does not start with %q", err, prefix)
 			}
 			if tt.sentinel != nil && !errors.Is(err, tt.sentinel) {
 				t.Errorf("errors.Is(%v) = false for %v", tt.sentinel, err)
 			}
 			if tt.check != nil {
-				tt.check(t, err)
+				tt.check(t, apiErr)
 			}
 		})
 	}

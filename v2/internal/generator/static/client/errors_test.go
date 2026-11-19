@@ -2,271 +2,134 @@ package client
 
 import (
 	"errors"
+	"fmt"
+	"net/http"
+	"strings"
 	"testing"
+	"time"
 )
 
-// TestSentinelErrors tests that sentinel errors are defined and usable with errors.Is
-func TestSentinelErrors(t *testing.T) {
+func TestAPIErrorMessage(t *testing.T) {
 	tests := []struct {
-		name     string
-		sentinel error
-		want     string
+		name string
+		err  *APIError
+		want string
 	}{
-		{"ErrUnauthorized", ErrUnauthorized, "unauthorized"},
-		{"ErrForbidden", ErrForbidden, "forbidden"},
-		{"ErrNotFound", ErrNotFound, "not found"},
-		{"ErrConflict", ErrConflict, "conflict"},
-		{"ErrUnprocessableEntity", ErrUnprocessableEntity, "unprocessable entity"},
+		{
+			name: "JSON:API errors",
+			err: &APIError{
+				StatusCode: http.StatusUnprocessableEntity,
+				Method:     http.MethodPatch,
+				Path:       "/workspaces/ws-1",
+				Errors: []JSONAPIError{
+					{
+						Title:  "Invalid value",
+						Detail: "name is required",
+						Source: &JSONAPIErrorSource{Pointer: "/data/attributes/name"},
+					},
+					{Title: "Invalid value", Detail: "bad priority"},
+				},
+			},
+			want: "PATCH /workspaces/ws-1: 422 Unprocessable Entity: " +
+				"Invalid value: name is required (/data/attributes/name); Invalid value: bad priority",
+		},
+		{
+			name: "non-JSON:API body is collapsed onto one line",
+			err: &APIError{
+				StatusCode: http.StatusBadGateway,
+				Method:     http.MethodGet,
+				Path:       "/workspaces",
+				Body:       "<html>\n  <h1>Bad gateway</h1>\n</html>\n",
+			},
+			want: "GET /workspaces: 502 Bad Gateway: <html> <h1>Bad gateway</h1> </html>",
+		},
+		{
+			name: "long body is truncated",
+			err: &APIError{
+				StatusCode: http.StatusInternalServerError,
+				Method:     http.MethodGet,
+				Path:       "/x",
+				Body:       strings.Repeat("a", 1000),
+			},
+			want: "GET /x: 500 Internal Server Error: " + strings.Repeat("a", maxBodyInMessage) + "…",
+		},
+		{
+			name: "retry after",
+			err: &APIError{
+				StatusCode: http.StatusTooManyRequests,
+				Method:     http.MethodGet,
+				Path:       "/x",
+				RetryAfter: 30 * time.Second,
+			},
+			want: "GET /x: 429 Too Many Requests (retry after 30s)",
+		},
+		{
+			name: "status only",
+			err:  &APIError{StatusCode: http.StatusNotFound},
+			want: "404 Not Found",
+		},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if tt.sentinel == nil {
-				t.Error("Sentinel error should not be nil")
-			}
-			if tt.sentinel.Error() != tt.want {
-				t.Errorf("Error message = %q, want %q", tt.sentinel.Error(), tt.want)
+			if got := tt.err.Error(); got != tt.want {
+				t.Errorf("Error()\n got: %s\nwant: %s", got, tt.want)
 			}
 		})
 	}
 }
 
-// TestUnauthorizedError tests the UnauthorizedError type
-func TestUnauthorizedError(t *testing.T) {
-	tests := []struct {
-		name        string
-		err         *UnauthorizedError
-		expectedMsg string
-	}{
-		{
-			name:        "basic message",
-			err:         &UnauthorizedError{Message: "invalid token"},
-			expectedMsg: "unauthorized: invalid token",
-		},
-		{
-			name:        "with status code",
-			err:         &UnauthorizedError{Message: "invalid token", StatusCode: 401},
-			expectedMsg: "unauthorized: invalid token",
-		},
-		{
-			name:        "with wrapped error",
-			err:         &UnauthorizedError{Err: errors.New("token expired")},
-			expectedMsg: "unauthorized: token expired",
-		},
-		{
-			name:        "no message or error",
-			err:         &UnauthorizedError{},
-			expectedMsg: "unauthorized",
-		},
+func TestAPIErrorIs(t *testing.T) {
+	sentinels := []error{
+		ErrBadRequest, ErrUnauthorized, ErrForbidden, ErrNotFound,
+		ErrConflict, ErrUnprocessableEntity, ErrTooManyRequests, ErrServerError,
 	}
-
+	tests := []struct {
+		status int
+		want   error // the only sentinel that must match; nil for none
+	}{
+		{http.StatusBadRequest, ErrBadRequest},
+		{http.StatusUnauthorized, ErrUnauthorized},
+		{http.StatusForbidden, ErrForbidden},
+		{http.StatusNotFound, ErrNotFound},
+		{http.StatusConflict, ErrConflict},
+		{http.StatusUnprocessableEntity, ErrUnprocessableEntity},
+		{http.StatusTooManyRequests, ErrTooManyRequests},
+		{http.StatusInternalServerError, ErrServerError},
+		{http.StatusServiceUnavailable, ErrServerError},
+		{http.StatusTeapot, nil},
+		{http.StatusPreconditionFailed, nil},
+	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.err.Error(); got != tt.expectedMsg {
-				t.Errorf("Error() = %q, want %q", got, tt.expectedMsg)
-			}
-
-			// Test errors.Is
-			if !errors.Is(tt.err, ErrUnauthorized) {
-				t.Error("errors.Is(err, ErrUnauthorized) should be true")
-			}
-
-			// Test Unwrap
-			if tt.err.Err != nil {
-				//nolint:errorlint // Testing pointer identity of the unwrapped error, not semantic equality.
-				if unwrapped := tt.err.Unwrap(); unwrapped != tt.err.Err {
-					t.Errorf("Unwrap() = %v, want %v", unwrapped, tt.err.Err)
+		t.Run(fmt.Sprint(tt.status), func(t *testing.T) {
+			// Matching must also work through wrapping, as callers see errors after retries.
+			err := fmt.Errorf("request failed after 2 retries: %w", &APIError{StatusCode: tt.status})
+			for _, s := range sentinels {
+				if got, want := errors.Is(err, s), errors.Is(s, tt.want); got != want {
+					t.Errorf("errors.Is(%v) = %v, want %v", s, got, want)
 				}
 			}
 		})
 	}
 }
 
-// TestForbiddenError tests the ForbiddenError type
-func TestForbiddenError(t *testing.T) {
-	err := &ForbiddenError{
-		Message:    "insufficient permissions",
-		StatusCode: 403,
-	}
-
-	if got := err.Error(); got != "forbidden: insufficient permissions" {
-		t.Errorf("Error() = %q, want %q", got, "forbidden: insufficient permissions")
-	}
-
-	if !errors.Is(err, ErrForbidden) {
-		t.Error("errors.Is(err, ErrForbidden) should be true")
-	}
-
-	// Test with wrapped error
-	underlyingErr := errors.New("access denied")
-	err = &ForbiddenError{Err: underlyingErr}
-
-	if got := err.Error(); got != "forbidden: access denied" {
-		t.Errorf("Error() = %q, want %q", got, "forbidden: access denied")
-	}
-
-	//nolint:errorlint // Testing pointer identity of the unwrapped error, not semantic equality.
-	if err.Unwrap() != underlyingErr {
-		t.Error("Unwrap() should return underlying error")
-	}
-}
-
-// TestNotFoundError tests the NotFoundError type
-func TestNotFoundError(t *testing.T) {
-	err := &NotFoundError{
-		Message:    "workspace not found",
-		StatusCode: 404,
-	}
-
-	if got := err.Error(); got != "not found: workspace not found" {
-		t.Errorf("Error() = %q, want %q", got, "not found: workspace not found")
-	}
-
-	if !errors.Is(err, ErrNotFound) {
-		t.Error("errors.Is(err, ErrNotFound) should be true")
-	}
-}
-
-// TestConflictError tests the ConflictError type
-func TestConflictError(t *testing.T) {
-	err := &ConflictError{
-		Message:    "resource already exists",
-		StatusCode: 409,
-	}
-
-	if got := err.Error(); got != "conflict: resource already exists" {
-		t.Errorf("Error() = %q, want %q", got, "conflict: resource already exists")
-	}
-
-	if !errors.Is(err, ErrConflict) {
-		t.Error("errors.Is(err, ErrConflict) should be true")
-	}
-}
-
-// TestUnprocessableEntityError tests the UnprocessableEntityError type
-func TestUnprocessableEntityError(t *testing.T) {
-	err := &UnprocessableEntityError{
-		Message:    "validation failed",
-		StatusCode: 422,
-	}
-
-	if got := err.Error(); got != "unprocessable entity: validation failed" {
-		t.Errorf("Error() = %q, want %q", got, "unprocessable entity: validation failed")
-	}
-
-	if !errors.Is(err, ErrUnprocessableEntity) {
-		t.Error("errors.Is(err, ErrUnprocessableEntity) should be true")
-	}
-}
-
-// TestHTTPError tests the generic HTTPError type
-func TestHTTPError(t *testing.T) {
-	tests := []struct {
-		name        string
-		err         *HTTPError
-		expectedMsg string
-	}{
-		{
-			name:        "with message",
-			err:         &HTTPError{StatusCode: 500, Message: "server error"},
-			expectedMsg: "HTTP 500: server error",
+func TestAPIErrorAs(t *testing.T) {
+	src := &APIError{
+		StatusCode: http.StatusUnprocessableEntity,
+		Errors: []JSONAPIError{
+			{Title: "Invalid value", Source: &JSONAPIErrorSource{Pointer: "/data/attributes/name"}},
 		},
-		{
-			name:        "with wrapped error",
-			err:         &HTTPError{StatusCode: 503, Err: errors.New("service unavailable")},
-			expectedMsg: "HTTP 503: service unavailable",
-		},
-		{
-			name:        "status code only",
-			err:         &HTTPError{StatusCode: 429},
-			expectedMsg: "HTTP 429",
-		},
+		Header: http.Header{"X-Request-Id": {"req-1"}},
 	}
+	err := fmt.Errorf("context: %w", src)
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.err.Error(); got != tt.expectedMsg {
-				t.Errorf("Error() = %q, want %q", got, tt.expectedMsg)
-			}
-
-			if tt.err.Err != nil {
-				//nolint:errorlint // Testing pointer identity of the unwrapped error, not semantic equality.
-				if unwrapped := tt.err.Unwrap(); unwrapped != tt.err.Err {
-					t.Error("Unwrap() should return underlying error")
-				}
-			}
-		})
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("errors.As(*APIError) failed for %T", err)
 	}
-}
-
-// TestErrorWrapping tests that errors properly implement error wrapping
-func TestErrorWrapping(t *testing.T) {
-	// Create a chain: JSONAPIError -> UnauthorizedError
-	apiErr := &JSONAPIError{
-		Title:  "Authentication Failed",
-		Detail: "Token expired",
+	if apiErr.Errors[0].Source.Pointer != "/data/attributes/name" {
+		t.Errorf("Source.Pointer = %q", apiErr.Errors[0].Source.Pointer)
 	}
-
-	authErr := &UnauthorizedError{
-		Message: "auth failed",
-		Err:     apiErr,
-	}
-
-	// Test errors.As with wrapped error
-	var jsonAPIErr *JSONAPIError
-	if !errors.As(authErr, &jsonAPIErr) {
-		t.Error("errors.As should find wrapped JSONAPIError")
-	}
-
-	if jsonAPIErr.Title != "Authentication Failed" {
-		t.Errorf("Wrapped error title = %q, want %q", jsonAPIErr.Title, "Authentication Failed")
-	}
-
-	// Test errors.Is with sentinel
-	if !errors.Is(authErr, ErrUnauthorized) {
-		t.Error("errors.Is should match sentinel error")
-	}
-}
-
-// TestErrorComparison tests comparing different error types
-func TestErrorComparison(t *testing.T) {
-	tests := []struct {
-		name     string
-		err      error
-		sentinel error
-		want     bool
-	}{
-		{
-			name:     "UnauthorizedError matches ErrUnauthorized",
-			err:      &UnauthorizedError{Message: "test"},
-			sentinel: ErrUnauthorized,
-			want:     true,
-		},
-		{
-			name:     "UnauthorizedError doesn't match ErrForbidden",
-			err:      &UnauthorizedError{Message: "test"},
-			sentinel: ErrForbidden,
-			want:     false,
-		},
-		{
-			name:     "NotFoundError matches ErrNotFound",
-			err:      &NotFoundError{Message: "test"},
-			sentinel: ErrNotFound,
-			want:     true,
-		},
-		{
-			name:     "HTTPError doesn't match any sentinel",
-			err:      &HTTPError{StatusCode: 500},
-			sentinel: ErrUnauthorized,
-			want:     false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := errors.Is(tt.err, tt.sentinel); got != tt.want {
-				t.Errorf("errors.Is() = %v, want %v", got, tt.want)
-			}
-		})
+	if got := apiErr.Header.Get("X-Request-Id"); got != "req-1" {
+		t.Errorf("X-Request-Id = %q", got)
 	}
 }

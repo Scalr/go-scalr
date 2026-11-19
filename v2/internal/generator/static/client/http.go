@@ -355,15 +355,13 @@ func (c *HTTPClient) Do(
 
 		if resp.StatusCode >= 400 {
 			// Decoding reads and closes the body, so the connection can be reused.
-			apiErr := c.responseError(resp)
+			apiErr := responseError(method, path, resp)
 			cancel()
 
 			if c.shouldRetry(method, resp.StatusCode) {
 				lastErr = apiErr
 				lastStatusCode = resp.StatusCode
-				if resp.StatusCode == http.StatusTooManyRequests {
-					retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"))
-				}
+				retryAfter = apiErr.RetryAfter
 				c.logger.Warn("Retryable error response",
 					"method", method,
 					"path", path,
@@ -408,55 +406,35 @@ func (c *HTTPClient) Do(
 	return nil, fmt.Errorf("request failed after %d retries: %w", c.retryMax, lastErr)
 }
 
-// responseError reads (up to 1 MiB) and closes an error response body and maps it
-// to a typed error by status code, keeping every JSON:API error from the body.
-func (c *HTTPClient) responseError(resp *http.Response) error {
+// responseError reads (up to 1 MiB) and closes an error response body and returns it as
+// an *APIError, keeping every JSON:API error from the body. path may include a query
+// string, which is left out of the error.
+func responseError(method, path string, resp *http.Response) *APIError {
 	defer func() { _ = resp.Body.Close() }()
 
-	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return &HTTPError{
-			StatusCode: resp.StatusCode,
-			Message:    "failed to read error response",
-			Err:        err,
-		}
+	apiErr := &APIError{
+		StatusCode: resp.StatusCode,
+		Method:     method,
+		Path:       strings.SplitN(path, "?", 2)[0],
+		Header:     resp.Header,
+		RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After")),
 	}
+
+	// A failed read still leaves the bytes read so far; the status is what matters most.
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 
 	var doc JSONAPIDocument
-	var underlyingErr error
-	message := string(bodyBytes)
-	if err := json.Unmarshal(bodyBytes, &doc); err == nil && len(doc.Errors) > 0 {
-		msgs := make([]string, len(doc.Errors))
-		errs := make([]error, len(doc.Errors))
-		for i, e := range doc.Errors {
-			msgs[i] = e.Error()
-			errs[i] = e
+	if err := json.Unmarshal(body, &doc); err == nil && len(doc.Errors) > 0 {
+		apiErr.Errors = make([]JSONAPIError, 0, len(doc.Errors))
+		for _, e := range doc.Errors {
+			if e != nil {
+				apiErr.Errors = append(apiErr.Errors, *e)
+			}
 		}
-		message = strings.Join(msgs, "; ")
-		underlyingErr = errors.Join(errs...)
+	} else {
+		apiErr.Body = string(body)
 	}
-
-	switch resp.StatusCode {
-	case http.StatusUnauthorized:
-		return &UnauthorizedError{Message: message, StatusCode: resp.StatusCode, Err: underlyingErr}
-	case http.StatusForbidden:
-		return &ForbiddenError{Message: message, StatusCode: resp.StatusCode, Err: underlyingErr}
-	case http.StatusNotFound:
-		return &NotFoundError{Message: message, StatusCode: resp.StatusCode, Err: underlyingErr}
-	case http.StatusConflict:
-		return &ConflictError{Message: message, StatusCode: resp.StatusCode, Err: underlyingErr}
-	case http.StatusUnprocessableEntity:
-		return &UnprocessableEntityError{Message: message, StatusCode: resp.StatusCode, Err: underlyingErr}
-	case http.StatusTooManyRequests:
-		return &TooManyRequestsError{
-			Message:    message,
-			StatusCode: resp.StatusCode,
-			RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After")),
-			Err:        underlyingErr,
-		}
-	default:
-		return &HTTPError{StatusCode: resp.StatusCode, Message: message, Err: underlyingErr}
-	}
+	return apiErr
 }
 
 // attemptContext derives the context for a single attempt, bounded by the client timeout.
