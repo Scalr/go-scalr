@@ -496,8 +496,9 @@ func (c *Client) ListEnvironmentTagsIter(ctx context.Context, environment string
 				}
 			}
 
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
+			// Stop after the last page. An empty page also ends the listing, like in Paged:
+			// a server that keeps reporting a next page without data would otherwise be polled forever.
+			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
 				break
 			}
 
@@ -728,8 +729,9 @@ func (c *Client) ListEnvironmentsIter(ctx context.Context, opts *ListEnvironment
 				}
 			}
 
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
+			// Stop after the last page. An empty page also ends the listing, like in Paged:
+			// a server that keeps reporting a next page without data would otherwise be polled forever.
+			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
 				break
 			}
 
@@ -952,8 +954,9 @@ func (c *Client) ListFederatedEnvironmentsIter(ctx context.Context, environment 
 				}
 			}
 
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
+			// Stop after the last page. An empty page also ends the listing, like in Paged:
+			// a server that keeps reporting a next page without data would otherwise be polled forever.
+			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
 				break
 			}
 

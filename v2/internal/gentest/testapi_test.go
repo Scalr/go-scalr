@@ -719,3 +719,61 @@ func TestCreateNotRepeatedAfterDroppedConnection(t *testing.T) {
 		t.Errorf("server saw %d create requests, want 1", n)
 	}
 }
+
+// TestPaginationStopsOnEmptyPage checks that both iterators stop on an empty page even if
+// the server still reports a next page. Past page 5 the fake server fails the request, so
+// an iterator that keeps going fails the test instead of hanging it.
+func TestPaginationStopsOnEmptyPage(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		page, _ := strconv.Atoi(r.URL.Query().Get("page[number]"))
+		switch {
+		case page == 1:
+			respond(http.StatusOK, widgetPage([]string{"wg-1"}, 1, 100, 1, 100))(w, r)
+		case page <= 5:
+			respond(http.StatusOK, widgetPage(nil, page, 100, 1, 100))(w, r)
+		default:
+			http.Error(w, "iterator did not stop", http.StatusBadRequest)
+		}
+	}
+	opts := &widget.ListWidgetsOptions{PageSize: 1}
+	wantPages := []string{"1", "2"}
+
+	requestedPages := func(api *fakeAPI) []string {
+		var pages []string
+		for _, req := range api.recorded() {
+			pages = append(pages, req.Query.Get("page[number]"))
+		}
+		return pages
+	}
+
+	t.Run("Iter", func(t *testing.T) {
+		c, api := newClient(t, handler)
+		var ids []string
+		for w, err := range c.Widget.ListWidgetsIter(context.Background(), opts) {
+			if err != nil {
+				t.Fatalf("ListWidgetsIter: %v", err)
+			}
+			ids = append(ids, w.ID)
+		}
+		if !slices.Equal(ids, []string{"wg-1"}) {
+			t.Errorf("IDs = %v, want [wg-1]", ids)
+		}
+		if got := requestedPages(api); !slices.Equal(got, wantPages) {
+			t.Errorf("requested pages = %v, want %v", got, wantPages)
+		}
+	})
+
+	t.Run("Paged", func(t *testing.T) {
+		c, api := newClient(t, handler)
+		widgets, err := c.Widget.ListWidgetsPaged(context.Background(), opts).Collect()
+		if err != nil {
+			t.Fatalf("ListWidgetsPaged: %v", err)
+		}
+		if len(widgets) != 1 || widgets[0].ID != "wg-1" {
+			t.Errorf("got %d widgets, want only wg-1", len(widgets))
+		}
+		if got := requestedPages(api); !slices.Equal(got, wantPages) {
+			t.Errorf("requested pages = %v, want %v", got, wantPages)
+		}
+	})
+}
