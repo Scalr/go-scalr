@@ -35,7 +35,7 @@ func (c *Client) CreateAwsEventBridgeIntegrationRaw(ctx context.Context, req *sc
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +72,7 @@ func (c *Client) DeleteAwsEventBridgeIntegrationRaw(ctx context.Context, awsEven
 	}
 	path = strings.ReplaceAll(path, "{aws_event_bridge_integration}", url.PathEscape(awsEventBridgeIntegration))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +97,7 @@ func (c *Client) GetAwsEventBridgeIntegrationRaw(ctx context.Context, awsEventBr
 	}
 	path = strings.ReplaceAll(path, "{aws_event_bridge_integration}", url.PathEscape(awsEventBridgeIntegration))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +155,7 @@ func (c *Client) ListAwsEventBridgeIntegrationsRaw(ctx context.Context, opts *Li
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -364,7 +364,7 @@ func (c *Client) UpdateAwsEventBridgeIntegrationRaw(ctx context.Context, awsEven
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -59,7 +59,7 @@ func (c *Client) CreateVariableRaw(ctx context.Context, req *schemas.VariableReq
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func (c *Client) DeleteVariableRaw(ctx context.Context, var_ string) (*client.Re
 	}
 	path = strings.ReplaceAll(path, "{var}", url.PathEscape(var_))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +152,7 @@ func (c *Client) GetVariableRaw(ctx context.Context, var_ string, opts *GetVaria
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +224,7 @@ func (c *Client) GetVariablesRaw(ctx context.Context, opts *GetVariablesOptions)
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +454,7 @@ func (c *Client) UpdateVariableRaw(ctx context.Context, var_ string, req *schema
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

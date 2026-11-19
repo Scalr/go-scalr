@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -14,10 +15,19 @@ import (
 	"github.com/scalr/go-scalr/v2/internal/generator"
 )
 
+// modulePath is the module the generated client is published in.
+const modulePath = "github.com/scalr/go-scalr/v2"
+
 func main() {
 	var (
-		specPath = flag.String("spec", "", "Path to OpenAPI spec file (required)")
-		pkgName  = flag.String("package", "scalr", "API client package name. Default: scalr")
+		specPath   = flag.String("spec", "", "Path to OpenAPI spec file (required)")
+		pkgName    = flag.String("package", "scalr", "API client package name")
+		outDir     = flag.String("out", "", "Output directory. Default: ./<package>")
+		importPath = flag.String(
+			"import-path",
+			"",
+			"Import path of the output directory. Default: "+modulePath+"/<package>",
+		)
 	)
 	flag.Parse()
 
@@ -41,10 +51,21 @@ func main() {
 	}
 
 	clientRoot := filepath.Join(wd, safePkgName)
+	if *outDir != "" {
+		clientRoot = *outDir
+	}
+
+	clientImportPath := modulePath + "/" + safePkgName
+	if *importPath != "" {
+		clientImportPath = *importPath
+	}
+	if path.Base(clientImportPath) != safePkgName {
+		log.Fatalf("Import path %q must end with the package name %q", clientImportPath, safePkgName)
+	}
 
 	log.Printf("- Generating API client...")
 
-	gen := generator.New(clientRoot, safePkgName)
+	gen := generator.New(clientRoot, clientImportPath)
 	if err := gen.Generate(*specPath); err != nil {
 		log.Fatalf("Generation failed: %v", err)
 	}

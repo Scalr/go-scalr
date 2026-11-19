@@ -34,7 +34,7 @@ func (c *Client) CreateProviderConfigurationParameterRaw(ctx context.Context, pr
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +72,7 @@ func (c *Client) DeleteProviderConfigurationParameterRaw(ctx context.Context, pr
 	}
 	path = strings.ReplaceAll(path, "{provider_configuration_parameter}", url.PathEscape(providerConfigurationParameter))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func (c *Client) GetProviderConfigurationParameterRaw(ctx context.Context, provi
 	}
 	path = strings.ReplaceAll(path, "{provider_configuration_parameter}", url.PathEscape(providerConfigurationParameter))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +157,7 @@ func (c *Client) ListProviderConfigurationParametersRaw(ctx context.Context, pro
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -364,7 +364,7 @@ func (c *Client) UpdateProviderConfigurationParameterRaw(ctx context.Context, pr
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

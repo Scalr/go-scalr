@@ -38,7 +38,7 @@ func (c *Client) CreateHookRaw(ctx context.Context, req *schemas.HookRequest) (*
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +76,7 @@ func (c *Client) DeleteHookRaw(ctx context.Context, hook string) (*client.Respon
 	}
 	path = strings.ReplaceAll(path, "{hook}", url.PathEscape(hook))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +120,7 @@ func (c *Client) GetHookRaw(ctx context.Context, hook string, opts *GetHookOptio
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +196,7 @@ func (c *Client) ListHooksRaw(ctx context.Context, opts *ListHooksOptions) (*cli
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -407,7 +407,7 @@ func (c *Client) ResyncHookRaw(ctx context.Context, hook string) (*client.Respon
 	}
 	path = strings.ReplaceAll(path, "{hook}", url.PathEscape(hook))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -435,7 +435,7 @@ func (c *Client) UpdateHookRaw(ctx context.Context, hook string, req *schemas.Ho
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

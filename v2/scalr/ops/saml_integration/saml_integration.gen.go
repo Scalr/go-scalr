@@ -36,7 +36,7 @@ func (c *Client) CreateSamlIntegrationRaw(ctx context.Context, req *schemas.Saml
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func (c *Client) DeleteSamlIntegrationRaw(ctx context.Context, samlIntegration s
 	}
 	path = strings.ReplaceAll(path, "{saml_integration}", url.PathEscape(samlIntegration))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (c *Client) GetSamlIntegrationRaw(ctx context.Context, samlIntegration stri
 	}
 	path = strings.ReplaceAll(path, "{saml_integration}", url.PathEscape(samlIntegration))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +158,7 @@ func (c *Client) ListSamlIntegrationsRaw(ctx context.Context, opts *ListSamlInte
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -367,7 +367,7 @@ func (c *Client) UpdateSamlIntegrationRaw(ctx context.Context, samlIntegration s
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -52,6 +52,7 @@ func (g *Generator) generateClient(doc *openapi3.T, outputDir string) error {
 
 	data := MainClientData{
 		PackageName:    g.pkgName,
+		ImportPath:     g.importPath,
 		Resources:      resourceList,
 		BasePath:       g.basePath,
 		ServerVariable: g.serverVariable,
@@ -84,6 +85,7 @@ func (g *Generator) generateClient(doc *openapi3.T, outputDir string) error {
 // MainClientData holds template data for the main client
 type MainClientData struct {
 	PackageName    string
+	ImportPath     string // Import path of the generated root package
 	Resources      []string
 	BasePath       string
 	ServerVariable string

@@ -24,7 +24,7 @@ func New(httpClient *client.HTTPClient) *Client {
 func (c *Client) ListEventDefinitionsRaw(ctx context.Context) (*client.Response, error) {
 	path := "/event-definitions"
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

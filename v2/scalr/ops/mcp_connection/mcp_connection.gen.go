@@ -58,7 +58,7 @@ func (c *Client) ListMcpConnectionsRaw(ctx context.Context, opts *ListMcpConnect
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +253,7 @@ func (c *Client) TerminateMcpConnectionRaw(ctx context.Context, mcpConnection st
 	}
 	path = strings.ReplaceAll(path, "{mcp_connection}", url.PathEscape(mcpConnection))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

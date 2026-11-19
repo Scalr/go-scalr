@@ -53,7 +53,7 @@ func (c *Client) AddEnvironmentTagsRaw(ctx context.Context, environment string, 
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func (c *Client) AddEnvironmentToFavoritesRaw(ctx context.Context, environment s
 	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +125,7 @@ func (c *Client) AddFederatedEnvironmentsRaw(ctx context.Context, environment st
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +163,7 @@ func (c *Client) CreateEnvironmentRaw(ctx context.Context, req *schemas.Environm
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +209,7 @@ func (c *Client) DeleteEnvironmentRaw(ctx context.Context, environment string) (
 	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -243,7 +243,7 @@ func (c *Client) DeleteEnvironmentTagsRaw(ctx context.Context, environment strin
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Delete(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -278,7 +278,7 @@ func (c *Client) DeleteFederatedEnvironmentRaw(ctx context.Context, environment 
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Delete(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -324,7 +324,7 @@ func (c *Client) GetEnvironmentRaw(ctx context.Context, environment string, opts
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -396,7 +396,7 @@ func (c *Client) ListEnvironmentTagsRaw(ctx context.Context, environment string,
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -620,7 +620,7 @@ func (c *Client) ListEnvironmentsRaw(ctx context.Context, opts *ListEnvironments
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -853,7 +853,7 @@ func (c *Client) ListFederatedEnvironmentsRaw(ctx context.Context, environment s
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1047,7 +1047,7 @@ func (c *Client) LockEnvironmentRaw(ctx context.Context, environment string, req
 
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
 	if err != nil {
 		return nil, err
 	}
@@ -1085,7 +1085,7 @@ func (c *Client) RemoveEnvironmentFromFavoritesRaw(ctx context.Context, environm
 	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1132,7 +1132,7 @@ func (c *Client) ReplaceEnvironmentTagsRaw(ctx context.Context, environment stri
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1166,7 +1166,7 @@ func (c *Client) ReplaceFederatedEnvironmentsRaw(ctx context.Context, environmen
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1191,7 +1191,7 @@ func (c *Client) UnlockEnvironmentRaw(ctx context.Context, environment string) (
 	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1245,7 +1245,7 @@ func (c *Client) UpdateEnvironmentRaw(ctx context.Context, environment string, r
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

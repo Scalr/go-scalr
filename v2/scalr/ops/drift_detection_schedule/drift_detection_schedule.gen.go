@@ -44,7 +44,7 @@ func (c *Client) CreateDriftDetectionScheduleRaw(ctx context.Context, req *schem
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func (c *Client) DeleteDriftDetectionScheduleRaw(ctx context.Context, driftDetec
 	}
 	path = strings.ReplaceAll(path, "{drift_detection_schedule}", url.PathEscape(driftDetectionSchedule))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +114,7 @@ func (c *Client) GetDriftDetectionScheduleRaw(ctx context.Context, driftDetectio
 	}
 	path = strings.ReplaceAll(path, "{drift_detection_schedule}", url.PathEscape(driftDetectionSchedule))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +152,7 @@ func (c *Client) UpdateDriftDetectionScheduleRaw(ctx context.Context, driftDetec
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

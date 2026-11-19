@@ -3,9 +3,9 @@
 package {{ .PackageName }}
 
 import (
-	"github.com/scalr/go-scalr/v2/{{ .PackageName }}/client"
+	"{{ .ImportPath }}/client"
 	{{range .Resources -}}
-	"github.com/scalr/go-scalr/v2/{{ $.PackageName }}/ops/{{ toSnake . }}"
+	"{{ $.ImportPath }}/ops/{{ toSnake . }}"
 	{{end}}
 )
 

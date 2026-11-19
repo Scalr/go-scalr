@@ -32,7 +32,7 @@ func (c *Client) DeleteSlackConnectionRaw(ctx context.Context, account string) (
 	}
 	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (c *Client) GetSlackChannelRaw(ctx context.Context, account string, channel
 	}
 	path = strings.ReplaceAll(path, "{channel_id}", url.PathEscape(channelId))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +92,7 @@ func (c *Client) GetSlackConnectionRaw(ctx context.Context, account string) (*cl
 	}
 	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +159,7 @@ func (c *Client) ListSlackChannelsRaw(ctx context.Context, account string, opts 
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

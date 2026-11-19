@@ -35,7 +35,7 @@ func (c *Client) CreateContainerImageRaw(ctx context.Context, req *schemas.Conta
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (c *Client) DeleteContainerImageRaw(ctx context.Context, containerImage str
 	}
 	path = strings.ReplaceAll(path, "{container_image}", url.PathEscape(containerImage))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +117,7 @@ func (c *Client) GetContainerImageRaw(ctx context.Context, containerImage string
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ func (c *Client) ListContainerImagesRaw(ctx context.Context, opts *ListContainer
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -404,7 +404,7 @@ func (c *Client) SyncContainerImageRaw(ctx context.Context, containerImage strin
 	}
 	path = strings.ReplaceAll(path, "{container_image}", url.PathEscape(containerImage))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

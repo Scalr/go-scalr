@@ -37,7 +37,7 @@ func (c *Client) CreateVcsTaskRaw(ctx context.Context, req *schemas.VcsTaskReque
 
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,7 @@ func (c *Client) CreateWorkspaceSshKeyLinkRaw(ctx context.Context, workspace str
 
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +102,7 @@ func (c *Client) DeleteWorkspaceSshKeyLinkRaw(ctx context.Context, workspace str
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func (c *Client) DeleteWorkspaceSshKeyLink(ctx context.Context, workspace string
 func (c *Client) GetOpenMetricsRaw(ctx context.Context) (*client.Response, error) {
 	path := "/metrics"
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +184,7 @@ func (c *Client) ListDriftedWorkspacesForEnvironmentRaw(ctx context.Context, env
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +229,7 @@ type ListDriftedWorkspacesForEnvironmentOptions struct {
 func (c *Client) LogoutRaw(ctx context.Context) (*client.Response, error) {
 	path := "/logout"
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -281,7 +281,7 @@ func (c *Client) OauthSigninRaw(ctx context.Context, provider string, opts *Oaut
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -317,7 +317,7 @@ func (c *Client) OauthSignupRaw(ctx context.Context, provider string) (*client.R
 	}
 	path = strings.ReplaceAll(path, "{provider}", url.PathEscape(provider))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -338,7 +338,7 @@ func (c *Client) OauthSignup(ctx context.Context, provider string) error {
 func (c *Client) PingRaw(ctx context.Context) (*client.Response, error) {
 	path := "/ping"
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

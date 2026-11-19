@@ -35,7 +35,7 @@ func (c *Client) CreateGrafanaIntegrationRaw(ctx context.Context, req *schemas.G
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +72,7 @@ func (c *Client) DeleteGrafanaIntegrationRaw(ctx context.Context, grafanaIntegra
 	}
 	path = strings.ReplaceAll(path, "{grafana_integration}", url.PathEscape(grafanaIntegration))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +97,7 @@ func (c *Client) GetGrafanaIntegrationRaw(ctx context.Context, grafanaIntegratio
 	}
 	path = strings.ReplaceAll(path, "{grafana_integration}", url.PathEscape(grafanaIntegration))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +155,7 @@ func (c *Client) ListGrafanaIntegrationsRaw(ctx context.Context, opts *ListGrafa
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -364,7 +364,7 @@ func (c *Client) UpdateGrafanaIntegrationRaw(ctx context.Context, grafanaIntegra
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

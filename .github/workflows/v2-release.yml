@@ -310,9 +310,6 @@ jobs:
           working-directory: v2
           args: --config=.golangci.yml cmd/... internal/...
 
-      - name: Refresh e2e golden files
-        run: cd v2 && go test -run TestE2EGenerate ./internal/generator/ -args -update
-
       - name: Run unit tests
         run: cd v2 && make test
 

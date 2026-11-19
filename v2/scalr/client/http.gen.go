@@ -178,52 +178,10 @@ func (c *HTTPClient) WithHeader(key, value string) *HTTPClient {
 	return newClient
 }
 
-// Get performs a GET request
-func (c *HTTPClient) Get(ctx context.Context, path string, headers map[string]string) (*http.Response, error) {
-	return c.do(ctx, "GET", path, nil, headers)
-}
-
-// Post performs a POST request
-func (c *HTTPClient) Post(
-	ctx context.Context,
-	path string,
-	body interface{},
-	headers map[string]string,
-) (*http.Response, error) {
-	return c.do(ctx, "POST", path, body, headers)
-}
-
-// Patch performs a PATCH request
-func (c *HTTPClient) Patch(
-	ctx context.Context,
-	path string,
-	body interface{},
-	headers map[string]string,
-) (*http.Response, error) {
-	return c.do(ctx, "PATCH", path, body, headers)
-}
-
-// Put performs a PUT request
-func (c *HTTPClient) Put(
-	ctx context.Context,
-	path string,
-	body interface{},
-	headers map[string]string,
-) (*http.Response, error) {
-	return c.do(ctx, "PUT", path, body, headers)
-}
-
-// Delete performs a DELETE request
-func (c *HTTPClient) Delete(
-	ctx context.Context,
-	path string,
-	body interface{},
-	headers map[string]string,
-) (*http.Response, error) {
-	return c.do(ctx, "DELETE", path, body, headers)
-}
-
-func (c *HTTPClient) do(
+// Do performs a request with the given HTTP method. A nil body sends no request body.
+// Generated operations call Do with the method from the OpenAPI spec, so the method
+// sent always matches the spec, whether or not the operation has a request body.
+func (c *HTTPClient) Do(
 	ctx context.Context,
 	method, path string,
 	body interface{},

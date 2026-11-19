@@ -47,7 +47,7 @@ func (c *Client) AddSsoBypassUsersRaw(ctx context.Context, account string, req [
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +82,7 @@ func (c *Client) DeleteSsoBypassUsersRaw(ctx context.Context, account string, re
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Delete(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +126,7 @@ func (c *Client) GetAccountRaw(ctx context.Context, account string, opts *GetAcc
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +194,7 @@ func (c *Client) GetAccountsRaw(ctx context.Context, opts *GetAccountsOptions) (
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -399,7 +399,7 @@ func (c *Client) GetMetricsRaw(ctx context.Context, account string) (*client.Res
 	}
 	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -449,7 +449,7 @@ func (c *Client) ListSsoBypassUsersRaw(ctx context.Context, account string, opts
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -651,7 +651,7 @@ func (c *Client) ReplaceSsoBypassUsersRaw(ctx context.Context, account string, r
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -678,7 +678,7 @@ func (c *Client) UpdateAccountRaw(ctx context.Context, account string, req *sche
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

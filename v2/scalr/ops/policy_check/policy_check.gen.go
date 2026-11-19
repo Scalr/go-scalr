@@ -31,7 +31,7 @@ func (c *Client) GetPolicyCheckRaw(ctx context.Context, policyCheck string) (*cl
 	}
 	path = strings.ReplaceAll(path, "{policy_check}", url.PathEscape(policyCheck))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +82,7 @@ func (c *Client) GetPolicyChecksLogRaw(ctx context.Context, policyCheck string, 
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ func (c *Client) ListPolicyChecksRaw(ctx context.Context, run string) (*client.R
 	}
 	path = strings.ReplaceAll(path, "{run}", url.PathEscape(run))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +160,7 @@ func (c *Client) OverridePolicyRaw(ctx context.Context, policyCheck string) (*cl
 	}
 	path = strings.ReplaceAll(path, "{policy_check}", url.PathEscape(policyCheck))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

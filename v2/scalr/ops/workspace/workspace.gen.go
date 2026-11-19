@@ -74,7 +74,7 @@ func (c *Client) AddRemoteStateConsumersRaw(ctx context.Context, workspace strin
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func (c *Client) AddWorkspaceTagsRaw(ctx context.Context, workspace string, req 
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +135,7 @@ func (c *Client) AddWorkspaceToFavoritesRaw(ctx context.Context, workspace strin
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +182,7 @@ func (c *Client) AddWorkspaceVariableSetsRaw(ctx context.Context, workspace stri
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +206,7 @@ func (c *Client) CreateWorkspaceRaw(ctx context.Context, req *schemas.WorkspaceR
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +253,7 @@ func (c *Client) DeleteRemoteStateConsumersRaw(ctx context.Context, workspace st
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Delete(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -278,7 +278,7 @@ func (c *Client) DeleteWorkspaceRaw(ctx context.Context, workspace string) (*cli
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +312,7 @@ func (c *Client) DeleteWorkspaceTagsRaw(ctx context.Context, workspace string, r
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Delete(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +347,7 @@ func (c *Client) DeleteWorkspaceVariableSetsRaw(ctx context.Context, workspace s
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Delete(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -391,7 +391,7 @@ func (c *Client) GetWorkspaceRaw(ctx context.Context, workspace string, opts *Ge
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -457,7 +457,7 @@ func (c *Client) GetWorkspaceOutputsRaw(ctx context.Context, workspace string, o
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -527,7 +527,7 @@ func (c *Client) GetWorkspacesRaw(ctx context.Context, opts *GetWorkspacesOption
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -760,7 +760,7 @@ func (c *Client) ListRemoteStateConsumersRaw(ctx context.Context, workspace stri
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -974,7 +974,7 @@ func (c *Client) ListWorkspaceTagsRaw(ctx context.Context, workspace string, opt
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1188,7 +1188,7 @@ func (c *Client) ListWorkspaceVariableSetsRaw(ctx context.Context, workspace str
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1383,7 +1383,7 @@ func (c *Client) LockWorkspaceRaw(ctx context.Context, workspace string, req *sc
 
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
 	if err != nil {
 		return nil, err
 	}
@@ -1421,7 +1421,7 @@ func (c *Client) RemoveWorkspaceFromFavoritesRaw(ctx context.Context, workspace 
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1468,7 +1468,7 @@ func (c *Client) ReplaceRemoteStateConsumersRaw(ctx context.Context, workspace s
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1503,7 +1503,7 @@ func (c *Client) ReplaceWorkspaceTagsRaw(ctx context.Context, workspace string, 
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1538,7 +1538,7 @@ func (c *Client) ReplaceWorkspaceVariableSetsRaw(ctx context.Context, workspace 
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1563,7 +1563,7 @@ func (c *Client) ResumeScheduleRaw(ctx context.Context, workspace string) (*clie
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1588,7 +1588,7 @@ func (c *Client) ResyncWorkspaceRaw(ctx context.Context, workspace string) (*cli
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1628,7 +1628,7 @@ func (c *Client) SetScheduleRaw(ctx context.Context, workspace string, req *sche
 
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
 	if err != nil {
 		return nil, err
 	}
@@ -1666,7 +1666,7 @@ func (c *Client) UnlockWorkspaceRaw(ctx context.Context, workspace string) (*cli
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1705,7 +1705,7 @@ func (c *Client) UpdateWorkspaceRaw(ctx context.Context, workspace string, req *
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

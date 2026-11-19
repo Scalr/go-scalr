@@ -31,7 +31,7 @@ func (c *Client) GetPermissionRaw(ctx context.Context, permission string) (*clie
 	}
 	path = strings.ReplaceAll(path, "{permission}", url.PathEscape(permission))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func (c *Client) GetPermission(ctx context.Context, permission string) (*schemas
 func (c *Client) GetPermissionsRaw(ctx context.Context) (*client.Response, error) {
 	path := "/permissions"
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

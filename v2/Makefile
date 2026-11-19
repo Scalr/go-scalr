@@ -18,13 +18,12 @@ generate: ## Generate public API client from OpenAPI spec
 		echo "✓ Updated openapi-public.yml from $(SPEC_PATH)"; \
 	fi
 	@go run ./cmd/scalr-gen --spec=openapi-public.yml --package=scalr
-	@go build ./scalr/...
+	@go generate ./internal/gentest
+	@go build ./scalr/... ./internal/gentest/...
 	@echo "✓ Generated code compiles"
 
 test: ## Run tests
 	# E.g. `TESTARGS="-run TestFoo" make test`
-	# Use `-args -update` to refresh e2e golden files:
-	# `TESTARGS="-run TestE2EGenerate -args -update" make test`
 	@echo "Running tests..."
 	@go test -race -v $(TESTARGS) ./internal/...
 

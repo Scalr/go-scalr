@@ -32,7 +32,7 @@ func (c *Client) GetApplyRaw(ctx context.Context, apply string) (*client.Respons
 	}
 	path = strings.ReplaceAll(path, "{apply}", url.PathEscape(apply))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +87,7 @@ func (c *Client) GetApplyLogRaw(ctx context.Context, apply string, opts *GetAppl
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/scalr/go-scalr/v2/internal/generator/static/client"
+	"github.com/scalr/go-scalr/v2/scalr/client"
 )
 
 // Value represents a field value that can be unset, explicitly nil, or have a value (tri-state).

@@ -38,7 +38,7 @@ func (c *Client) CreateSshKeyRaw(ctx context.Context, req *schemas.SSHKeyRequest
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +76,7 @@ func (c *Client) DeleteSshKeyRaw(ctx context.Context, accountSshKey string) (*cl
 	}
 	path = strings.ReplaceAll(path, "{account_ssh_key}", url.PathEscape(accountSshKey))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +102,7 @@ func (c *Client) GetSshKeyRaw(ctx context.Context, accountSshKey string) (*clien
 	}
 	path = strings.ReplaceAll(path, "{account_ssh_key}", url.PathEscape(accountSshKey))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +164,7 @@ func (c *Client) ListSshKeysRaw(ctx context.Context, opts *ListSshKeysOptions) (
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -375,7 +375,7 @@ func (c *Client) UpdateSshKeyRaw(ctx context.Context, accountSshKey string, req 
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

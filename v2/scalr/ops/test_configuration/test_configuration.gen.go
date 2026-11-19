@@ -49,7 +49,7 @@ func (c *Client) GetTestConfigurationRaw(ctx context.Context, testConfiguration 
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (c *Client) UpdateTestConfigurationRaw(ctx context.Context, module string, 
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Put(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PUT", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

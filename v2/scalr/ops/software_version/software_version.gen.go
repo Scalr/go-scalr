@@ -42,7 +42,7 @@ func (c *Client) GetSoftwareVersionRaw(ctx context.Context, softwareVersion stri
 	}
 	path = strings.ReplaceAll(path, "{software_version}", url.PathEscape(softwareVersion))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (c *Client) ListSoftwareVersionsRaw(ctx context.Context, opts *ListSoftware
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

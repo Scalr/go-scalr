@@ -31,7 +31,7 @@ func (c *Client) GetPolicyRaw(ctx context.Context, policy string) (*client.Respo
 	}
 	path = strings.ReplaceAll(path, "{policy}", url.PathEscape(policy))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

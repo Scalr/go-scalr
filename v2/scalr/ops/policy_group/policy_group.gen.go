@@ -60,7 +60,7 @@ func (c *Client) CreatePolicyGroupRaw(ctx context.Context, req *schemas.PolicyGr
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +117,7 @@ func (c *Client) CreatePolicyGroupEnvironmentsRaw(ctx context.Context, policyGro
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +142,7 @@ func (c *Client) DeletePolicyGroupRaw(ctx context.Context, policyGroup string) (
 	}
 	path = strings.ReplaceAll(path, "{policy_group}", url.PathEscape(policyGroup))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +171,7 @@ func (c *Client) DeletePolicyGroupEnvironmentsRaw(ctx context.Context, policyGro
 	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +214,7 @@ func (c *Client) GetPolicyGroupRaw(ctx context.Context, policyGroup string, opts
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -290,7 +290,7 @@ func (c *Client) ListPolicyGroupsRaw(ctx context.Context, opts *ListPolicyGroups
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -539,7 +539,7 @@ func (c *Client) ListPullRequestPolicyCheckResultsRaw(ctx context.Context, polic
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -753,7 +753,7 @@ func (c *Client) ResyncPolicyGroupRaw(ctx context.Context, policyGroup string) (
 	}
 	path = strings.ReplaceAll(path, "{policy_group}", url.PathEscape(policyGroup))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -799,7 +799,7 @@ func (c *Client) UpdatePolicyGroupRaw(ctx context.Context, policyGroup string, r
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -856,7 +856,7 @@ func (c *Client) UpdatePolicyGroupEnvironmentsRaw(ctx context.Context, policyGro
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

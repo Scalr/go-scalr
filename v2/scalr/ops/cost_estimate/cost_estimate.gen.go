@@ -32,7 +32,7 @@ func (c *Client) GetCostEstimateRaw(ctx context.Context, costEstimate string) (*
 	}
 	path = strings.ReplaceAll(path, "{cost_estimate}", url.PathEscape(costEstimate))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func (c *Client) GetCostEstimateBreakdownRaw(ctx context.Context, costEstimate s
 	}
 	path = strings.ReplaceAll(path, "{cost_estimate}", url.PathEscape(costEstimate))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +92,7 @@ func (c *Client) GetCostEstimateLogRaw(ctx context.Context, costEstimate string)
 	}
 	path = strings.ReplaceAll(path, "{cost_estimate}", url.PathEscape(costEstimate))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -57,7 +57,7 @@ func (c *Client) GetModuleVersionRaw(ctx context.Context, moduleVersion string, 
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +129,7 @@ func (c *Client) ListModuleVersionsRaw(ctx context.Context, opts *ListModuleVers
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -338,7 +338,7 @@ func (c *Client) ResyncModuleVersionRaw(ctx context.Context, moduleVersion strin
 	}
 	path = strings.ReplaceAll(path, "{module_version}", url.PathEscape(moduleVersion))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -37,7 +37,7 @@ func (c *Client) CreateTagRaw(ctx context.Context, req *schemas.TagRequest) (*cl
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +75,7 @@ func (c *Client) DeleteTagRaw(ctx context.Context, tag string) (*client.Response
 	}
 	path = strings.ReplaceAll(path, "{tag}", url.PathEscape(tag))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ func (c *Client) GetTagRaw(ctx context.Context, tag string) (*client.Response, e
 	}
 	path = strings.ReplaceAll(path, "{tag}", url.PathEscape(tag))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +163,7 @@ func (c *Client) ListTagsRaw(ctx context.Context, opts *ListTagsOptions) (*clien
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -374,7 +374,7 @@ func (c *Client) UpdateTagRaw(ctx context.Context, tag string, req *schemas.TagR
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

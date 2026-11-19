@@ -29,6 +29,9 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 			if op == nil {
 				continue
 			}
+			if !isSupportedMethod(method) {
+				return fmt.Errorf("unsupported HTTP method %s for path %s", method, path)
+			}
 
 			resource := getResourceName(op)
 			if resource == "" {
@@ -83,11 +86,11 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 		})
 
 		data := ResourceClientData{
-			PackageName:    strcase.ToSnake(resource),
-			ResourceName:   resource,
-			APIPackageName: g.pkgName,
-			Operations:     ops,
-			FilterKeys:     allFilterKeys,
+			PackageName:  strcase.ToSnake(resource),
+			ResourceName: resource,
+			ImportPath:   g.importPath,
+			Operations:   ops,
+			FilterKeys:   allFilterKeys,
 		}
 
 		var buf bytes.Buffer
@@ -132,11 +135,11 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 		})
 
 		data := ResourceClientData{
-			PackageName:    "misc",
-			ResourceName:   "Misc",
-			APIPackageName: g.pkgName,
-			Operations:     standaloneOps,
-			FilterKeys:     allFilterKeys,
+			PackageName:  "misc",
+			ResourceName: "Misc",
+			ImportPath:   g.importPath,
+			Operations:   standaloneOps,
+			FilterKeys:   allFilterKeys,
 		}
 
 		var buf bytes.Buffer
@@ -154,11 +157,11 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 
 // ResourceClientData holds template data for a resource client
 type ResourceClientData struct {
-	PackageName    string
-	ResourceName   string
-	APIPackageName string
-	Operations     []Operation
-	FilterKeys     []FilterKey
+	PackageName  string
+	ResourceName string
+	ImportPath   string // Import path of the generated root package
+	Operations   []Operation
+	FilterKeys   []FilterKey
 }
 
 // Operation represents an API operation
@@ -575,5 +578,16 @@ func (g *Generator) schemaHasRelationships(resp *openapi3.Response, doc *openapi
 		}
 	}
 
+	return false
+}
+
+// isSupportedMethod reports whether the generator can emit an operation for the
+// given HTTP method. Anything else fails generation instead of silently falling
+// back to a different method.
+func isSupportedMethod(method string) bool {
+	switch strings.ToUpper(method) {
+	case "GET", "POST", "PUT", "PATCH", "DELETE":
+		return true
+	}
 	return false
 }

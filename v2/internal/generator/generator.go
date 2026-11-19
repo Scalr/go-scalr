@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -16,18 +17,22 @@ import (
 // Generator generates Go API client from OpenAPI specs
 type Generator struct {
 	outputDir       string
-	pkgName         string
+	importPath      string            // Import path of the generated root package, e.g. github.com/scalr/go-scalr/v2/scalr
+	pkgName         string            // Last element of importPath
 	typeToSchemaMap map[string]string // JSON:API type to Schema name mapping ("workspaces" -> "Workspace")
 	basePath        string            // /api/iacp/v3
 	serverVariable  string
 	preferHeader    string // Value for Prefer header if required
 }
 
-// New creates a new generator
-func New(out, pkg string) *Generator {
+// New creates a generator that writes the client into outputDir.
+// importPath is the Go import path of outputDir (e.g. github.com/scalr/go-scalr/v2/scalr);
+// generated packages import each other through it, and its last element is the root package name.
+func New(outputDir, importPath string) *Generator {
 	return &Generator{
-		outputDir:       out,
-		pkgName:         pkg,
+		outputDir:       outputDir,
+		importPath:      importPath,
+		pkgName:         path.Base(importPath),
 		typeToSchemaMap: make(map[string]string),
 	}
 }

@@ -37,7 +37,7 @@ func (c *Client) CreateWorkloadIdentityProviderRaw(ctx context.Context, req *sch
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +75,7 @@ func (c *Client) DeleteWorkloadIdentityProviderRaw(ctx context.Context, workload
 	}
 	path = strings.ReplaceAll(path, "{workload_identity_provider}", url.PathEscape(workloadIdentityProvider))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ func (c *Client) GetWorkloadIdentityProviderRaw(ctx context.Context, workloadIde
 	}
 	path = strings.ReplaceAll(path, "{workload_identity_provider}", url.PathEscape(workloadIdentityProvider))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +163,7 @@ func (c *Client) ListWorkloadIdentityProvidersRaw(ctx context.Context, opts *Lis
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -374,7 +374,7 @@ func (c *Client) UpdateWorkloadIdentityProviderRaw(ctx context.Context, workload
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

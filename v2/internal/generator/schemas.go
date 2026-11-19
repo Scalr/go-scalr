@@ -217,7 +217,7 @@ func extractTypeName(schema *openapi3.Schema) string {
 
 // SchemaData holds template data for a schema
 type SchemaData struct {
-	APIPackageName       string
+	ImportPath           string // Import path of the generated root package
 	Name                 string
 	TypeName             string // JSON:API type name (e.g., "workspaces")
 	Description          string
@@ -285,10 +285,10 @@ type Relationship struct {
 // buildSchemaData builds template data from OpenAPI schema
 func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLevelSchemas map[string]bool) SchemaData {
 	data := SchemaData{
-		APIPackageName: g.pkgName,
-		Name:           name,
-		TypeName:       extractTypeName(schema),
-		Description:    cleanDescription(schema.Description),
+		ImportPath:  g.importPath,
+		Name:        name,
+		TypeName:    extractTypeName(schema),
+		Description: cleanDescription(schema.Description),
 	}
 
 	// Process attributes

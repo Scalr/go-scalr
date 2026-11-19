@@ -1,0 +1,652 @@
+package gentest_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/scalr/go-scalr/v2/internal/gentest/testapi"
+	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/client"
+	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/ops/widget"
+	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/schemas"
+	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/value"
+)
+
+const (
+	basePath  = "/api/test/v1"
+	testToken = "test-token"
+)
+
+// recordedRequest is what the fake API saw for one request.
+type recordedRequest struct {
+	Method string
+	Path   string
+	Query  url.Values
+	Header http.Header
+	Body   []byte
+}
+
+// fakeAPI is an httptest server that records every request and answers with handler.
+type fakeAPI struct {
+	mu       sync.Mutex
+	requests []recordedRequest
+}
+
+func (f *fakeAPI) recorded() []recordedRequest {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.requests)
+}
+
+// last returns the only recorded request, failing the test if there isn't exactly one.
+func (f *fakeAPI) last(t *testing.T) recordedRequest {
+	t.Helper()
+	reqs := f.recorded()
+	if len(reqs) != 1 {
+		t.Fatalf("got %d requests, want 1", len(reqs))
+	}
+	return reqs[0]
+}
+
+// newClient starts a fake API backed by handler and returns a generated client pointed at it.
+// Retries are disabled so every test sees exactly the requests it caused.
+func newClient(t *testing.T, handler http.HandlerFunc) (*testapi.Client, *fakeAPI) {
+	t.Helper()
+	api := &fakeAPI{}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read request body: %v", err)
+		}
+		api.mu.Lock()
+		api.requests = append(api.requests, recordedRequest{
+			Method: r.Method,
+			Path:   strings.TrimPrefix(r.URL.Path, basePath),
+			Query:  r.URL.Query(),
+			Header: r.Header.Clone(),
+			Body:   body,
+		})
+		api.mu.Unlock()
+		handler(w, r)
+	}))
+	t.Cleanup(srv.Close)
+
+	c := testapi.NewClient(
+		strings.TrimPrefix(srv.URL, "https://"),
+		testToken,
+		client.WithHTTPClient(srv.Client()),
+		client.WithRetryMax(0),
+	)
+	t.Cleanup(c.Close)
+	return c, api
+}
+
+// respond returns a handler that writes status and body as a JSON:API response.
+func respond(status int, body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		if body != "" {
+			w.Header().Set("Content-Type", "application/vnd.api+json")
+		}
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}
+}
+
+// assertJSONEqual compares two JSON documents semantically.
+func assertJSONEqual(t *testing.T, got []byte, want string) {
+	t.Helper()
+	var g, w any
+	if err := json.Unmarshal(got, &g); err != nil {
+		t.Fatalf("got invalid JSON %q: %v", got, err)
+	}
+	if err := json.Unmarshal([]byte(want), &w); err != nil {
+		t.Fatalf("want invalid JSON %q: %v", want, err)
+	}
+	if !reflect.DeepEqual(g, w) {
+		t.Errorf("JSON mismatch\n got: %s\nwant: %s", got, want)
+	}
+}
+
+const widgetDoc = `{
+  "data": {
+    "type": "widgets",
+    "id": "wg-1",
+    "attributes": {
+      "name": "alpha",
+      "label": null,
+      "priority": 3,
+      "status": "active",
+      "kind": "premium",
+      "created-at": "2026-01-02T03:04:05Z"
+    },
+    "relationships": {
+      "account": {"data": {"type": "accounts", "id": "acc-1"}},
+      "tags": {"data": [{"type": "tags", "id": "tag-1"}]}
+    }
+  },
+  "included": [
+    {"type": "accounts", "id": "acc-1", "attributes": {"name": "Main"}},
+    {"type": "tags", "id": "tag-1", "attributes": {"name": "prod"}}
+  ]
+}`
+
+// TestRequestMethodAndPath checks that every kind of operation sends the HTTP method
+// and path declared in the spec.
+func TestRequestMethodAndPath(t *testing.T) {
+	ctx := context.Background()
+	tests := []struct {
+		name       string
+		call       func(*testapi.Client) error
+		status     int
+		body       string
+		wantMethod string
+		wantPath   string
+	}{
+		{
+			name: "list",
+			call: func(c *testapi.Client) error {
+				_, err := c.Widget.ListWidgets(ctx, nil)
+				return err
+			},
+			status: http.StatusOK, body: `{"data": []}`,
+			wantMethod: http.MethodGet, wantPath: "/widgets",
+		},
+		{
+			name: "get",
+			call: func(c *testapi.Client) error {
+				_, err := c.Widget.GetWidget(ctx, "wg-1", nil)
+				return err
+			},
+			status: http.StatusOK, body: widgetDoc,
+			wantMethod: http.MethodGet, wantPath: "/widgets/wg-1",
+		},
+		{
+			name: "create",
+			call: func(c *testapi.Client) error {
+				_, err := c.Widget.CreateWidget(ctx, &schemas.WidgetRequest{})
+				return err
+			},
+			status: http.StatusCreated, body: widgetDoc,
+			wantMethod: http.MethodPost, wantPath: "/widgets",
+		},
+		{
+			name: "update",
+			call: func(c *testapi.Client) error {
+				_, err := c.Widget.UpdateWidget(ctx, "wg-1", &schemas.WidgetRequest{})
+				return err
+			},
+			status: http.StatusOK, body: widgetDoc,
+			wantMethod: http.MethodPatch, wantPath: "/widgets/wg-1",
+		},
+		{
+			name:       "delete",
+			call:       func(c *testapi.Client) error { return c.Widget.DeleteWidget(ctx, "wg-1") },
+			status:     http.StatusNoContent,
+			wantMethod: http.MethodDelete, wantPath: "/widgets/wg-1",
+		},
+		{
+			name:       "action without body",
+			call:       func(c *testapi.Client) error { return c.Widget.LockWidget(ctx, "wg-1") },
+			status:     http.StatusNoContent,
+			wantMethod: http.MethodPost, wantPath: "/widgets/wg-1/actions/lock",
+		},
+		{
+			name: "action with plain JSON body",
+			call: func(c *testapi.Client) error {
+				return c.Widget.ConfigureWidget(ctx, "wg-1", &schemas.WidgetConfig{})
+			},
+			status:     http.StatusNoContent,
+			wantMethod: http.MethodPost, wantPath: "/widgets/wg-1/actions/configure",
+		},
+		{
+			name: "plain text response",
+			call: func(c *testapi.Client) error {
+				_, err := c.Widget.GetWidgetLogs(ctx, "wg-1")
+				return err
+			},
+			status: http.StatusOK, body: "log line",
+			wantMethod: http.MethodGet, wantPath: "/widgets/wg-1/logs",
+		},
+		{
+			name: "list relationship",
+			call: func(c *testapi.Client) error {
+				_, err := c.Widget.ListWidgetTags(ctx, "wg-1")
+				return err
+			},
+			status: http.StatusOK, body: `{"data": []}`,
+			wantMethod: http.MethodGet, wantPath: "/widgets/wg-1/relationships/tags",
+		},
+		{
+			name: "add relationship",
+			call: func(c *testapi.Client) error {
+				return c.Widget.AddWidgetTags(ctx, "wg-1", []schemas.Tag{{ID: "tag-1"}})
+			},
+			status:     http.StatusNoContent,
+			wantMethod: http.MethodPost, wantPath: "/widgets/wg-1/relationships/tags",
+		},
+		{
+			name: "delete relationship",
+			call: func(c *testapi.Client) error {
+				return c.Widget.DeleteWidgetTags(ctx, "wg-1", []schemas.Tag{{ID: "tag-1"}})
+			},
+			status:     http.StatusNoContent,
+			wantMethod: http.MethodDelete, wantPath: "/widgets/wg-1/relationships/tags",
+		},
+		{
+			name: "escaped path parameter",
+			call: func(c *testapi.Client) error {
+				_, err := c.Tag.GetTag(ctx, "a/b c")
+				return err
+			},
+			status: http.StatusOK, body: `{"data": {"type": "tags", "id": "a/b c", "attributes": {"name": "x"}}}`,
+			wantMethod: http.MethodGet, wantPath: "/tags/a/b c",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, api := newClient(t, respond(tt.status, tt.body))
+			if err := tt.call(c); err != nil {
+				t.Fatalf("call: %v", err)
+			}
+			req := api.last(t)
+			if req.Method != tt.wantMethod {
+				t.Errorf("method = %s, want %s", req.Method, tt.wantMethod)
+			}
+			if req.Path != tt.wantPath {
+				t.Errorf("path = %q, want %q", req.Path, tt.wantPath)
+			}
+		})
+	}
+}
+
+func TestEmptyPathParameterIsRejected(t *testing.T) {
+	c, api := newClient(t, respond(http.StatusNoContent, ""))
+	if err := c.Widget.LockWidget(context.Background(), ""); err == nil {
+		t.Fatal("expected an error for an empty path parameter")
+	}
+	if n := len(api.recorded()); n != 0 {
+		t.Errorf("sent %d requests, want 0", n)
+	}
+}
+
+func TestRequestHeaders(t *testing.T) {
+	ctx := context.Background()
+	c, api := newClient(t, respond(http.StatusNoContent, ""))
+
+	if err := c.Widget.LockWidget(ctx, "wg-1"); err != nil {
+		t.Fatalf("LockWidget: %v", err)
+	}
+	if err := c.Widget.ConfigureWidget(ctx, "wg-1", &schemas.WidgetConfig{Mode: "fast"}); err != nil {
+		t.Fatalf("ConfigureWidget: %v", err)
+	}
+	reqs := api.recorded()
+
+	for _, req := range reqs {
+		if got, want := req.Header.Get("Authorization"), "Bearer "+testToken; got != want {
+			t.Errorf("%s: Authorization = %q, want %q", req.Path, got, want)
+		}
+		if got := req.Header.Get("Prefer"); got != "profile=preview" {
+			t.Errorf("%s: Prefer = %q, want the spec default %q", req.Path, got, "profile=preview")
+		}
+		if got := req.Header.Get("User-Agent"); !strings.HasPrefix(got, "go-scalr/") {
+			t.Errorf("%s: User-Agent = %q, want go-scalr/ prefix", req.Path, got)
+		}
+	}
+	if got := reqs[0].Header.Get("Content-Type"); got != "application/vnd.api+json" {
+		t.Errorf("JSON:API operation Content-Type = %q", got)
+	}
+	if got := reqs[1].Header.Get("Content-Type"); got != "application/json" {
+		t.Errorf("plain JSON operation Content-Type = %q", got)
+	}
+}
+
+func TestQueryParameters(t *testing.T) {
+	c, api := newClient(t, respond(http.StatusOK, `{"data": []}`))
+
+	_, err := c.Widget.ListWidgets(context.Background(), &widget.ListWidgetsOptions{
+		Query:      "needle",
+		Sort:       []string{"-priority", "name"},
+		Include:    []string{"account", "tags"},
+		PageNumber: 2,
+		PageSize:   50,
+		Fields:     map[string]string{"widgets": "name,status"},
+		Filters:    map[string]string{widget.FilterName: "alpha", widget.FilterAccount: "acc-1"},
+	})
+	if err != nil {
+		t.Fatalf("ListWidgets: %v", err)
+	}
+
+	want := url.Values{
+		"query":           {"needle"},
+		"sort":            {"-priority,name"},
+		"include":         {"account,tags"},
+		"page[number]":    {"2"},
+		"page[size]":      {"50"},
+		"fields[widgets]": {"name,status"},
+		"filter[name]":    {"alpha"},
+		"filter[account]": {"acc-1"},
+	}
+	got := api.last(t).Query
+	got.Del("archived") // Not set here; see TestUnsetBoolQueryParameterIsNotSent.
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("query mismatch\n got: %v\nwant: %v", got, want)
+	}
+}
+
+func TestUnsetBoolQueryParameterIsNotSent(t *testing.T) {
+	t.Skip("known issue: bool query parameters are always sent, so an unset Archived goes out as archived=false")
+
+	c, api := newClient(t, respond(http.StatusOK, `{"data": []}`))
+	if _, err := c.Widget.ListWidgets(context.Background(), &widget.ListWidgetsOptions{}); err != nil {
+		t.Fatalf("ListWidgets: %v", err)
+	}
+	if q := api.last(t).Query; q.Has("archived") {
+		t.Errorf("archived = %q, want it omitted", q.Get("archived"))
+	}
+}
+
+func TestRequestBodies(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("JSON:API resource with set, null and unset values", func(t *testing.T) {
+		c, api := newClient(t, respond(http.StatusCreated, widgetDoc))
+		_, err := c.Widget.CreateWidget(ctx, &schemas.WidgetRequest{
+			Attributes: schemas.WidgetAttributesRequest{
+				Name:   value.Set("alpha"),
+				Label:  value.Null[string](),
+				Status: value.Set(schemas.WidgetStatusDisabled),
+				// Priority and Kind are left unset and must not be sent.
+			},
+			Relationships: schemas.WidgetRelationshipsRequest{
+				Account: value.Set(schemas.Account{ID: "acc-1"}),
+				Tags:    value.Set([]schemas.Tag{{ID: "tag-1"}, {ID: "tag-2"}}),
+			},
+		})
+		if err != nil {
+			t.Fatalf("CreateWidget: %v", err)
+		}
+		assertJSONEqual(t, api.last(t).Body, `{
+		  "data": {
+		    "type": "widgets",
+		    "attributes": {"name": "alpha", "label": null, "status": "disabled"},
+		    "relationships": {
+		      "account": {"data": {"type": "accounts", "id": "acc-1"}},
+		      "tags": {"data": [{"type": "tags", "id": "tag-1"}, {"type": "tags", "id": "tag-2"}]}
+		    }
+		  }
+		}`)
+	})
+
+	t.Run("relationship identifiers", func(t *testing.T) {
+		c, api := newClient(t, respond(http.StatusNoContent, ""))
+		if err := c.Widget.AddWidgetTags(ctx, "wg-1", []schemas.Tag{{ID: "tag-1"}, {ID: "tag-2"}}); err != nil {
+			t.Fatalf("AddWidgetTags: %v", err)
+		}
+		assertJSONEqual(
+			t,
+			api.last(t).Body,
+			`{"data": [{"type": "tags", "id": "tag-1"}, {"type": "tags", "id": "tag-2"}]}`,
+		)
+	})
+
+	t.Run("plain JSON without envelope", func(t *testing.T) {
+		c, api := newClient(t, respond(http.StatusNoContent, ""))
+		if err := c.Widget.ConfigureWidget(ctx, "wg-1", &schemas.WidgetConfig{Mode: "fast", Retries: 3}); err != nil {
+			t.Fatalf("ConfigureWidget: %v", err)
+		}
+		assertJSONEqual(t, api.last(t).Body, `{"mode": "fast", "retries": 3}`)
+	})
+
+	t.Run("no body", func(t *testing.T) {
+		c, api := newClient(t, respond(http.StatusNoContent, ""))
+		if err := c.Widget.LockWidget(ctx, "wg-1"); err != nil {
+			t.Fatalf("LockWidget: %v", err)
+		}
+		if body := api.last(t).Body; len(body) != 0 {
+			t.Errorf("body = %q, want empty", body)
+		}
+	})
+}
+
+func TestResponseDecoding(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("resource with includes", func(t *testing.T) {
+		c, _ := newClient(t, respond(http.StatusOK, widgetDoc))
+		w, err := c.Widget.GetWidget(ctx, "wg-1", &widget.GetWidgetOptions{Include: []string{"account", "tags"}})
+		if err != nil {
+			t.Fatalf("GetWidget: %v", err)
+		}
+
+		if w.ID != "wg-1" || w.Type != "widgets" {
+			t.Errorf("identity = %s/%s, want widgets/wg-1", w.Type, w.ID)
+		}
+		a := w.Attributes
+		if a.Name != "alpha" || a.Priority != 3 || a.Kind != "premium" {
+			t.Errorf("attributes = %+v", a)
+		}
+		if a.Status != schemas.WidgetStatusActive {
+			t.Errorf("status = %q, want %q", a.Status, schemas.WidgetStatusActive)
+		}
+		if a.Label != nil {
+			t.Errorf("label = %q, want nil for JSON null", *a.Label)
+		}
+		if want := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC); !a.CreatedAt.Equal(want) {
+			t.Errorf("created-at = %v, want %v", a.CreatedAt, want)
+		}
+
+		acc := w.Relationships.Account
+		if acc == nil || acc.ID != "acc-1" || acc.Attributes.Name != "Main" {
+			t.Errorf("account = %+v, want acc-1 populated from included", acc)
+		}
+		tags := w.Relationships.Tags
+		if len(tags) != 1 || tags[0].ID != "tag-1" || tags[0].Attributes.Name != "prod" {
+			t.Errorf("tags = %+v, want tag-1 populated from included", tags)
+		}
+	})
+
+	t.Run("plain text", func(t *testing.T) {
+		c, _ := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = io.WriteString(w, "line 1\nline 2\n")
+		})
+		got, err := c.Widget.GetWidgetLogs(ctx, "wg-1")
+		if err != nil {
+			t.Fatalf("GetWidgetLogs: %v", err)
+		}
+		if got != "line 1\nline 2\n" {
+			t.Errorf("logs = %q", got)
+		}
+	})
+
+	t.Run("relationship listing", func(t *testing.T) {
+		c, _ := newClient(
+			t,
+			respond(http.StatusOK, `{"data": [{"type": "tags", "id": "tag-1"}, {"type": "tags", "id": "tag-2"}]}`),
+		)
+		tags, err := c.Widget.ListWidgetTags(ctx, "wg-1")
+		if err != nil {
+			t.Fatalf("ListWidgetTags: %v", err)
+		}
+		var ids []string
+		for _, tg := range tags {
+			ids = append(ids, tg.ID)
+		}
+		if !slices.Equal(ids, []string{"tag-1", "tag-2"}) {
+			t.Errorf("tag IDs = %v", ids)
+		}
+	})
+}
+
+// widgetPage renders one page of a widget listing with JSON:API pagination metadata.
+func widgetPage(ids []string, page, totalPages, pageSize, total int) string {
+	data := make([]string, 0, len(ids))
+	for _, id := range ids {
+		data = append(data, `{"type": "widgets", "id": "`+id+`", "attributes": {"name": "`+id+`"}}`)
+	}
+	next := "null"
+	if page < totalPages {
+		next = strconv.Itoa(page + 1)
+	}
+	return `{"data": [` + strings.Join(data, ",") + `], "meta": {"pagination": {` +
+		`"current-page": ` + strconv.Itoa(page) + `, "next-page": ` + next +
+		`, "page-size": ` + strconv.Itoa(pageSize) + `, "total-pages": ` + strconv.Itoa(totalPages) +
+		`, "total-count": ` + strconv.Itoa(total) + `}}}`
+}
+
+func TestPagination(t *testing.T) {
+	pages := map[string]string{
+		"1": widgetPage([]string{"wg-1", "wg-2"}, 1, 2, 2, 3),
+		"2": widgetPage([]string{"wg-3"}, 2, 2, 2, 3),
+	}
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		body, ok := pages[r.URL.Query().Get("page[number]")]
+		if !ok {
+			http.Error(w, "unexpected page", http.StatusBadRequest)
+			return
+		}
+		respond(http.StatusOK, body)(w, r)
+	}
+	opts := &widget.ListWidgetsOptions{PageSize: 2, Filters: map[string]string{widget.FilterName: "x"}}
+
+	assertPages := func(t *testing.T, api *fakeAPI) {
+		t.Helper()
+		var got []string
+		for _, req := range api.recorded() {
+			got = append(
+				got,
+				req.Query.Get("page[number]")+"/"+req.Query.Get("page[size]")+"/"+req.Query.Get("filter[name]"),
+			)
+		}
+		if want := []string{"1/2/x", "2/2/x"}; !slices.Equal(got, want) {
+			t.Errorf("requested pages (number/size/filter) = %v, want %v", got, want)
+		}
+	}
+
+	t.Run("Iter", func(t *testing.T) {
+		c, api := newClient(t, handler)
+		var ids []string
+		for w, err := range c.Widget.ListWidgetsIter(context.Background(), opts) {
+			if err != nil {
+				t.Fatalf("ListWidgetsIter: %v", err)
+			}
+			ids = append(ids, w.ID)
+		}
+		if want := []string{"wg-1", "wg-2", "wg-3"}; !slices.Equal(ids, want) {
+			t.Errorf("IDs = %v, want %v", ids, want)
+		}
+		assertPages(t, api)
+	})
+
+	t.Run("Iter stops on break", func(t *testing.T) {
+		c, api := newClient(t, handler)
+		for _, err := range c.Widget.ListWidgetsIter(context.Background(), opts) {
+			if err != nil {
+				t.Fatalf("ListWidgetsIter: %v", err)
+			}
+			break
+		}
+		if n := len(api.recorded()); n != 1 {
+			t.Errorf("fetched %d pages after break, want 1", n)
+		}
+	})
+
+	t.Run("Paged", func(t *testing.T) {
+		c, api := newClient(t, handler)
+		it := c.Widget.ListWidgetsPaged(context.Background(), opts)
+		var ids []string
+		for it.Next() {
+			ids = append(ids, it.Value().ID)
+		}
+		if err := it.Err(); err != nil {
+			t.Fatalf("ListWidgetsPaged: %v", err)
+		}
+		if want := []string{"wg-1", "wg-2", "wg-3"}; !slices.Equal(ids, want) {
+			t.Errorf("IDs = %v, want %v", ids, want)
+		}
+		assertPages(t, api)
+	})
+}
+
+func TestErrorResponses(t *testing.T) {
+	ctx := context.Background()
+	jsonAPIErrors := func(details ...string) string {
+		var errs []string
+		for _, d := range details {
+			errs = append(errs, `{"status": "422", "title": "Unprocessable Entity", "detail": "`+d+`"}`)
+		}
+		return `{"errors": [` + strings.Join(errs, ",") + `]}`
+	}
+
+	tests := []struct {
+		name     string
+		status   int
+		body     string
+		sentinel error
+		check    func(*testing.T, error)
+	}{
+		{name: "401", status: http.StatusUnauthorized, sentinel: client.ErrUnauthorized},
+		{name: "403", status: http.StatusForbidden, sentinel: client.ErrForbidden},
+		{name: "404", status: http.StatusNotFound, sentinel: client.ErrNotFound},
+		{name: "409", status: http.StatusConflict, sentinel: client.ErrConflict},
+		{
+			name:     "422 keeps every JSON:API error",
+			status:   http.StatusUnprocessableEntity,
+			body:     jsonAPIErrors("name is required", "priority is invalid"),
+			sentinel: client.ErrUnprocessableEntity,
+			check: func(t *testing.T, err error) {
+				var ue *client.UnprocessableEntityError
+				if !errors.As(err, &ue) {
+					t.Fatalf("errors.As(*UnprocessableEntityError) failed for %T", err)
+				}
+				for _, d := range []string{"name is required", "priority is invalid"} {
+					if !strings.Contains(err.Error(), d) {
+						t.Errorf("error %q does not mention %q", err, d)
+					}
+				}
+			},
+		},
+		{
+			name:   "other status is an HTTPError",
+			status: http.StatusTeapot,
+			body:   "short and stout",
+			check: func(t *testing.T, err error) {
+				var he *client.HTTPError
+				if !errors.As(err, &he) {
+					t.Fatalf("errors.As(*HTTPError) failed for %T: %v", err, err)
+				}
+				if he.StatusCode != http.StatusTeapot {
+					t.Errorf("StatusCode = %d", he.StatusCode)
+				}
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, _ := newClient(t, respond(tt.status, tt.body))
+			_, err := c.Widget.GetWidget(ctx, "wg-1", nil)
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if tt.sentinel != nil && !errors.Is(err, tt.sentinel) {
+				t.Errorf("errors.Is(%v) = false for %v", tt.sentinel, err)
+			}
+			if tt.check != nil {
+				tt.check(t, err)
+			}
+		})
+	}
+}

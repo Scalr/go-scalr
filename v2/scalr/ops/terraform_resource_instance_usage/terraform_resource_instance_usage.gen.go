@@ -70,7 +70,7 @@ func (c *Client) ListTerraformResourceInstancesUsageRaw(ctx context.Context, opt
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

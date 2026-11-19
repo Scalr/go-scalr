@@ -25,7 +25,7 @@ func New(httpClient *client.HTTPClient) *Client {
 func (c *Client) GetSecurityRulesRaw(ctx context.Context) (*client.Response, error) {
 	path := "/security-rules"
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func (c *Client) UpdateSecurityRulesRaw(ctx context.Context, req *schemas.Securi
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}

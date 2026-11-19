@@ -1,0 +1,462 @@
+# Fixture spec for the generator's behavioural tests.
+#
+# It mirrors the shapes used in the real Scalr spec (JSON:API documents, x-resource grouping,
+# relationship endpoints, actions, plain-JSON and plain-text endpoints) on a small scale.
+# Each operation exists to exercise a distinct template code path; see testapi_test.go.
+openapi: "3.0.3"
+info:
+  title: Test API
+  version: "1.0.0"
+servers:
+  - url: "https://{Hostname}/api/test/v1"
+    variables:
+      Hostname:
+        default: test.example.com
+
+paths:
+  /widgets:
+    get:
+      operationId: list_widgets
+      x-resource: Widget
+      description: List widgets.
+      parameters:
+        - $ref: '#/components/parameters/PreferParam'
+        - name: filter[name]
+          in: query
+          description: Filter by name.
+          schema:
+            type: string
+        - name: filter[account]
+          in: query
+          description: Filter by account ID.
+          schema:
+            type: string
+        - name: query
+          in: query
+          description: Free-text search.
+          schema:
+            type: string
+        - name: archived
+          in: query
+          description: Include archived widgets.
+          schema:
+            type: boolean
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [name, -name, priority, -priority]
+        - name: include
+          in: query
+          schema:
+            type: string
+            enum: [account, tags]
+        - name: fields
+          in: query
+          style: deepObject
+          schema:
+            type: object
+            additionalProperties:
+              type: string
+        - name: page[number]
+          in: query
+          schema:
+            type: integer
+        - name: page[size]
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: '#/components/schemas/WidgetListingDocument'
+    post:
+      operationId: create_widget
+      x-resource: Widget
+      description: Create a widget.
+      requestBody:
+        required: true
+        content:
+          application/vnd.api+json:
+            schema:
+              $ref: '#/components/schemas/WidgetDocument'
+      responses:
+        "201":
+          description: Created
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: '#/components/schemas/WidgetDocument'
+
+  /widgets/{widget}:
+    get:
+      operationId: get_widget
+      x-resource: Widget
+      description: Get a widget.
+      parameters:
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: include
+          in: query
+          schema:
+            type: string
+            enum: [account, tags]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: '#/components/schemas/WidgetDocument'
+    patch:
+      operationId: update_widget
+      x-resource: Widget
+      description: Update a widget.
+      parameters:
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/vnd.api+json:
+            schema:
+              $ref: '#/components/schemas/WidgetDocument'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: '#/components/schemas/WidgetDocument'
+    delete:
+      operationId: delete_widget
+      x-resource: Widget
+      description: Delete a widget.
+      parameters:
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No content.
+
+  /widgets/{widget}/actions/lock:
+    post:
+      operationId: lock_widget
+      x-resource: Widget
+      description: Lock a widget. An action endpoint with no request body.
+      parameters:
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No content.
+
+  /widgets/{widget}/actions/configure:
+    post:
+      operationId: configure_widget
+      x-resource: Widget
+      description: Configure a widget. Takes a plain JSON (not JSON:API) body.
+      parameters:
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WidgetConfig'
+      responses:
+        "204":
+          description: No content.
+
+  /widgets/{widget}/logs:
+    get:
+      operationId: get_widget_logs
+      x-resource: Widget
+      description: Get widget logs as plain text.
+      parameters:
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /widgets/{widget}/relationships/tags:
+    get:
+      operationId: list_widget_tags
+      x-resource: Widget
+      description: List tags assigned to a widget.
+      parameters:
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: '#/components/schemas/TagRelationshipListingDocument'
+    post:
+      operationId: add_widget_tags
+      x-resource: Widget
+      description: Add tags to a widget.
+      parameters:
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/vnd.api+json:
+            schema:
+              $ref: '#/components/schemas/TagRelationshipListingDocument'
+      responses:
+        "204":
+          description: No content.
+    delete:
+      operationId: delete_widget_tags
+      x-resource: Widget
+      description: Remove tags from a widget.
+      parameters:
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/vnd.api+json:
+            schema:
+              $ref: '#/components/schemas/TagRelationshipListingDocument'
+      responses:
+        "204":
+          description: No content.
+
+  /tags/{tag}:
+    get:
+      operationId: get_tag
+      x-resource: Tag
+      description: Get a tag.
+      parameters:
+        - name: tag
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: '#/components/schemas/TagDocument'
+
+components:
+  parameters:
+    PreferParam:
+      name: Prefer
+      in: header
+      required: true
+      schema:
+        type: string
+        default: profile=preview
+
+  schemas:
+    Widget:
+      type: object
+      description: A widget resource.
+      properties:
+        type:
+          type: string
+          enum: [widgets]
+        id:
+          type: string
+          readOnly: true
+        attributes:
+          type: object
+          required: [name]
+          properties:
+            name:
+              type: string
+              description: Widget name.
+            label:
+              type: string
+              nullable: true
+              description: Optional display label.
+            priority:
+              type: integer
+              description: Execution priority.
+            status:
+              type: string
+              enum: [active, disabled]
+              description: Widget status.
+            kind:
+              description: Widget kind; known values or any custom string.
+              anyOf:
+                - $ref: '#/components/schemas/WidgetKind'
+                - type: string
+            created-at:
+              type: string
+              format: date-time
+              readOnly: true
+        relationships:
+          type: object
+          properties:
+            account:
+              type: object
+              properties:
+                data:
+                  type: object
+                  nullable: true
+                  required: [type, id]
+                  properties:
+                    type:
+                      type: string
+                      enum: [accounts]
+                    id:
+                      type: string
+            tags:
+              type: object
+              properties:
+                data:
+                  type: array
+                  items:
+                    type: object
+                    required: [type, id]
+                    properties:
+                      type:
+                        type: string
+                        enum: [tags]
+                      id:
+                        type: string
+      required: [type, attributes]
+
+    WidgetKind:
+      type: string
+      enum: [standard, premium]
+
+    WidgetConfig:
+      type: object
+      description: Plain JSON widget configuration.
+      properties:
+        mode:
+          type: string
+        retries:
+          type: integer
+
+    Account:
+      type: object
+      description: An account resource.
+      properties:
+        type:
+          type: string
+          enum: [accounts]
+        id:
+          type: string
+          readOnly: true
+        attributes:
+          type: object
+          properties:
+            name:
+              type: string
+
+    Tag:
+      type: object
+      description: A tag resource.
+      properties:
+        type:
+          type: string
+          enum: [tags]
+        id:
+          type: string
+          readOnly: true
+        attributes:
+          type: object
+          required: [name]
+          properties:
+            name:
+              type: string
+      required: [type, attributes]
+
+    TagRelationship:
+      type: object
+      description: Represents tags' relationship.
+      required: [type, id]
+      properties:
+        type:
+          type: string
+          enum: [tags]
+        id:
+          type: string
+
+    WidgetDocument:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Widget'
+        included:
+          type: array
+          readOnly: true
+          items:
+            type: object
+
+    WidgetListingDocument:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Widget'
+        included:
+          type: array
+          readOnly: true
+          items:
+            type: object
+        meta:
+          type: object
+          readOnly: true
+
+    TagDocument:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Tag'
+
+    TagRelationshipListingDocument:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TagRelationship'

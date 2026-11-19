@@ -12,8 +12,8 @@ import (
 	"net/url"
 	"strings"
 	
-	"github.com/scalr/go-scalr/v2/{{ .APIPackageName }}/client"
-	"github.com/scalr/go-scalr/v2/{{ .APIPackageName }}/schemas"
+	"{{ .ImportPath }}/client"
+	"{{ .ImportPath }}/schemas"
 )
 
 // Client provides access to {{ .ResourceName }} operations
@@ -97,7 +97,7 @@ func (c *Client) {{ .Name }}Raw(ctx context.Context{{range .PathParameters}}, {{
 	{{if .UsesPlainJSON -}}
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.{{if eq .Method "POST"}}Post{{else if eq .Method "PATCH"}}Patch{{else if eq .Method "PUT"}}Put{{else if eq .Method "DELETE"}}Delete{{else}}Post{{end}}(ctx, path, req, headers)
+	httpResp, err := c.httpClient.Do(ctx, "{{ .Method }}", path, req, headers)
 	{{else if .IsRelationshipOp -}}
 	// This is a relationship operation - convert resources to relationship identifiers
 	relationshipData := make([]map[string]interface{}, len(req))
@@ -108,18 +108,14 @@ func (c *Client) {{ .Name }}Raw(ctx context.Context{{range .PathParameters}}, {{
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.{{if eq .Method "POST"}}Post{{else if eq .Method "PATCH"}}Patch{{else if eq .Method "PUT"}}Put{{else if eq .Method "DELETE"}}Delete{{else}}Post{{end}}(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "{{ .Method }}", path, body, nil)
 	{{else -}}
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.{{if eq .Method "POST"}}Post{{else if eq .Method "PATCH"}}Patch{{else if eq .Method "PUT"}}Put{{else if eq .Method "DELETE"}}Delete{{else}}Post{{end}}(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "{{ .Method }}", path, body, nil)
 	{{end -}}
 	{{else -}}
-	{{if eq .Method "DELETE" -}}
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
-	{{else -}}
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
-	{{end -}}
+	httpResp, err := c.httpClient.Do(ctx, "{{ .Method }}", path, nil, nil)
 	{{end -}}
 	if err != nil {
 		return nil, err

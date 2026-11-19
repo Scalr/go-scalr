@@ -135,7 +135,7 @@ func TestHTTPClientGet(t *testing.T) {
 	defer server.Close()
 
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(0))
-	resp, err := client.Get(context.Background(), "/test", nil)
+	resp, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
@@ -169,7 +169,7 @@ func TestHTTPClientPost(t *testing.T) {
 	defer server.Close()
 
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(0))
-	resp, err := client.Post(context.Background(), "/test", map[string]string{"name": "test"}, nil)
+	resp, err := client.Do(context.Background(), http.MethodPost, "/test", map[string]string{"name": "test"}, nil)
 
 	if err != nil {
 		t.Fatalf("Post() error: %v", err)
@@ -192,7 +192,7 @@ func TestHTTPClientPatch(t *testing.T) {
 	defer server.Close()
 
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(0))
-	resp, err := client.Patch(context.Background(), "/test", map[string]string{"name": "updated"}, nil)
+	resp, err := client.Do(context.Background(), http.MethodPatch, "/test", map[string]string{"name": "updated"}, nil)
 
 	if err != nil {
 		t.Fatalf("Patch() error: %v", err)
@@ -215,7 +215,7 @@ func TestHTTPClientDelete(t *testing.T) {
 	defer server.Close()
 
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(0))
-	resp, err := client.Delete(context.Background(), "/test", nil, nil)
+	resp, err := client.Do(context.Background(), http.MethodDelete, "/test", nil, nil)
 
 	if err != nil {
 		t.Fatalf("Delete() error: %v", err)
@@ -262,7 +262,7 @@ func TestHTTPClientDeleteWithBody(t *testing.T) {
 			{"id": "ws-123", "type": "workspaces"},
 		},
 	}
-	resp, err := client.Delete(context.Background(), "/test", body, nil)
+	resp, err := client.Do(context.Background(), http.MethodDelete, "/test", body, nil)
 
 	if err != nil {
 		t.Fatalf("Delete() error: %v", err)
@@ -283,7 +283,7 @@ func TestHTTPClient401Error(t *testing.T) {
 	defer server.Close()
 
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(0))
-	_, err := client.Get(context.Background(), "/test", nil)
+	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 
 	if err == nil {
 		t.Fatal("Expected error, got nil")
@@ -308,7 +308,7 @@ func TestHTTPClient404Error(t *testing.T) {
 	defer server.Close()
 
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(0))
-	_, err := client.Get(context.Background(), "/test", nil)
+	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 
 	if err == nil {
 		t.Fatal("Expected error, got nil")
@@ -340,7 +340,7 @@ func TestHTTPClientRetryOn429(t *testing.T) {
 
 	// Use mock sleep to make test fast
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(5), withSleepFunc(func(time.Duration) {}))
-	resp, err := client.Get(context.Background(), "/test", nil)
+	resp, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
@@ -411,7 +411,7 @@ func TestHTTPClientRetryAfterHeader(t *testing.T) {
 		WithRetryMax(3),
 		withSleepFunc(func(d time.Duration) { sleptFor = d }),
 	)
-	resp, err := client.Get(context.Background(), "/test", nil)
+	resp, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
 	}
@@ -444,7 +444,7 @@ func TestHTTPClientRetryOn5xx(t *testing.T) {
 		WithRetryServerErrors(true),
 		withSleepFunc(func(time.Duration) {}),
 	)
-	resp, err := client.Get(context.Background(), "/test", nil)
+	resp, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
@@ -467,7 +467,7 @@ func TestHTTPClientNoRetryOn5xxByDefault(t *testing.T) {
 	defer server.Close()
 
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(5))
-	_, err := client.Get(context.Background(), "/test", nil)
+	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 
 	if err == nil {
 		t.Fatal("Expected error, got nil")
@@ -489,7 +489,7 @@ func TestHTTPClientMaxRetriesExhausted(t *testing.T) {
 
 	// Use mock sleep to make test fast
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(2), withSleepFunc(func(time.Duration) {}))
-	_, err := client.Get(context.Background(), "/test", nil)
+	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 
 	if err == nil {
 		t.Fatal("Expected error after exhausting retries")
@@ -523,7 +523,7 @@ func TestTooManyRequestsErrorRetryAfter(t *testing.T) {
 		WithRetryMax(1),
 		withSleepFunc(func(time.Duration) {}),
 	)
-	_, err := c.Get(context.Background(), "/test", nil)
+	_, err := c.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 
 	var tooManyErr *TooManyRequestsError
 	if !errors.As(err, &tooManyErr) {
@@ -549,7 +549,7 @@ func TestHTTPClientContextCancellation(t *testing.T) {
 	cancel() // Cancel immediately
 
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(0))
-	_, err := client.Get(ctx, "/test", nil)
+	_, err := client.Do(ctx, http.MethodGet, "/test", nil, nil)
 
 	if err == nil {
 		t.Fatal("Expected error from cancelled context")
@@ -570,7 +570,7 @@ func TestWithTimeoutProducesContextError(t *testing.T) {
 	defer server.Close()
 
 	c := NewHTTPClient(server.URL, "token", WithTimeout(50*time.Millisecond), WithRetryMax(0))
-	_, err := c.Get(context.Background(), "/test", nil)
+	_, err := c.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 	if err == nil {
 		t.Fatal("expected timeout error, got nil")
 	}
@@ -601,7 +601,7 @@ func TestHTTPClientCustomHeaders(t *testing.T) {
 		WithHeaders(map[string]string{"X-Custom": "value"}),
 	)
 
-	_, err := client.Get(context.Background(), "/test", map[string]string{"X-Request": "specific"})
+	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, map[string]string{"X-Request": "specific"})
 
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
@@ -626,7 +626,7 @@ func TestHTTPClientLogger(t *testing.T) {
 		WithLogger(mockLogger),
 	)
 
-	_, err := client.Get(context.Background(), "/test", nil)
+	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
 	}
@@ -696,7 +696,7 @@ func TestUserAgentDefault(t *testing.T) {
 	defer server.Close()
 
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(0))
-	_, err := client.Get(context.Background(), "/test", nil)
+	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
 	}
@@ -730,7 +730,7 @@ func TestUserAgentCustom(t *testing.T) {
 		WithUserAgent(customUA),
 	)
 
-	_, err := client.Get(context.Background(), "/test", nil)
+	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
 	}
@@ -759,7 +759,7 @@ func TestUserAgentWithAppInfo(t *testing.T) {
 		WithAppInfo("terraform-provider-scalr", "3.9.0"),
 	)
 
-	_, err := client.Get(context.Background(), "/test", nil)
+	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
 	}
@@ -800,7 +800,7 @@ func TestUserAgentCanBeOverridden(t *testing.T) {
 		"User-Agent": "OverriddenAgent/1.0.0",
 	}
 
-	_, err := client.Get(context.Background(), "/test", customHeaders)
+	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, customHeaders)
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
 	}
@@ -832,7 +832,7 @@ func TestUserAgentPreservedInWithHeader(t *testing.T) {
 	// Create new client with additional header
 	newClient := originalClient.WithHeader("X-Custom", "value")
 
-	_, err := newClient.Get(context.Background(), "/test", nil)
+	_, err := newClient.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
 	}
@@ -949,7 +949,7 @@ func TestHTTPClientClose(t *testing.T) {
 	defer server.Close()
 
 	c := NewHTTPClient(server.URL, "token", WithRetryMax(0))
-	resp, err := c.Get(context.Background(), "/test", nil)
+	resp, err := c.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
 	}
@@ -970,7 +970,7 @@ func TestHTTPClientMultiError(t *testing.T) {
 	defer server.Close()
 
 	c := NewHTTPClient(server.URL, "token", WithRetryMax(0))
-	_, err := c.Get(context.Background(), "/test", nil)
+	_, err := c.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -996,7 +996,7 @@ func TestHTTPClientNonRetryableDNSError(t *testing.T) {
 		WithTimeout(5*time.Second),
 		withSleepFunc(func(time.Duration) { t.Error("sleep called — retry happened unexpectedly") }),
 	)
-	_, err := client.Get(context.Background(), "/test", nil)
+	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}

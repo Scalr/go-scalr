@@ -38,7 +38,7 @@ func (c *Client) CreateStateVersionRaw(ctx context.Context, req *schemas.StateVe
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +76,7 @@ func (c *Client) GetCurrentStateVersionRaw(ctx context.Context, workspace string
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +114,7 @@ func (c *Client) GetStateVersionRaw(ctx context.Context, stateVersion string) (*
 	}
 	path = strings.ReplaceAll(path, "{state_version}", url.PathEscape(stateVersion))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +152,7 @@ func (c *Client) GetStateVersionDownloadRaw(ctx context.Context, stateVersion st
 	}
 	path = strings.ReplaceAll(path, "{state_version}", url.PathEscape(stateVersion))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +205,7 @@ func (c *Client) ListStateVersionsRaw(ctx context.Context, opts *ListStateVersio
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

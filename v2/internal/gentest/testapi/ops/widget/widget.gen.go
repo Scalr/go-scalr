@@ -6,12 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"iter"
 	"net/url"
 	"strings"
 
-	"github.com/scalr/go-scalr/v2/testpkg/client"
-	"github.com/scalr/go-scalr/v2/testpkg/schemas"
+	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/client"
+	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/schemas"
 )
 
 // Client provides access to Widget operations
@@ -26,21 +27,87 @@ func New(httpClient *client.HTTPClient) *Client {
 
 // Filter key constants for Widget operations
 const (
-	FilterName = "filter[name]" // Filter by name.
+	FilterAccount = "filter[account]" // Filter by account ID.
+	FilterName    = "filter[name]"    // Filter by name.
 )
 
-func (c *Client) CreateWidgetRaw(ctx context.Context, req *schemas.WidgetRequest) (*client.Response, error) {
-	path := "/widgets"
+// Add tags to a widget.
+func (c *Client) AddWidgetTagsRaw(ctx context.Context, widget string, req []schemas.Tag) (*client.Response, error) {
+	path := "/widgets/{widget}/relationships/tags"
+	if widget == "" {
+		return nil, fmt.Errorf("widget must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
 
-	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	// This is a relationship operation - convert resources to relationship identifiers
+	relationshipData := make([]map[string]interface{}, len(req))
+	for i, item := range req {
+		relationshipData[i] = map[string]interface{}{
+			"id":   item.GetID(),
+			"type": item.GetResourceType(),
+		}
+	}
+	body := map[string]interface{}{"data": relationshipData}
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
 	return &client.Response{Response: httpResp}, nil
 }
 
+// Add tags to a widget.
+func (c *Client) AddWidgetTags(ctx context.Context, widget string, req []schemas.Tag) error {
+	resp, err := c.AddWidgetTagsRaw(ctx, widget, req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return nil
+}
+
+// Configure a widget. Takes a plain JSON (not JSON:API) body.
+func (c *Client) ConfigureWidgetRaw(ctx context.Context, widget string, req *schemas.WidgetConfig) (*client.Response, error) {
+	path := "/widgets/{widget}/actions/configure"
+	if widget == "" {
+		return nil, fmt.Errorf("widget must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
+
+	// Plain JSON request (not JSON:API)
+	headers := map[string]string{"Content-Type": "application/json"}
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// Configure a widget. Takes a plain JSON (not JSON:API) body.
+func (c *Client) ConfigureWidget(ctx context.Context, widget string, req *schemas.WidgetConfig) error {
+	resp, err := c.ConfigureWidgetRaw(ctx, widget, req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return nil
+}
+
+// Create a widget.
+func (c *Client) CreateWidgetRaw(ctx context.Context, req *schemas.WidgetRequest) (*client.Response, error) {
+	path := "/widgets"
+
+	// Wrap request in JSON:API envelope
+	body := map[string]interface{}{"data": req}
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// Create a widget.
 func (c *Client) CreateWidget(ctx context.Context, req *schemas.WidgetRequest) (*schemas.Widget, error) {
 	resp, err := c.CreateWidgetRaw(ctx, req)
 	if err != nil {
@@ -63,6 +130,7 @@ func (c *Client) CreateWidget(ctx context.Context, req *schemas.WidgetRequest) (
 	return &result.Data, nil
 }
 
+// Delete a widget.
 func (c *Client) DeleteWidgetRaw(ctx context.Context, widget string) (*client.Response, error) {
 	path := "/widgets/{widget}"
 	if widget == "" {
@@ -70,13 +138,14 @@ func (c *Client) DeleteWidgetRaw(ctx context.Context, widget string) (*client.Re
 	}
 	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
 	return &client.Response{Response: httpResp}, nil
 }
 
+// Delete a widget.
 func (c *Client) DeleteWidget(ctx context.Context, widget string) error {
 	resp, err := c.DeleteWidgetRaw(ctx, widget)
 	if err != nil {
@@ -87,22 +156,77 @@ func (c *Client) DeleteWidget(ctx context.Context, widget string) error {
 	return nil
 }
 
-func (c *Client) GetWidgetRaw(ctx context.Context, widget string) (*client.Response, error) {
-	path := "/widgets/{widget}"
+// Remove tags from a widget.
+func (c *Client) DeleteWidgetTagsRaw(ctx context.Context, widget string, req []schemas.Tag) (*client.Response, error) {
+	path := "/widgets/{widget}/relationships/tags"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	// This is a relationship operation - convert resources to relationship identifiers
+	relationshipData := make([]map[string]interface{}, len(req))
+	for i, item := range req {
+		relationshipData[i] = map[string]interface{}{
+			"id":   item.GetID(),
+			"type": item.GetResourceType(),
+		}
+	}
+	body := map[string]interface{}{"data": relationshipData}
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) GetWidget(ctx context.Context, widget string) (*schemas.Widget, error) {
-	resp, err := c.GetWidgetRaw(ctx, widget)
+// Remove tags from a widget.
+func (c *Client) DeleteWidgetTags(ctx context.Context, widget string, req []schemas.Tag) error {
+	resp, err := c.DeleteWidgetTagsRaw(ctx, widget, req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return nil
+}
+
+// Get a widget.
+func (c *Client) GetWidgetRaw(ctx context.Context, widget string, opts *GetWidgetOptions) (*client.Response, error) {
+	path := "/widgets/{widget}"
+	if widget == "" {
+		return nil, fmt.Errorf("widget must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
+
+	params := url.Values{}
+	if opts != nil {
+		if len(opts.Include) > 0 {
+			params.Set("include", strings.Join(opts.Include, ","))
+		}
+		// Sparse fieldsets
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", fields)
+		}
+		// Add filters (keys should be full parameter names like "filter[account]")
+		for k, v := range opts.Filters {
+			params.Set(k, v)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// Get a widget.
+func (c *Client) GetWidget(ctx context.Context, widget string, opts *GetWidgetOptions) (*schemas.Widget, error) {
+	resp, err := c.GetWidgetRaw(ctx, widget, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -123,13 +247,104 @@ func (c *Client) GetWidget(ctx context.Context, widget string) (*schemas.Widget,
 	return &result.Data, nil
 }
 
+// GetWidgetOptions holds optional parameters for GetWidget
+type GetWidgetOptions struct {
+	Include []string
+	// Fields specifies which attributes to return for each resource type.
+	Fields map[string]string
+	// Filters maps filter keys to their values.
+	// Use the Filter* constants defined in this package.
+	Filters map[string]string
+}
+
+// Get widget logs as plain text.
+func (c *Client) GetWidgetLogsRaw(ctx context.Context, widget string) (*client.Response, error) {
+	path := "/widgets/{widget}/logs"
+	if widget == "" {
+		return nil, fmt.Errorf("widget must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// Get widget logs as plain text.
+func (c *Client) GetWidgetLogs(ctx context.Context, widget string) (string, error) {
+	resp, err := c.GetWidgetLogsRaw(ctx, widget)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("failed to read response body: %w", err)
+	}
+	return string(bodyBytes), nil
+}
+
+// List tags assigned to a widget.
+func (c *Client) ListWidgetTagsRaw(ctx context.Context, widget string) (*client.Response, error) {
+	path := "/widgets/{widget}/relationships/tags"
+	if widget == "" {
+		return nil, fmt.Errorf("widget must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// List tags assigned to a widget.
+func (c *Client) ListWidgetTags(ctx context.Context, widget string) ([]*schemas.Tag, error) {
+	resp, err := c.ListWidgetTagsRaw(ctx, widget)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data []schemas.Tag `json:"data"`
+		Meta struct {
+			Pagination *client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	resources := make([]*schemas.Tag, len(result.Data))
+	for i := range result.Data {
+		resources[i] = &result.Data[i]
+	}
+	return resources, nil
+}
+
+// List widgets.
 func (c *Client) ListWidgetsRaw(ctx context.Context, opts *ListWidgetsOptions) (*client.Response, error) {
 	path := "/widgets"
 
 	params := url.Values{}
 	if opts != nil {
+		// Handle parameter: Query (string)
+		if opts.Query != "" {
+			params.Set("query", opts.Query)
+		}
+		// Handle parameter: Archived (bool)
+		params.Set("archived", fmt.Sprintf("%t", opts.Archived))
 		if len(opts.Sort) > 0 {
 			params.Set("sort", strings.Join(opts.Sort, ","))
+		}
+		if len(opts.Include) > 0 {
+			params.Set("include", strings.Join(opts.Include, ","))
 		}
 		if opts.PageNumber > 0 {
 			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
@@ -150,13 +365,14 @@ func (c *Client) ListWidgetsRaw(ctx context.Context, opts *ListWidgetsOptions) (
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
 	return &client.Response{Response: httpResp}, nil
 }
 
+// List widgets.
 func (c *Client) ListWidgets(ctx context.Context, opts *ListWidgetsOptions) ([]*schemas.Widget, error) {
 	resp, err := c.ListWidgetsRaw(ctx, opts)
 	if err != nil {
@@ -335,7 +551,12 @@ func (c *Client) ListWidgetsPaged(ctx context.Context, opts *ListWidgetsOptions)
 
 // ListWidgetsOptions holds optional parameters for ListWidgets
 type ListWidgetsOptions struct {
+	// Free-text search.
+	Query string
+	// Include archived widgets.
+	Archived   bool
 	Sort       []string
+	Include    []string
 	PageNumber int
 	PageSize   int
 	// Fields specifies which attributes to return for each resource type.
@@ -345,6 +566,33 @@ type ListWidgetsOptions struct {
 	Filters map[string]string
 }
 
+// Lock a widget. An action endpoint with no request body.
+func (c *Client) LockWidgetRaw(ctx context.Context, widget string) (*client.Response, error) {
+	path := "/widgets/{widget}/actions/lock"
+	if widget == "" {
+		return nil, fmt.Errorf("widget must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
+
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// Lock a widget. An action endpoint with no request body.
+func (c *Client) LockWidget(ctx context.Context, widget string) error {
+	resp, err := c.LockWidgetRaw(ctx, widget)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return nil
+}
+
+// Update a widget.
 func (c *Client) UpdateWidgetRaw(ctx context.Context, widget string, req *schemas.WidgetRequest) (*client.Response, error) {
 	path := "/widgets/{widget}"
 	if widget == "" {
@@ -354,13 +602,14 @@ func (c *Client) UpdateWidgetRaw(ctx context.Context, widget string, req *schema
 
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
 	return &client.Response{Response: httpResp}, nil
 }
 
+// Update a widget.
 func (c *Client) UpdateWidget(ctx context.Context, widget string, req *schemas.WidgetRequest) (*schemas.Widget, error) {
 	resp, err := c.UpdateWidgetRaw(ctx, widget, req)
 	if err != nil {
