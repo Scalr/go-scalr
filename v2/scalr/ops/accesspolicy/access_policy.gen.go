@@ -4,9 +4,9 @@ package accesspolicy
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Grant access for a member identity to a scope identity. Access is a set of `roles`. Member identity might be one of `user`, `team`, or `service-account`. Scope identity is one of `account`, `environment`, or `workspace`. Check out [identity and access management](https://docs.scalr.io/docs/identity-and-access-management) for a detailed description of the Scalr IAM model.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.AccessPolicyRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.AccessPolicyRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/access-policies"
 
 	params := url.Values{}
@@ -45,12 +45,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.AccessPolicyRequest
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Grant access for a member identity to a scope identity. Access is a set of `roles`. Member identity might be one of `user`, `team`, or `service-account`. Scope identity is one of `account`, `environment`, or `workspace`. Check out [identity and access management](https://docs.scalr.io/docs/identity-and-access-management) for a detailed description of the Scalr IAM model.
 func (c *Client) Create(ctx context.Context, req *schemas.AccessPolicyRequest, opts *CreateOptions) (*schemas.AccessPolicy, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.AccessPolicyRequest, o
 		Data     schemas.AccessPolicy     `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -91,7 +91,8 @@ const (
 	CreateIncludeWorkspace      CreateInclude = "workspace"
 )
 
-func (c *Client) DeleteRaw(ctx context.Context, accessPolicy string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, accessPolicy string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/access-policies/{access_policy}"
 	if accessPolicy == "" {
 		return nil, fmt.Errorf("accessPolicy must not be empty")
@@ -102,11 +103,11 @@ func (c *Client) DeleteRaw(ctx context.Context, accessPolicy string, opts *Delet
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, accessPolicy string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, accessPolicy, opts)
+	resp, err := c.deleteRaw(ctx, accessPolicy, opts)
 	if err != nil {
 		return err
 	}
@@ -120,8 +121,8 @@ func (c *Client) Delete(ctx context.Context, accessPolicy string, opts *DeleteOp
 type DeleteOptions struct {
 }
 
-// The endpoint returns [IAM](https://docs.scalr.io/docs/identity-and-access-management) access policy by ID.
-func (c *Client) GetRaw(ctx context.Context, accessPolicy string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, accessPolicy string, opts *GetOptions) (*http.Response, error) {
 	path := "/access-policies/{access_policy}"
 	if accessPolicy == "" {
 		return nil, fmt.Errorf("accessPolicy must not be empty")
@@ -142,12 +143,12 @@ func (c *Client) GetRaw(ctx context.Context, accessPolicy string, opts *GetOptio
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint returns [IAM](https://docs.scalr.io/docs/identity-and-access-management) access policy by ID.
 func (c *Client) Get(ctx context.Context, accessPolicy string, opts *GetOptions) (*schemas.AccessPolicy, error) {
-	resp, err := c.GetRaw(ctx, accessPolicy, opts)
+	resp, err := c.getRaw(ctx, accessPolicy, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -157,8 +158,8 @@ func (c *Client) Get(ctx context.Context, accessPolicy string, opts *GetOptions)
 		Data     schemas.AccessPolicy     `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -188,8 +189,8 @@ const (
 	GetIncludeWorkspace      GetInclude = "workspace"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/access-policies"
 
 	params := url.Values{}
@@ -245,7 +246,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of [IAM](https://docs.scalr.io/docs/identity-and-access-management) access policies.
@@ -291,8 +292,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.AccessPolicy]{
@@ -375,7 +376,8 @@ const (
 	ListIncludeWorkspace      ListInclude = "workspace"
 )
 
-func (c *Client) UpdateRaw(ctx context.Context, accessPolicy string, req *schemas.AccessPolicyRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, accessPolicy string, req *schemas.AccessPolicyRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/access-policies/{access_policy}"
 	if accessPolicy == "" {
 		return nil, fmt.Errorf("accessPolicy must not be empty")
@@ -398,11 +400,11 @@ func (c *Client) UpdateRaw(ctx context.Context, accessPolicy string, req *schema
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Update(ctx context.Context, accessPolicy string, req *schemas.AccessPolicyRequest, opts *UpdateOptions) (*schemas.AccessPolicy, error) {
-	resp, err := c.UpdateRaw(ctx, accessPolicy, req, opts)
+	resp, err := c.updateRaw(ctx, accessPolicy, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -412,8 +414,8 @@ func (c *Client) Update(ctx context.Context, accessPolicy string, req *schemas.A
 		Data     schemas.AccessPolicy     `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

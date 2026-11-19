@@ -4,9 +4,9 @@ package runschedulerule
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new run schedule rule. In order to create a run schedule rule, the user must have `workspaces:set-schedule` permission.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.RunScheduleRuleRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.RunScheduleRuleRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/run-schedule-rules"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.RunScheduleRuleRequ
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new run schedule rule. In order to create a run schedule rule, the user must have `workspaces:set-schedule` permission.
 func (c *Client) Create(ctx context.Context, req *schemas.RunScheduleRuleRequest, opts *CreateOptions) (*schemas.RunScheduleRule, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.RunScheduleRuleRequest
 		Data     schemas.RunScheduleRule  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,7 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.RunScheduleRuleRequest
 type CreateOptions struct {
 }
 
-func (c *Client) DeleteRaw(ctx context.Context, runScheduleRule string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, runScheduleRule string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/run-schedule-rules/{run_schedule_rule}"
 	if runScheduleRule == "" {
 		return nil, fmt.Errorf("runScheduleRule must not be empty")
@@ -77,11 +78,11 @@ func (c *Client) DeleteRaw(ctx context.Context, runScheduleRule string, opts *De
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, runScheduleRule string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, runScheduleRule, opts)
+	resp, err := c.deleteRaw(ctx, runScheduleRule, opts)
 	if err != nil {
 		return err
 	}
@@ -95,8 +96,8 @@ func (c *Client) Delete(ctx context.Context, runScheduleRule string, opts *Delet
 type DeleteOptions struct {
 }
 
-// Show details of a specific run schedule rule.
-func (c *Client) GetRaw(ctx context.Context, runScheduleRule string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, runScheduleRule string, opts *GetOptions) (*http.Response, error) {
 	path := "/run-schedule-rules/{run_schedule_rule}"
 	if runScheduleRule == "" {
 		return nil, fmt.Errorf("runScheduleRule must not be empty")
@@ -117,12 +118,12 @@ func (c *Client) GetRaw(ctx context.Context, runScheduleRule string, opts *GetOp
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific run schedule rule.
 func (c *Client) Get(ctx context.Context, runScheduleRule string, opts *GetOptions) (*schemas.RunScheduleRule, error) {
-	resp, err := c.GetRaw(ctx, runScheduleRule, opts)
+	resp, err := c.getRaw(ctx, runScheduleRule, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -132,8 +133,8 @@ func (c *Client) Get(ctx context.Context, runScheduleRule string, opts *GetOptio
 		Data     schemas.RunScheduleRule  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -157,8 +158,8 @@ const (
 	GetIncludeWorkspace GetInclude = "workspace"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/run-schedule-rules"
 
 	if opts == nil || opts.Filter.Workspace == "" {
@@ -190,7 +191,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of run schedule rules.
@@ -236,8 +237,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.RunScheduleRule]{
@@ -282,8 +283,8 @@ const (
 	ListIncludeWorkspace ListInclude = "workspace"
 )
 
-// Updates a specific run schedule rule based on the provided rule ID, schedule mode, and schedule. It validates the cron expression and raises an error if it's invalid.
-func (c *Client) UpdateRaw(ctx context.Context, runScheduleRule string, req *schemas.RunScheduleRuleRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, runScheduleRule string, req *schemas.RunScheduleRuleRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/run-schedule-rules/{run_schedule_rule}"
 	if runScheduleRule == "" {
 		return nil, fmt.Errorf("runScheduleRule must not be empty")
@@ -296,12 +297,12 @@ func (c *Client) UpdateRaw(ctx context.Context, runScheduleRule string, req *sch
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Updates a specific run schedule rule based on the provided rule ID, schedule mode, and schedule. It validates the cron expression and raises an error if it's invalid.
 func (c *Client) Update(ctx context.Context, runScheduleRule string, req *schemas.RunScheduleRuleRequest, opts *UpdateOptions) (*schemas.RunScheduleRule, error) {
-	resp, err := c.UpdateRaw(ctx, runScheduleRule, req, opts)
+	resp, err := c.updateRaw(ctx, runScheduleRule, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -311,8 +312,8 @@ func (c *Client) Update(ctx context.Context, runScheduleRule string, req *schema
 		Data     schemas.RunScheduleRule  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

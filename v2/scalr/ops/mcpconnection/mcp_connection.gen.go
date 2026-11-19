@@ -4,9 +4,9 @@ package mcpconnection
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/integrations/mcp/connections"
 
 	params := url.Values{}
@@ -55,7 +55,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List account OAuth connections in descending creation-ID order, including terminated connections. Available even when MCP is disabled for the account.
@@ -101,8 +101,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.MCPConnection]{
@@ -135,8 +135,8 @@ type ListFilter struct {
 	Status string
 }
 
-// Revoke all refresh tokens and pending authorization codes for this account, user and OAuth client registration. After termination completes, access tokens issued for this connection are rejected at their next authentication. Repeating this action preserves the original termination time. The user can reconnect by explicitly authorizing the application again.
-func (c *Client) TerminateRaw(ctx context.Context, mcpConnection string, opts *TerminateOptions) (*client.Response, error) {
+// terminateRaw sends the Terminate request and returns the undecoded response; the caller closes its body.
+func (c *Client) terminateRaw(ctx context.Context, mcpConnection string, opts *TerminateOptions) (*http.Response, error) {
 	path := "/integrations/mcp/connections/{mcp_connection}/actions/terminate"
 	if mcpConnection == "" {
 		return nil, fmt.Errorf("mcpConnection must not be empty")
@@ -147,12 +147,12 @@ func (c *Client) TerminateRaw(ctx context.Context, mcpConnection string, opts *T
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Revoke all refresh tokens and pending authorization codes for this account, user and OAuth client registration. After termination completes, access tokens issued for this connection are rejected at their next authentication. Repeating this action preserves the original termination time. The user can reconnect by explicitly authorizing the application again.
 func (c *Client) Terminate(ctx context.Context, mcpConnection string, opts *TerminateOptions) error {
-	resp, err := c.TerminateRaw(ctx, mcpConnection, opts)
+	resp, err := c.terminateRaw(ctx, mcpConnection, opts)
 	if err != nil {
 		return err
 	}

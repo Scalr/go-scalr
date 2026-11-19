@@ -4,8 +4,8 @@ package tag
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -23,8 +23,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Get a tag.
-func (c *Client) GetRaw(ctx context.Context, tag string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, tag string, opts *GetOptions) (*http.Response, error) {
 	path := "/tags/{tag}"
 	if tag == "" {
 		return nil, fmt.Errorf("tag must not be empty")
@@ -48,12 +48,12 @@ func (c *Client) GetRaw(ctx context.Context, tag string, opts *GetOptions) (*cli
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get a tag.
 func (c *Client) Get(ctx context.Context, tag string, opts *GetOptions) (*schemas.Tag, error) {
-	resp, err := c.GetRaw(ctx, tag, opts)
+	resp, err := c.getRaw(ctx, tag, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -63,8 +63,8 @@ func (c *Client) Get(ctx context.Context, tag string, opts *GetOptions) (*schema
 		Data     schemas.Tag              `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil

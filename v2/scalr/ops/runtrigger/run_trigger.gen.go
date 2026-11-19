@@ -4,8 +4,8 @@ package runtrigger
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -23,8 +23,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new run trigger. In order to create a run trigger, the user must have `workspaces:read` permission for the upstream workspace and permissions `workspaces:update` and `runs:create` for the downstream workspace.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.RunTriggerRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.RunTriggerRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/run-triggers"
 
 	// Wrap request in JSON:API envelope
@@ -33,12 +33,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.RunTriggerRequest, 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new run trigger. In order to create a run trigger, the user must have `workspaces:read` permission for the upstream workspace and permissions `workspaces:update` and `runs:create` for the downstream workspace.
 func (c *Client) Create(ctx context.Context, req *schemas.RunTriggerRequest, opts *CreateOptions) (*schemas.RunTrigger, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -48,8 +48,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.RunTriggerRequest, opt
 		Data     schemas.RunTrigger       `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -64,7 +64,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.RunTriggerRequest, opt
 type CreateOptions struct {
 }
 
-func (c *Client) DeleteRaw(ctx context.Context, runTrigger string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, runTrigger string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/run-triggers/{run_trigger}"
 	if runTrigger == "" {
 		return nil, fmt.Errorf("runTrigger must not be empty")
@@ -75,11 +76,11 @@ func (c *Client) DeleteRaw(ctx context.Context, runTrigger string, opts *DeleteO
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, runTrigger string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, runTrigger, opts)
+	resp, err := c.deleteRaw(ctx, runTrigger, opts)
 	if err != nil {
 		return err
 	}
@@ -93,8 +94,8 @@ func (c *Client) Delete(ctx context.Context, runTrigger string, opts *DeleteOpti
 type DeleteOptions struct {
 }
 
-// Show details of a specific trigger.
-func (c *Client) GetRaw(ctx context.Context, runTrigger string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, runTrigger string, opts *GetOptions) (*http.Response, error) {
 	path := "/run-triggers/{run_trigger}"
 	if runTrigger == "" {
 		return nil, fmt.Errorf("runTrigger must not be empty")
@@ -115,12 +116,12 @@ func (c *Client) GetRaw(ctx context.Context, runTrigger string, opts *GetOptions
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific trigger.
 func (c *Client) Get(ctx context.Context, runTrigger string, opts *GetOptions) (*schemas.RunTrigger, error) {
-	resp, err := c.GetRaw(ctx, runTrigger, opts)
+	resp, err := c.getRaw(ctx, runTrigger, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -130,8 +131,8 @@ func (c *Client) Get(ctx context.Context, runTrigger string, opts *GetOptions) (
 		Data     schemas.RunTrigger       `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

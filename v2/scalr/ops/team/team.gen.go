@@ -4,9 +4,9 @@ package team
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// The endpoint creates an [IAM](https://docs.scalr.io/docs/identity-and-access-management) team. If an external IdP used, the team name must exist in that IdP.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.TeamRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.TeamRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/teams"
 
 	params := url.Values{}
@@ -45,12 +45,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.TeamRequest, opts *
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint creates an [IAM](https://docs.scalr.io/docs/identity-and-access-management) team. If an external IdP used, the team name must exist in that IdP.
 func (c *Client) Create(ctx context.Context, req *schemas.TeamRequest, opts *CreateOptions) (*schemas.Team, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.TeamRequest, opts *Cre
 		Data     schemas.Team             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -87,8 +87,8 @@ const (
 	CreateIncludeUsers            CreateInclude = "users"
 )
 
-// The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) team by ID.
-func (c *Client) DeleteRaw(ctx context.Context, team string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, team string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/teams/{team}"
 	if team == "" {
 		return nil, fmt.Errorf("team must not be empty")
@@ -99,12 +99,12 @@ func (c *Client) DeleteRaw(ctx context.Context, team string, opts *DeleteOptions
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) team by ID.
 func (c *Client) Delete(ctx context.Context, team string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, team, opts)
+	resp, err := c.deleteRaw(ctx, team, opts)
 	if err != nil {
 		return err
 	}
@@ -118,8 +118,8 @@ func (c *Client) Delete(ctx context.Context, team string, opts *DeleteOptions) e
 type DeleteOptions struct {
 }
 
-// This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) team by ID.
-func (c *Client) GetRaw(ctx context.Context, team string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, team string, opts *GetOptions) (*http.Response, error) {
 	path := "/teams/{team}"
 	if team == "" {
 		return nil, fmt.Errorf("team must not be empty")
@@ -140,12 +140,12 @@ func (c *Client) GetRaw(ctx context.Context, team string, opts *GetOptions) (*cl
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) team by ID.
 func (c *Client) Get(ctx context.Context, team string, opts *GetOptions) (*schemas.Team, error) {
-	resp, err := c.GetRaw(ctx, team, opts)
+	resp, err := c.getRaw(ctx, team, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -155,8 +155,8 @@ func (c *Client) Get(ctx context.Context, team string, opts *GetOptions) (*schem
 		Data     schemas.Team             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -182,8 +182,8 @@ const (
 	GetIncludeUsers            GetInclude = "users"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/teams"
 
 	params := url.Values{}
@@ -224,7 +224,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint returns a list of [IAM](https://docs.scalr.io/docs/identity-and-access-management) teams. The endpoint supports filtering by team name (`filter[name]`), IdP (`filter[identity-provider]`) and team ID (`filter[team]=in:team-123,team-331`).
@@ -270,8 +270,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Team]{
@@ -336,8 +336,8 @@ const (
 	ListSortName             ListSort = "name"
 )
 
-// Update a team's attributes or users. The endpoint can be used to add or remove users from a team. If the account uses an external identity provider without SCIM provisioning, team membership cannot be managed via this endpoint - the “users“ relationship will be ignored. Use SCIM or manage team membership directly in the identity provider.
-func (c *Client) UpdateRaw(ctx context.Context, team string, req *schemas.TeamRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, team string, req *schemas.TeamRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/teams/{team}"
 	if team == "" {
 		return nil, fmt.Errorf("team must not be empty")
@@ -360,12 +360,12 @@ func (c *Client) UpdateRaw(ctx context.Context, team string, req *schemas.TeamRe
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Update a team's attributes or users. The endpoint can be used to add or remove users from a team. If the account uses an external identity provider without SCIM provisioning, team membership cannot be managed via this endpoint - the “users“ relationship will be ignored. Use SCIM or manage team membership directly in the identity provider.
 func (c *Client) Update(ctx context.Context, team string, req *schemas.TeamRequest, opts *UpdateOptions) (*schemas.Team, error) {
-	resp, err := c.UpdateRaw(ctx, team, req, opts)
+	resp, err := c.updateRaw(ctx, team, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -375,8 +375,8 @@ func (c *Client) Update(ctx context.Context, team string, req *schemas.TeamReque
 		Data     schemas.Team             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

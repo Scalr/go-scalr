@@ -4,8 +4,10 @@ import (
 	"bytes"
 	_ "embed"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"text/template"
@@ -22,6 +24,9 @@ var simpleSchemaTemplate string
 
 //go:embed templates/document_schema.tpl
 var documentSchemaTemplate string
+
+//go:embed templates/plain_schema.tpl
+var plainSchemaTemplate string
 
 // generateSchemas generates all schema types
 func (g *Generator) generateSchemas(doc *openapi3.T, outputDir string) error {
@@ -78,6 +83,7 @@ func (g *Generator) generateSchemas(doc *openapi3.T, outputDir string) error {
 
 	// Collect schema names used in request bodies
 	requestBodySchemas := make(map[string]bool)
+	plainRequestSchemas := make(map[string]bool) // plain JSON (not JSON:API) request bodies
 	for _, pathItem := range doc.Paths.Map() {
 		for _, op := range pathItem.Operations() {
 			if op == nil || op.RequestBody == nil || op.RequestBody.Value == nil {
@@ -86,14 +92,19 @@ func (g *Generator) generateSchemas(doc *openapi3.T, outputDir string) error {
 
 			// Check JSON:API content
 			content := op.RequestBody.Value.Content.Get("application/vnd.api+json")
+			plain := false
 			if content == nil {
 				content = op.RequestBody.Value.Content.Get("application/json")
+				plain = true
 			}
 
 			if content != nil && content.Schema != nil && content.Schema.Ref != "" {
-				parts := strings.Split(content.Schema.Ref, "/")
-				schemaName := parts[len(parts)-1]
-				requestBodySchemas[schemaName] = true
+				schemaName := refName(content.Schema.Ref)
+				if plain {
+					plainRequestSchemas[schemaName] = true
+				} else {
+					requestBodySchemas[schemaName] = true
+				}
 			}
 		}
 	}
@@ -180,7 +191,112 @@ func (g *Generator) generateSchemas(doc *openapi3.T, outputDir string) error {
 		}
 	}
 
+	return g.generatePlainSchemas(doc, plainRequestSchemas, outputDir)
+}
+
+// generatePlainSchemas generates the structs of plain JSON (not JSON:API) bodies: a
+// tri-state …Request variant for request bodies, and a plain struct for response bodies
+// and the schemas they refer to.
+func (g *Generator) generatePlainSchemas(doc *openapi3.T, requests map[string]bool, outputDir string) error {
+	generated := make(map[string]string) // Go type name -> schema
+	generate := func(schema, typeName string, request bool) error {
+		ref := doc.Components.Schemas[schema]
+		if ref == nil || ref.Value == nil {
+			return fmt.Errorf("plain JSON schema %s is not defined", schema)
+		}
+		if other, dup := generated[typeName]; dup {
+			return fmt.Errorf("schemas %s and %s both generate type %s", other, schema, typeName)
+		}
+		generated[typeName] = schema
+		return g.generatePlainSchema(typeName, ref.Value, request, outputDir)
+	}
+
+	for _, name := range slices.Sorted(maps.Keys(requests)) {
+		if err := generate(name, plainRequestName(name), true); err != nil {
+			return err
+		}
+	}
+
+	// Response schemas, then the schemas they refer to.
+	var queue []string
+	for _, item := range doc.Paths.Map() {
+		for _, op := range item.Operations() {
+			if op == nil || op.Responses == nil || g.skipped(op) {
+				continue
+			}
+			if resp := successResponse(op.Responses); resp != nil && resp.Value != nil {
+				if name, _, _, ok := plainJSONSchema(resp.Value, doc); ok {
+					queue = append(queue, name)
+				}
+			}
+		}
+	}
+	seen := make(map[string]bool)
+	for len(queue) > 0 {
+		name := queue[0]
+		queue = queue[1:]
+		ref := doc.Components.Schemas[name]
+		if seen[name] || ref == nil || ref.Value == nil || isResourceSchema(ref.Value) {
+			continue // JSON:API resources are generated already
+		}
+		seen[name] = true
+		if err := generate(name, name, false); err != nil {
+			return err
+		}
+		for _, prop := range ref.Value.Properties {
+			if prop.Ref != "" {
+				queue = append(queue, refName(prop.Ref))
+			} else if prop.Value != nil && prop.Value.Items != nil && prop.Value.Items.Ref != "" {
+				queue = append(queue, refName(prop.Value.Items.Ref))
+			}
+		}
+	}
 	return nil
+}
+
+// generatePlainSchema writes the struct of a plain JSON schema. Request variants wrap
+// every field in value.Value with omitzero, like JSON:API request structs, so a field can
+// be left out, set, or sent as null.
+func (g *Generator) generatePlainSchema(
+	typeName string,
+	schema *openapi3.Schema,
+	request bool,
+	outputDir string,
+) error {
+	names := slices.Sorted(maps.Keys(schema.Properties))
+	fields := make([]string, 0, len(names))
+	for _, name := range names {
+		prop := schema.Properties[name]
+		if prop == nil || prop.Value == nil {
+			continue
+		}
+		goName := g.names.goName(g.sanitizeGoName(name))
+		if request {
+			base := *prop.Value
+			base.Nullable = false
+			fields = append(
+				fields,
+				fmt.Sprintf("%s *value.Value[%s] `json:\"%s,omitzero\"`", goName, g.schemaToGoType(&base), name),
+			)
+		} else {
+			fields = append(fields, fmt.Sprintf("%s %s `json:\"%s,omitempty\"`", goName, g.schemaToGoType(prop.Value), name))
+		}
+	}
+
+	tmpl, err := template.New("plain").Parse(plainSchemaTemplate)
+	if err != nil {
+		return fmt.Errorf("failed to parse plain schema template: %w", err)
+	}
+	var buf bytes.Buffer
+	err = tmpl.Execute(&buf, struct {
+		Name, Description, ImportPath string
+		Fields                        []string
+		UsesValue                     bool
+	}{typeName, cleanDescription(schema.Description), g.importPath, fields, request && len(fields) > 0})
+	if err != nil {
+		return fmt.Errorf("failed to execute plain schema template for %s: %w", typeName, err)
+	}
+	return os.WriteFile(filepath.Join(outputDir, strcase.ToSnake(typeName)+".gen.go"), buf.Bytes(), 0o644)
 }
 
 // isResourceSchema checks if a schema is a JSON:API resource
@@ -754,10 +870,10 @@ func (g *Generator) schemaToGoType(schema *openapi3.Schema) string {
 				itemType := g.schemaToGoType(schema.Items.Value)
 				baseType = "[]" + itemType
 			default:
-				baseType = "[]interface{}"
+				baseType = "[]json.RawMessage"
 			}
 		} else {
-			baseType = "[]interface{}"
+			baseType = "[]json.RawMessage"
 		}
 
 		// For slices, nullable means the slice itself can be nil
@@ -799,7 +915,8 @@ func (g *Generator) schemaToGoType(schema *openapi3.Schema) string {
 			baseType = "map[string]interface{}"
 		}
 	default:
-		baseType = "interface{}"
+		// No type: any JSON value. RawMessage keeps it intact (null included) for the caller to decode.
+		return "json.RawMessage"
 	}
 
 	// Add pointer if nullable

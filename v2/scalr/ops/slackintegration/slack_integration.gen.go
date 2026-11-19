@@ -4,9 +4,9 @@ package slackintegration
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint creates Slack integration.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.SlackIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.SlackIntegrationRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/integrations/slack"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.SlackIntegrationReq
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint creates Slack integration.
 func (c *Client) Create(ctx context.Context, req *schemas.SlackIntegrationRequest, opts *CreateOptions) (*schemas.SlackIntegration, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.SlackIntegrationReques
 		Data     schemas.SlackIntegration `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,8 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.SlackIntegrationReques
 type CreateOptions struct {
 }
 
-// This endpoint deletes Slack integration.
-func (c *Client) DeleteRaw(ctx context.Context, slackIntegration string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, slackIntegration string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/integrations/slack/{slack_integration}"
 	if slackIntegration == "" {
 		return nil, fmt.Errorf("slackIntegration must not be empty")
@@ -78,12 +78,12 @@ func (c *Client) DeleteRaw(ctx context.Context, slackIntegration string, opts *D
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint deletes Slack integration.
 func (c *Client) Delete(ctx context.Context, slackIntegration string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, slackIntegration, opts)
+	resp, err := c.deleteRaw(ctx, slackIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -97,8 +97,8 @@ func (c *Client) Delete(ctx context.Context, slackIntegration string, opts *Dele
 type DeleteOptions struct {
 }
 
-// Show details of a specific Slack integration.
-func (c *Client) GetRaw(ctx context.Context, slackIntegration string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, slackIntegration string, opts *GetOptions) (*http.Response, error) {
 	path := "/integrations/slack/{slack_integration}"
 	if slackIntegration == "" {
 		return nil, fmt.Errorf("slackIntegration must not be empty")
@@ -119,12 +119,12 @@ func (c *Client) GetRaw(ctx context.Context, slackIntegration string, opts *GetO
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Slack integration.
 func (c *Client) Get(ctx context.Context, slackIntegration string, opts *GetOptions) (*schemas.SlackIntegration, error) {
-	resp, err := c.GetRaw(ctx, slackIntegration, opts)
+	resp, err := c.getRaw(ctx, slackIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -134,8 +134,8 @@ func (c *Client) Get(ctx context.Context, slackIntegration string, opts *GetOpti
 		Data     schemas.SlackIntegration `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -160,8 +160,8 @@ const (
 	GetIncludeWorkspaces   GetInclude = "workspaces"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/integrations/slack"
 
 	if opts == nil || opts.Filter.Account == "" {
@@ -193,7 +193,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of Slack integrations.
@@ -239,8 +239,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.SlackIntegration]{
@@ -295,8 +295,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-// This endpoint updates Slack integration.
-func (c *Client) UpdateRaw(ctx context.Context, slackIntegration string, req *schemas.SlackIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, slackIntegration string, req *schemas.SlackIntegrationRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/integrations/slack/{slack_integration}"
 	if slackIntegration == "" {
 		return nil, fmt.Errorf("slackIntegration must not be empty")
@@ -309,12 +309,12 @@ func (c *Client) UpdateRaw(ctx context.Context, slackIntegration string, req *sc
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates Slack integration.
 func (c *Client) Update(ctx context.Context, slackIntegration string, req *schemas.SlackIntegrationRequest, opts *UpdateOptions) (*schemas.SlackIntegration, error) {
-	resp, err := c.UpdateRaw(ctx, slackIntegration, req, opts)
+	resp, err := c.updateRaw(ctx, slackIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -324,8 +324,8 @@ func (c *Client) Update(ctx context.Context, slackIntegration string, req *schem
 		Data     schemas.SlackIntegration `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

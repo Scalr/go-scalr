@@ -4,10 +4,10 @@ package module
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +26,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint creates a Module from a VCS repository. The module's source code directory should follow the [standard module structure](https://www.terraform.io/docs/language/modules/develop/structure.html). Scalr extracts various meta information from the module's source: * It's important to provide each `variable` and `output` blocks with a meaningful descriptions, as they will be displayed in a Module and Workspace Variables pages for your internal users. * README or README.md file will be displayed on a Module page. * Nested modules from `modules/` directory will be searchable and available though the Registry just like top-level modules. Modules can be published on both `account` and `environment` scopes. If neither scope is specified in the request body, the module will be published in the same scope that the related `vcs-provider` is published.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.ModuleRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.ModuleRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/modules"
 
 	// Wrap request in JSON:API envelope
@@ -36,12 +36,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.ModuleRequest, opts
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint creates a Module from a VCS repository. The module's source code directory should follow the [standard module structure](https://www.terraform.io/docs/language/modules/develop/structure.html). Scalr extracts various meta information from the module's source: * It's important to provide each `variable` and `output` blocks with a meaningful descriptions, as they will be displayed in a Module and Workspace Variables pages for your internal users. * README or README.md file will be displayed on a Module page. * Nested modules from `modules/` directory will be searchable and available though the Registry just like top-level modules. Modules can be published on both `account` and `environment` scopes. If neither scope is specified in the request body, the module will be published in the same scope that the related `vcs-provider` is published.
 func (c *Client) Create(ctx context.Context, req *schemas.ModuleRequest, opts *CreateOptions) (*schemas.Module, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -51,8 +51,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.ModuleRequest, opts *C
 		Data     schemas.Module           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -67,8 +67,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.ModuleRequest, opts *C
 type CreateOptions struct {
 }
 
-// This endpoint removes the module from the registry.
-func (c *Client) DeleteRaw(ctx context.Context, module string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, module string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/modules/{module}"
 	if module == "" {
 		return nil, fmt.Errorf("module must not be empty")
@@ -79,12 +79,12 @@ func (c *Client) DeleteRaw(ctx context.Context, module string, opts *DeleteOptio
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes the module from the registry.
 func (c *Client) Delete(ctx context.Context, module string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, module, opts)
+	resp, err := c.deleteRaw(ctx, module, opts)
 	if err != nil {
 		return err
 	}
@@ -98,8 +98,8 @@ func (c *Client) Delete(ctx context.Context, module string, opts *DeleteOptions)
 type DeleteOptions struct {
 }
 
-// Show details of a specific terraform module.
-func (c *Client) GetRaw(ctx context.Context, module string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, module string, opts *GetOptions) (*http.Response, error) {
 	path := "/modules/{module}"
 	if module == "" {
 		return nil, fmt.Errorf("module must not be empty")
@@ -120,12 +120,12 @@ func (c *Client) GetRaw(ctx context.Context, module string, opts *GetOptions) (*
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific terraform module.
 func (c *Client) Get(ctx context.Context, module string, opts *GetOptions) (*schemas.Module, error) {
-	resp, err := c.GetRaw(ctx, module, opts)
+	resp, err := c.getRaw(ctx, module, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -135,8 +135,8 @@ func (c *Client) Get(ctx context.Context, module string, opts *GetOptions) (*sch
 		Data     schemas.Module           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -166,8 +166,8 @@ const (
 	GetIncludeVCSProvider         GetInclude = "vcs-provider"
 )
 
-// Returns the changelog content for the module.
-func (c *Client) GetChangelogRaw(ctx context.Context, module string, opts *GetChangelogOptions) (*client.Response, error) {
+// getChangelogRaw sends the GetChangelog request and returns the undecoded response; the caller closes its body.
+func (c *Client) getChangelogRaw(ctx context.Context, module string, opts *GetChangelogOptions) (*http.Response, error) {
 	path := "/modules/{module}/changelog"
 	if module == "" {
 		return nil, fmt.Errorf("module must not be empty")
@@ -178,12 +178,12 @@ func (c *Client) GetChangelogRaw(ctx context.Context, module string, opts *GetCh
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Returns the changelog content for the module.
 func (c *Client) GetChangelog(ctx context.Context, module string, opts *GetChangelogOptions) (string, error) {
-	resp, err := c.GetChangelogRaw(ctx, module, opts)
+	resp, err := c.getChangelogRaw(ctx, module, opts)
 	if err != nil {
 		return "", err
 	}
@@ -201,8 +201,8 @@ func (c *Client) GetChangelog(ctx context.Context, module string, opts *GetChang
 type GetChangelogOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/modules"
 
 	params := url.Values{}
@@ -273,7 +273,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists modules by various filters. To list modules accessible from a certain environment, `filter[environment]` has to be specified. Modules from the account which this environment belongs as well as globally published modules will be listed as well. To list modules accessible from a certain account, `filter[account]` has to be specified. Modules published globally will be listed as well. To list modules accessible globally, both `filter[account]=null` and `filter[environment]=null` have to be specified. If no filters were specified, all modules which the user has read access to will be listed.
@@ -319,8 +319,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Module]{
@@ -411,8 +411,8 @@ const (
 	ListSortSourceType  ListSort = "source-type"
 )
 
-// Trigger resync of the Module associated with the VCS repository.
-func (c *Client) ResyncRaw(ctx context.Context, module string, req *schemas.ModuleResyncRequest, opts *ResyncOptions) (*client.Response, error) {
+// resyncRaw sends the Resync request and returns the undecoded response; the caller closes its body.
+func (c *Client) resyncRaw(ctx context.Context, module string, req *schemas.ModuleResyncRequest, opts *ResyncOptions) (*http.Response, error) {
 	path := "/modules/{module}/actions/resync"
 	if module == "" {
 		return nil, fmt.Errorf("module must not be empty")
@@ -425,12 +425,12 @@ func (c *Client) ResyncRaw(ctx context.Context, module string, req *schemas.Modu
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Trigger resync of the Module associated with the VCS repository.
 func (c *Client) Resync(ctx context.Context, module string, req *schemas.ModuleResyncRequest, opts *ResyncOptions) error {
-	resp, err := c.ResyncRaw(ctx, module, req, opts)
+	resp, err := c.resyncRaw(ctx, module, req, opts)
 	if err != nil {
 		return err
 	}

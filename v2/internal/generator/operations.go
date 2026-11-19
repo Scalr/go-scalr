@@ -129,6 +129,7 @@ type Operation struct {
 	ReturnsText          bool          // Returns plain text (not JSON)
 	ReturnsRelationships bool          // Whether the return type has relationships field
 	UsesPlainJSON        bool          // True if request body is plain JSON (not JSON:API)
+	Unwrapped            bool          // Plain JSON response without a "data" envelope: decoded directly into the return type
 	Paginated            bool          // List operation with page[number] and page[size]: generated as an iterator plus a Page method
 	ItemType             string        // Element type of a list operation, e.g. schemas.Workspace
 	RawName              string        // Name of the method returning the undecoded response (unexported for paginated lists)
@@ -189,15 +190,13 @@ func (g *Generator) parseOperation(
 
 	// Determine return type from response
 	if responses := op.Responses; responses != nil {
-		resp := responses.Status(200)
-		if resp == nil {
-			resp = responses.Status(201)
-		}
+		resp := successResponse(responses)
 		if resp != nil && resp.Value != nil {
 			operation.ReturnsData = true
-			returnType, isText := g.getResponseType(resp.Value, doc, path, method)
+			returnType, isText, unwrapped := g.getResponseType(resp.Value, doc, path, method)
 			operation.Returns = returnType
 			operation.ReturnsText = isText
+			operation.Unwrapped = unwrapped
 			operation.IsList = strings.Contains(operation.Returns, "[]")
 			operation.ReturnsRelationships = g.schemaHasRelationships(resp.Value, doc)
 		} else if responses.Status(204) != nil {
@@ -226,11 +225,8 @@ func (g *Generator) parseOperation(
 	operation.Paginated = operation.IsList && operation.ReturnsData &&
 		hasQueryParam(operation.QueryParams, "page[number]") && hasQueryParam(operation.QueryParams, "page[size]") &&
 		!strings.Contains(operation.Returns, "interface{}")
-	operation.RawName = operation.Name + "Raw"
-	if operation.Paginated {
-		// The Page and iterator methods cover everything the raw response offered for lists.
-		operation.RawName = lowerFirst(operation.Name) + "Raw"
-	}
+	// The undecoded response is an implementation detail: every operation returns its content.
+	operation.RawName = lowerFirst(operation.Name) + "Raw"
 
 	return operation, nil
 }
@@ -253,9 +249,54 @@ func lowerFirst(s string) string {
 	return strings.ToLower(s[:1]) + s[1:]
 }
 
-// getResponseType extracts the return type from a response
-// Returns (type, isPlainText)
-func (g *Generator) getResponseType(resp *openapi3.Response, doc *openapi3.T, path, method string) (string, bool) {
+// successResponse picks the response an operation returns on success: the first 2xx
+// response with content (200, 201, 202, 203), or else a 200/201 without declared content.
+func successResponse(responses *openapi3.Responses) *openapi3.ResponseRef {
+	for _, code := range []int{200, 201, 202, 203} {
+		if r := responses.Status(code); r != nil && r.Value != nil && len(r.Value.Content) > 0 {
+			return r
+		}
+	}
+	if r := responses.Status(200); r != nil {
+		return r
+	}
+	return responses.Status(201)
+}
+
+// plainJSONSchema returns the name of the schema a plain JSON (application/json) response
+// is decoded into, unwrapping a "data" envelope, and whether the response is a list of it
+// and whether it has no envelope. ok is false if the response has no plain JSON schema.
+func plainJSONSchema(resp *openapi3.Response, doc *openapi3.T) (name string, list, unwrapped, ok bool) {
+	content := resp.Content.Get("application/json")
+	if content == nil || content.Schema == nil || content.Schema.Ref == "" {
+		return "", false, false, false
+	}
+	root := refName(content.Schema.Ref)
+	if s := doc.Components.Schemas[root]; s != nil && s.Value != nil {
+		if data := s.Value.Properties["data"]; data != nil {
+			switch {
+			case data.Ref != "":
+				return refName(data.Ref), false, false, true
+			case data.Value != nil && data.Value.Items != nil && data.Value.Items.Ref != "":
+				return refName(data.Value.Items.Ref), true, false, true
+			}
+		}
+	}
+	return root, false, true, true
+}
+
+// refName is the schema name of a "#/components/schemas/Name" reference.
+func refName(ref string) string {
+	return ref[strings.LastIndex(ref, "/")+1:]
+}
+
+// getResponseType extracts the return type from a response.
+// Returns (type, isPlainText, unwrapped); unwrapped is set for plain JSON without a "data" envelope.
+func (g *Generator) getResponseType(
+	resp *openapi3.Response,
+	doc *openapi3.T,
+	path, method string,
+) (string, bool, bool) {
 	// Check if this is a relationship endpoint (path contains /relationships/)
 	isRelationshipEndpoint := strings.Contains(path, "/relationships/")
 
@@ -272,14 +313,14 @@ func (g *Generator) getResponseType(resp *openapi3.Response, doc *openapi3.T, pa
 				itemType := g.extractRelationshipItemType(doc, documentSchemaName)
 				if itemType != "" {
 					// Return pointer slice for consistency with other list operations
-					return "[]*schemas." + itemType, false
+					return "[]*schemas." + itemType, false, false
 				}
 				// Fallback: try schema name-based detection for edge cases
 				if strings.Contains(documentSchemaName, "Relationship") &&
 					strings.HasSuffix(documentSchemaName, "ListingDocument") {
 					schemaName := strings.TrimSuffix(documentSchemaName, "FieldsetsListingDocument")
 					if schemaRef := doc.Components.Schemas[schemaName]; schemaRef != nil {
-						return "[]*schemas." + schemaName, false
+						return "[]*schemas." + schemaName, false, false
 					}
 				}
 			}
@@ -298,29 +339,37 @@ func (g *Generator) getResponseType(resp *openapi3.Response, doc *openapi3.T, pa
 			if _, exists := doc.Components.Schemas[schemaName]; !exists {
 				// Schema doesn't exist, use interface{}
 				if isList {
-					return "[]interface{}", false
+					return "[]interface{}", false, false
 				}
-				return "interface{}", false
+				return "interface{}", false, false
 			}
 
 			if isList {
-				return "[]*schemas." + schemaName, false
+				return "[]*schemas." + schemaName, false, false
 			}
-			return "*schemas." + schemaName, false
+			return "*schemas." + schemaName, false, false
 		}
+	}
+
+	// Plain JSON with a schema: typed like JSON:API responses
+	if name, list, unwrapped, ok := plainJSONSchema(resp, doc); ok {
+		if list {
+			return "[]*schemas." + name, false, false
+		}
+		return "*schemas." + name, false, unwrapped
 	}
 
 	// Check for plain text / binary content (application/octet-stream, text/plain, etc.)
 	// If no JSON:API content is found, assume it's plain text
 	if len(resp.Content) > 0 {
 		// Has content but not JSON:API - likely plain text or binary
-		return "string", true
+		return "string", true, false
 	}
 
 	// No content schema defined at all in OpenAPI spec
 	// This typically means it returns plain text or binary data (like logs, files, etc.)
 	// Common for endpoints that stream logs or download files
-	return "string", true
+	return "string", true, false
 }
 
 // getRequestBodyType extracts the request body type from a request body
@@ -346,6 +395,11 @@ func (g *Generator) getRequestBodyType(
 		// Extract schema name from $ref
 		parts := strings.Split(content.Schema.Ref, "/")
 		schemaName := parts[len(parts)-1]
+
+		// Plain JSON bodies are sent as their schema's request variant (tri-state fields)
+		if usesPlainJSON {
+			return "*schemas." + plainRequestName(schemaName), false, true
+		}
 
 		// Check if it's a simple resource Document (e.g., WorkspaceDocument)
 		// These should be unwrapped to *Request types
@@ -528,4 +582,13 @@ func (g *Generator) checkNamingConfig(specOps map[string]bool, resourceOps map[s
 		return fmt.Errorf("naming:\n  %s", strings.Join(problems, "\n  "))
 	}
 	return nil
+}
+
+// plainRequestName is the name of the request variant of a plain JSON schema:
+// WorkspaceSchedule → WorkspaceScheduleRequest; names already ending in Request are kept.
+func plainRequestName(schema string) string {
+	if strings.HasSuffix(schema, "Request") {
+		return schema
+	}
+	return schema + "Request"
 }

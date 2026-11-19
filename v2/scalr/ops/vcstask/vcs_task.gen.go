@@ -4,6 +4,7 @@ package vcstask
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
@@ -19,7 +20,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.VCSTaskRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.VCSTaskRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/vcs-tasks"
 
 	// Plain JSON request (not JSON:API)
@@ -28,11 +30,11 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.VCSTaskRequest, opt
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Create(ctx context.Context, req *schemas.VCSTaskRequest, opts *CreateOptions) error {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return err
 	}

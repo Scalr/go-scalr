@@ -28,12 +28,8 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 {{range .Operations -}}
-{{if .Paginated -}}
-// {{ .RawName }} fetches one page of {{ .Name }} without decoding it.
-{{else if .Description -}}
-// {{ .Description }}
-{{end -}}
-func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}, opts *{{ .Name }}Options) (*client.Response, error) {
+// {{ .RawName }} sends the {{ .Name }} request and returns the undecoded response; the caller closes its body.
+func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}, opts *{{ .Name }}Options) (*http.Response, error) {
 	path := "{{ .Path }}"
 	{{range .PathParameters -}}
 	if {{.GoName}} == "" {
@@ -141,7 +137,7 @@ func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 {{if not .Paginated -}}
@@ -161,6 +157,12 @@ func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.Go
 		return "", fmt.Errorf("failed to read response body: %w", err)
 	}
 	return string(bodyBytes), nil
+	{{else if .Unwrapped -}}
+	var result {{trimPrefix .Returns "*"}}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
 	{{else -}}
 
 	{{if .IsList -}}
@@ -178,8 +180,8 @@ func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.Go
 	}
 	{{end -}}
 	
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 	
 	{{if .IsList -}}
@@ -255,8 +257,8 @@ func (c *Client) {{ .Name }}Page(ctx context.Context{{range .PathParameters}}, {
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[{{ .ItemType }}]{

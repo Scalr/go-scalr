@@ -4,9 +4,9 @@ package agentpool
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new [agent pool](/docs/agent-pools) resource. Agent pools can be created at the `account` or `environment` scope. The scope must be defined as part of the agent pool creation. If a pool is created at the account scope, all environments and workspaces within those environments will have access to use the pool. If a pool is created at the environment scope, then only the workspaces in that environment can use that pool. The typical flow for configuring a new agent pool involves the following operations: * Create an agent pool * [Create an access token](create_agent_pool_token) for the pool. The pool token is needed by an agent in order to join the agent pool. During the agent<->server handshake phase, the API server will generate a unique session token for each agent which will be used for all communication with the API server. * Install/Configure an agent on the customer's network.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.AgentPoolRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.AgentPoolRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/agent-pools"
 
 	params := url.Values{}
@@ -45,12 +45,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.AgentPoolRequest, o
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new [agent pool](/docs/agent-pools) resource. Agent pools can be created at the `account` or `environment` scope. The scope must be defined as part of the agent pool creation. If a pool is created at the account scope, all environments and workspaces within those environments will have access to use the pool. If a pool is created at the environment scope, then only the workspaces in that environment can use that pool. The typical flow for configuring a new agent pool involves the following operations: * Create an agent pool * [Create an access token](create_agent_pool_token) for the pool. The pool token is needed by an agent in order to join the agent pool. During the agent<->server handshake phase, the API server will generate a unique session token for each agent which will be used for all communication with the API server. * Install/Configure an agent on the customer's network.
 func (c *Client) Create(ctx context.Context, req *schemas.AgentPoolRequest, opts *CreateOptions) (*schemas.AgentPool, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.AgentPoolRequest, opts
 		Data     schemas.AgentPool        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -89,8 +89,8 @@ const (
 	CreateIncludeWorkspaces   CreateInclude = "workspaces"
 )
 
-// This endpoint deletes an [agent pool](/docs/agent-pools) by ID.
-func (c *Client) DeleteRaw(ctx context.Context, agentPool string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, agentPool string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/agent-pools/{agent_pool}"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -101,12 +101,12 @@ func (c *Client) DeleteRaw(ctx context.Context, agentPool string, opts *DeleteOp
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint deletes an [agent pool](/docs/agent-pools) by ID.
 func (c *Client) Delete(ctx context.Context, agentPool string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, agentPool, opts)
+	resp, err := c.deleteRaw(ctx, agentPool, opts)
 	if err != nil {
 		return err
 	}
@@ -120,8 +120,8 @@ func (c *Client) Delete(ctx context.Context, agentPool string, opts *DeleteOptio
 type DeleteOptions struct {
 }
 
-// Show details of a specific [agent pool](/docs/agent-pools).
-func (c *Client) GetRaw(ctx context.Context, agentPool string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, agentPool string, opts *GetOptions) (*http.Response, error) {
 	path := "/agent-pools/{agent_pool}"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -145,12 +145,12 @@ func (c *Client) GetRaw(ctx context.Context, agentPool string, opts *GetOptions)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific [agent pool](/docs/agent-pools).
 func (c *Client) Get(ctx context.Context, agentPool string, opts *GetOptions) (*schemas.AgentPool, error) {
-	resp, err := c.GetRaw(ctx, agentPool, opts)
+	resp, err := c.getRaw(ctx, agentPool, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -160,8 +160,8 @@ func (c *Client) Get(ctx context.Context, agentPool string, opts *GetOptions) (*
 		Data     schemas.AgentPool        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -191,8 +191,8 @@ const (
 	GetIncludeWorkspaces   GetInclude = "workspaces"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/agent-pools"
 
 	params := url.Values{}
@@ -245,7 +245,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of [agent pools](/docs/agent-pools) by various filters.
@@ -291,8 +291,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.AgentPool]{
@@ -370,8 +370,8 @@ const (
 	ListSortVCSEnabled  ListSort = "vcs-enabled"
 )
 
-// This endpoint updates an [agent pool](/docs/agent-pools) by ID.
-func (c *Client) UpdateRaw(ctx context.Context, agentPool string, req *schemas.AgentPoolRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, agentPool string, req *schemas.AgentPoolRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/agent-pools/{agent_pool}"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -394,12 +394,12 @@ func (c *Client) UpdateRaw(ctx context.Context, agentPool string, req *schemas.A
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates an [agent pool](/docs/agent-pools) by ID.
 func (c *Client) Update(ctx context.Context, agentPool string, req *schemas.AgentPoolRequest, opts *UpdateOptions) (*schemas.AgentPool, error) {
-	resp, err := c.UpdateRaw(ctx, agentPool, req, opts)
+	resp, err := c.updateRaw(ctx, agentPool, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -409,8 +409,8 @@ func (c *Client) Update(ctx context.Context, agentPool string, req *schemas.Agen
 		Data     schemas.AgentPool        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

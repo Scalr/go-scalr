@@ -4,9 +4,9 @@ package moduleversion
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Show details of a specific terraform module version.
-func (c *Client) GetRaw(ctx context.Context, moduleVersion string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, moduleVersion string, opts *GetOptions) (*http.Response, error) {
 	path := "/module-versions/{module_version}"
 	if moduleVersion == "" {
 		return nil, fmt.Errorf("moduleVersion must not be empty")
@@ -47,12 +47,12 @@ func (c *Client) GetRaw(ctx context.Context, moduleVersion string, opts *GetOpti
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific terraform module version.
 func (c *Client) Get(ctx context.Context, moduleVersion string, opts *GetOptions) (*schemas.ModuleVersion, error) {
-	resp, err := c.GetRaw(ctx, moduleVersion, opts)
+	resp, err := c.getRaw(ctx, moduleVersion, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -62,8 +62,8 @@ func (c *Client) Get(ctx context.Context, moduleVersion string, opts *GetOptions
 		Data     schemas.ModuleVersion    `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -88,8 +88,8 @@ const (
 	GetIncludeVCSRevision GetInclude = "vcs-revision"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/module-versions"
 
 	if opts == nil || opts.Filter.Module == "" {
@@ -130,7 +130,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists versions of a particular module. The query parameter `filter[module]` with Module ID is required.
@@ -176,8 +176,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.ModuleVersion]{
@@ -238,8 +238,8 @@ const (
 	ListIncludeVCSRevision ListInclude = "vcs-revision"
 )
 
-// Trigger resync of the Module Version associated with the `relationships.vcs-revision`. Only modules associated with a VCS can be resynchronized.
-func (c *Client) ResyncRaw(ctx context.Context, moduleVersion string, opts *ResyncOptions) (*client.Response, error) {
+// resyncRaw sends the Resync request and returns the undecoded response; the caller closes its body.
+func (c *Client) resyncRaw(ctx context.Context, moduleVersion string, opts *ResyncOptions) (*http.Response, error) {
 	path := "/module-versions/{module_version}/actions/resync"
 	if moduleVersion == "" {
 		return nil, fmt.Errorf("moduleVersion must not be empty")
@@ -250,12 +250,12 @@ func (c *Client) ResyncRaw(ctx context.Context, moduleVersion string, opts *Resy
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Trigger resync of the Module Version associated with the `relationships.vcs-revision`. Only modules associated with a VCS can be resynchronized.
 func (c *Client) Resync(ctx context.Context, moduleVersion string, opts *ResyncOptions) error {
-	resp, err := c.ResyncRaw(ctx, moduleVersion, opts)
+	resp, err := c.resyncRaw(ctx, moduleVersion, opts)
 	if err != nil {
 		return err
 	}

@@ -4,8 +4,8 @@ package driftdetectionschedule
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -23,8 +23,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new drift detection schedule.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.DriftDetectionScheduleRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.DriftDetectionScheduleRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/drift-detection-schedules"
 
 	params := url.Values{}
@@ -43,12 +43,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.DriftDetectionSched
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new drift detection schedule.
 func (c *Client) Create(ctx context.Context, req *schemas.DriftDetectionScheduleRequest, opts *CreateOptions) (*schemas.DriftDetectionSchedule, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -58,8 +58,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.DriftDetectionSchedule
 		Data     schemas.DriftDetectionSchedule `json:"data"`
 		Included []map[string]interface{}       `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -75,7 +75,8 @@ type CreateOptions struct {
 	Fields map[string][]string
 }
 
-func (c *Client) DeleteRaw(ctx context.Context, driftDetectionSchedule string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, driftDetectionSchedule string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/drift-detection-schedules/{drift_detection_schedule}"
 	if driftDetectionSchedule == "" {
 		return nil, fmt.Errorf("driftDetectionSchedule must not be empty")
@@ -86,11 +87,11 @@ func (c *Client) DeleteRaw(ctx context.Context, driftDetectionSchedule string, o
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, driftDetectionSchedule string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, driftDetectionSchedule, opts)
+	resp, err := c.deleteRaw(ctx, driftDetectionSchedule, opts)
 	if err != nil {
 		return err
 	}
@@ -104,7 +105,8 @@ func (c *Client) Delete(ctx context.Context, driftDetectionSchedule string, opts
 type DeleteOptions struct {
 }
 
-func (c *Client) GetRaw(ctx context.Context, driftDetectionSchedule string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, driftDetectionSchedule string, opts *GetOptions) (*http.Response, error) {
 	path := "/drift-detection-schedules/{drift_detection_schedule}"
 	if driftDetectionSchedule == "" {
 		return nil, fmt.Errorf("driftDetectionSchedule must not be empty")
@@ -115,11 +117,11 @@ func (c *Client) GetRaw(ctx context.Context, driftDetectionSchedule string, opts
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Get(ctx context.Context, driftDetectionSchedule string, opts *GetOptions) (*schemas.DriftDetectionSchedule, error) {
-	resp, err := c.GetRaw(ctx, driftDetectionSchedule, opts)
+	resp, err := c.getRaw(ctx, driftDetectionSchedule, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -129,8 +131,8 @@ func (c *Client) Get(ctx context.Context, driftDetectionSchedule string, opts *G
 		Data     schemas.DriftDetectionSchedule `json:"data"`
 		Included []map[string]interface{}       `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -145,7 +147,8 @@ func (c *Client) Get(ctx context.Context, driftDetectionSchedule string, opts *G
 type GetOptions struct {
 }
 
-func (c *Client) UpdateRaw(ctx context.Context, driftDetectionSchedule string, req *schemas.DriftDetectionScheduleRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, driftDetectionSchedule string, req *schemas.DriftDetectionScheduleRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/drift-detection-schedules/{drift_detection_schedule}"
 	if driftDetectionSchedule == "" {
 		return nil, fmt.Errorf("driftDetectionSchedule must not be empty")
@@ -158,11 +161,11 @@ func (c *Client) UpdateRaw(ctx context.Context, driftDetectionSchedule string, r
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Update(ctx context.Context, driftDetectionSchedule string, req *schemas.DriftDetectionScheduleRequest, opts *UpdateOptions) (*schemas.DriftDetectionSchedule, error) {
-	resp, err := c.UpdateRaw(ctx, driftDetectionSchedule, req, opts)
+	resp, err := c.updateRaw(ctx, driftDetectionSchedule, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -172,8 +175,8 @@ func (c *Client) Update(ctx context.Context, driftDetectionSchedule string, req 
 		Data     schemas.DriftDetectionSchedule `json:"data"`
 		Included []map[string]interface{}       `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

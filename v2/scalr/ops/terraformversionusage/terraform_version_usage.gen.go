@@ -4,10 +4,9 @@ package terraformversionusage
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/reports/tf-versions-usage"
 
 	if opts == nil || opts.Filter.Account == "" {
@@ -80,7 +79,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists terraform versions usage.
@@ -126,8 +125,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.TerraformVersionUsage]{
@@ -201,8 +200,8 @@ const (
 	ListIncludeWorkspace   ListInclude = "workspace"
 )
 
-// This endpoint lists unique terraform versions in use.
-func (c *Client) ListVersionsRaw(ctx context.Context, opts *ListVersionsOptions) (*client.Response, error) {
+// listVersionsRaw sends the ListVersions request and returns the undecoded response; the caller closes its body.
+func (c *Client) listVersionsRaw(ctx context.Context, opts *ListVersionsOptions) (*http.Response, error) {
 	path := "/reports/tf-versions-usage-versions"
 
 	params := url.Values{}
@@ -225,22 +224,64 @@ func (c *Client) ListVersionsRaw(ctx context.Context, opts *ListVersionsOptions)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists unique terraform versions in use.
-func (c *Client) ListVersions(ctx context.Context, opts *ListVersionsOptions) (string, error) {
-	resp, err := c.ListVersionsRaw(ctx, opts)
+//
+// ListVersions iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListVersionsPage to fetch a single page.
+//
+//	for item, err := range c.ListVersions(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListVersions(ctx context.Context, opts *ListVersionsOptions) iter.Seq2[*schemas.TerraformVersionUsageVersion, error] {
+	var pageOpts ListVersionsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.TerraformVersionUsageVersion], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListVersionsPage(ctx, &o)
+	})
+}
+
+// ListVersionsPage fetches a single page of results with its pagination metadata.
+// Use ListVersions to iterate over all results.
+func (c *Client) ListVersionsPage(ctx context.Context, opts *ListVersionsOptions) (*client.Page[schemas.TerraformVersionUsageVersion], error) {
+	resp, err := c.listVersionsRaw(ctx, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	var result struct {
+		Data []schemas.TerraformVersionUsageVersion `json:"data"`
+		Meta struct {
+			Pagination client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
 	}
-	return string(bodyBytes), nil
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	page := &client.Page[schemas.TerraformVersionUsageVersion]{
+		Items:      make([]*schemas.TerraformVersionUsageVersion, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
+	for i := range result.Data {
+		page.Items[i] = &result.Data[i]
+	}
+	return page, nil
 }
 
 // ListVersionsOptions holds the optional parameters of ListVersions. A nil value is valid.

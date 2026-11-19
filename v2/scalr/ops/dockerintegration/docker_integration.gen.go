@@ -4,9 +4,9 @@ package dockerintegration
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a Docker integration.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.DockerIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.DockerIntegrationRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/integrations/docker"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.DockerIntegrationRe
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a Docker integration.
 func (c *Client) Create(ctx context.Context, req *schemas.DockerIntegrationRequest, opts *CreateOptions) (*schemas.DockerIntegration, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.DockerIntegrationReque
 		Data     schemas.DockerIntegration `json:"data"`
 		Included []map[string]interface{}  `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,8 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.DockerIntegrationReque
 type CreateOptions struct {
 }
 
-// Delete a Docker integration.
-func (c *Client) DeleteRaw(ctx context.Context, dockerIntegration string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, dockerIntegration string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/integrations/docker/{docker_integration}"
 	if dockerIntegration == "" {
 		return nil, fmt.Errorf("dockerIntegration must not be empty")
@@ -78,12 +78,12 @@ func (c *Client) DeleteRaw(ctx context.Context, dockerIntegration string, opts *
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Delete a Docker integration.
 func (c *Client) Delete(ctx context.Context, dockerIntegration string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, dockerIntegration, opts)
+	resp, err := c.deleteRaw(ctx, dockerIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -97,8 +97,8 @@ func (c *Client) Delete(ctx context.Context, dockerIntegration string, opts *Del
 type DeleteOptions struct {
 }
 
-// Get a Docker integration.
-func (c *Client) GetRaw(ctx context.Context, dockerIntegration string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, dockerIntegration string, opts *GetOptions) (*http.Response, error) {
 	path := "/integrations/docker/{docker_integration}"
 	if dockerIntegration == "" {
 		return nil, fmt.Errorf("dockerIntegration must not be empty")
@@ -119,12 +119,12 @@ func (c *Client) GetRaw(ctx context.Context, dockerIntegration string, opts *Get
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get a Docker integration.
 func (c *Client) Get(ctx context.Context, dockerIntegration string, opts *GetOptions) (*schemas.DockerIntegration, error) {
-	resp, err := c.GetRaw(ctx, dockerIntegration, opts)
+	resp, err := c.getRaw(ctx, dockerIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -134,8 +134,8 @@ func (c *Client) Get(ctx context.Context, dockerIntegration string, opts *GetOpt
 		Data     schemas.DockerIntegration `json:"data"`
 		Included []map[string]interface{}  `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -151,8 +151,8 @@ type GetOptions struct {
 	Fields map[string][]string
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/integrations/docker"
 
 	params := url.Values{}
@@ -181,7 +181,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List Docker integrations.
@@ -227,8 +227,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.DockerIntegration]{
@@ -274,8 +274,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-// Update a Docker integration.
-func (c *Client) UpdateRaw(ctx context.Context, dockerIntegration string, req *schemas.DockerIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, dockerIntegration string, req *schemas.DockerIntegrationRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/integrations/docker/{docker_integration}"
 	if dockerIntegration == "" {
 		return nil, fmt.Errorf("dockerIntegration must not be empty")
@@ -288,12 +288,12 @@ func (c *Client) UpdateRaw(ctx context.Context, dockerIntegration string, req *s
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Update a Docker integration.
 func (c *Client) Update(ctx context.Context, dockerIntegration string, req *schemas.DockerIntegrationRequest, opts *UpdateOptions) (*schemas.DockerIntegration, error) {
-	resp, err := c.UpdateRaw(ctx, dockerIntegration, req, opts)
+	resp, err := c.updateRaw(ctx, dockerIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -303,8 +303,8 @@ func (c *Client) Update(ctx context.Context, dockerIntegration string, req *sche
 		Data     schemas.DockerIntegration `json:"data"`
 		Included []map[string]interface{}  `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

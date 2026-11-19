@@ -4,9 +4,9 @@ package datadogintegration
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint creates Datadog integrations.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.DatadogIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.DatadogIntegrationRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/integrations/datadog"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.DatadogIntegrationR
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint creates Datadog integrations.
 func (c *Client) Create(ctx context.Context, req *schemas.DatadogIntegrationRequest, opts *CreateOptions) (*schemas.DatadogIntegration, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.DatadogIntegrationRequ
 		Data     schemas.DatadogIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,7 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.DatadogIntegrationRequ
 type CreateOptions struct {
 }
 
-func (c *Client) DeleteRaw(ctx context.Context, datadogIntegration string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, datadogIntegration string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/integrations/datadog/{datadog_integration}"
 	if datadogIntegration == "" {
 		return nil, fmt.Errorf("datadogIntegration must not be empty")
@@ -77,11 +78,11 @@ func (c *Client) DeleteRaw(ctx context.Context, datadogIntegration string, opts 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, datadogIntegration string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, datadogIntegration, opts)
+	resp, err := c.deleteRaw(ctx, datadogIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -95,8 +96,8 @@ func (c *Client) Delete(ctx context.Context, datadogIntegration string, opts *De
 type DeleteOptions struct {
 }
 
-// Show details of a specific Datadog Integration.
-func (c *Client) GetRaw(ctx context.Context, datadogIntegration string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, datadogIntegration string, opts *GetOptions) (*http.Response, error) {
 	path := "/integrations/datadog/{datadog_integration}"
 	if datadogIntegration == "" {
 		return nil, fmt.Errorf("datadogIntegration must not be empty")
@@ -107,12 +108,12 @@ func (c *Client) GetRaw(ctx context.Context, datadogIntegration string, opts *Ge
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Datadog Integration.
 func (c *Client) Get(ctx context.Context, datadogIntegration string, opts *GetOptions) (*schemas.DatadogIntegration, error) {
-	resp, err := c.GetRaw(ctx, datadogIntegration, opts)
+	resp, err := c.getRaw(ctx, datadogIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -122,8 +123,8 @@ func (c *Client) Get(ctx context.Context, datadogIntegration string, opts *GetOp
 		Data     schemas.DatadogIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -138,8 +139,8 @@ func (c *Client) Get(ctx context.Context, datadogIntegration string, opts *GetOp
 type GetOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/integrations/datadog"
 
 	params := url.Values{}
@@ -165,7 +166,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists Datadog integrations.
@@ -211,8 +212,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.DatadogIntegration]{
@@ -256,8 +257,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-// This endpoint updates Datadog integrations.
-func (c *Client) UpdateRaw(ctx context.Context, datadogIntegration string, req *schemas.DatadogIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, datadogIntegration string, req *schemas.DatadogIntegrationRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/integrations/datadog/{datadog_integration}"
 	if datadogIntegration == "" {
 		return nil, fmt.Errorf("datadogIntegration must not be empty")
@@ -270,12 +271,12 @@ func (c *Client) UpdateRaw(ctx context.Context, datadogIntegration string, req *
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates Datadog integrations.
 func (c *Client) Update(ctx context.Context, datadogIntegration string, req *schemas.DatadogIntegrationRequest, opts *UpdateOptions) (*schemas.DatadogIntegration, error) {
-	resp, err := c.UpdateRaw(ctx, datadogIntegration, req, opts)
+	resp, err := c.updateRaw(ctx, datadogIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -285,8 +286,8 @@ func (c *Client) Update(ctx context.Context, datadogIntegration string, req *sch
 		Data     schemas.DatadogIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

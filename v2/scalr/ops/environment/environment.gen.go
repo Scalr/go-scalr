@@ -4,10 +4,9 @@ package environment
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,7 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-func (c *Client) AddFederatedRaw(ctx context.Context, environment string, req []schemas.Environment, opts *AddFederatedOptions) (*client.Response, error) {
+// addFederatedRaw sends the AddFederated request and returns the undecoded response; the caller closes its body.
+func (c *Client) addFederatedRaw(ctx context.Context, environment string, req []schemas.Environment, opts *AddFederatedOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/federated-environments"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -46,11 +46,11 @@ func (c *Client) AddFederatedRaw(ctx context.Context, environment string, req []
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) AddFederated(ctx context.Context, environment string, req []schemas.Environment, opts *AddFederatedOptions) error {
-	resp, err := c.AddFederatedRaw(ctx, environment, req, opts)
+	resp, err := c.addFederatedRaw(ctx, environment, req, opts)
 	if err != nil {
 		return err
 	}
@@ -64,8 +64,8 @@ func (c *Client) AddFederated(ctx context.Context, environment string, req []sch
 type AddFederatedOptions struct {
 }
 
-// This endpoint assigns the list of [tags](/docs/tags-1) to the environment.
-func (c *Client) AddTagsRaw(ctx context.Context, environment string, req []schemas.Tag, opts *AddTagsOptions) (*client.Response, error) {
+// addTagsRaw sends the AddTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) addTagsRaw(ctx context.Context, environment string, req []schemas.Tag, opts *AddTagsOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/tags"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -85,12 +85,12 @@ func (c *Client) AddTagsRaw(ctx context.Context, environment string, req []schem
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint assigns the list of [tags](/docs/tags-1) to the environment.
 func (c *Client) AddTags(ctx context.Context, environment string, req []schemas.Tag, opts *AddTagsOptions) error {
-	resp, err := c.AddTagsRaw(ctx, environment, req, opts)
+	resp, err := c.addTagsRaw(ctx, environment, req, opts)
 	if err != nil {
 		return err
 	}
@@ -104,8 +104,8 @@ func (c *Client) AddTags(ctx context.Context, environment string, req []schemas.
 type AddTagsOptions struct {
 }
 
-// Add an environment to the current user's favorites.
-func (c *Client) AddToFavoritesRaw(ctx context.Context, environment string, opts *AddToFavoritesOptions) (*client.Response, error) {
+// addToFavoritesRaw sends the AddToFavorites request and returns the undecoded response; the caller closes its body.
+func (c *Client) addToFavoritesRaw(ctx context.Context, environment string, opts *AddToFavoritesOptions) (*http.Response, error) {
 	path := "/environments/{environment}/actions/favorite"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -116,12 +116,12 @@ func (c *Client) AddToFavoritesRaw(ctx context.Context, environment string, opts
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Add an environment to the current user's favorites.
 func (c *Client) AddToFavorites(ctx context.Context, environment string, opts *AddToFavoritesOptions) (*schemas.Environment, error) {
-	resp, err := c.AddToFavoritesRaw(ctx, environment, opts)
+	resp, err := c.addToFavoritesRaw(ctx, environment, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -131,8 +131,8 @@ func (c *Client) AddToFavorites(ctx context.Context, environment string, opts *A
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -147,8 +147,8 @@ func (c *Client) AddToFavorites(ctx context.Context, environment string, opts *A
 type AddToFavoritesOptions struct {
 }
 
-// Create a new environment in the account.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.EnvironmentRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.EnvironmentRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/environments"
 
 	params := url.Values{}
@@ -167,12 +167,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.EnvironmentRequest,
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new environment in the account.
 func (c *Client) Create(ctx context.Context, req *schemas.EnvironmentRequest, opts *CreateOptions) (*schemas.Environment, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -182,8 +182,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.EnvironmentRequest, op
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -199,7 +199,8 @@ type CreateOptions struct {
 	Fields map[string][]string
 }
 
-func (c *Client) DeleteRaw(ctx context.Context, environment string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, environment string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/environments/{environment}"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -210,11 +211,11 @@ func (c *Client) DeleteRaw(ctx context.Context, environment string, opts *Delete
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, environment string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, environment, opts)
+	resp, err := c.deleteRaw(ctx, environment, opts)
 	if err != nil {
 		return err
 	}
@@ -228,8 +229,8 @@ func (c *Client) Delete(ctx context.Context, environment string, opts *DeleteOpt
 type DeleteOptions struct {
 }
 
-// This endpoint removes provided environments from a list of federated one for a given environment.
-func (c *Client) DeleteFederatedRaw(ctx context.Context, environment string, req []schemas.Environment, opts *DeleteFederatedOptions) (*client.Response, error) {
+// deleteFederatedRaw sends the DeleteFederated request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteFederatedRaw(ctx context.Context, environment string, req []schemas.Environment, opts *DeleteFederatedOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/federated-environments"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -249,12 +250,12 @@ func (c *Client) DeleteFederatedRaw(ctx context.Context, environment string, req
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes provided environments from a list of federated one for a given environment.
 func (c *Client) DeleteFederated(ctx context.Context, environment string, req []schemas.Environment, opts *DeleteFederatedOptions) error {
-	resp, err := c.DeleteFederatedRaw(ctx, environment, req, opts)
+	resp, err := c.deleteFederatedRaw(ctx, environment, req, opts)
 	if err != nil {
 		return err
 	}
@@ -268,8 +269,8 @@ func (c *Client) DeleteFederated(ctx context.Context, environment string, req []
 type DeleteFederatedOptions struct {
 }
 
-// This endpoint removes given [tags](/docs/tags-1) from the environment.
-func (c *Client) DeleteTagsRaw(ctx context.Context, environment string, req []schemas.Tag, opts *DeleteTagsOptions) (*client.Response, error) {
+// deleteTagsRaw sends the DeleteTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteTagsRaw(ctx context.Context, environment string, req []schemas.Tag, opts *DeleteTagsOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/tags"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -289,12 +290,12 @@ func (c *Client) DeleteTagsRaw(ctx context.Context, environment string, req []sc
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes given [tags](/docs/tags-1) from the environment.
 func (c *Client) DeleteTags(ctx context.Context, environment string, req []schemas.Tag, opts *DeleteTagsOptions) error {
-	resp, err := c.DeleteTagsRaw(ctx, environment, req, opts)
+	resp, err := c.deleteTagsRaw(ctx, environment, req, opts)
 	if err != nil {
 		return err
 	}
@@ -308,8 +309,8 @@ func (c *Client) DeleteTags(ctx context.Context, environment string, req []schem
 type DeleteTagsOptions struct {
 }
 
-// Show details of a specific environment.
-func (c *Client) GetRaw(ctx context.Context, environment string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, environment string, opts *GetOptions) (*http.Response, error) {
 	path := "/environments/{environment}"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -336,12 +337,12 @@ func (c *Client) GetRaw(ctx context.Context, environment string, opts *GetOption
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific environment.
 func (c *Client) Get(ctx context.Context, environment string, opts *GetOptions) (*schemas.Environment, error) {
-	resp, err := c.GetRaw(ctx, environment, opts)
+	resp, err := c.getRaw(ctx, environment, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -351,8 +352,8 @@ func (c *Client) Get(ctx context.Context, environment string, opts *GetOptions) 
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -389,8 +390,8 @@ const (
 	GetIncludeTags                          GetInclude = "tags"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/environments"
 
 	params := url.Values{}
@@ -449,7 +450,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists account environments.
@@ -495,8 +496,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Environment]{
@@ -582,8 +583,8 @@ const (
 	ListIncludeTags                          ListInclude = "tags"
 )
 
-// This endpoint lists drifted workspaces.
-func (c *Client) ListDriftedWorkspacesRaw(ctx context.Context, environment string, opts *ListDriftedWorkspacesOptions) (*client.Response, error) {
+// listDriftedWorkspacesRaw sends the ListDriftedWorkspaces request and returns the undecoded response; the caller closes its body.
+func (c *Client) listDriftedWorkspacesRaw(ctx context.Context, environment string, opts *ListDriftedWorkspacesOptions) (*http.Response, error) {
 	path := "/reports/environments/{environment}/drifted-workspaces"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -628,22 +629,64 @@ func (c *Client) ListDriftedWorkspacesRaw(ctx context.Context, environment strin
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists drifted workspaces.
-func (c *Client) ListDriftedWorkspaces(ctx context.Context, environment string, opts *ListDriftedWorkspacesOptions) (string, error) {
-	resp, err := c.ListDriftedWorkspacesRaw(ctx, environment, opts)
+//
+// ListDriftedWorkspaces iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListDriftedWorkspacesPage to fetch a single page.
+//
+//	for item, err := range c.ListDriftedWorkspaces(ctx, environment, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListDriftedWorkspaces(ctx context.Context, environment string, opts *ListDriftedWorkspacesOptions) iter.Seq2[*schemas.DriftedWorkspace, error] {
+	var pageOpts ListDriftedWorkspacesOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.DriftedWorkspace], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListDriftedWorkspacesPage(ctx, environment, &o)
+	})
+}
+
+// ListDriftedWorkspacesPage fetches a single page of results with its pagination metadata.
+// Use ListDriftedWorkspaces to iterate over all results.
+func (c *Client) ListDriftedWorkspacesPage(ctx context.Context, environment string, opts *ListDriftedWorkspacesOptions) (*client.Page[schemas.DriftedWorkspace], error) {
+	resp, err := c.listDriftedWorkspacesRaw(ctx, environment, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	var result struct {
+		Data []schemas.DriftedWorkspace `json:"data"`
+		Meta struct {
+			Pagination client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
 	}
-	return string(bodyBytes), nil
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	page := &client.Page[schemas.DriftedWorkspace]{
+		Items:      make([]*schemas.DriftedWorkspace, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
+	for i := range result.Data {
+		page.Items[i] = &result.Data[i]
+	}
+	return page, nil
 }
 
 // ListDriftedWorkspacesOptions holds the optional parameters of ListDriftedWorkspaces. A nil value is valid.
@@ -685,8 +728,8 @@ const (
 	ListDriftedWorkspacesSortWorkspaceName         ListDriftedWorkspacesSort = "workspace-name"
 )
 
-// listFederatedRaw fetches one page of ListFederated without decoding it.
-func (c *Client) listFederatedRaw(ctx context.Context, environment string, opts *ListFederatedOptions) (*client.Response, error) {
+// listFederatedRaw sends the ListFederated request and returns the undecoded response; the caller closes its body.
+func (c *Client) listFederatedRaw(ctx context.Context, environment string, opts *ListFederatedOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/federated-environments"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -710,7 +753,7 @@ func (c *Client) listFederatedRaw(ctx context.Context, environment string, opts 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // ListFederated iterates over all results, fetching pages as needed. Stop early with break.
@@ -754,8 +797,8 @@ func (c *Client) ListFederatedPage(ctx context.Context, environment string, opts
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Environment]{
@@ -776,8 +819,8 @@ type ListFederatedOptions struct {
 	PageSize int
 }
 
-// listTagsRaw fetches one page of ListTags without decoding it.
-func (c *Client) listTagsRaw(ctx context.Context, environment string, opts *ListTagsOptions) (*client.Response, error) {
+// listTagsRaw sends the ListTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) listTagsRaw(ctx context.Context, environment string, opts *ListTagsOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/tags"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -801,7 +844,7 @@ func (c *Client) listTagsRaw(ctx context.Context, environment string, opts *List
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of [tags](/docs/tags-1), assigned to an environment.
@@ -847,8 +890,8 @@ func (c *Client) ListTagsPage(ctx context.Context, environment string, opts *Lis
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Tag]{
@@ -869,8 +912,8 @@ type ListTagsOptions struct {
 	PageSize int
 }
 
-// This endpoint locks an environment.
-func (c *Client) LockRaw(ctx context.Context, environment string, req *schemas.EnvLockReason, opts *LockOptions) (*client.Response, error) {
+// lockRaw sends the Lock request and returns the undecoded response; the caller closes its body.
+func (c *Client) lockRaw(ctx context.Context, environment string, req *schemas.EnvLockReasonRequest, opts *LockOptions) (*http.Response, error) {
 	path := "/environments/{environment}/actions/lock"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -883,12 +926,12 @@ func (c *Client) LockRaw(ctx context.Context, environment string, req *schemas.E
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint locks an environment.
-func (c *Client) Lock(ctx context.Context, environment string, req *schemas.EnvLockReason, opts *LockOptions) (*schemas.Environment, error) {
-	resp, err := c.LockRaw(ctx, environment, req, opts)
+func (c *Client) Lock(ctx context.Context, environment string, req *schemas.EnvLockReasonRequest, opts *LockOptions) (*schemas.Environment, error) {
+	resp, err := c.lockRaw(ctx, environment, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -898,8 +941,8 @@ func (c *Client) Lock(ctx context.Context, environment string, req *schemas.EnvL
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -914,8 +957,8 @@ func (c *Client) Lock(ctx context.Context, environment string, req *schemas.EnvL
 type LockOptions struct {
 }
 
-// Remove an environment from the current user's favorites.
-func (c *Client) RemoveFromFavoritesRaw(ctx context.Context, environment string, opts *RemoveFromFavoritesOptions) (*client.Response, error) {
+// removeFromFavoritesRaw sends the RemoveFromFavorites request and returns the undecoded response; the caller closes its body.
+func (c *Client) removeFromFavoritesRaw(ctx context.Context, environment string, opts *RemoveFromFavoritesOptions) (*http.Response, error) {
 	path := "/environments/{environment}/actions/unfavorite"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -926,12 +969,12 @@ func (c *Client) RemoveFromFavoritesRaw(ctx context.Context, environment string,
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Remove an environment from the current user's favorites.
 func (c *Client) RemoveFromFavorites(ctx context.Context, environment string, opts *RemoveFromFavoritesOptions) (*schemas.Environment, error) {
-	resp, err := c.RemoveFromFavoritesRaw(ctx, environment, opts)
+	resp, err := c.removeFromFavoritesRaw(ctx, environment, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -941,8 +984,8 @@ func (c *Client) RemoveFromFavorites(ctx context.Context, environment string, op
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -957,7 +1000,8 @@ func (c *Client) RemoveFromFavorites(ctx context.Context, environment string, op
 type RemoveFromFavoritesOptions struct {
 }
 
-func (c *Client) ReplaceFederatedRaw(ctx context.Context, environment string, req []schemas.Environment, opts *ReplaceFederatedOptions) (*client.Response, error) {
+// replaceFederatedRaw sends the ReplaceFederated request and returns the undecoded response; the caller closes its body.
+func (c *Client) replaceFederatedRaw(ctx context.Context, environment string, req []schemas.Environment, opts *ReplaceFederatedOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/federated-environments"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -977,11 +1021,11 @@ func (c *Client) ReplaceFederatedRaw(ctx context.Context, environment string, re
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) ReplaceFederated(ctx context.Context, environment string, req []schemas.Environment, opts *ReplaceFederatedOptions) error {
-	resp, err := c.ReplaceFederatedRaw(ctx, environment, req, opts)
+	resp, err := c.replaceFederatedRaw(ctx, environment, req, opts)
 	if err != nil {
 		return err
 	}
@@ -995,8 +1039,8 @@ func (c *Client) ReplaceFederated(ctx context.Context, environment string, req [
 type ReplaceFederatedOptions struct {
 }
 
-// This endpoint completely replaces environment's tags with provided list.
-func (c *Client) ReplaceTagsRaw(ctx context.Context, environment string, req []schemas.Tag, opts *ReplaceTagsOptions) (*client.Response, error) {
+// replaceTagsRaw sends the ReplaceTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) replaceTagsRaw(ctx context.Context, environment string, req []schemas.Tag, opts *ReplaceTagsOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/tags"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -1016,12 +1060,12 @@ func (c *Client) ReplaceTagsRaw(ctx context.Context, environment string, req []s
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint completely replaces environment's tags with provided list.
 func (c *Client) ReplaceTags(ctx context.Context, environment string, req []schemas.Tag, opts *ReplaceTagsOptions) error {
-	resp, err := c.ReplaceTagsRaw(ctx, environment, req, opts)
+	resp, err := c.replaceTagsRaw(ctx, environment, req, opts)
 	if err != nil {
 		return err
 	}
@@ -1035,8 +1079,8 @@ func (c *Client) ReplaceTags(ctx context.Context, environment string, req []sche
 type ReplaceTagsOptions struct {
 }
 
-// This endpoint unlocks an environment.
-func (c *Client) UnlockRaw(ctx context.Context, environment string, opts *UnlockOptions) (*client.Response, error) {
+// unlockRaw sends the Unlock request and returns the undecoded response; the caller closes its body.
+func (c *Client) unlockRaw(ctx context.Context, environment string, opts *UnlockOptions) (*http.Response, error) {
 	path := "/environments/{environment}/actions/unlock"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -1047,12 +1091,12 @@ func (c *Client) UnlockRaw(ctx context.Context, environment string, opts *Unlock
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint unlocks an environment.
 func (c *Client) Unlock(ctx context.Context, environment string, opts *UnlockOptions) (*schemas.Environment, error) {
-	resp, err := c.UnlockRaw(ctx, environment, opts)
+	resp, err := c.unlockRaw(ctx, environment, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1062,8 +1106,8 @@ func (c *Client) Unlock(ctx context.Context, environment string, opts *UnlockOpt
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -1078,7 +1122,8 @@ func (c *Client) Unlock(ctx context.Context, environment string, opts *UnlockOpt
 type UnlockOptions struct {
 }
 
-func (c *Client) UpdateRaw(ctx context.Context, environment string, req *schemas.EnvironmentRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, environment string, req *schemas.EnvironmentRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/environments/{environment}"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -1101,11 +1146,11 @@ func (c *Client) UpdateRaw(ctx context.Context, environment string, req *schemas
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Update(ctx context.Context, environment string, req *schemas.EnvironmentRequest, opts *UpdateOptions) (*schemas.Environment, error) {
-	resp, err := c.UpdateRaw(ctx, environment, req, opts)
+	resp, err := c.updateRaw(ctx, environment, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1115,8 +1160,8 @@ func (c *Client) Update(ctx context.Context, environment string, req *schemas.En
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

@@ -4,9 +4,9 @@ package user
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) user owned by the account from the request hostname. The admin API accepts an explicit account instead. To grant access, invite the user through /accounts/:id/actions/invite.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.CreateUserRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.CreateUserRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/users"
 
 	params := url.Values{}
@@ -45,12 +45,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.CreateUserRequest, 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) user owned by the account from the request hostname. The admin API accepts an explicit account instead. To grant access, invite the user through /accounts/:id/actions/invite.
 func (c *Client) Create(ctx context.Context, req *schemas.CreateUserRequest, opts *CreateOptions) (*schemas.CreateUser, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.CreateUserRequest, opt
 		Data     schemas.CreateUser       `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -85,8 +85,8 @@ const (
 	CreateIncludeIdentityProviders CreateInclude = "identity-providers"
 )
 
-// The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
-func (c *Client) DeleteRaw(ctx context.Context, user string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, user string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/users/{user}"
 	if user == "" {
 		return nil, fmt.Errorf("user must not be empty")
@@ -97,12 +97,12 @@ func (c *Client) DeleteRaw(ctx context.Context, user string, opts *DeleteOptions
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
 func (c *Client) Delete(ctx context.Context, user string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, user, opts)
+	resp, err := c.deleteRaw(ctx, user, opts)
 	if err != nil {
 		return err
 	}
@@ -116,8 +116,8 @@ func (c *Client) Delete(ctx context.Context, user string, opts *DeleteOptions) e
 type DeleteOptions struct {
 }
 
-// This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
-func (c *Client) GetRaw(ctx context.Context, user string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, user string, opts *GetOptions) (*http.Response, error) {
 	path := "/users/{user}"
 	if user == "" {
 		return nil, fmt.Errorf("user must not be empty")
@@ -138,12 +138,12 @@ func (c *Client) GetRaw(ctx context.Context, user string, opts *GetOptions) (*cl
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
 func (c *Client) Get(ctx context.Context, user string, opts *GetOptions) (*schemas.User, error) {
-	resp, err := c.GetRaw(ctx, user, opts)
+	resp, err := c.getRaw(ctx, user, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -153,8 +153,8 @@ func (c *Client) Get(ctx context.Context, user string, opts *GetOptions) (*schem
 		Data     schemas.User             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -179,8 +179,8 @@ const (
 	GetIncludeTeams             GetInclude = "teams"
 )
 
-// Invite the user to the account by adding it to the account teams and/or creating access policies within the account. If the user with a specified email does not exist - a new one will be created. The new user will be in the 'pending' status until the first login to the account. This is the preferred way to create users.
-func (c *Client) InviteToAccountRaw(ctx context.Context, account string, req *schemas.UserInviteRequest, opts *InviteToAccountOptions) (*client.Response, error) {
+// inviteToAccountRaw sends the InviteToAccount request and returns the undecoded response; the caller closes its body.
+func (c *Client) inviteToAccountRaw(ctx context.Context, account string, req *schemas.UserInviteRequest, opts *InviteToAccountOptions) (*http.Response, error) {
 	path := "/accounts/{account}/actions/invite"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -203,12 +203,12 @@ func (c *Client) InviteToAccountRaw(ctx context.Context, account string, req *sc
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Invite the user to the account by adding it to the account teams and/or creating access policies within the account. If the user with a specified email does not exist - a new one will be created. The new user will be in the 'pending' status until the first login to the account. This is the preferred way to create users.
 func (c *Client) InviteToAccount(ctx context.Context, account string, req *schemas.UserInviteRequest, opts *InviteToAccountOptions) (*schemas.AccountUser, error) {
-	resp, err := c.InviteToAccountRaw(ctx, account, req, opts)
+	resp, err := c.inviteToAccountRaw(ctx, account, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -218,8 +218,8 @@ func (c *Client) InviteToAccount(ctx context.Context, account string, req *schem
 		Data     schemas.AccountUser      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -245,8 +245,8 @@ const (
 	InviteToAccountIncludeUser    InviteToAccountInclude = "user"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/users"
 
 	params := url.Values{}
@@ -287,7 +287,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of [IAM](https://docs.scalr.io/docs/identity-and-access-management) users. The response can be filtered by IdP: `filter[identity-provider]` or user ID: `filter[user]`.
@@ -333,8 +333,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.User]{
@@ -401,8 +401,8 @@ const (
 	ListSortStatus      ListSort = "status"
 )
 
-// listAccountUsersRaw fetches one page of ListAccountUsers without decoding it.
-func (c *Client) listAccountUsersRaw(ctx context.Context, opts *ListAccountUsersOptions) (*client.Response, error) {
+// listAccountUsersRaw sends the ListAccountUsers request and returns the undecoded response; the caller closes its body.
+func (c *Client) listAccountUsersRaw(ctx context.Context, opts *ListAccountUsersOptions) (*http.Response, error) {
 	path := "/account-users"
 
 	params := url.Values{}
@@ -446,7 +446,7 @@ func (c *Client) listAccountUsersRaw(ctx context.Context, opts *ListAccountUsers
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of `AccountUser` resources. To get the list of accounts the user has access to, the `filter[user]` has to be specified. To get the list of users that have access to an account the `filter[account]` has to be specified.
@@ -492,8 +492,8 @@ func (c *Client) ListAccountUsersPage(ctx context.Context, opts *ListAccountUser
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.AccountUser]{
@@ -563,8 +563,8 @@ const (
 	ListAccountUsersIncludeUser    ListAccountUsersInclude = "user"
 )
 
-// Removes a user from the account. This revokes all access policies and team memberships associated with the account for that user.
-func (c *Client) RemoveFromAccountRaw(ctx context.Context, account string, user string, opts *RemoveFromAccountOptions) (*client.Response, error) {
+// removeFromAccountRaw sends the RemoveFromAccount request and returns the undecoded response; the caller closes its body.
+func (c *Client) removeFromAccountRaw(ctx context.Context, account string, user string, opts *RemoveFromAccountOptions) (*http.Response, error) {
 	path := "/accounts/{account}/actions/remove/{user}"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -579,12 +579,12 @@ func (c *Client) RemoveFromAccountRaw(ctx context.Context, account string, user 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Removes a user from the account. This revokes all access policies and team memberships associated with the account for that user.
 func (c *Client) RemoveFromAccount(ctx context.Context, account string, user string, opts *RemoveFromAccountOptions) error {
-	resp, err := c.RemoveFromAccountRaw(ctx, account, user, opts)
+	resp, err := c.removeFromAccountRaw(ctx, account, user, opts)
 	if err != nil {
 		return err
 	}
@@ -598,8 +598,8 @@ func (c *Client) RemoveFromAccount(ctx context.Context, account string, user str
 type RemoveFromAccountOptions struct {
 }
 
-// This endpoint updates [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
-func (c *Client) UpdateRaw(ctx context.Context, user string, req *schemas.UserRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, user string, req *schemas.UserRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/users/{user}"
 	if user == "" {
 		return nil, fmt.Errorf("user must not be empty")
@@ -622,12 +622,12 @@ func (c *Client) UpdateRaw(ctx context.Context, user string, req *schemas.UserRe
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
 func (c *Client) Update(ctx context.Context, user string, req *schemas.UserRequest, opts *UpdateOptions) (*schemas.User, error) {
-	resp, err := c.UpdateRaw(ctx, user, req, opts)
+	resp, err := c.updateRaw(ctx, user, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -637,8 +637,8 @@ func (c *Client) Update(ctx context.Context, user string, req *schemas.UserReque
 		Data     schemas.User             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

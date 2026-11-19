@@ -4,9 +4,9 @@ package storageprofile
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new storage profile for storing blobs (source code, terraform state, logs, etc).
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.StorageProfileRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.StorageProfileRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/storage-profiles"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.StorageProfileReque
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new storage profile for storing blobs (source code, terraform state, logs, etc).
 func (c *Client) Create(ctx context.Context, req *schemas.StorageProfileRequest, opts *CreateOptions) (*schemas.StorageProfile, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.StorageProfileRequest,
 		Data     schemas.StorageProfile   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil
@@ -62,8 +62,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.StorageProfileRequest,
 type CreateOptions struct {
 }
 
-// Delete a storage profile. The operation is only allowed if the storage profile is not being used by any blobs and is not set as default.
-func (c *Client) DeleteRaw(ctx context.Context, storageProfile string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, storageProfile string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/storage-profiles/{storage_profile}"
 	if storageProfile == "" {
 		return nil, fmt.Errorf("storageProfile must not be empty")
@@ -74,12 +74,12 @@ func (c *Client) DeleteRaw(ctx context.Context, storageProfile string, opts *Del
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Delete a storage profile. The operation is only allowed if the storage profile is not being used by any blobs and is not set as default.
 func (c *Client) Delete(ctx context.Context, storageProfile string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, storageProfile, opts)
+	resp, err := c.deleteRaw(ctx, storageProfile, opts)
 	if err != nil {
 		return err
 	}
@@ -93,8 +93,8 @@ func (c *Client) Delete(ctx context.Context, storageProfile string, opts *Delete
 type DeleteOptions struct {
 }
 
-// Get storage profile by id.
-func (c *Client) GetRaw(ctx context.Context, storageProfile string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, storageProfile string, opts *GetOptions) (*http.Response, error) {
 	path := "/storage-profiles/{storage_profile}"
 	if storageProfile == "" {
 		return nil, fmt.Errorf("storageProfile must not be empty")
@@ -105,12 +105,12 @@ func (c *Client) GetRaw(ctx context.Context, storageProfile string, opts *GetOpt
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get storage profile by id.
 func (c *Client) Get(ctx context.Context, storageProfile string, opts *GetOptions) (*schemas.StorageProfile, error) {
-	resp, err := c.GetRaw(ctx, storageProfile, opts)
+	resp, err := c.getRaw(ctx, storageProfile, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -120,8 +120,8 @@ func (c *Client) Get(ctx context.Context, storageProfile string, opts *GetOption
 		Data     schemas.StorageProfile   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil
@@ -132,8 +132,8 @@ func (c *Client) Get(ctx context.Context, storageProfile string, opts *GetOption
 type GetOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/storage-profiles"
 
 	params := url.Values{}
@@ -168,7 +168,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List all storage profiles.
@@ -214,8 +214,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.StorageProfile]{
@@ -261,8 +261,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-// Update an existing storage profile. The operation is only allowed if the storage profile is not being used by any blobs.
-func (c *Client) UpdateRaw(ctx context.Context, storageProfile string, req *schemas.StorageProfileRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, storageProfile string, req *schemas.StorageProfileRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/storage-profiles/{storage_profile}"
 	if storageProfile == "" {
 		return nil, fmt.Errorf("storageProfile must not be empty")
@@ -275,12 +275,12 @@ func (c *Client) UpdateRaw(ctx context.Context, storageProfile string, req *sche
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Update an existing storage profile. The operation is only allowed if the storage profile is not being used by any blobs.
 func (c *Client) Update(ctx context.Context, storageProfile string, req *schemas.StorageProfileRequest, opts *UpdateOptions) (*schemas.StorageProfile, error) {
-	resp, err := c.UpdateRaw(ctx, storageProfile, req, opts)
+	resp, err := c.updateRaw(ctx, storageProfile, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -290,8 +290,8 @@ func (c *Client) Update(ctx context.Context, storageProfile string, req *schemas
 		Data     schemas.StorageProfile   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil

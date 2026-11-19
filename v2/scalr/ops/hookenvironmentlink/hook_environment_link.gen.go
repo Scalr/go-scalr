@@ -4,9 +4,9 @@ package hookenvironmentlink
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Creates a link between a hook and an environment with enabled phases.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.HookEnvironmentLinkRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.HookEnvironmentLinkRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/hook-environment-links"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.HookEnvironmentLink
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Creates a link between a hook and an environment with enabled phases.
 func (c *Client) Create(ctx context.Context, req *schemas.HookEnvironmentLinkRequest, opts *CreateOptions) (*schemas.HookEnvironmentLink, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.HookEnvironmentLinkReq
 		Data     schemas.HookEnvironmentLink `json:"data"`
 		Included []map[string]interface{}    `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,8 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.HookEnvironmentLinkReq
 type CreateOptions struct {
 }
 
-// Delete a hook-environment link.
-func (c *Client) DeleteRaw(ctx context.Context, hookEnvironmentLink string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, hookEnvironmentLink string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/hook-environment-links/{hook_environment_link}"
 	if hookEnvironmentLink == "" {
 		return nil, fmt.Errorf("hookEnvironmentLink must not be empty")
@@ -78,12 +78,12 @@ func (c *Client) DeleteRaw(ctx context.Context, hookEnvironmentLink string, opts
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Delete a hook-environment link.
 func (c *Client) Delete(ctx context.Context, hookEnvironmentLink string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, hookEnvironmentLink, opts)
+	resp, err := c.deleteRaw(ctx, hookEnvironmentLink, opts)
 	if err != nil {
 		return err
 	}
@@ -97,8 +97,8 @@ func (c *Client) Delete(ctx context.Context, hookEnvironmentLink string, opts *D
 type DeleteOptions struct {
 }
 
-// Get a hook-environment link.
-func (c *Client) GetRaw(ctx context.Context, hookEnvironmentLink string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, hookEnvironmentLink string, opts *GetOptions) (*http.Response, error) {
 	path := "/hook-environment-links/{hook_environment_link}"
 	if hookEnvironmentLink == "" {
 		return nil, fmt.Errorf("hookEnvironmentLink must not be empty")
@@ -122,12 +122,12 @@ func (c *Client) GetRaw(ctx context.Context, hookEnvironmentLink string, opts *G
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get a hook-environment link.
 func (c *Client) Get(ctx context.Context, hookEnvironmentLink string, opts *GetOptions) (*schemas.HookEnvironmentLink, error) {
-	resp, err := c.GetRaw(ctx, hookEnvironmentLink, opts)
+	resp, err := c.getRaw(ctx, hookEnvironmentLink, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -137,8 +137,8 @@ func (c *Client) Get(ctx context.Context, hookEnvironmentLink string, opts *GetO
 		Data     schemas.HookEnvironmentLink `json:"data"`
 		Included []map[string]interface{}    `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -166,8 +166,8 @@ const (
 	GetIncludeVCSRevision GetInclude = "vcs-revision"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/hook-environment-links"
 
 	if opts == nil || opts.Filter.Environment == "" {
@@ -208,7 +208,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List all hook-environment links.
@@ -254,8 +254,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.HookEnvironmentLink]{
@@ -319,8 +319,8 @@ const (
 	ListIncludeVCSRevision ListInclude = "vcs-revision"
 )
 
-// Update a hook-environment link.
-func (c *Client) UpdateRaw(ctx context.Context, hookEnvironmentLink string, req *schemas.HookEnvironmentLinkRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, hookEnvironmentLink string, req *schemas.HookEnvironmentLinkRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/hook-environment-links/{hook_environment_link}"
 	if hookEnvironmentLink == "" {
 		return nil, fmt.Errorf("hookEnvironmentLink must not be empty")
@@ -333,12 +333,12 @@ func (c *Client) UpdateRaw(ctx context.Context, hookEnvironmentLink string, req 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Update a hook-environment link.
 func (c *Client) Update(ctx context.Context, hookEnvironmentLink string, req *schemas.HookEnvironmentLinkRequest, opts *UpdateOptions) (*schemas.HookEnvironmentLink, error) {
-	resp, err := c.UpdateRaw(ctx, hookEnvironmentLink, req, opts)
+	resp, err := c.updateRaw(ctx, hookEnvironmentLink, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -348,8 +348,8 @@ func (c *Client) Update(ctx context.Context, hookEnvironmentLink string, req *sc
 		Data     schemas.HookEnvironmentLink `json:"data"`
 		Included []map[string]interface{}    `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

@@ -4,9 +4,9 @@ package workloadidentityprovider
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new Workload Identity Provider.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.WorkloadIdentityProviderRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.WorkloadIdentityProviderRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/workload-identity-providers"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.WorkloadIdentityPro
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new Workload Identity Provider.
 func (c *Client) Create(ctx context.Context, req *schemas.WorkloadIdentityProviderRequest, opts *CreateOptions) (*schemas.WorkloadIdentityProvider, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.WorkloadIdentityProvid
 		Data     schemas.WorkloadIdentityProvider `json:"data"`
 		Included []map[string]interface{}         `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,8 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.WorkloadIdentityProvid
 type CreateOptions struct {
 }
 
-// The endpoint deletes a Workload identity provider by ID.
-func (c *Client) DeleteRaw(ctx context.Context, workloadIdentityProvider string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, workloadIdentityProvider string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/workload-identity-providers/{workload_identity_provider}"
 	if workloadIdentityProvider == "" {
 		return nil, fmt.Errorf("workloadIdentityProvider must not be empty")
@@ -78,12 +78,12 @@ func (c *Client) DeleteRaw(ctx context.Context, workloadIdentityProvider string,
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes a Workload identity provider by ID.
 func (c *Client) Delete(ctx context.Context, workloadIdentityProvider string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, workloadIdentityProvider, opts)
+	resp, err := c.deleteRaw(ctx, workloadIdentityProvider, opts)
 	if err != nil {
 		return err
 	}
@@ -97,8 +97,8 @@ func (c *Client) Delete(ctx context.Context, workloadIdentityProvider string, op
 type DeleteOptions struct {
 }
 
-// Get Workload Identity Provider.
-func (c *Client) GetRaw(ctx context.Context, workloadIdentityProvider string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, workloadIdentityProvider string, opts *GetOptions) (*http.Response, error) {
 	path := "/workload-identity-providers/{workload_identity_provider}"
 	if workloadIdentityProvider == "" {
 		return nil, fmt.Errorf("workloadIdentityProvider must not be empty")
@@ -109,12 +109,12 @@ func (c *Client) GetRaw(ctx context.Context, workloadIdentityProvider string, op
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get Workload Identity Provider.
 func (c *Client) Get(ctx context.Context, workloadIdentityProvider string, opts *GetOptions) (*schemas.WorkloadIdentityProvider, error) {
-	resp, err := c.GetRaw(ctx, workloadIdentityProvider, opts)
+	resp, err := c.getRaw(ctx, workloadIdentityProvider, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -124,8 +124,8 @@ func (c *Client) Get(ctx context.Context, workloadIdentityProvider string, opts 
 		Data     schemas.WorkloadIdentityProvider `json:"data"`
 		Included []map[string]interface{}         `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -140,8 +140,8 @@ func (c *Client) Get(ctx context.Context, workloadIdentityProvider string, opts 
 type GetOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/workload-identity-providers"
 
 	params := url.Values{}
@@ -176,7 +176,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List Workload Identity Providers.
@@ -222,8 +222,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.WorkloadIdentityProvider]{
@@ -274,8 +274,8 @@ const (
 	ListSortURL  ListSort = "url"
 )
 
-// This endpoint updates attributes of an existing Workload Identity Provider.
-func (c *Client) UpdateRaw(ctx context.Context, workloadIdentityProvider string, req *schemas.WorkloadIdentityProviderRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, workloadIdentityProvider string, req *schemas.WorkloadIdentityProviderRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/workload-identity-providers/{workload_identity_provider}"
 	if workloadIdentityProvider == "" {
 		return nil, fmt.Errorf("workloadIdentityProvider must not be empty")
@@ -288,12 +288,12 @@ func (c *Client) UpdateRaw(ctx context.Context, workloadIdentityProvider string,
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates attributes of an existing Workload Identity Provider.
 func (c *Client) Update(ctx context.Context, workloadIdentityProvider string, req *schemas.WorkloadIdentityProviderRequest, opts *UpdateOptions) (*schemas.WorkloadIdentityProvider, error) {
-	resp, err := c.UpdateRaw(ctx, workloadIdentityProvider, req, opts)
+	resp, err := c.updateRaw(ctx, workloadIdentityProvider, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -303,8 +303,8 @@ func (c *Client) Update(ctx context.Context, workloadIdentityProvider string, re
 		Data     schemas.WorkloadIdentityProvider `json:"data"`
 		Included []map[string]interface{}         `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

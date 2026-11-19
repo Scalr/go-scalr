@@ -4,9 +4,9 @@ package hook
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Creates a Hook from a VCS repository. The repository is cloned asynchronously, and the specified folder is archived and uploaded to the Blob storage.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.HookRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.HookRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/hooks"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.HookRequest, opts *
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Creates a Hook from a VCS repository. The repository is cloned asynchronously, and the specified folder is archived and uploaded to the Blob storage.
 func (c *Client) Create(ctx context.Context, req *schemas.HookRequest, opts *CreateOptions) (*schemas.Hook, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.HookRequest, opts *Cre
 		Data     schemas.Hook             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,8 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.HookRequest, opts *Cre
 type CreateOptions struct {
 }
 
-// Deletes a specific hook by its ID.
-func (c *Client) DeleteRaw(ctx context.Context, hook string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, hook string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/hooks/{hook}"
 	if hook == "" {
 		return nil, fmt.Errorf("hook must not be empty")
@@ -78,12 +78,12 @@ func (c *Client) DeleteRaw(ctx context.Context, hook string, opts *DeleteOptions
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Deletes a specific hook by its ID.
 func (c *Client) Delete(ctx context.Context, hook string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, hook, opts)
+	resp, err := c.deleteRaw(ctx, hook, opts)
 	if err != nil {
 		return err
 	}
@@ -97,8 +97,8 @@ func (c *Client) Delete(ctx context.Context, hook string, opts *DeleteOptions) e
 type DeleteOptions struct {
 }
 
-// Retrieves details of a specific hook by its ID.
-func (c *Client) GetRaw(ctx context.Context, hook string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, hook string, opts *GetOptions) (*http.Response, error) {
 	path := "/hooks/{hook}"
 	if hook == "" {
 		return nil, fmt.Errorf("hook must not be empty")
@@ -122,12 +122,12 @@ func (c *Client) GetRaw(ctx context.Context, hook string, opts *GetOptions) (*cl
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Retrieves details of a specific hook by its ID.
 func (c *Client) Get(ctx context.Context, hook string, opts *GetOptions) (*schemas.Hook, error) {
-	resp, err := c.GetRaw(ctx, hook, opts)
+	resp, err := c.getRaw(ctx, hook, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -137,8 +137,8 @@ func (c *Client) Get(ctx context.Context, hook string, opts *GetOptions) (*schem
 		Data     schemas.Hook             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -168,8 +168,8 @@ const (
 	GetIncludeVCSRevision GetInclude = "vcs-revision"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/hooks"
 
 	params := url.Values{}
@@ -213,7 +213,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of hooks by various filters.
@@ -259,8 +259,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Hook]{
@@ -330,8 +330,8 @@ const (
 	ListIncludeVCSRevision ListInclude = "vcs-revision"
 )
 
-// Triggers a resync of the Hook.
-func (c *Client) ResyncRaw(ctx context.Context, hook string, opts *ResyncOptions) (*client.Response, error) {
+// resyncRaw sends the Resync request and returns the undecoded response; the caller closes its body.
+func (c *Client) resyncRaw(ctx context.Context, hook string, opts *ResyncOptions) (*http.Response, error) {
 	path := "/hooks/{hook}/actions/resync"
 	if hook == "" {
 		return nil, fmt.Errorf("hook must not be empty")
@@ -342,12 +342,12 @@ func (c *Client) ResyncRaw(ctx context.Context, hook string, opts *ResyncOptions
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Triggers a resync of the Hook.
 func (c *Client) Resync(ctx context.Context, hook string, opts *ResyncOptions) error {
-	resp, err := c.ResyncRaw(ctx, hook, opts)
+	resp, err := c.resyncRaw(ctx, hook, opts)
 	if err != nil {
 		return err
 	}
@@ -361,8 +361,8 @@ func (c *Client) Resync(ctx context.Context, hook string, opts *ResyncOptions) e
 type ResyncOptions struct {
 }
 
-// Updates a specific hook by its ID.
-func (c *Client) UpdateRaw(ctx context.Context, hook string, req *schemas.HookRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, hook string, req *schemas.HookRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/hooks/{hook}"
 	if hook == "" {
 		return nil, fmt.Errorf("hook must not be empty")
@@ -375,12 +375,12 @@ func (c *Client) UpdateRaw(ctx context.Context, hook string, req *schemas.HookRe
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Updates a specific hook by its ID.
 func (c *Client) Update(ctx context.Context, hook string, req *schemas.HookRequest, opts *UpdateOptions) (*schemas.Hook, error) {
-	resp, err := c.UpdateRaw(ctx, hook, req, opts)
+	resp, err := c.updateRaw(ctx, hook, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -390,8 +390,8 @@ func (c *Client) Update(ctx context.Context, hook string, req *schemas.HookReque
 		Data     schemas.Hook             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

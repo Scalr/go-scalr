@@ -4,10 +4,10 @@ package widget
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +26,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Add tags to a widget.
-func (c *Client) AddTagsRaw(ctx context.Context, widget string, req []schemas.Tag, opts *AddTagsOptions) (*client.Response, error) {
+// addTagsRaw sends the AddTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) addTagsRaw(ctx context.Context, widget string, req []schemas.Tag, opts *AddTagsOptions) (*http.Response, error) {
 	path := "/widgets/{widget}/relationships/tags"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -47,12 +47,12 @@ func (c *Client) AddTagsRaw(ctx context.Context, widget string, req []schemas.Ta
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Add tags to a widget.
 func (c *Client) AddTags(ctx context.Context, widget string, req []schemas.Tag, opts *AddTagsOptions) error {
-	resp, err := c.AddTagsRaw(ctx, widget, req, opts)
+	resp, err := c.addTagsRaw(ctx, widget, req, opts)
 	if err != nil {
 		return err
 	}
@@ -66,8 +66,8 @@ func (c *Client) AddTags(ctx context.Context, widget string, req []schemas.Tag, 
 type AddTagsOptions struct {
 }
 
-// Configure a widget. Takes a plain JSON (not JSON:API) body.
-func (c *Client) ConfigureRaw(ctx context.Context, widget string, req *schemas.WidgetConfig, opts *ConfigureOptions) (*client.Response, error) {
+// configureRaw sends the Configure request and returns the undecoded response; the caller closes its body.
+func (c *Client) configureRaw(ctx context.Context, widget string, req *schemas.WidgetConfigRequest, opts *ConfigureOptions) (*http.Response, error) {
 	path := "/widgets/{widget}/actions/configure"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -80,12 +80,12 @@ func (c *Client) ConfigureRaw(ctx context.Context, widget string, req *schemas.W
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Configure a widget. Takes a plain JSON (not JSON:API) body.
-func (c *Client) Configure(ctx context.Context, widget string, req *schemas.WidgetConfig, opts *ConfigureOptions) error {
-	resp, err := c.ConfigureRaw(ctx, widget, req, opts)
+func (c *Client) Configure(ctx context.Context, widget string, req *schemas.WidgetConfigRequest, opts *ConfigureOptions) error {
+	resp, err := c.configureRaw(ctx, widget, req, opts)
 	if err != nil {
 		return err
 	}
@@ -99,8 +99,8 @@ func (c *Client) Configure(ctx context.Context, widget string, req *schemas.Widg
 type ConfigureOptions struct {
 }
 
-// Create a widget.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.WidgetRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.WidgetRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/widgets"
 
 	// Wrap request in JSON:API envelope
@@ -109,12 +109,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.WidgetRequest, opts
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a widget.
 func (c *Client) Create(ctx context.Context, req *schemas.WidgetRequest, opts *CreateOptions) (*schemas.Widget, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -124,8 +124,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.WidgetRequest, opts *C
 		Data     schemas.Widget           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -140,8 +140,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.WidgetRequest, opts *C
 type CreateOptions struct {
 }
 
-// Delete a widget.
-func (c *Client) DeleteRaw(ctx context.Context, widget string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, widget string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/widgets/{widget}"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -152,12 +152,12 @@ func (c *Client) DeleteRaw(ctx context.Context, widget string, opts *DeleteOptio
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Delete a widget.
 func (c *Client) Delete(ctx context.Context, widget string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, widget, opts)
+	resp, err := c.deleteRaw(ctx, widget, opts)
 	if err != nil {
 		return err
 	}
@@ -171,8 +171,8 @@ func (c *Client) Delete(ctx context.Context, widget string, opts *DeleteOptions)
 type DeleteOptions struct {
 }
 
-// Remove tags from a widget.
-func (c *Client) DeleteTagsRaw(ctx context.Context, widget string, req []schemas.Tag, opts *DeleteTagsOptions) (*client.Response, error) {
+// deleteTagsRaw sends the DeleteTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteTagsRaw(ctx context.Context, widget string, req []schemas.Tag, opts *DeleteTagsOptions) (*http.Response, error) {
 	path := "/widgets/{widget}/relationships/tags"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -192,12 +192,12 @@ func (c *Client) DeleteTagsRaw(ctx context.Context, widget string, req []schemas
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Remove tags from a widget.
 func (c *Client) DeleteTags(ctx context.Context, widget string, req []schemas.Tag, opts *DeleteTagsOptions) error {
-	resp, err := c.DeleteTagsRaw(ctx, widget, req, opts)
+	resp, err := c.deleteTagsRaw(ctx, widget, req, opts)
 	if err != nil {
 		return err
 	}
@@ -211,8 +211,8 @@ func (c *Client) DeleteTags(ctx context.Context, widget string, req []schemas.Ta
 type DeleteTagsOptions struct {
 }
 
-// Get a widget.
-func (c *Client) GetRaw(ctx context.Context, widget string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, widget string, opts *GetOptions) (*http.Response, error) {
 	path := "/widgets/{widget}"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -233,12 +233,12 @@ func (c *Client) GetRaw(ctx context.Context, widget string, opts *GetOptions) (*
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get a widget.
 func (c *Client) Get(ctx context.Context, widget string, opts *GetOptions) (*schemas.Widget, error) {
-	resp, err := c.GetRaw(ctx, widget, opts)
+	resp, err := c.getRaw(ctx, widget, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -248,8 +248,8 @@ func (c *Client) Get(ctx context.Context, widget string, opts *GetOptions) (*sch
 		Data     schemas.Widget           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -273,8 +273,8 @@ const (
 	GetIncludeTags    GetInclude = "tags"
 )
 
-// Get widget logs as plain text.
-func (c *Client) GetLogsRaw(ctx context.Context, widget string, opts *GetLogsOptions) (*client.Response, error) {
+// getLogsRaw sends the GetLogs request and returns the undecoded response; the caller closes its body.
+func (c *Client) getLogsRaw(ctx context.Context, widget string, opts *GetLogsOptions) (*http.Response, error) {
 	path := "/widgets/{widget}/logs"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -285,12 +285,12 @@ func (c *Client) GetLogsRaw(ctx context.Context, widget string, opts *GetLogsOpt
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get widget logs as plain text.
 func (c *Client) GetLogs(ctx context.Context, widget string, opts *GetLogsOptions) (string, error) {
-	resp, err := c.GetLogsRaw(ctx, widget, opts)
+	resp, err := c.getLogsRaw(ctx, widget, opts)
 	if err != nil {
 		return "", err
 	}
@@ -308,8 +308,43 @@ func (c *Client) GetLogs(ctx context.Context, widget string, opts *GetLogsOption
 type GetLogsOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// getStatsRaw sends the GetStats request and returns the undecoded response; the caller closes its body.
+func (c *Client) getStatsRaw(ctx context.Context, widget string, opts *GetStatsOptions) (*http.Response, error) {
+	path := "/widgets/{widget}/stats"
+	if widget == "" {
+		return nil, fmt.Errorf("widget must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// Plain JSON object without a data envelope.
+func (c *Client) GetStats(ctx context.Context, widget string, opts *GetStatsOptions) (*schemas.WidgetStats, error) {
+	resp, err := c.getStatsRaw(ctx, widget, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result schemas.WidgetStats
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// GetStatsOptions holds the optional parameters of GetStats. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetStatsOptions struct {
+}
+
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/widgets"
 
 	params := url.Values{}
@@ -362,7 +397,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List widgets.
@@ -408,8 +443,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Widget]{
@@ -479,8 +514,54 @@ const (
 	ListIncludeTags         ListInclude = "tags"
 )
 
-// List tags assigned to a widget.
-func (c *Client) ListTagsRaw(ctx context.Context, widget string, opts *ListTagsOptions) (*client.Response, error) {
+// listOutputsRaw sends the ListOutputs request and returns the undecoded response; the caller closes its body.
+func (c *Client) listOutputsRaw(ctx context.Context, widget string, opts *ListOutputsOptions) (*http.Response, error) {
+	path := "/widgets/{widget}/outputs"
+	if widget == "" {
+		return nil, fmt.Errorf("widget must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// Plain JSON listing with a data envelope.
+func (c *Client) ListOutputs(ctx context.Context, widget string, opts *ListOutputsOptions) ([]*schemas.WidgetOutput, error) {
+	resp, err := c.listOutputsRaw(ctx, widget, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data []schemas.WidgetOutput `json:"data"`
+		Meta struct {
+			Pagination *client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	resources := make([]*schemas.WidgetOutput, len(result.Data))
+	for i := range result.Data {
+		resources[i] = &result.Data[i]
+	}
+	return resources, nil
+}
+
+// ListOutputsOptions holds the optional parameters of ListOutputs. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ListOutputsOptions struct {
+}
+
+// listTagsRaw sends the ListTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) listTagsRaw(ctx context.Context, widget string, opts *ListTagsOptions) (*http.Response, error) {
 	path := "/widgets/{widget}/relationships/tags"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -491,12 +572,12 @@ func (c *Client) ListTagsRaw(ctx context.Context, widget string, opts *ListTagsO
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List tags assigned to a widget.
 func (c *Client) ListTags(ctx context.Context, widget string, opts *ListTagsOptions) ([]*schemas.Tag, error) {
-	resp, err := c.ListTagsRaw(ctx, widget, opts)
+	resp, err := c.listTagsRaw(ctx, widget, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -509,8 +590,8 @@ func (c *Client) ListTags(ctx context.Context, widget string, opts *ListTagsOpti
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	resources := make([]*schemas.Tag, len(result.Data))
@@ -525,8 +606,8 @@ func (c *Client) ListTags(ctx context.Context, widget string, opts *ListTagsOpti
 type ListTagsOptions struct {
 }
 
-// Lock a widget. An action endpoint with no request body.
-func (c *Client) LockRaw(ctx context.Context, widget string, opts *LockOptions) (*client.Response, error) {
+// lockRaw sends the Lock request and returns the undecoded response; the caller closes its body.
+func (c *Client) lockRaw(ctx context.Context, widget string, opts *LockOptions) (*http.Response, error) {
 	path := "/widgets/{widget}/actions/lock"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -537,12 +618,12 @@ func (c *Client) LockRaw(ctx context.Context, widget string, opts *LockOptions) 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Lock a widget. An action endpoint with no request body.
 func (c *Client) Lock(ctx context.Context, widget string, opts *LockOptions) error {
-	resp, err := c.LockRaw(ctx, widget, opts)
+	resp, err := c.lockRaw(ctx, widget, opts)
 	if err != nil {
 		return err
 	}
@@ -556,8 +637,51 @@ func (c *Client) Lock(ctx context.Context, widget string, opts *LockOptions) err
 type LockOptions struct {
 }
 
-// Update a widget.
-func (c *Client) UpdateRaw(ctx context.Context, widget string, req *schemas.WidgetRequest, opts *UpdateOptions) (*client.Response, error) {
+// refreshRaw sends the Refresh request and returns the undecoded response; the caller closes its body.
+func (c *Client) refreshRaw(ctx context.Context, widget string, opts *RefreshOptions) (*http.Response, error) {
+	path := "/widgets/{widget}/actions/refresh"
+	if widget == "" {
+		return nil, fmt.Errorf("widget must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
+
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// Accepted asynchronously; the 202 response carries the widget.
+func (c *Client) Refresh(ctx context.Context, widget string, opts *RefreshOptions) (*schemas.Widget, error) {
+	resp, err := c.refreshRaw(ctx, widget, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data     schemas.Widget           `json:"data"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	// Populate included resources into relationships
+	if len(result.Included) > 0 {
+		result.Data.Relationships.PopulateIncludes(result.Included)
+	}
+	return &result.Data, nil
+}
+
+// RefreshOptions holds the optional parameters of Refresh. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type RefreshOptions struct {
+}
+
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, widget string, req *schemas.WidgetRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/widgets/{widget}"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -570,12 +694,12 @@ func (c *Client) UpdateRaw(ctx context.Context, widget string, req *schemas.Widg
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Update a widget.
 func (c *Client) Update(ctx context.Context, widget string, req *schemas.WidgetRequest, opts *UpdateOptions) (*schemas.Widget, error) {
-	resp, err := c.UpdateRaw(ctx, widget, req, opts)
+	resp, err := c.updateRaw(ctx, widget, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -585,8 +709,8 @@ func (c *Client) Update(ctx context.Context, widget string, req *schemas.WidgetR
 		Data     schemas.Widget           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

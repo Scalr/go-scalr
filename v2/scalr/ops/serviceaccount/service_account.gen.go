@@ -4,9 +4,9 @@ package serviceaccount
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.ServiceAccountRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.ServiceAccountRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/service-accounts"
 
 	params := url.Values{}
@@ -45,12 +45,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.ServiceAccountReque
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account.
 func (c *Client) Create(ctx context.Context, req *schemas.ServiceAccountRequest, opts *CreateOptions) (*schemas.ServiceAccount, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.ServiceAccountRequest,
 		Data     schemas.ServiceAccount   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -86,8 +86,8 @@ const (
 	CreateIncludeCreatedBy CreateInclude = "created-by"
 )
 
-// Create an assume service account policy.
-func (c *Client) CreateAssumePolicyRaw(ctx context.Context, serviceAccount string, req *schemas.AssumeServiceAccountPolicyRequest, opts *CreateAssumePolicyOptions) (*client.Response, error) {
+// createAssumePolicyRaw sends the CreateAssumePolicy request and returns the undecoded response; the caller closes its body.
+func (c *Client) createAssumePolicyRaw(ctx context.Context, serviceAccount string, req *schemas.AssumeServiceAccountPolicyRequest, opts *CreateAssumePolicyOptions) (*http.Response, error) {
 	path := "/service-accounts/{service_account}/assume-policies"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -110,12 +110,12 @@ func (c *Client) CreateAssumePolicyRaw(ctx context.Context, serviceAccount strin
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create an assume service account policy.
 func (c *Client) CreateAssumePolicy(ctx context.Context, serviceAccount string, req *schemas.AssumeServiceAccountPolicyRequest, opts *CreateAssumePolicyOptions) (*schemas.AssumeServiceAccountPolicy, error) {
-	resp, err := c.CreateAssumePolicyRaw(ctx, serviceAccount, req, opts)
+	resp, err := c.createAssumePolicyRaw(ctx, serviceAccount, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -125,8 +125,8 @@ func (c *Client) CreateAssumePolicy(ctx context.Context, serviceAccount string, 
 		Data     schemas.AssumeServiceAccountPolicy `json:"data"`
 		Included []map[string]interface{}           `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -151,8 +151,8 @@ const (
 	CreateAssumePolicyIncludeServiceAccount CreateAssumePolicyInclude = "service-account"
 )
 
-// The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
-func (c *Client) DeleteRaw(ctx context.Context, serviceAccount string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, serviceAccount string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/service-accounts/{service_account}"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -163,12 +163,12 @@ func (c *Client) DeleteRaw(ctx context.Context, serviceAccount string, opts *Del
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
 func (c *Client) Delete(ctx context.Context, serviceAccount string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, serviceAccount, opts)
+	resp, err := c.deleteRaw(ctx, serviceAccount, opts)
 	if err != nil {
 		return err
 	}
@@ -182,8 +182,8 @@ func (c *Client) Delete(ctx context.Context, serviceAccount string, opts *Delete
 type DeleteOptions struct {
 }
 
-// The endpoint deletes an assume service account policy by ID.
-func (c *Client) DeleteAssumePolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *DeleteAssumePolicyOptions) (*client.Response, error) {
+// deleteAssumePolicyRaw sends the DeleteAssumePolicy request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteAssumePolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *DeleteAssumePolicyOptions) (*http.Response, error) {
 	path := "/service-accounts/{service_account}/assume-policies/{assume_service_account_policy}"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -198,12 +198,12 @@ func (c *Client) DeleteAssumePolicyRaw(ctx context.Context, serviceAccount strin
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes an assume service account policy by ID.
 func (c *Client) DeleteAssumePolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *DeleteAssumePolicyOptions) error {
-	resp, err := c.DeleteAssumePolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, opts)
+	resp, err := c.deleteAssumePolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, opts)
 	if err != nil {
 		return err
 	}
@@ -217,8 +217,8 @@ func (c *Client) DeleteAssumePolicy(ctx context.Context, serviceAccount string, 
 type DeleteAssumePolicyOptions struct {
 }
 
-// This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
-func (c *Client) GetRaw(ctx context.Context, serviceAccount string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, serviceAccount string, opts *GetOptions) (*http.Response, error) {
 	path := "/service-accounts/{service_account}"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -239,12 +239,12 @@ func (c *Client) GetRaw(ctx context.Context, serviceAccount string, opts *GetOpt
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
 func (c *Client) Get(ctx context.Context, serviceAccount string, opts *GetOptions) (*schemas.ServiceAccount, error) {
-	resp, err := c.GetRaw(ctx, serviceAccount, opts)
+	resp, err := c.getRaw(ctx, serviceAccount, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -254,8 +254,8 @@ func (c *Client) Get(ctx context.Context, serviceAccount string, opts *GetOption
 		Data     schemas.ServiceAccount   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -280,8 +280,8 @@ const (
 	GetIncludeCreatedBy GetInclude = "created-by"
 )
 
-// Get an assume service account policy.
-func (c *Client) GetAssumePolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *GetAssumePolicyOptions) (*client.Response, error) {
+// getAssumePolicyRaw sends the GetAssumePolicy request and returns the undecoded response; the caller closes its body.
+func (c *Client) getAssumePolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *GetAssumePolicyOptions) (*http.Response, error) {
 	path := "/service-accounts/{service_account}/assume-policies/{assume_service_account_policy}"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -306,12 +306,12 @@ func (c *Client) GetAssumePolicyRaw(ctx context.Context, serviceAccount string, 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get an assume service account policy.
 func (c *Client) GetAssumePolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *GetAssumePolicyOptions) (*schemas.AssumeServiceAccountPolicy, error) {
-	resp, err := c.GetAssumePolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, opts)
+	resp, err := c.getAssumePolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -321,8 +321,8 @@ func (c *Client) GetAssumePolicy(ctx context.Context, serviceAccount string, ass
 		Data     schemas.AssumeServiceAccountPolicy `json:"data"`
 		Included []map[string]interface{}           `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -347,8 +347,8 @@ const (
 	GetAssumePolicyIncludeServiceAccount GetAssumePolicyInclude = "service-account"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/service-accounts"
 
 	params := url.Values{}
@@ -395,7 +395,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of [IAM](https://docs.scalr.io/docs/identity-and-access-management) service accounts.
@@ -441,8 +441,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.ServiceAccount]{
@@ -512,8 +512,8 @@ const (
 	ListSortStatus      ListSort = "status"
 )
 
-// listAssumePoliciesRaw fetches one page of ListAssumePolicies without decoding it.
-func (c *Client) listAssumePoliciesRaw(ctx context.Context, opts *ListAssumePoliciesOptions) (*client.Response, error) {
+// listAssumePoliciesRaw sends the ListAssumePolicies request and returns the undecoded response; the caller closes its body.
+func (c *Client) listAssumePoliciesRaw(ctx context.Context, opts *ListAssumePoliciesOptions) (*http.Response, error) {
 	path := "/assume-service-account-policies"
 
 	params := url.Values{}
@@ -554,7 +554,7 @@ func (c *Client) listAssumePoliciesRaw(ctx context.Context, opts *ListAssumePoli
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List service account assume policies.
@@ -600,8 +600,8 @@ func (c *Client) ListAssumePoliciesPage(ctx context.Context, opts *ListAssumePol
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.AssumeServiceAccountPolicy]{
@@ -665,8 +665,8 @@ const (
 	ListAssumePoliciesSortName  ListAssumePoliciesSort = "name"
 )
 
-// This endpoint updates [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
-func (c *Client) UpdateRaw(ctx context.Context, serviceAccount string, req *schemas.ServiceAccountRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, serviceAccount string, req *schemas.ServiceAccountRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/service-accounts/{service_account}"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -689,12 +689,12 @@ func (c *Client) UpdateRaw(ctx context.Context, serviceAccount string, req *sche
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
 func (c *Client) Update(ctx context.Context, serviceAccount string, req *schemas.ServiceAccountRequest, opts *UpdateOptions) (*schemas.ServiceAccount, error) {
-	resp, err := c.UpdateRaw(ctx, serviceAccount, req, opts)
+	resp, err := c.updateRaw(ctx, serviceAccount, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -704,8 +704,8 @@ func (c *Client) Update(ctx context.Context, serviceAccount string, req *schemas
 		Data     schemas.ServiceAccount   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -730,8 +730,8 @@ const (
 	UpdateIncludeCreatedBy UpdateInclude = "created-by"
 )
 
-// Update an assume service account policy.
-func (c *Client) UpdateAssumePolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, req *schemas.AssumeServiceAccountPolicyRequest, opts *UpdateAssumePolicyOptions) (*client.Response, error) {
+// updateAssumePolicyRaw sends the UpdateAssumePolicy request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateAssumePolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, req *schemas.AssumeServiceAccountPolicyRequest, opts *UpdateAssumePolicyOptions) (*http.Response, error) {
 	path := "/service-accounts/{service_account}/assume-policies/{assume_service_account_policy}"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -758,12 +758,12 @@ func (c *Client) UpdateAssumePolicyRaw(ctx context.Context, serviceAccount strin
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Update an assume service account policy.
 func (c *Client) UpdateAssumePolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, req *schemas.AssumeServiceAccountPolicyRequest, opts *UpdateAssumePolicyOptions) (*schemas.AssumeServiceAccountPolicy, error) {
-	resp, err := c.UpdateAssumePolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, req, opts)
+	resp, err := c.updateAssumePolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -773,8 +773,8 @@ func (c *Client) UpdateAssumePolicy(ctx context.Context, serviceAccount string, 
 		Data     schemas.AssumeServiceAccountPolicy `json:"data"`
 		Included []map[string]interface{}           `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

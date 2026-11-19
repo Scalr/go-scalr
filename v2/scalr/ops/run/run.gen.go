@@ -4,10 +4,10 @@ package run
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +26,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Interrupt a run that is currently planning or applying. Performing a cancel is roughly equivalent to hitting `ctrl+c` during a Terraform plan or apply on the CLI. The running Terraform process is sent an `INT` signal, which instructs Terraform to end its work and wrap up in the safest way possible.
-func (c *Client) CancelRaw(ctx context.Context, run string, req *schemas.Comment, opts *CancelOptions) (*client.Response, error) {
+// cancelRaw sends the Cancel request and returns the undecoded response; the caller closes its body.
+func (c *Client) cancelRaw(ctx context.Context, run string, req *schemas.CommentRequest, opts *CancelOptions) (*http.Response, error) {
 	path := "/runs/{run}/actions/cancel"
 	if run == "" {
 		return nil, fmt.Errorf("run must not be empty")
@@ -40,12 +40,12 @@ func (c *Client) CancelRaw(ctx context.Context, run string, req *schemas.Comment
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Interrupt a run that is currently planning or applying. Performing a cancel is roughly equivalent to hitting `ctrl+c` during a Terraform plan or apply on the CLI. The running Terraform process is sent an `INT` signal, which instructs Terraform to end its work and wrap up in the safest way possible.
-func (c *Client) Cancel(ctx context.Context, run string, req *schemas.Comment, opts *CancelOptions) error {
-	resp, err := c.CancelRaw(ctx, run, req, opts)
+func (c *Client) Cancel(ctx context.Context, run string, req *schemas.CommentRequest, opts *CancelOptions) error {
+	resp, err := c.cancelRaw(ctx, run, req, opts)
 	if err != nil {
 		return err
 	}
@@ -59,8 +59,8 @@ func (c *Client) Cancel(ctx context.Context, run string, req *schemas.Comment, o
 type CancelOptions struct {
 }
 
-// Apply a run that is paused waiting for confirmation after a plan. This includes runs in the `planned` and `policy_checked` states. This action is only required for runs that can't be auto-applied.
-func (c *Client) ConfirmRaw(ctx context.Context, run string, req *schemas.ConfirmRequest, opts *ConfirmOptions) (*client.Response, error) {
+// confirmRaw sends the Confirm request and returns the undecoded response; the caller closes its body.
+func (c *Client) confirmRaw(ctx context.Context, run string, req *schemas.ConfirmRequest, opts *ConfirmOptions) (*http.Response, error) {
 	path := "/runs/{run}/actions/apply"
 	if run == "" {
 		return nil, fmt.Errorf("run must not be empty")
@@ -73,12 +73,12 @@ func (c *Client) ConfirmRaw(ctx context.Context, run string, req *schemas.Confir
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Apply a run that is paused waiting for confirmation after a plan. This includes runs in the `planned` and `policy_checked` states. This action is only required for runs that can't be auto-applied.
 func (c *Client) Confirm(ctx context.Context, run string, req *schemas.ConfirmRequest, opts *ConfirmOptions) error {
-	resp, err := c.ConfirmRaw(ctx, run, req, opts)
+	resp, err := c.confirmRaw(ctx, run, req, opts)
 	if err != nil {
 		return err
 	}
@@ -92,8 +92,8 @@ func (c *Client) Confirm(ctx context.Context, run string, req *schemas.ConfirmRe
 type ConfirmOptions struct {
 }
 
-// A run performs terraform plan and apply using a configuration version and the workspace's current variables. If the configuration version is omitted, the run will be created using the workspace's latest configuration version. If you want to create a dry run, specify `is-dry: true` or reference configuration version with `is-dry: true` in the relationships.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.RunRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.RunRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/runs"
 
 	params := url.Values{}
@@ -115,12 +115,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.RunRequest, opts *C
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // A run performs terraform plan and apply using a configuration version and the workspace's current variables. If the configuration version is omitted, the run will be created using the workspace's latest configuration version. If you want to create a dry run, specify `is-dry: true` or reference configuration version with `is-dry: true` in the relationships.
 func (c *Client) Create(ctx context.Context, req *schemas.RunRequest, opts *CreateOptions) (*schemas.Run, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -130,8 +130,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.RunRequest, opts *Crea
 		Data     schemas.Run              `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -149,8 +149,8 @@ type CreateOptions struct {
 	VCSTaskID string
 }
 
-// Skip any remaining work on runs that are paused waiting for confirmation or priority. This includes runs in the `pending`, `planned`, `policy_checked` and `policy_override` states.
-func (c *Client) DiscardRaw(ctx context.Context, run string, req *schemas.Comment, opts *DiscardOptions) (*client.Response, error) {
+// discardRaw sends the Discard request and returns the undecoded response; the caller closes its body.
+func (c *Client) discardRaw(ctx context.Context, run string, req *schemas.CommentRequest, opts *DiscardOptions) (*http.Response, error) {
 	path := "/runs/{run}/actions/discard"
 	if run == "" {
 		return nil, fmt.Errorf("run must not be empty")
@@ -163,12 +163,12 @@ func (c *Client) DiscardRaw(ctx context.Context, run string, req *schemas.Commen
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Skip any remaining work on runs that are paused waiting for confirmation or priority. This includes runs in the `pending`, `planned`, `policy_checked` and `policy_override` states.
-func (c *Client) Discard(ctx context.Context, run string, req *schemas.Comment, opts *DiscardOptions) error {
-	resp, err := c.DiscardRaw(ctx, run, req, opts)
+func (c *Client) Discard(ctx context.Context, run string, req *schemas.CommentRequest, opts *DiscardOptions) error {
+	resp, err := c.discardRaw(ctx, run, req, opts)
 	if err != nil {
 		return err
 	}
@@ -182,8 +182,8 @@ func (c *Client) Discard(ctx context.Context, run string, req *schemas.Comment, 
 type DiscardOptions struct {
 }
 
-// Get a Zip archive with policy check input data generated for a given run. See [Policy Input](https://docs.scalr.io/docs/policy-as-code) data structure.
-func (c *Client) DownloadPolicyInputRaw(ctx context.Context, run string, opts *DownloadPolicyInputOptions) (*client.Response, error) {
+// downloadPolicyInputRaw sends the DownloadPolicyInput request and returns the undecoded response; the caller closes its body.
+func (c *Client) downloadPolicyInputRaw(ctx context.Context, run string, opts *DownloadPolicyInputOptions) (*http.Response, error) {
 	path := "/runs/{run}/policy-input"
 	if run == "" {
 		return nil, fmt.Errorf("run must not be empty")
@@ -204,12 +204,12 @@ func (c *Client) DownloadPolicyInputRaw(ctx context.Context, run string, opts *D
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get a Zip archive with policy check input data generated for a given run. See [Policy Input](https://docs.scalr.io/docs/policy-as-code) data structure.
 func (c *Client) DownloadPolicyInput(ctx context.Context, run string, opts *DownloadPolicyInputOptions) (string, error) {
-	resp, err := c.DownloadPolicyInputRaw(ctx, run, opts)
+	resp, err := c.downloadPolicyInputRaw(ctx, run, opts)
 	if err != nil {
 		return "", err
 	}
@@ -228,8 +228,8 @@ type DownloadPolicyInputOptions struct {
 	Stage string
 }
 
-// Cancel all previous runs in pending or waiting for confirmation statuses. If the workspace is locked by a finished run, the lock will be automatically removed to allow the forced run to proceed.
-func (c *Client) ForceRaw(ctx context.Context, run string, req *schemas.Comment, opts *ForceOptions) (*client.Response, error) {
+// forceRaw sends the Force request and returns the undecoded response; the caller closes its body.
+func (c *Client) forceRaw(ctx context.Context, run string, req *schemas.CommentRequest, opts *ForceOptions) (*http.Response, error) {
 	path := "/runs/{run}/actions/force"
 	if run == "" {
 		return nil, fmt.Errorf("run must not be empty")
@@ -242,12 +242,12 @@ func (c *Client) ForceRaw(ctx context.Context, run string, req *schemas.Comment,
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Cancel all previous runs in pending or waiting for confirmation statuses. If the workspace is locked by a finished run, the lock will be automatically removed to allow the forced run to proceed.
-func (c *Client) Force(ctx context.Context, run string, req *schemas.Comment, opts *ForceOptions) error {
-	resp, err := c.ForceRaw(ctx, run, req, opts)
+func (c *Client) Force(ctx context.Context, run string, req *schemas.CommentRequest, opts *ForceOptions) error {
+	resp, err := c.forceRaw(ctx, run, req, opts)
 	if err != nil {
 		return err
 	}
@@ -261,8 +261,8 @@ func (c *Client) Force(ctx context.Context, run string, req *schemas.Comment, op
 type ForceOptions struct {
 }
 
-// Show details of a specific run.
-func (c *Client) GetRaw(ctx context.Context, run string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, run string, opts *GetOptions) (*http.Response, error) {
 	path := "/runs/{run}"
 	if run == "" {
 		return nil, fmt.Errorf("run must not be empty")
@@ -286,12 +286,12 @@ func (c *Client) GetRaw(ctx context.Context, run string, opts *GetOptions) (*cli
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific run.
 func (c *Client) Get(ctx context.Context, run string, opts *GetOptions) (*schemas.Run, error) {
-	resp, err := c.GetRaw(ctx, run, opts)
+	resp, err := c.getRaw(ctx, run, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -301,8 +301,8 @@ func (c *Client) Get(ctx context.Context, run string, opts *GetOptions) (*schema
 		Data     schemas.Run              `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -339,8 +339,8 @@ const (
 	GetIncludeWorkspace            GetInclude = "workspace"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/runs"
 
 	params := url.Values{}
@@ -417,7 +417,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists runs for a specific workspace.
@@ -463,8 +463,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Run]{
@@ -552,8 +552,8 @@ const (
 	ListIncludeWorkspace            ListInclude = "workspace"
 )
 
-// listQueueRaw fetches one page of ListQueue without decoding it.
-func (c *Client) listQueueRaw(ctx context.Context, opts *ListQueueOptions) (*client.Response, error) {
+// listQueueRaw sends the ListQueue request and returns the undecoded response; the caller closes its body.
+func (c *Client) listQueueRaw(ctx context.Context, opts *ListQueueOptions) (*http.Response, error) {
 	path := "/runs-queue"
 
 	params := url.Values{}
@@ -630,7 +630,7 @@ func (c *Client) listQueueRaw(ctx context.Context, opts *ListQueueOptions) (*cli
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists Runs Queue on allowed scopes.
@@ -676,8 +676,8 @@ func (c *Client) ListQueuePage(ctx context.Context, opts *ListQueueOptions) (*cl
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Run]{

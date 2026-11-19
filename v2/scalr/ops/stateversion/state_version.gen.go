@@ -4,10 +4,10 @@ package stateversion
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +26,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a state version and set it as the current state version for the given workspace.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.StateVersionRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.StateVersionRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/state-versions"
 
 	// Wrap request in JSON:API envelope
@@ -36,12 +36,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.StateVersionRequest
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a state version and set it as the current state version for the given workspace.
 func (c *Client) Create(ctx context.Context, req *schemas.StateVersionRequest, opts *CreateOptions) (*schemas.StateVersion, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -51,8 +51,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.StateVersionRequest, o
 		Data     schemas.StateVersion     `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -67,8 +67,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.StateVersionRequest, o
 type CreateOptions struct {
 }
 
-// Download the `terraform.tfstate`
-func (c *Client) DownloadRaw(ctx context.Context, stateVersion string, opts *DownloadOptions) (*client.Response, error) {
+// downloadRaw sends the Download request and returns the undecoded response; the caller closes its body.
+func (c *Client) downloadRaw(ctx context.Context, stateVersion string, opts *DownloadOptions) (*http.Response, error) {
 	path := "/state-versions/{state_version}/download"
 	if stateVersion == "" {
 		return nil, fmt.Errorf("stateVersion must not be empty")
@@ -79,12 +79,12 @@ func (c *Client) DownloadRaw(ctx context.Context, stateVersion string, opts *Dow
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Download the `terraform.tfstate`
 func (c *Client) Download(ctx context.Context, stateVersion string, opts *DownloadOptions) (string, error) {
-	resp, err := c.DownloadRaw(ctx, stateVersion, opts)
+	resp, err := c.downloadRaw(ctx, stateVersion, opts)
 	if err != nil {
 		return "", err
 	}
@@ -102,8 +102,8 @@ func (c *Client) Download(ctx context.Context, stateVersion string, opts *Downlo
 type DownloadOptions struct {
 }
 
-// Show details of a specific state version.
-func (c *Client) GetRaw(ctx context.Context, stateVersion string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, stateVersion string, opts *GetOptions) (*http.Response, error) {
 	path := "/state-versions/{state_version}"
 	if stateVersion == "" {
 		return nil, fmt.Errorf("stateVersion must not be empty")
@@ -114,12 +114,12 @@ func (c *Client) GetRaw(ctx context.Context, stateVersion string, opts *GetOptio
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific state version.
 func (c *Client) Get(ctx context.Context, stateVersion string, opts *GetOptions) (*schemas.StateVersion, error) {
-	resp, err := c.GetRaw(ctx, stateVersion, opts)
+	resp, err := c.getRaw(ctx, stateVersion, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -129,8 +129,8 @@ func (c *Client) Get(ctx context.Context, stateVersion string, opts *GetOptions)
 		Data     schemas.StateVersion     `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -145,8 +145,8 @@ func (c *Client) Get(ctx context.Context, stateVersion string, opts *GetOptions)
 type GetOptions struct {
 }
 
-// Fetch the current state version for the given workspace. This state version will be the input state when running terraform operations.
-func (c *Client) GetCurrentRaw(ctx context.Context, workspace string, opts *GetCurrentOptions) (*client.Response, error) {
+// getCurrentRaw sends the GetCurrent request and returns the undecoded response; the caller closes its body.
+func (c *Client) getCurrentRaw(ctx context.Context, workspace string, opts *GetCurrentOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/current-state-version"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -157,12 +157,12 @@ func (c *Client) GetCurrentRaw(ctx context.Context, workspace string, opts *GetC
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Fetch the current state version for the given workspace. This state version will be the input state when running terraform operations.
 func (c *Client) GetCurrent(ctx context.Context, workspace string, opts *GetCurrentOptions) (*schemas.StateVersion, error) {
-	resp, err := c.GetCurrentRaw(ctx, workspace, opts)
+	resp, err := c.getCurrentRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -172,8 +172,8 @@ func (c *Client) GetCurrent(ctx context.Context, workspace string, opts *GetCurr
 		Data     schemas.StateVersion     `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -188,8 +188,8 @@ func (c *Client) GetCurrent(ctx context.Context, workspace string, opts *GetCurr
 type GetCurrentOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/state-versions"
 
 	if opts == nil || opts.Filter.Workspace == "" {
@@ -227,7 +227,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List iterates over all results, fetching pages as needed. Stop early with break.
@@ -271,8 +271,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.StateVersion]{

@@ -4,9 +4,9 @@ package gpgkey
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new GPG key.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.GPGKeyRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.GPGKeyRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/gpg-keys"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.GPGKeyRequest, opts
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new GPG key.
 func (c *Client) Create(ctx context.Context, req *schemas.GPGKeyRequest, opts *CreateOptions) (*schemas.GPGKey, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.GPGKeyRequest, opts *C
 		Data     schemas.GPGKey           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil
@@ -62,8 +62,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.GPGKeyRequest, opts *C
 type CreateOptions struct {
 }
 
-// The endpoint deletes a GPG key by ID.
-func (c *Client) DeleteRaw(ctx context.Context, gpgKey string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, gpgKey string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/gpg-keys/{gpg_key}"
 	if gpgKey == "" {
 		return nil, fmt.Errorf("gpgKey must not be empty")
@@ -74,12 +74,12 @@ func (c *Client) DeleteRaw(ctx context.Context, gpgKey string, opts *DeleteOptio
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes a GPG key by ID.
 func (c *Client) Delete(ctx context.Context, gpgKey string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, gpgKey, opts)
+	resp, err := c.deleteRaw(ctx, gpgKey, opts)
 	if err != nil {
 		return err
 	}
@@ -93,8 +93,8 @@ func (c *Client) Delete(ctx context.Context, gpgKey string, opts *DeleteOptions)
 type DeleteOptions struct {
 }
 
-// Show details of a specific GPG key.
-func (c *Client) GetRaw(ctx context.Context, gpgKey string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, gpgKey string, opts *GetOptions) (*http.Response, error) {
 	path := "/gpg-keys/{gpg_key}"
 	if gpgKey == "" {
 		return nil, fmt.Errorf("gpgKey must not be empty")
@@ -115,12 +115,12 @@ func (c *Client) GetRaw(ctx context.Context, gpgKey string, opts *GetOptions) (*
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific GPG key.
 func (c *Client) Get(ctx context.Context, gpgKey string, opts *GetOptions) (*schemas.GPGKey, error) {
-	resp, err := c.GetRaw(ctx, gpgKey, opts)
+	resp, err := c.getRaw(ctx, gpgKey, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -130,8 +130,8 @@ func (c *Client) Get(ctx context.Context, gpgKey string, opts *GetOptions) (*sch
 		Data     schemas.GPGKey           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil
@@ -143,8 +143,8 @@ type GetOptions struct {
 	Fields map[string][]string
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/gpg-keys"
 
 	params := url.Values{}
@@ -173,7 +173,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of GPG keys.
@@ -219,8 +219,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.GPGKey]{
@@ -257,8 +257,8 @@ const (
 	ListSortName      ListSort = "name"
 )
 
-// This endpoint updates a GPG key.
-func (c *Client) UpdateRaw(ctx context.Context, gpgKey string, req *schemas.GPGKeyRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, gpgKey string, req *schemas.GPGKeyRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/gpg-keys/{gpg_key}"
 	if gpgKey == "" {
 		return nil, fmt.Errorf("gpgKey must not be empty")
@@ -271,12 +271,12 @@ func (c *Client) UpdateRaw(ctx context.Context, gpgKey string, req *schemas.GPGK
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates a GPG key.
 func (c *Client) Update(ctx context.Context, gpgKey string, req *schemas.GPGKeyRequest, opts *UpdateOptions) (*schemas.GPGKey, error) {
-	resp, err := c.UpdateRaw(ctx, gpgKey, req, opts)
+	resp, err := c.updateRaw(ctx, gpgKey, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -286,8 +286,8 @@ func (c *Client) Update(ctx context.Context, gpgKey string, req *schemas.GPGKeyR
 		Data     schemas.GPGKey           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil

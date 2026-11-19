@@ -4,9 +4,9 @@ package awseventbridgeintegration
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint creates AWS EventBridge integration.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.AWSEventBridgeIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.AWSEventBridgeIntegrationRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/integrations/aws-event-bridge"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.AWSEventBridgeInteg
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint creates AWS EventBridge integration.
 func (c *Client) Create(ctx context.Context, req *schemas.AWSEventBridgeIntegrationRequest, opts *CreateOptions) (*schemas.AWSEventBridgeIntegration, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.AWSEventBridgeIntegrat
 		Data     schemas.AWSEventBridgeIntegration `json:"data"`
 		Included []map[string]interface{}          `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,7 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.AWSEventBridgeIntegrat
 type CreateOptions struct {
 }
 
-func (c *Client) DeleteRaw(ctx context.Context, awsEventBridgeIntegration string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, awsEventBridgeIntegration string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/integrations/aws-event-bridge/{aws_event_bridge_integration}"
 	if awsEventBridgeIntegration == "" {
 		return nil, fmt.Errorf("awsEventBridgeIntegration must not be empty")
@@ -77,11 +78,11 @@ func (c *Client) DeleteRaw(ctx context.Context, awsEventBridgeIntegration string
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, awsEventBridgeIntegration string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, awsEventBridgeIntegration, opts)
+	resp, err := c.deleteRaw(ctx, awsEventBridgeIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -95,8 +96,8 @@ func (c *Client) Delete(ctx context.Context, awsEventBridgeIntegration string, o
 type DeleteOptions struct {
 }
 
-// Show details of a specific AWS EventBridge integration.
-func (c *Client) GetRaw(ctx context.Context, awsEventBridgeIntegration string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, awsEventBridgeIntegration string, opts *GetOptions) (*http.Response, error) {
 	path := "/integrations/aws-event-bridge/{aws_event_bridge_integration}"
 	if awsEventBridgeIntegration == "" {
 		return nil, fmt.Errorf("awsEventBridgeIntegration must not be empty")
@@ -107,12 +108,12 @@ func (c *Client) GetRaw(ctx context.Context, awsEventBridgeIntegration string, o
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific AWS EventBridge integration.
 func (c *Client) Get(ctx context.Context, awsEventBridgeIntegration string, opts *GetOptions) (*schemas.AWSEventBridgeIntegration, error) {
-	resp, err := c.GetRaw(ctx, awsEventBridgeIntegration, opts)
+	resp, err := c.getRaw(ctx, awsEventBridgeIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -122,8 +123,8 @@ func (c *Client) Get(ctx context.Context, awsEventBridgeIntegration string, opts
 		Data     schemas.AWSEventBridgeIntegration `json:"data"`
 		Included []map[string]interface{}          `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -138,8 +139,8 @@ func (c *Client) Get(ctx context.Context, awsEventBridgeIntegration string, opts
 type GetOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/integrations/aws-event-bridge"
 
 	params := url.Values{}
@@ -165,7 +166,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of AWS EventBridge integrations.
@@ -211,8 +212,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.AWSEventBridgeIntegration]{
@@ -256,8 +257,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-// This endpoint updates AWS EventBridge integrations.
-func (c *Client) UpdateRaw(ctx context.Context, awsEventBridgeIntegration string, req *schemas.AWSEventBridgeIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, awsEventBridgeIntegration string, req *schemas.AWSEventBridgeIntegrationRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/integrations/aws-event-bridge/{aws_event_bridge_integration}"
 	if awsEventBridgeIntegration == "" {
 		return nil, fmt.Errorf("awsEventBridgeIntegration must not be empty")
@@ -270,12 +271,12 @@ func (c *Client) UpdateRaw(ctx context.Context, awsEventBridgeIntegration string
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates AWS EventBridge integrations.
 func (c *Client) Update(ctx context.Context, awsEventBridgeIntegration string, req *schemas.AWSEventBridgeIntegrationRequest, opts *UpdateOptions) (*schemas.AWSEventBridgeIntegration, error) {
-	resp, err := c.UpdateRaw(ctx, awsEventBridgeIntegration, req, opts)
+	resp, err := c.updateRaw(ctx, awsEventBridgeIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -285,8 +286,8 @@ func (c *Client) Update(ctx context.Context, awsEventBridgeIntegration string, r
 		Data     schemas.AWSEventBridgeIntegration `json:"data"`
 		Included []map[string]interface{}          `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

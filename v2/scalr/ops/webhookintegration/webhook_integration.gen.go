@@ -4,9 +4,9 @@ package webhookintegration
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new webhook integration
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.WebhookIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.WebhookIntegrationRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/integrations/webhooks"
 
 	params := url.Values{}
@@ -45,12 +45,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.WebhookIntegrationR
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new webhook integration
 func (c *Client) Create(ctx context.Context, req *schemas.WebhookIntegrationRequest, opts *CreateOptions) (*schemas.WebhookIntegration, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.WebhookIntegrationRequ
 		Data     schemas.WebhookIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -77,8 +77,8 @@ type CreateOptions struct {
 	Fields map[string][]string
 }
 
-// The endpoint deletes webhook by ID.
-func (c *Client) DeleteRaw(ctx context.Context, webhook string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, webhook string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/integrations/webhooks/{webhook}"
 	if webhook == "" {
 		return nil, fmt.Errorf("webhook must not be empty")
@@ -89,12 +89,12 @@ func (c *Client) DeleteRaw(ctx context.Context, webhook string, opts *DeleteOpti
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes webhook by ID.
 func (c *Client) Delete(ctx context.Context, webhook string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, webhook, opts)
+	resp, err := c.deleteRaw(ctx, webhook, opts)
 	if err != nil {
 		return err
 	}
@@ -108,8 +108,8 @@ func (c *Client) Delete(ctx context.Context, webhook string, opts *DeleteOptions
 type DeleteOptions struct {
 }
 
-// Show details of a specific webhook.
-func (c *Client) GetRaw(ctx context.Context, webhook string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, webhook string, opts *GetOptions) (*http.Response, error) {
 	path := "/integrations/webhooks/{webhook}"
 	if webhook == "" {
 		return nil, fmt.Errorf("webhook must not be empty")
@@ -130,12 +130,12 @@ func (c *Client) GetRaw(ctx context.Context, webhook string, opts *GetOptions) (
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific webhook.
 func (c *Client) Get(ctx context.Context, webhook string, opts *GetOptions) (*schemas.WebhookIntegration, error) {
-	resp, err := c.GetRaw(ctx, webhook, opts)
+	resp, err := c.getRaw(ctx, webhook, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -145,8 +145,8 @@ func (c *Client) Get(ctx context.Context, webhook string, opts *GetOptions) (*sc
 		Data     schemas.WebhookIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -162,8 +162,8 @@ type GetOptions struct {
 	Fields map[string][]string
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/integrations/webhooks"
 
 	if opts == nil || opts.Filter.Account == "" {
@@ -207,7 +207,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of webhooks.
@@ -253,8 +253,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.WebhookIntegration]{
@@ -308,8 +308,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-// This endpoint updates webhook by ID.
-func (c *Client) UpdateRaw(ctx context.Context, webhook string, req *schemas.WebhookIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, webhook string, req *schemas.WebhookIntegrationRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/integrations/webhooks/{webhook}"
 	if webhook == "" {
 		return nil, fmt.Errorf("webhook must not be empty")
@@ -332,12 +332,12 @@ func (c *Client) UpdateRaw(ctx context.Context, webhook string, req *schemas.Web
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates webhook by ID.
 func (c *Client) Update(ctx context.Context, webhook string, req *schemas.WebhookIntegrationRequest, opts *UpdateOptions) (*schemas.WebhookIntegration, error) {
-	resp, err := c.UpdateRaw(ctx, webhook, req, opts)
+	resp, err := c.updateRaw(ctx, webhook, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -347,8 +347,8 @@ func (c *Client) Update(ctx context.Context, webhook string, req *schemas.Webhoo
 		Data     schemas.WebhookIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

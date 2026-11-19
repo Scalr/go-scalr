@@ -4,9 +4,9 @@ package providerconfigurationparameter
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new Provider configuration parameter.
-func (c *Client) CreateRaw(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationParameterRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationParameterRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/parameters"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -39,12 +39,12 @@ func (c *Client) CreateRaw(ctx context.Context, providerConfiguration string, re
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new Provider configuration parameter.
 func (c *Client) Create(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationParameterRequest, opts *CreateOptions) (*schemas.ProviderConfigurationParameter, error) {
-	resp, err := c.CreateRaw(ctx, providerConfiguration, req, opts)
+	resp, err := c.createRaw(ctx, providerConfiguration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -54,8 +54,8 @@ func (c *Client) Create(ctx context.Context, providerConfiguration string, req *
 		Data     schemas.ProviderConfigurationParameter `json:"data"`
 		Included []map[string]interface{}               `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -70,8 +70,8 @@ func (c *Client) Create(ctx context.Context, providerConfiguration string, req *
 type CreateOptions struct {
 }
 
-// The endpoint deletes a Provider configuration parameter by ID.
-func (c *Client) DeleteRaw(ctx context.Context, providerConfigurationParameter string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, providerConfigurationParameter string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/provider-configuration-parameters/{provider_configuration_parameter}"
 	if providerConfigurationParameter == "" {
 		return nil, fmt.Errorf("providerConfigurationParameter must not be empty")
@@ -82,12 +82,12 @@ func (c *Client) DeleteRaw(ctx context.Context, providerConfigurationParameter s
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes a Provider configuration parameter by ID.
 func (c *Client) Delete(ctx context.Context, providerConfigurationParameter string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, providerConfigurationParameter, opts)
+	resp, err := c.deleteRaw(ctx, providerConfigurationParameter, opts)
 	if err != nil {
 		return err
 	}
@@ -101,8 +101,8 @@ func (c *Client) Delete(ctx context.Context, providerConfigurationParameter stri
 type DeleteOptions struct {
 }
 
-// Show details of a specific Provider configuration parameter.
-func (c *Client) GetRaw(ctx context.Context, providerConfigurationParameter string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, providerConfigurationParameter string, opts *GetOptions) (*http.Response, error) {
 	path := "/provider-configuration-parameters/{provider_configuration_parameter}"
 	if providerConfigurationParameter == "" {
 		return nil, fmt.Errorf("providerConfigurationParameter must not be empty")
@@ -113,12 +113,12 @@ func (c *Client) GetRaw(ctx context.Context, providerConfigurationParameter stri
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Provider configuration parameter.
 func (c *Client) Get(ctx context.Context, providerConfigurationParameter string, opts *GetOptions) (*schemas.ProviderConfigurationParameter, error) {
-	resp, err := c.GetRaw(ctx, providerConfigurationParameter, opts)
+	resp, err := c.getRaw(ctx, providerConfigurationParameter, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -128,8 +128,8 @@ func (c *Client) Get(ctx context.Context, providerConfigurationParameter string,
 		Data     schemas.ProviderConfigurationParameter `json:"data"`
 		Included []map[string]interface{}               `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -144,8 +144,8 @@ func (c *Client) Get(ctx context.Context, providerConfigurationParameter string,
 type GetOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, providerConfiguration string, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, providerConfiguration string, opts *ListOptions) (*http.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/parameters"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -169,7 +169,7 @@ func (c *Client) listRaw(ctx context.Context, providerConfiguration string, opts
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of Provider configuration parameters for specific provider configuration.
@@ -215,8 +215,8 @@ func (c *Client) ListPage(ctx context.Context, providerConfiguration string, opt
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.ProviderConfigurationParameter]{
@@ -241,8 +241,8 @@ type ListOptions struct {
 	PageSize int
 }
 
-// This endpoint allows updates to attributes of an existing Provider configuration parameters.
-func (c *Client) UpdateRaw(ctx context.Context, providerConfigurationParameter string, req *schemas.ProviderConfigurationParameterRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, providerConfigurationParameter string, req *schemas.ProviderConfigurationParameterRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/provider-configuration-parameters/{provider_configuration_parameter}"
 	if providerConfigurationParameter == "" {
 		return nil, fmt.Errorf("providerConfigurationParameter must not be empty")
@@ -255,12 +255,12 @@ func (c *Client) UpdateRaw(ctx context.Context, providerConfigurationParameter s
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint allows updates to attributes of an existing Provider configuration parameters.
 func (c *Client) Update(ctx context.Context, providerConfigurationParameter string, req *schemas.ProviderConfigurationParameterRequest, opts *UpdateOptions) (*schemas.ProviderConfigurationParameter, error) {
-	resp, err := c.UpdateRaw(ctx, providerConfigurationParameter, req, opts)
+	resp, err := c.updateRaw(ctx, providerConfigurationParameter, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -270,8 +270,8 @@ func (c *Client) Update(ctx context.Context, providerConfigurationParameter stri
 		Data     schemas.ProviderConfigurationParameter `json:"data"`
 		Included []map[string]interface{}               `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

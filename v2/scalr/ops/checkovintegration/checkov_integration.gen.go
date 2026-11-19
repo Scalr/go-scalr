@@ -4,9 +4,9 @@ package checkovintegration
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint creates Checkov integration.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.CheckovIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.CheckovIntegrationRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/integrations/checkov"
 
 	params := url.Values{}
@@ -45,12 +45,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.CheckovIntegrationR
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint creates Checkov integration.
 func (c *Client) Create(ctx context.Context, req *schemas.CheckovIntegrationRequest, opts *CreateOptions) (*schemas.CheckovIntegration, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.CheckovIntegrationRequ
 		Data     schemas.CheckovIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -86,7 +86,8 @@ const (
 	CreateIncludeVCSProvider  CreateInclude = "vcs-provider"
 )
 
-func (c *Client) DeleteRaw(ctx context.Context, integration string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, integration string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/integrations/checkov/{integration}"
 	if integration == "" {
 		return nil, fmt.Errorf("integration must not be empty")
@@ -97,11 +98,11 @@ func (c *Client) DeleteRaw(ctx context.Context, integration string, opts *Delete
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, integration string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, integration, opts)
+	resp, err := c.deleteRaw(ctx, integration, opts)
 	if err != nil {
 		return err
 	}
@@ -115,8 +116,8 @@ func (c *Client) Delete(ctx context.Context, integration string, opts *DeleteOpt
 type DeleteOptions struct {
 }
 
-// Show details of a specific Checkov Integration.
-func (c *Client) GetRaw(ctx context.Context, integration string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, integration string, opts *GetOptions) (*http.Response, error) {
 	path := "/integrations/checkov/{integration}"
 	if integration == "" {
 		return nil, fmt.Errorf("integration must not be empty")
@@ -137,12 +138,12 @@ func (c *Client) GetRaw(ctx context.Context, integration string, opts *GetOption
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Checkov Integration.
 func (c *Client) Get(ctx context.Context, integration string, opts *GetOptions) (*schemas.CheckovIntegration, error) {
-	resp, err := c.GetRaw(ctx, integration, opts)
+	resp, err := c.getRaw(ctx, integration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -152,8 +153,8 @@ func (c *Client) Get(ctx context.Context, integration string, opts *GetOptions) 
 		Data     schemas.CheckovIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -178,8 +179,8 @@ const (
 	GetIncludeVCSProvider  GetInclude = "vcs-provider"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/integrations/checkov"
 
 	params := url.Values{}
@@ -211,7 +212,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of Checkov integrations.
@@ -257,8 +258,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.CheckovIntegration]{
@@ -315,7 +316,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-func (c *Client) ResyncRaw(ctx context.Context, integration string, opts *ResyncOptions) (*client.Response, error) {
+// resyncRaw sends the Resync request and returns the undecoded response; the caller closes its body.
+func (c *Client) resyncRaw(ctx context.Context, integration string, opts *ResyncOptions) (*http.Response, error) {
 	path := "/integrations/checkov/{integration}/actions/resync"
 	if integration == "" {
 		return nil, fmt.Errorf("integration must not be empty")
@@ -326,11 +328,11 @@ func (c *Client) ResyncRaw(ctx context.Context, integration string, opts *Resync
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Resync(ctx context.Context, integration string, opts *ResyncOptions) error {
-	resp, err := c.ResyncRaw(ctx, integration, opts)
+	resp, err := c.resyncRaw(ctx, integration, opts)
 	if err != nil {
 		return err
 	}
@@ -344,8 +346,8 @@ func (c *Client) Resync(ctx context.Context, integration string, opts *ResyncOpt
 type ResyncOptions struct {
 }
 
-// This endpoint updates Checkov integration.
-func (c *Client) UpdateRaw(ctx context.Context, integration string, req *schemas.CheckovIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, integration string, req *schemas.CheckovIntegrationRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/integrations/checkov/{integration}"
 	if integration == "" {
 		return nil, fmt.Errorf("integration must not be empty")
@@ -368,12 +370,12 @@ func (c *Client) UpdateRaw(ctx context.Context, integration string, req *schemas
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates Checkov integration.
 func (c *Client) Update(ctx context.Context, integration string, req *schemas.CheckovIntegrationRequest, opts *UpdateOptions) (*schemas.CheckovIntegration, error) {
-	resp, err := c.UpdateRaw(ctx, integration, req, opts)
+	resp, err := c.updateRaw(ctx, integration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -383,8 +385,8 @@ func (c *Client) Update(ctx context.Context, integration string, req *schemas.Ch
 		Data     schemas.CheckovIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

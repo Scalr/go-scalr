@@ -4,9 +4,9 @@ package tag
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new tag in the account.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.TagRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.TagRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/tags"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.TagRequest, opts *C
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new tag in the account.
 func (c *Client) Create(ctx context.Context, req *schemas.TagRequest, opts *CreateOptions) (*schemas.Tag, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.TagRequest, opts *Crea
 		Data     schemas.Tag              `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,8 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.TagRequest, opts *Crea
 type CreateOptions struct {
 }
 
-// The endpoint deletes tag by ID.
-func (c *Client) DeleteRaw(ctx context.Context, tag string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, tag string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/tags/{tag}"
 	if tag == "" {
 		return nil, fmt.Errorf("tag must not be empty")
@@ -78,12 +78,12 @@ func (c *Client) DeleteRaw(ctx context.Context, tag string, opts *DeleteOptions)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes tag by ID.
 func (c *Client) Delete(ctx context.Context, tag string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, tag, opts)
+	resp, err := c.deleteRaw(ctx, tag, opts)
 	if err != nil {
 		return err
 	}
@@ -97,8 +97,8 @@ func (c *Client) Delete(ctx context.Context, tag string, opts *DeleteOptions) er
 type DeleteOptions struct {
 }
 
-// Show details of a specific tag.
-func (c *Client) GetRaw(ctx context.Context, tag string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, tag string, opts *GetOptions) (*http.Response, error) {
 	path := "/tags/{tag}"
 	if tag == "" {
 		return nil, fmt.Errorf("tag must not be empty")
@@ -109,12 +109,12 @@ func (c *Client) GetRaw(ctx context.Context, tag string, opts *GetOptions) (*cli
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific tag.
 func (c *Client) Get(ctx context.Context, tag string, opts *GetOptions) (*schemas.Tag, error) {
-	resp, err := c.GetRaw(ctx, tag, opts)
+	resp, err := c.getRaw(ctx, tag, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -124,8 +124,8 @@ func (c *Client) Get(ctx context.Context, tag string, opts *GetOptions) (*schema
 		Data     schemas.Tag              `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -140,8 +140,8 @@ func (c *Client) Get(ctx context.Context, tag string, opts *GetOptions) (*schema
 type GetOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/tags"
 
 	params := url.Values{}
@@ -179,7 +179,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of tags.
@@ -225,8 +225,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Tag]{
@@ -278,8 +278,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-// This endpoint updates tag by ID.
-func (c *Client) UpdateRaw(ctx context.Context, tag string, req *schemas.TagRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, tag string, req *schemas.TagRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/tags/{tag}"
 	if tag == "" {
 		return nil, fmt.Errorf("tag must not be empty")
@@ -292,12 +292,12 @@ func (c *Client) UpdateRaw(ctx context.Context, tag string, req *schemas.TagRequ
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates tag by ID.
 func (c *Client) Update(ctx context.Context, tag string, req *schemas.TagRequest, opts *UpdateOptions) (*schemas.Tag, error) {
-	resp, err := c.UpdateRaw(ctx, tag, req, opts)
+	resp, err := c.updateRaw(ctx, tag, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -307,8 +307,8 @@ func (c *Client) Update(ctx context.Context, tag string, req *schemas.TagRequest
 		Data     schemas.Tag              `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

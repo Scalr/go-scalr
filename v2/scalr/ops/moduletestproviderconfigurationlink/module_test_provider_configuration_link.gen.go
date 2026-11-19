@@ -4,9 +4,9 @@ package moduletestproviderconfigurationlink
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Attach a Provider Configuration to the Module Test Configuration.
-func (c *Client) CreateRaw(ctx context.Context, testConfiguration string, req *schemas.ModuleTestProviderConfigurationLinkRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, testConfiguration string, req *schemas.ModuleTestProviderConfigurationLinkRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/test-configurations/{test_configuration}/provider-configuration-links"
 	if testConfiguration == "" {
 		return nil, fmt.Errorf("testConfiguration must not be empty")
@@ -39,12 +39,12 @@ func (c *Client) CreateRaw(ctx context.Context, testConfiguration string, req *s
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Attach a Provider Configuration to the Module Test Configuration.
 func (c *Client) Create(ctx context.Context, testConfiguration string, req *schemas.ModuleTestProviderConfigurationLinkRequest, opts *CreateOptions) (*schemas.ModuleTestProviderConfigurationLink, error) {
-	resp, err := c.CreateRaw(ctx, testConfiguration, req, opts)
+	resp, err := c.createRaw(ctx, testConfiguration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -54,8 +54,8 @@ func (c *Client) Create(ctx context.Context, testConfiguration string, req *sche
 		Data     schemas.ModuleTestProviderConfigurationLink `json:"data"`
 		Included []map[string]interface{}                    `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -70,8 +70,8 @@ func (c *Client) Create(ctx context.Context, testConfiguration string, req *sche
 type CreateOptions struct {
 }
 
-// The endpoint deletes a Module Test Provider Configuration Link by ID.
-func (c *Client) DeleteRaw(ctx context.Context, moduleTestProviderConfigurationLink string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, moduleTestProviderConfigurationLink string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/module-test-provider-configuration-links/{module_test_provider_configuration_link}"
 	if moduleTestProviderConfigurationLink == "" {
 		return nil, fmt.Errorf("moduleTestProviderConfigurationLink must not be empty")
@@ -82,12 +82,12 @@ func (c *Client) DeleteRaw(ctx context.Context, moduleTestProviderConfigurationL
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes a Module Test Provider Configuration Link by ID.
 func (c *Client) Delete(ctx context.Context, moduleTestProviderConfigurationLink string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, moduleTestProviderConfigurationLink, opts)
+	resp, err := c.deleteRaw(ctx, moduleTestProviderConfigurationLink, opts)
 	if err != nil {
 		return err
 	}
@@ -101,8 +101,8 @@ func (c *Client) Delete(ctx context.Context, moduleTestProviderConfigurationLink
 type DeleteOptions struct {
 }
 
-// Show details of a specific Module Test Provider Configuration Link.
-func (c *Client) GetRaw(ctx context.Context, moduleTestProviderConfigurationLink string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, moduleTestProviderConfigurationLink string, opts *GetOptions) (*http.Response, error) {
 	path := "/module-test-provider-configuration-links/{module_test_provider_configuration_link}"
 	if moduleTestProviderConfigurationLink == "" {
 		return nil, fmt.Errorf("moduleTestProviderConfigurationLink must not be empty")
@@ -123,12 +123,12 @@ func (c *Client) GetRaw(ctx context.Context, moduleTestProviderConfigurationLink
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Module Test Provider Configuration Link.
 func (c *Client) Get(ctx context.Context, moduleTestProviderConfigurationLink string, opts *GetOptions) (*schemas.ModuleTestProviderConfigurationLink, error) {
-	resp, err := c.GetRaw(ctx, moduleTestProviderConfigurationLink, opts)
+	resp, err := c.getRaw(ctx, moduleTestProviderConfigurationLink, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -138,8 +138,8 @@ func (c *Client) Get(ctx context.Context, moduleTestProviderConfigurationLink st
 		Data     schemas.ModuleTestProviderConfigurationLink `json:"data"`
 		Included []map[string]interface{}                    `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -163,8 +163,8 @@ const (
 	GetIncludeProviderConfiguration GetInclude = "provider-configuration"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, testConfiguration string, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, testConfiguration string, opts *ListOptions) (*http.Response, error) {
 	path := "/test-configurations/{test_configuration}/provider-configuration-links"
 	if testConfiguration == "" {
 		return nil, fmt.Errorf("testConfiguration must not be empty")
@@ -191,7 +191,7 @@ func (c *Client) listRaw(ctx context.Context, testConfiguration string, opts *Li
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of Provider Configuration links to Module Test Configurations.
@@ -237,8 +237,8 @@ func (c *Client) ListPage(ctx context.Context, testConfiguration string, opts *L
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.ModuleTestProviderConfigurationLink]{
@@ -273,8 +273,8 @@ const (
 	ListIncludeProviderConfiguration ListInclude = "provider-configuration"
 )
 
-// This endpoint allows updates to attributes of an existing Module Test Provider Configuration Link.
-func (c *Client) UpdateRaw(ctx context.Context, moduleTestProviderConfigurationLink string, req *schemas.ModuleTestProviderConfigurationLinkRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, moduleTestProviderConfigurationLink string, req *schemas.ModuleTestProviderConfigurationLinkRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/module-test-provider-configuration-links/{module_test_provider_configuration_link}"
 	if moduleTestProviderConfigurationLink == "" {
 		return nil, fmt.Errorf("moduleTestProviderConfigurationLink must not be empty")
@@ -287,12 +287,12 @@ func (c *Client) UpdateRaw(ctx context.Context, moduleTestProviderConfigurationL
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint allows updates to attributes of an existing Module Test Provider Configuration Link.
 func (c *Client) Update(ctx context.Context, moduleTestProviderConfigurationLink string, req *schemas.ModuleTestProviderConfigurationLinkRequest, opts *UpdateOptions) (*schemas.ModuleTestProviderConfigurationLink, error) {
-	resp, err := c.UpdateRaw(ctx, moduleTestProviderConfigurationLink, req, opts)
+	resp, err := c.updateRaw(ctx, moduleTestProviderConfigurationLink, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -302,8 +302,8 @@ func (c *Client) Update(ctx context.Context, moduleTestProviderConfigurationLink
 		Data     schemas.ModuleTestProviderConfigurationLink `json:"data"`
 		Included []map[string]interface{}                    `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

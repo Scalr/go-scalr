@@ -2,10 +2,14 @@
 
 package schemas
 
-import "time"
+import (
+	"time"
+
+	"github.com/scalr/go-scalr/v2/scalr/value"
+)
 
 // A request to confirm a run. Includes optional time when apply should be queued.
 type ConfirmRequest struct {
-	ApplyAt *time.Time `json:"apply-at,omitempty"`
-	Comment string     `json:"comment,omitempty"`
+	ApplyAt *value.Value[time.Time] `json:"apply-at,omitzero"`
+	Comment *value.Value[string]    `json:"comment,omitzero"`
 }

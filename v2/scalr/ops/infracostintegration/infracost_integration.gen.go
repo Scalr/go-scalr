@@ -4,9 +4,9 @@ package infracostintegration
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint creates Infracost integration.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.InfracostIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.InfracostIntegrationRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/integrations/infracost"
 
 	params := url.Values{}
@@ -45,12 +45,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.InfracostIntegratio
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint creates Infracost integration.
 func (c *Client) Create(ctx context.Context, req *schemas.InfracostIntegrationRequest, opts *CreateOptions) (*schemas.InfracostIntegration, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.InfracostIntegrationRe
 		Data     schemas.InfracostIntegration `json:"data"`
 		Included []map[string]interface{}     `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -85,7 +85,8 @@ const (
 	CreateIncludeEnvironments CreateInclude = "environments"
 )
 
-func (c *Client) DeleteRaw(ctx context.Context, infracostIntegration string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, infracostIntegration string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/integrations/infracost/{infracost_integration}"
 	if infracostIntegration == "" {
 		return nil, fmt.Errorf("infracostIntegration must not be empty")
@@ -96,11 +97,11 @@ func (c *Client) DeleteRaw(ctx context.Context, infracostIntegration string, opt
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, infracostIntegration string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, infracostIntegration, opts)
+	resp, err := c.deleteRaw(ctx, infracostIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -114,8 +115,8 @@ func (c *Client) Delete(ctx context.Context, infracostIntegration string, opts *
 type DeleteOptions struct {
 }
 
-// Show details of a specific Infracost Integration.
-func (c *Client) GetRaw(ctx context.Context, infracostIntegration string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, infracostIntegration string, opts *GetOptions) (*http.Response, error) {
 	path := "/integrations/infracost/{infracost_integration}"
 	if infracostIntegration == "" {
 		return nil, fmt.Errorf("infracostIntegration must not be empty")
@@ -136,12 +137,12 @@ func (c *Client) GetRaw(ctx context.Context, infracostIntegration string, opts *
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Infracost Integration.
 func (c *Client) Get(ctx context.Context, infracostIntegration string, opts *GetOptions) (*schemas.InfracostIntegration, error) {
-	resp, err := c.GetRaw(ctx, infracostIntegration, opts)
+	resp, err := c.getRaw(ctx, infracostIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -151,8 +152,8 @@ func (c *Client) Get(ctx context.Context, infracostIntegration string, opts *Get
 		Data     schemas.InfracostIntegration `json:"data"`
 		Included []map[string]interface{}     `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -176,8 +177,8 @@ const (
 	GetIncludeEnvironments GetInclude = "environments"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/integrations/infracost"
 
 	params := url.Values{}
@@ -209,7 +210,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of Infracost integrations.
@@ -255,8 +256,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.InfracostIntegration]{
@@ -312,8 +313,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-// This endpoint updates Infracost integration.
-func (c *Client) UpdateRaw(ctx context.Context, infracostIntegration string, req *schemas.InfracostIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, infracostIntegration string, req *schemas.InfracostIntegrationRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/integrations/infracost/{infracost_integration}"
 	if infracostIntegration == "" {
 		return nil, fmt.Errorf("infracostIntegration must not be empty")
@@ -336,12 +337,12 @@ func (c *Client) UpdateRaw(ctx context.Context, infracostIntegration string, req
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates Infracost integration.
 func (c *Client) Update(ctx context.Context, infracostIntegration string, req *schemas.InfracostIntegrationRequest, opts *UpdateOptions) (*schemas.InfracostIntegration, error) {
-	resp, err := c.UpdateRaw(ctx, infracostIntegration, req, opts)
+	resp, err := c.updateRaw(ctx, infracostIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -351,8 +352,8 @@ func (c *Client) Update(ctx context.Context, infracostIntegration string, req *s
 		Data     schemas.InfracostIntegration `json:"data"`
 		Included []map[string]interface{}     `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

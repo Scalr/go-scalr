@@ -4,9 +4,9 @@ package containerimage
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Register an account-scoped custom container image repository. The repository's semantic version tags are synchronized automatically.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.ContainerImageRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.ContainerImageRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/container-images"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.ContainerImageReque
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Register an account-scoped custom container image repository. The repository's semantic version tags are synchronized automatically.
 func (c *Client) Create(ctx context.Context, req *schemas.ContainerImageRequest, opts *CreateOptions) (*schemas.ContainerImage, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.ContainerImageRequest,
 		Data     schemas.ContainerImage   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,8 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.ContainerImageRequest,
 type CreateOptions struct {
 }
 
-// Delete a custom container image and all of its versions.
-func (c *Client) DeleteRaw(ctx context.Context, containerImage string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, containerImage string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/container-images/{container_image}"
 	if containerImage == "" {
 		return nil, fmt.Errorf("containerImage must not be empty")
@@ -78,12 +78,12 @@ func (c *Client) DeleteRaw(ctx context.Context, containerImage string, opts *Del
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Delete a custom container image and all of its versions.
 func (c *Client) Delete(ctx context.Context, containerImage string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, containerImage, opts)
+	resp, err := c.deleteRaw(ctx, containerImage, opts)
 	if err != nil {
 		return err
 	}
@@ -97,8 +97,8 @@ func (c *Client) Delete(ctx context.Context, containerImage string, opts *Delete
 type DeleteOptions struct {
 }
 
-// Get a container image available to the current account.
-func (c *Client) GetRaw(ctx context.Context, containerImage string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, containerImage string, opts *GetOptions) (*http.Response, error) {
 	path := "/container-images/{container_image}"
 	if containerImage == "" {
 		return nil, fmt.Errorf("containerImage must not be empty")
@@ -122,12 +122,12 @@ func (c *Client) GetRaw(ctx context.Context, containerImage string, opts *GetOpt
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get a container image available to the current account.
 func (c *Client) Get(ctx context.Context, containerImage string, opts *GetOptions) (*schemas.ContainerImage, error) {
-	resp, err := c.GetRaw(ctx, containerImage, opts)
+	resp, err := c.getRaw(ctx, containerImage, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -137,8 +137,8 @@ func (c *Client) Get(ctx context.Context, containerImage string, opts *GetOption
 		Data     schemas.ContainerImage   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -164,8 +164,8 @@ const (
 	GetIncludeLatestVersion GetInclude = "latest-version"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/container-images"
 
 	params := url.Values{}
@@ -200,7 +200,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List container images available to the current account.
@@ -246,8 +246,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.ContainerImage]{
@@ -306,8 +306,8 @@ const (
 	ListIncludeLatestVersion ListInclude = "latest-version"
 )
 
-// Schedule synchronization of the semantic version tags of a custom container image. The response carries the image in the “pending“ state; poll it for the outcome.
-func (c *Client) SyncRaw(ctx context.Context, containerImage string, opts *SyncOptions) (*client.Response, error) {
+// syncRaw sends the Sync request and returns the undecoded response; the caller closes its body.
+func (c *Client) syncRaw(ctx context.Context, containerImage string, opts *SyncOptions) (*http.Response, error) {
 	path := "/container-images/{container_image}/actions/sync"
 	if containerImage == "" {
 		return nil, fmt.Errorf("containerImage must not be empty")
@@ -318,18 +318,30 @@ func (c *Client) SyncRaw(ctx context.Context, containerImage string, opts *SyncO
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Schedule synchronization of the semantic version tags of a custom container image. The response carries the image in the “pending“ state; poll it for the outcome.
-func (c *Client) Sync(ctx context.Context, containerImage string, opts *SyncOptions) error {
-	resp, err := c.SyncRaw(ctx, containerImage, opts)
+func (c *Client) Sync(ctx context.Context, containerImage string, opts *SyncOptions) (*schemas.ContainerImage, error) {
+	resp, err := c.syncRaw(ctx, containerImage, opts)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	return nil
+	var result struct {
+		Data     schemas.ContainerImage   `json:"data"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	// Populate included resources into relationships
+	if len(result.Included) > 0 {
+		result.Data.Relationships.PopulateIncludes(result.Included)
+	}
+	return &result.Data, nil
 }
 
 // SyncOptions holds the optional parameters of Sync. A nil value is valid.

@@ -4,9 +4,9 @@ package providerversion
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new registry provider version.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.ProviderVersionRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.ProviderVersionRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/provider-versions"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.ProviderVersionRequ
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new registry provider version.
 func (c *Client) Create(ctx context.Context, req *schemas.ProviderVersionRequest, opts *CreateOptions) (*schemas.ProviderVersion, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.ProviderVersionRequest
 		Data     schemas.ProviderVersion  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,8 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.ProviderVersionRequest
 type CreateOptions struct {
 }
 
-// The endpoint deletes a registry provider version by ID.
-func (c *Client) DeleteRaw(ctx context.Context, providerVersion string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, providerVersion string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/provider-versions/{provider_version}"
 	if providerVersion == "" {
 		return nil, fmt.Errorf("providerVersion must not be empty")
@@ -78,12 +78,12 @@ func (c *Client) DeleteRaw(ctx context.Context, providerVersion string, opts *De
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes a registry provider version by ID.
 func (c *Client) Delete(ctx context.Context, providerVersion string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, providerVersion, opts)
+	resp, err := c.deleteRaw(ctx, providerVersion, opts)
 	if err != nil {
 		return err
 	}
@@ -97,8 +97,8 @@ func (c *Client) Delete(ctx context.Context, providerVersion string, opts *Delet
 type DeleteOptions struct {
 }
 
-// Show details of a specific registry provider version.
-func (c *Client) GetRaw(ctx context.Context, providerVersion string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, providerVersion string, opts *GetOptions) (*http.Response, error) {
 	path := "/provider-versions/{provider_version}"
 	if providerVersion == "" {
 		return nil, fmt.Errorf("providerVersion must not be empty")
@@ -122,12 +122,12 @@ func (c *Client) GetRaw(ctx context.Context, providerVersion string, opts *GetOp
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific registry provider version.
 func (c *Client) Get(ctx context.Context, providerVersion string, opts *GetOptions) (*schemas.ProviderVersion, error) {
-	resp, err := c.GetRaw(ctx, providerVersion, opts)
+	resp, err := c.getRaw(ctx, providerVersion, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -137,8 +137,8 @@ func (c *Client) Get(ctx context.Context, providerVersion string, opts *GetOptio
 		Data     schemas.ProviderVersion  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -165,8 +165,8 @@ const (
 	GetIncludeReadme   GetInclude = "readme"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/provider-versions"
 
 	params := url.Values{}
@@ -204,7 +204,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of registry provider versions.
@@ -250,8 +250,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.ProviderVersion]{

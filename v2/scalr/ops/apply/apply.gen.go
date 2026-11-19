@@ -4,9 +4,9 @@ package apply
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Show details of a specific Terraform Apply stage.
-func (c *Client) GetRaw(ctx context.Context, apply string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, apply string, opts *GetOptions) (*http.Response, error) {
 	path := "/applies/{apply}"
 	if apply == "" {
 		return nil, fmt.Errorf("apply must not be empty")
@@ -37,12 +37,12 @@ func (c *Client) GetRaw(ctx context.Context, apply string, opts *GetOptions) (*c
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Terraform Apply stage.
 func (c *Client) Get(ctx context.Context, apply string, opts *GetOptions) (*schemas.Apply, error) {
-	resp, err := c.GetRaw(ctx, apply, opts)
+	resp, err := c.getRaw(ctx, apply, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -52,8 +52,8 @@ func (c *Client) Get(ctx context.Context, apply string, opts *GetOptions) (*sche
 		Data     schemas.Apply            `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil
@@ -64,8 +64,8 @@ func (c *Client) Get(ctx context.Context, apply string, opts *GetOptions) (*sche
 type GetOptions struct {
 }
 
-// Download the raw output of the terraform apply stage.
-func (c *Client) GetLogRaw(ctx context.Context, apply string, opts *GetLogOptions) (*client.Response, error) {
+// getLogRaw sends the GetLog request and returns the undecoded response; the caller closes its body.
+func (c *Client) getLogRaw(ctx context.Context, apply string, opts *GetLogOptions) (*http.Response, error) {
 	path := "/applies/{apply}/output"
 	if apply == "" {
 		return nil, fmt.Errorf("apply must not be empty")
@@ -89,12 +89,12 @@ func (c *Client) GetLogRaw(ctx context.Context, apply string, opts *GetLogOption
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Download the raw output of the terraform apply stage.
 func (c *Client) GetLog(ctx context.Context, apply string, opts *GetLogOptions) (string, error) {
-	resp, err := c.GetLogRaw(ctx, apply, opts)
+	resp, err := c.getLogRaw(ctx, apply, opts)
 	if err != nil {
 		return "", err
 	}

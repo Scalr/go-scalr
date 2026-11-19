@@ -4,9 +4,9 @@ package sshkey
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new SSH key.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.SSHKeyRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.SSHKeyRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/ssh-keys"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.SSHKeyRequest, opts
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new SSH key.
 func (c *Client) Create(ctx context.Context, req *schemas.SSHKeyRequest, opts *CreateOptions) (*schemas.SSHKey, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.SSHKeyRequest, opts *C
 		Data     schemas.SSHKey           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,8 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.SSHKeyRequest, opts *C
 type CreateOptions struct {
 }
 
-// The endpoint deletes an SSH key by ID.
-func (c *Client) DeleteRaw(ctx context.Context, accountSSHKey string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, accountSSHKey string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/ssh-keys/{account_ssh_key}"
 	if accountSSHKey == "" {
 		return nil, fmt.Errorf("accountSSHKey must not be empty")
@@ -78,12 +78,12 @@ func (c *Client) DeleteRaw(ctx context.Context, accountSSHKey string, opts *Dele
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes an SSH key by ID.
 func (c *Client) Delete(ctx context.Context, accountSSHKey string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, accountSSHKey, opts)
+	resp, err := c.deleteRaw(ctx, accountSSHKey, opts)
 	if err != nil {
 		return err
 	}
@@ -97,8 +97,8 @@ func (c *Client) Delete(ctx context.Context, accountSSHKey string, opts *DeleteO
 type DeleteOptions struct {
 }
 
-// Show details of a specific SSH key.
-func (c *Client) GetRaw(ctx context.Context, accountSSHKey string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, accountSSHKey string, opts *GetOptions) (*http.Response, error) {
 	path := "/ssh-keys/{account_ssh_key}"
 	if accountSSHKey == "" {
 		return nil, fmt.Errorf("accountSSHKey must not be empty")
@@ -109,12 +109,12 @@ func (c *Client) GetRaw(ctx context.Context, accountSSHKey string, opts *GetOpti
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific SSH key.
 func (c *Client) Get(ctx context.Context, accountSSHKey string, opts *GetOptions) (*schemas.SSHKey, error) {
-	resp, err := c.GetRaw(ctx, accountSSHKey, opts)
+	resp, err := c.getRaw(ctx, accountSSHKey, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -124,8 +124,8 @@ func (c *Client) Get(ctx context.Context, accountSSHKey string, opts *GetOptions
 		Data     schemas.SSHKey           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -140,8 +140,8 @@ func (c *Client) Get(ctx context.Context, accountSSHKey string, opts *GetOptions
 type GetOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/ssh-keys"
 
 	params := url.Values{}
@@ -182,7 +182,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of SSH keys by various filters.
@@ -228,8 +228,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.SSHKey]{
@@ -284,8 +284,8 @@ const (
 	ListSortName      ListSort = "name"
 )
 
-// This endpoint allows updates to attributes of an existing SSH key.
-func (c *Client) UpdateRaw(ctx context.Context, accountSSHKey string, req *schemas.SSHKeyRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, accountSSHKey string, req *schemas.SSHKeyRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/ssh-keys/{account_ssh_key}"
 	if accountSSHKey == "" {
 		return nil, fmt.Errorf("accountSSHKey must not be empty")
@@ -298,12 +298,12 @@ func (c *Client) UpdateRaw(ctx context.Context, accountSSHKey string, req *schem
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint allows updates to attributes of an existing SSH key.
 func (c *Client) Update(ctx context.Context, accountSSHKey string, req *schemas.SSHKeyRequest, opts *UpdateOptions) (*schemas.SSHKey, error) {
-	resp, err := c.UpdateRaw(ctx, accountSSHKey, req, opts)
+	resp, err := c.updateRaw(ctx, accountSSHKey, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -313,8 +313,8 @@ func (c *Client) Update(ctx context.Context, accountSSHKey string, req *schemas.
 		Data     schemas.SSHKey           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

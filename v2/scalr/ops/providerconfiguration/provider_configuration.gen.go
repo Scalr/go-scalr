@@ -4,10 +4,9 @@ package providerconfiguration
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint assigns the list of [tags](/docs/tags-1) to the provider configuration.
-func (c *Client) AddTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *AddTagsOptions) (*client.Response, error) {
+// addTagsRaw sends the AddTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) addTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *AddTagsOptions) (*http.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/relationships/tags"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -47,12 +46,12 @@ func (c *Client) AddTagsRaw(ctx context.Context, providerConfiguration string, r
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint assigns the list of [tags](/docs/tags-1) to the provider configuration.
 func (c *Client) AddTags(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *AddTagsOptions) error {
-	resp, err := c.AddTagsRaw(ctx, providerConfiguration, req, opts)
+	resp, err := c.addTagsRaw(ctx, providerConfiguration, req, opts)
 	if err != nil {
 		return err
 	}
@@ -66,8 +65,8 @@ func (c *Client) AddTags(ctx context.Context, providerConfiguration string, req 
 type AddTagsOptions struct {
 }
 
-// Create a new Provider configuration.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.ProviderConfigurationRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.ProviderConfigurationRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/provider-configurations"
 
 	// Wrap request in JSON:API envelope
@@ -76,12 +75,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.ProviderConfigurati
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new Provider configuration.
 func (c *Client) Create(ctx context.Context, req *schemas.ProviderConfigurationRequest, opts *CreateOptions) (*schemas.ProviderConfiguration, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -91,8 +90,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.ProviderConfigurationR
 		Data     schemas.ProviderConfiguration `json:"data"`
 		Included []map[string]interface{}      `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -107,8 +106,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.ProviderConfigurationR
 type CreateOptions struct {
 }
 
-// The endpoint deletes a Provider configuration by ID.
-func (c *Client) DeleteRaw(ctx context.Context, providerConfiguration string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, providerConfiguration string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/provider-configurations/{provider_configuration}"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -119,12 +118,12 @@ func (c *Client) DeleteRaw(ctx context.Context, providerConfiguration string, op
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes a Provider configuration by ID.
 func (c *Client) Delete(ctx context.Context, providerConfiguration string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, providerConfiguration, opts)
+	resp, err := c.deleteRaw(ctx, providerConfiguration, opts)
 	if err != nil {
 		return err
 	}
@@ -138,8 +137,8 @@ func (c *Client) Delete(ctx context.Context, providerConfiguration string, opts 
 type DeleteOptions struct {
 }
 
-// This endpoint removes given [tags](/docs/tags-1) from the provider configuration.
-func (c *Client) DeleteTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *DeleteTagsOptions) (*client.Response, error) {
+// deleteTagsRaw sends the DeleteTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *DeleteTagsOptions) (*http.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/relationships/tags"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -159,12 +158,12 @@ func (c *Client) DeleteTagsRaw(ctx context.Context, providerConfiguration string
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes given [tags](/docs/tags-1) from the provider configuration.
 func (c *Client) DeleteTags(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *DeleteTagsOptions) error {
-	resp, err := c.DeleteTagsRaw(ctx, providerConfiguration, req, opts)
+	resp, err := c.deleteTagsRaw(ctx, providerConfiguration, req, opts)
 	if err != nil {
 		return err
 	}
@@ -178,8 +177,8 @@ func (c *Client) DeleteTags(ctx context.Context, providerConfiguration string, r
 type DeleteTagsOptions struct {
 }
 
-// Show details of a specific Provider configuration.
-func (c *Client) GetRaw(ctx context.Context, providerConfiguration string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, providerConfiguration string, opts *GetOptions) (*http.Response, error) {
 	path := "/provider-configurations/{provider_configuration}"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -200,12 +199,12 @@ func (c *Client) GetRaw(ctx context.Context, providerConfiguration string, opts 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Provider configuration.
 func (c *Client) Get(ctx context.Context, providerConfiguration string, opts *GetOptions) (*schemas.ProviderConfiguration, error) {
-	resp, err := c.GetRaw(ctx, providerConfiguration, opts)
+	resp, err := c.getRaw(ctx, providerConfiguration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -215,8 +214,8 @@ func (c *Client) Get(ctx context.Context, providerConfiguration string, opts *Ge
 		Data     schemas.ProviderConfiguration `json:"data"`
 		Included []map[string]interface{}      `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -242,90 +241,8 @@ const (
 	GetIncludeTags         GetInclude = "tags"
 )
 
-// Returns a list of workspaces that use the given provider configuration.
-func (c *Client) GetWorkspaceUsageRaw(ctx context.Context, providerConfiguration string, opts *GetWorkspaceUsageOptions) (*client.Response, error) {
-	path := "/provider-configurations/{provider_configuration}/workspaces-usage"
-	if providerConfiguration == "" {
-		return nil, fmt.Errorf("providerConfiguration must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{provider_configuration}", url.PathEscape(providerConfiguration))
-
-	params := url.Values{}
-	if opts != nil {
-		if opts.PageNumber > 0 {
-			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
-		}
-		if opts.PageSize > 0 {
-			params.Set("page[size]", strconv.Itoa(opts.PageSize))
-		}
-		if len(opts.Sort) > 0 {
-			params.Set("sort", client.JoinValues(opts.Sort))
-		}
-		if opts.Filter.Environment != "" {
-			params.Set("filter[environment]", opts.Filter.Environment)
-		}
-		if opts.Filter.WorkspaceName != "" {
-			params.Set("filter[workspace][name]", opts.Filter.WorkspaceName)
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// Returns a list of workspaces that use the given provider configuration.
-func (c *Client) GetWorkspaceUsage(ctx context.Context, providerConfiguration string, opts *GetWorkspaceUsageOptions) (string, error) {
-	resp, err := c.GetWorkspaceUsageRaw(ctx, providerConfiguration, opts)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
-	}
-	return string(bodyBytes), nil
-}
-
-// GetWorkspaceUsageOptions holds the optional parameters of GetWorkspaceUsage. A nil value is valid.
-type GetWorkspaceUsageOptions struct {
-	// Page number
-	PageNumber int
-	// Page size
-	PageSize int
-	// The comma-separated list of attributes.
-	Sort []GetWorkspaceUsageSort
-	// Filter narrows the results. Unset fields are not sent.
-	Filter GetWorkspaceUsageFilter
-}
-
-// GetWorkspaceUsageFilter holds the filters of GetWorkspaceUsage.
-type GetWorkspaceUsageFilter struct {
-	// Environment sets filter[environment]. Filter provider configuration usage by environment.
-	Environment string
-	// WorkspaceName sets filter[workspace][name]. Filter provider configuration usage by workspace name.
-	WorkspaceName string
-}
-
-// GetWorkspaceUsageSort is a value of the sort parameter of GetWorkspaceUsage.
-// Use client.Desc for descending order.
-type GetWorkspaceUsageSort string
-
-// Values of GetWorkspaceUsageSort.
-const (
-	GetWorkspaceUsageSortEnvironmentName GetWorkspaceUsageSort = "environment-name"
-	GetWorkspaceUsageSortWorkspaceName   GetWorkspaceUsageSort = "workspace-name"
-)
-
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/provider-configurations"
 
 	params := url.Values{}
@@ -381,7 +298,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of Provider configurations by various filters.
@@ -427,8 +344,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.ProviderConfiguration]{
@@ -502,8 +419,8 @@ const (
 	ListIncludeTags         ListInclude = "tags"
 )
 
-// listTagsRaw fetches one page of ListTags without decoding it.
-func (c *Client) listTagsRaw(ctx context.Context, providerConfiguration string, opts *ListTagsOptions) (*client.Response, error) {
+// listTagsRaw sends the ListTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) listTagsRaw(ctx context.Context, providerConfiguration string, opts *ListTagsOptions) (*http.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/relationships/tags"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -527,7 +444,7 @@ func (c *Client) listTagsRaw(ctx context.Context, providerConfiguration string, 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of [tags](/docs/tags-1), assigned to an provider configuration.
@@ -573,8 +490,8 @@ func (c *Client) ListTagsPage(ctx context.Context, providerConfiguration string,
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Tag]{
@@ -595,8 +512,132 @@ type ListTagsOptions struct {
 	PageSize int
 }
 
-// This endpoint completely replaces provider configuration's tags with provided list.
-func (c *Client) ReplaceTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *ReplaceTagsOptions) (*client.Response, error) {
+// listWorkspaceUsageRaw sends the ListWorkspaceUsage request and returns the undecoded response; the caller closes its body.
+func (c *Client) listWorkspaceUsageRaw(ctx context.Context, providerConfiguration string, opts *ListWorkspaceUsageOptions) (*http.Response, error) {
+	path := "/provider-configurations/{provider_configuration}/workspaces-usage"
+	if providerConfiguration == "" {
+		return nil, fmt.Errorf("providerConfiguration must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{provider_configuration}", url.PathEscape(providerConfiguration))
+
+	params := url.Values{}
+	if opts != nil {
+		if opts.PageNumber > 0 {
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
+		}
+		if opts.PageSize > 0 {
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
+		}
+		if len(opts.Sort) > 0 {
+			params.Set("sort", client.JoinValues(opts.Sort))
+		}
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.WorkspaceName != "" {
+			params.Set("filter[workspace][name]", opts.Filter.WorkspaceName)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// Returns a list of workspaces that use the given provider configuration.
+//
+// ListWorkspaceUsage iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListWorkspaceUsagePage to fetch a single page.
+//
+//	for item, err := range c.ListWorkspaceUsage(ctx, providerConfiguration, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListWorkspaceUsage(ctx context.Context, providerConfiguration string, opts *ListWorkspaceUsageOptions) iter.Seq2[*schemas.ProviderConfigurationWorkspaceUsage, error] {
+	var pageOpts ListWorkspaceUsageOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.ProviderConfigurationWorkspaceUsage], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListWorkspaceUsagePage(ctx, providerConfiguration, &o)
+	})
+}
+
+// ListWorkspaceUsagePage fetches a single page of results with its pagination metadata.
+// Use ListWorkspaceUsage to iterate over all results.
+func (c *Client) ListWorkspaceUsagePage(ctx context.Context, providerConfiguration string, opts *ListWorkspaceUsageOptions) (*client.Page[schemas.ProviderConfigurationWorkspaceUsage], error) {
+	resp, err := c.listWorkspaceUsageRaw(ctx, providerConfiguration, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data []schemas.ProviderConfigurationWorkspaceUsage `json:"data"`
+		Meta struct {
+			Pagination client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	page := &client.Page[schemas.ProviderConfigurationWorkspaceUsage]{
+		Items:      make([]*schemas.ProviderConfigurationWorkspaceUsage, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
+	for i := range result.Data {
+		page.Items[i] = &result.Data[i]
+	}
+	return page, nil
+}
+
+// ListWorkspaceUsageOptions holds the optional parameters of ListWorkspaceUsage. A nil value is valid.
+type ListWorkspaceUsageOptions struct {
+	// Page number
+	PageNumber int
+	// Page size
+	PageSize int
+	// The comma-separated list of attributes.
+	Sort []ListWorkspaceUsageSort
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListWorkspaceUsageFilter
+}
+
+// ListWorkspaceUsageFilter holds the filters of ListWorkspaceUsage.
+type ListWorkspaceUsageFilter struct {
+	// Environment sets filter[environment]. Filter provider configuration usage by environment.
+	Environment string
+	// WorkspaceName sets filter[workspace][name]. Filter provider configuration usage by workspace name.
+	WorkspaceName string
+}
+
+// ListWorkspaceUsageSort is a value of the sort parameter of ListWorkspaceUsage.
+// Use client.Desc for descending order.
+type ListWorkspaceUsageSort string
+
+// Values of ListWorkspaceUsageSort.
+const (
+	ListWorkspaceUsageSortEnvironmentName ListWorkspaceUsageSort = "environment-name"
+	ListWorkspaceUsageSortWorkspaceName   ListWorkspaceUsageSort = "workspace-name"
+)
+
+// replaceTagsRaw sends the ReplaceTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) replaceTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *ReplaceTagsOptions) (*http.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/relationships/tags"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -616,12 +657,12 @@ func (c *Client) ReplaceTagsRaw(ctx context.Context, providerConfiguration strin
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint completely replaces provider configuration's tags with provided list.
 func (c *Client) ReplaceTags(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *ReplaceTagsOptions) error {
-	resp, err := c.ReplaceTagsRaw(ctx, providerConfiguration, req, opts)
+	resp, err := c.replaceTagsRaw(ctx, providerConfiguration, req, opts)
 	if err != nil {
 		return err
 	}
@@ -635,8 +676,8 @@ func (c *Client) ReplaceTags(ctx context.Context, providerConfiguration string, 
 type ReplaceTagsOptions struct {
 }
 
-// This endpoint updates attributes of an existing Provider configuration.
-func (c *Client) UpdateRaw(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/provider-configurations/{provider_configuration}"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -649,12 +690,12 @@ func (c *Client) UpdateRaw(ctx context.Context, providerConfiguration string, re
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates attributes of an existing Provider configuration.
 func (c *Client) Update(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationRequest, opts *UpdateOptions) (*schemas.ProviderConfiguration, error) {
-	resp, err := c.UpdateRaw(ctx, providerConfiguration, req, opts)
+	resp, err := c.updateRaw(ctx, providerConfiguration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -664,8 +705,8 @@ func (c *Client) Update(ctx context.Context, providerConfiguration string, req *
 		Data     schemas.ProviderConfiguration `json:"data"`
 		Included []map[string]interface{}      `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

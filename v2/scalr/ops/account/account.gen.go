@@ -4,10 +4,10 @@ package account
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +26,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint adds provided [users](users.html#the-user-resource) to those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) AddSSOBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *AddSSOBypassUsersOptions) (*client.Response, error) {
+// addSSOBypassUsersRaw sends the AddSSOBypassUsers request and returns the undecoded response; the caller closes its body.
+func (c *Client) addSSOBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *AddSSOBypassUsersOptions) (*http.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -47,12 +47,12 @@ func (c *Client) AddSSOBypassUsersRaw(ctx context.Context, account string, req [
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint adds provided [users](users.html#the-user-resource) to those who can log in to the account via password, even when SSO is enforced.
 func (c *Client) AddSSOBypassUsers(ctx context.Context, account string, req []schemas.User, opts *AddSSOBypassUsersOptions) error {
-	resp, err := c.AddSSOBypassUsersRaw(ctx, account, req, opts)
+	resp, err := c.addSSOBypassUsersRaw(ctx, account, req, opts)
 	if err != nil {
 		return err
 	}
@@ -66,8 +66,8 @@ func (c *Client) AddSSOBypassUsers(ctx context.Context, account string, req []sc
 type AddSSOBypassUsersOptions struct {
 }
 
-// This endpoint removes given [users](users.html#the-user-resource) from the list of those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) DeleteSSOBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *DeleteSSOBypassUsersOptions) (*client.Response, error) {
+// deleteSSOBypassUsersRaw sends the DeleteSSOBypassUsers request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteSSOBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *DeleteSSOBypassUsersOptions) (*http.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -87,12 +87,12 @@ func (c *Client) DeleteSSOBypassUsersRaw(ctx context.Context, account string, re
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes given [users](users.html#the-user-resource) from the list of those who can log in to the account via password, even when SSO is enforced.
 func (c *Client) DeleteSSOBypassUsers(ctx context.Context, account string, req []schemas.User, opts *DeleteSSOBypassUsersOptions) error {
-	resp, err := c.DeleteSSOBypassUsersRaw(ctx, account, req, opts)
+	resp, err := c.deleteSSOBypassUsersRaw(ctx, account, req, opts)
 	if err != nil {
 		return err
 	}
@@ -106,8 +106,8 @@ func (c *Client) DeleteSSOBypassUsers(ctx context.Context, account string, req [
 type DeleteSSOBypassUsersOptions struct {
 }
 
-// Show details of a specific account.
-func (c *Client) GetRaw(ctx context.Context, account string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, account string, opts *GetOptions) (*http.Response, error) {
 	path := "/accounts/{account}"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -128,12 +128,12 @@ func (c *Client) GetRaw(ctx context.Context, account string, opts *GetOptions) (
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific account.
 func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*schemas.Account, error) {
-	resp, err := c.GetRaw(ctx, account, opts)
+	resp, err := c.getRaw(ctx, account, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -143,8 +143,8 @@ func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*sc
 		Data     schemas.Account          `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -171,7 +171,8 @@ const (
 	GetIncludeRunnerImageVersion GetInclude = "runner-image-version"
 )
 
-func (c *Client) GetMetricsRaw(ctx context.Context, account string, opts *GetMetricsOptions) (*client.Response, error) {
+// getMetricsRaw sends the GetMetrics request and returns the undecoded response; the caller closes its body.
+func (c *Client) getMetricsRaw(ctx context.Context, account string, opts *GetMetricsOptions) (*http.Response, error) {
 	path := "/accounts/{account}/metrics"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -182,21 +183,21 @@ func (c *Client) GetMetricsRaw(ctx context.Context, account string, opts *GetMet
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
-func (c *Client) GetMetrics(ctx context.Context, account string, opts *GetMetricsOptions) (string, error) {
-	resp, err := c.GetMetricsRaw(ctx, account, opts)
+func (c *Client) GetMetrics(ctx context.Context, account string, opts *GetMetricsOptions) (*schemas.AccountMetrics, error) {
+	resp, err := c.getMetricsRaw(ctx, account, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	var result schemas.AccountMetrics
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
-	return string(bodyBytes), nil
+	return &result, nil
 }
 
 // GetMetricsOptions holds the optional parameters of GetMetrics. A nil value is valid.
@@ -204,18 +205,19 @@ func (c *Client) GetMetrics(ctx context.Context, account string, opts *GetMetric
 type GetMetricsOptions struct {
 }
 
-func (c *Client) GetOpenMetricsRaw(ctx context.Context, opts *GetOpenMetricsOptions) (*client.Response, error) {
+// getOpenMetricsRaw sends the GetOpenMetrics request and returns the undecoded response; the caller closes its body.
+func (c *Client) getOpenMetricsRaw(ctx context.Context, opts *GetOpenMetricsOptions) (*http.Response, error) {
 	path := "/metrics"
 
 	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) GetOpenMetrics(ctx context.Context, opts *GetOpenMetricsOptions) (string, error) {
-	resp, err := c.GetOpenMetricsRaw(ctx, opts)
+	resp, err := c.getOpenMetricsRaw(ctx, opts)
 	if err != nil {
 		return "", err
 	}
@@ -233,8 +235,8 @@ func (c *Client) GetOpenMetrics(ctx context.Context, opts *GetOpenMetricsOptions
 type GetOpenMetricsOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/accounts"
 
 	params := url.Values{}
@@ -263,7 +265,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List iterates over all results, fetching pages as needed. Stop early with break.
@@ -307,8 +309,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Account]{
@@ -356,8 +358,8 @@ const (
 	ListIncludeRunnerImageVersion ListInclude = "runner-image-version"
 )
 
-// listSSOBypassUsersRaw fetches one page of ListSSOBypassUsers without decoding it.
-func (c *Client) listSSOBypassUsersRaw(ctx context.Context, account string, opts *ListSSOBypassUsersOptions) (*client.Response, error) {
+// listSSOBypassUsersRaw sends the ListSSOBypassUsers request and returns the undecoded response; the caller closes its body.
+func (c *Client) listSSOBypassUsersRaw(ctx context.Context, account string, opts *ListSSOBypassUsersOptions) (*http.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -381,7 +383,7 @@ func (c *Client) listSSOBypassUsersRaw(ctx context.Context, account string, opts
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced.
@@ -427,8 +429,8 @@ func (c *Client) ListSSOBypassUsersPage(ctx context.Context, account string, opt
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.User]{
@@ -449,8 +451,8 @@ type ListSSOBypassUsersOptions struct {
 	PageSize int
 }
 
-// This endpoint completely replaces the list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced, with a provided list.
-func (c *Client) ReplaceSSOBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *ReplaceSSOBypassUsersOptions) (*client.Response, error) {
+// replaceSSOBypassUsersRaw sends the ReplaceSSOBypassUsers request and returns the undecoded response; the caller closes its body.
+func (c *Client) replaceSSOBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *ReplaceSSOBypassUsersOptions) (*http.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -470,12 +472,12 @@ func (c *Client) ReplaceSSOBypassUsersRaw(ctx context.Context, account string, r
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint completely replaces the list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced, with a provided list.
 func (c *Client) ReplaceSSOBypassUsers(ctx context.Context, account string, req []schemas.User, opts *ReplaceSSOBypassUsersOptions) error {
-	resp, err := c.ReplaceSSOBypassUsersRaw(ctx, account, req, opts)
+	resp, err := c.replaceSSOBypassUsersRaw(ctx, account, req, opts)
 	if err != nil {
 		return err
 	}
@@ -489,7 +491,8 @@ func (c *Client) ReplaceSSOBypassUsers(ctx context.Context, account string, req 
 type ReplaceSSOBypassUsersOptions struct {
 }
 
-func (c *Client) UpdateRaw(ctx context.Context, account string, req *schemas.AccountRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, account string, req *schemas.AccountRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/accounts/{account}"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -502,11 +505,11 @@ func (c *Client) UpdateRaw(ctx context.Context, account string, req *schemas.Acc
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Update(ctx context.Context, account string, req *schemas.AccountRequest, opts *UpdateOptions) (*schemas.Account, error) {
-	resp, err := c.UpdateRaw(ctx, account, req, opts)
+	resp, err := c.updateRaw(ctx, account, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -516,8 +519,8 @@ func (c *Client) Update(ctx context.Context, account string, req *schemas.Accoun
 		Data     schemas.Account          `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

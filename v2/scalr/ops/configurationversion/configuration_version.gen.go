@@ -4,10 +4,10 @@ package configurationversion
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +26,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create the new configuration version for specific workspace
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.ConfigurationVersionRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.ConfigurationVersionRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/configuration-versions"
 
 	// Wrap request in JSON:API envelope
@@ -36,12 +36,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.ConfigurationVersio
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create the new configuration version for specific workspace
 func (c *Client) Create(ctx context.Context, req *schemas.ConfigurationVersionRequest, opts *CreateOptions) (*schemas.ConfigurationVersion, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -51,8 +51,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.ConfigurationVersionRe
 		Data     schemas.ConfigurationVersion `json:"data"`
 		Included []map[string]interface{}     `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -67,8 +67,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.ConfigurationVersionRe
 type CreateOptions struct {
 }
 
-// Download tar.gz archive with terraform configuration templates.
-func (c *Client) DownloadRaw(ctx context.Context, configurationVersion string, opts *DownloadOptions) (*client.Response, error) {
+// downloadRaw sends the Download request and returns the undecoded response; the caller closes its body.
+func (c *Client) downloadRaw(ctx context.Context, configurationVersion string, opts *DownloadOptions) (*http.Response, error) {
 	path := "/configuration-versions/{configuration_version}/download"
 	if configurationVersion == "" {
 		return nil, fmt.Errorf("configurationVersion must not be empty")
@@ -79,12 +79,12 @@ func (c *Client) DownloadRaw(ctx context.Context, configurationVersion string, o
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Download tar.gz archive with terraform configuration templates.
 func (c *Client) Download(ctx context.Context, configurationVersion string, opts *DownloadOptions) (string, error) {
-	resp, err := c.DownloadRaw(ctx, configurationVersion, opts)
+	resp, err := c.downloadRaw(ctx, configurationVersion, opts)
 	if err != nil {
 		return "", err
 	}
@@ -102,8 +102,8 @@ func (c *Client) Download(ctx context.Context, configurationVersion string, opts
 type DownloadOptions struct {
 }
 
-// Show details of a specific Configuration Version.
-func (c *Client) GetRaw(ctx context.Context, configurationVersion string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, configurationVersion string, opts *GetOptions) (*http.Response, error) {
 	path := "/configuration-versions/{configuration_version}"
 	if configurationVersion == "" {
 		return nil, fmt.Errorf("configurationVersion must not be empty")
@@ -124,12 +124,12 @@ func (c *Client) GetRaw(ctx context.Context, configurationVersion string, opts *
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Configuration Version.
 func (c *Client) Get(ctx context.Context, configurationVersion string, opts *GetOptions) (*schemas.ConfigurationVersion, error) {
-	resp, err := c.GetRaw(ctx, configurationVersion, opts)
+	resp, err := c.getRaw(ctx, configurationVersion, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -139,8 +139,8 @@ func (c *Client) Get(ctx context.Context, configurationVersion string, opts *Get
 		Data     schemas.ConfigurationVersion `json:"data"`
 		Included []map[string]interface{}     `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -164,8 +164,8 @@ const (
 	GetIncludeVCSRevision GetInclude = "vcs-revision"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/configuration-versions"
 
 	if opts == nil || opts.Filter.Workspace == "" {
@@ -194,7 +194,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List iterates over all results, fetching pages as needed. Stop early with break.
@@ -238,8 +238,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.ConfigurationVersion]{

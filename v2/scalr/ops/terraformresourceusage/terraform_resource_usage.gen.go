@@ -4,10 +4,9 @@ package terraformresourceusage
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint returns instance of resource usage.
-func (c *Client) GetRaw(ctx context.Context, resourceUsage string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, resourceUsage string, opts *GetOptions) (*http.Response, error) {
 	path := "/reports/resources/{resource_usage}"
 	if resourceUsage == "" {
 		return nil, fmt.Errorf("resourceUsage must not be empty")
@@ -48,12 +47,12 @@ func (c *Client) GetRaw(ctx context.Context, resourceUsage string, opts *GetOpti
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns instance of resource usage.
 func (c *Client) Get(ctx context.Context, resourceUsage string, opts *GetOptions) (*schemas.TerraformResourceUsage, error) {
-	resp, err := c.GetRaw(ctx, resourceUsage, opts)
+	resp, err := c.getRaw(ctx, resourceUsage, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -63,8 +62,8 @@ func (c *Client) Get(ctx context.Context, resourceUsage string, opts *GetOptions
 		Data     schemas.TerraformResourceUsage `json:"data"`
 		Included []map[string]interface{}       `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -80,8 +79,8 @@ type GetOptions struct {
 	Fields map[string][]string
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/reports/resources"
 
 	params := url.Values{}
@@ -116,7 +115,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists terraform resource usages.
@@ -162,8 +161,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.TerraformResourceUsage]{
@@ -213,8 +212,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-// This endpoint lists unique terraform resource provider types.
-func (c *Client) ListProvidersRaw(ctx context.Context, opts *ListProvidersOptions) (*client.Response, error) {
+// listProvidersRaw sends the ListProviders request and returns the undecoded response; the caller closes its body.
+func (c *Client) listProvidersRaw(ctx context.Context, opts *ListProvidersOptions) (*http.Response, error) {
 	path := "/reports/resource-providers"
 
 	params := url.Values{}
@@ -231,22 +230,33 @@ func (c *Client) ListProvidersRaw(ctx context.Context, opts *ListProvidersOption
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists unique terraform resource provider types.
-func (c *Client) ListProviders(ctx context.Context, opts *ListProvidersOptions) (string, error) {
-	resp, err := c.ListProvidersRaw(ctx, opts)
+func (c *Client) ListProviders(ctx context.Context, opts *ListProvidersOptions) ([]*schemas.TerraformResourceUsageProviderType, error) {
+	resp, err := c.listProvidersRaw(ctx, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	var result struct {
+		Data []schemas.TerraformResourceUsageProviderType `json:"data"`
+		Meta struct {
+			Pagination *client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
 	}
-	return string(bodyBytes), nil
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	resources := make([]*schemas.TerraformResourceUsageProviderType, len(result.Data))
+	for i := range result.Data {
+		resources[i] = &result.Data[i]
+	}
+	return resources, nil
 }
 
 // ListProvidersOptions holds the optional parameters of ListProviders. A nil value is valid.

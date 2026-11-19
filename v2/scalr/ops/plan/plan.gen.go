@@ -4,9 +4,9 @@ package plan
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Show details of a specific Terraform Plan stage.
-func (c *Client) GetRaw(ctx context.Context, plan string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, plan string, opts *GetOptions) (*http.Response, error) {
 	path := "/plans/{plan}"
 	if plan == "" {
 		return nil, fmt.Errorf("plan must not be empty")
@@ -37,12 +37,12 @@ func (c *Client) GetRaw(ctx context.Context, plan string, opts *GetOptions) (*cl
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Terraform Plan stage.
 func (c *Client) Get(ctx context.Context, plan string, opts *GetOptions) (*schemas.Plan, error) {
-	resp, err := c.GetRaw(ctx, plan, opts)
+	resp, err := c.getRaw(ctx, plan, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -52,8 +52,8 @@ func (c *Client) Get(ctx context.Context, plan string, opts *GetOptions) (*schem
 		Data     schemas.Plan             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil
@@ -64,8 +64,8 @@ func (c *Client) Get(ctx context.Context, plan string, opts *GetOptions) (*schem
 type GetOptions struct {
 }
 
-// Download JSON formatted execution plan.
-func (c *Client) GetJSONOutputRaw(ctx context.Context, plan string, opts *GetJSONOutputOptions) (*client.Response, error) {
+// getJSONOutputRaw sends the GetJSONOutput request and returns the undecoded response; the caller closes its body.
+func (c *Client) getJSONOutputRaw(ctx context.Context, plan string, opts *GetJSONOutputOptions) (*http.Response, error) {
 	path := "/plans/{plan}/json-output"
 	if plan == "" {
 		return nil, fmt.Errorf("plan must not be empty")
@@ -86,12 +86,12 @@ func (c *Client) GetJSONOutputRaw(ctx context.Context, plan string, opts *GetJSO
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Download JSON formatted execution plan.
 func (c *Client) GetJSONOutput(ctx context.Context, plan string, opts *GetJSONOutputOptions) (string, error) {
-	resp, err := c.GetJSONOutputRaw(ctx, plan, opts)
+	resp, err := c.getJSONOutputRaw(ctx, plan, opts)
 	if err != nil {
 		return "", err
 	}
@@ -110,8 +110,8 @@ type GetJSONOutputOptions struct {
 	Format string
 }
 
-// Download the raw output of the terraform plan stage.
-func (c *Client) GetLogRaw(ctx context.Context, plan string, opts *GetLogOptions) (*client.Response, error) {
+// getLogRaw sends the GetLog request and returns the undecoded response; the caller closes its body.
+func (c *Client) getLogRaw(ctx context.Context, plan string, opts *GetLogOptions) (*http.Response, error) {
 	path := "/plans/{plan}/output"
 	if plan == "" {
 		return nil, fmt.Errorf("plan must not be empty")
@@ -135,12 +135,12 @@ func (c *Client) GetLogRaw(ctx context.Context, plan string, opts *GetLogOptions
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Download the raw output of the terraform plan stage.
 func (c *Client) GetLog(ctx context.Context, plan string, opts *GetLogOptions) (string, error) {
-	resp, err := c.GetLogRaw(ctx, plan, opts)
+	resp, err := c.getLogRaw(ctx, plan, opts)
 	if err != nil {
 		return "", err
 	}
@@ -161,8 +161,8 @@ type GetLogOptions struct {
 	Format string
 }
 
-// Download plan file in machine-readable format with sanitized sensitive values.
-func (c *Client) GetSanitizedJSONOutputRaw(ctx context.Context, plan string, opts *GetSanitizedJSONOutputOptions) (*client.Response, error) {
+// getSanitizedJSONOutputRaw sends the GetSanitizedJSONOutput request and returns the undecoded response; the caller closes its body.
+func (c *Client) getSanitizedJSONOutputRaw(ctx context.Context, plan string, opts *GetSanitizedJSONOutputOptions) (*http.Response, error) {
 	path := "/plans/{plan}/sanitized-json-output"
 	if plan == "" {
 		return nil, fmt.Errorf("plan must not be empty")
@@ -183,12 +183,12 @@ func (c *Client) GetSanitizedJSONOutputRaw(ctx context.Context, plan string, opt
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Download plan file in machine-readable format with sanitized sensitive values.
 func (c *Client) GetSanitizedJSONOutput(ctx context.Context, plan string, opts *GetSanitizedJSONOutputOptions) (string, error) {
-	resp, err := c.GetSanitizedJSONOutputRaw(ctx, plan, opts)
+	resp, err := c.getSanitizedJSONOutputRaw(ctx, plan, opts)
 	if err != nil {
 		return "", err
 	}

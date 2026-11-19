@@ -4,9 +4,9 @@ package containerimageversion
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Get a container image version available to the current account.
-func (c *Client) GetRaw(ctx context.Context, containerImageVersion string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, containerImageVersion string, opts *GetOptions) (*http.Response, error) {
 	path := "/container-image-versions/{container_image_version}"
 	if containerImageVersion == "" {
 		return nil, fmt.Errorf("containerImageVersion must not be empty")
@@ -50,12 +50,12 @@ func (c *Client) GetRaw(ctx context.Context, containerImageVersion string, opts 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get a container image version available to the current account.
 func (c *Client) Get(ctx context.Context, containerImageVersion string, opts *GetOptions) (*schemas.ContainerImageVersion, error) {
-	resp, err := c.GetRaw(ctx, containerImageVersion, opts)
+	resp, err := c.getRaw(ctx, containerImageVersion, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -65,8 +65,8 @@ func (c *Client) Get(ctx context.Context, containerImageVersion string, opts *Ge
 		Data     schemas.ContainerImageVersion `json:"data"`
 		Included []map[string]interface{}      `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -92,8 +92,8 @@ const (
 	GetIncludeContainerImage GetInclude = "container-image"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/container-image-versions"
 
 	if opts == nil || opts.Filter.ContainerImage == "" {
@@ -131,7 +131,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List container image versions available to the current account.
@@ -177,8 +177,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.ContainerImageVersion]{

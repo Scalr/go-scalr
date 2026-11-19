@@ -4,9 +4,9 @@ package variablesetvariable
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Creates a new variable set variable.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.VariableSetVariableRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.VariableSetVariableRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/var-set-variables"
 
 	params := url.Values{}
@@ -45,12 +45,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.VariableSetVariable
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Creates a new variable set variable.
 func (c *Client) Create(ctx context.Context, req *schemas.VariableSetVariableRequest, opts *CreateOptions) (*schemas.VariableSetVariable, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.VariableSetVariableReq
 		Data     schemas.VariableSetVariable `json:"data"`
 		Included []map[string]interface{}    `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -85,8 +85,8 @@ const (
 	CreateIncludeVarSet CreateInclude = "var-set"
 )
 
-// Deletes a variable set variable.
-func (c *Client) DeleteRaw(ctx context.Context, vsVar string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, vsVar string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/var-set-variables/{vs_var}"
 	if vsVar == "" {
 		return nil, fmt.Errorf("vsVar must not be empty")
@@ -97,12 +97,12 @@ func (c *Client) DeleteRaw(ctx context.Context, vsVar string, opts *DeleteOption
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Deletes a variable set variable.
 func (c *Client) Delete(ctx context.Context, vsVar string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, vsVar, opts)
+	resp, err := c.deleteRaw(ctx, vsVar, opts)
 	if err != nil {
 		return err
 	}
@@ -116,7 +116,8 @@ func (c *Client) Delete(ctx context.Context, vsVar string, opts *DeleteOptions) 
 type DeleteOptions struct {
 }
 
-func (c *Client) GetRaw(ctx context.Context, vsVar string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, vsVar string, opts *GetOptions) (*http.Response, error) {
 	path := "/var-set-variables/{vs_var}"
 	if vsVar == "" {
 		return nil, fmt.Errorf("vsVar must not be empty")
@@ -137,11 +138,11 @@ func (c *Client) GetRaw(ctx context.Context, vsVar string, opts *GetOptions) (*c
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Get(ctx context.Context, vsVar string, opts *GetOptions) (*schemas.VariableSetVariable, error) {
-	resp, err := c.GetRaw(ctx, vsVar, opts)
+	resp, err := c.getRaw(ctx, vsVar, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -151,8 +152,8 @@ func (c *Client) Get(ctx context.Context, vsVar string, opts *GetOptions) (*sche
 		Data     schemas.VariableSetVariable `json:"data"`
 		Included []map[string]interface{}    `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -176,8 +177,8 @@ const (
 	GetIncludeVarSet GetInclude = "var-set"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/var-set-variables"
 
 	params := url.Values{}
@@ -215,7 +216,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Returns a list of variable set variables.
@@ -261,8 +262,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.VariableSetVariable]{
@@ -323,8 +324,8 @@ const (
 	ListIncludeVarSet ListInclude = "var-set"
 )
 
-// Updates attributes of an existing variable set variable.
-func (c *Client) UpdateRaw(ctx context.Context, vsVar string, req *schemas.VariableSetVariableRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, vsVar string, req *schemas.VariableSetVariableRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/var-set-variables/{vs_var}"
 	if vsVar == "" {
 		return nil, fmt.Errorf("vsVar must not be empty")
@@ -347,12 +348,12 @@ func (c *Client) UpdateRaw(ctx context.Context, vsVar string, req *schemas.Varia
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Updates attributes of an existing variable set variable.
 func (c *Client) Update(ctx context.Context, vsVar string, req *schemas.VariableSetVariableRequest, opts *UpdateOptions) (*schemas.VariableSetVariable, error) {
-	resp, err := c.UpdateRaw(ctx, vsVar, req, opts)
+	resp, err := c.updateRaw(ctx, vsVar, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -362,8 +363,8 @@ func (c *Client) Update(ctx context.Context, vsVar string, req *schemas.Variable
 		Data     schemas.VariableSetVariable `json:"data"`
 		Included []map[string]interface{}    `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

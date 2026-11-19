@@ -4,10 +4,9 @@ package workspace
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint adds provided workspaces to a list of allowed remote state consumers for a given workspace.
-func (c *Client) AddRemoteStateConsumersRaw(ctx context.Context, workspace string, req []schemas.Workspace, opts *AddRemoteStateConsumersOptions) (*client.Response, error) {
+// addRemoteStateConsumersRaw sends the AddRemoteStateConsumers request and returns the undecoded response; the caller closes its body.
+func (c *Client) addRemoteStateConsumersRaw(ctx context.Context, workspace string, req []schemas.Workspace, opts *AddRemoteStateConsumersOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/remote-state-consumers"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -47,12 +46,12 @@ func (c *Client) AddRemoteStateConsumersRaw(ctx context.Context, workspace strin
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint adds provided workspaces to a list of allowed remote state consumers for a given workspace.
 func (c *Client) AddRemoteStateConsumers(ctx context.Context, workspace string, req []schemas.Workspace, opts *AddRemoteStateConsumersOptions) error {
-	resp, err := c.AddRemoteStateConsumersRaw(ctx, workspace, req, opts)
+	resp, err := c.addRemoteStateConsumersRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -66,8 +65,8 @@ func (c *Client) AddRemoteStateConsumers(ctx context.Context, workspace string, 
 type AddRemoteStateConsumersOptions struct {
 }
 
-// This endpoint assigns the list of [tags](tags.html#the-tag-resource) to the workspace.
-func (c *Client) AddTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *AddTagsOptions) (*client.Response, error) {
+// addTagsRaw sends the AddTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) addTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *AddTagsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -87,12 +86,12 @@ func (c *Client) AddTagsRaw(ctx context.Context, workspace string, req []schemas
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint assigns the list of [tags](tags.html#the-tag-resource) to the workspace.
 func (c *Client) AddTags(ctx context.Context, workspace string, req []schemas.Tag, opts *AddTagsOptions) error {
-	resp, err := c.AddTagsRaw(ctx, workspace, req, opts)
+	resp, err := c.addTagsRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -106,8 +105,8 @@ func (c *Client) AddTags(ctx context.Context, workspace string, req []schemas.Ta
 type AddTagsOptions struct {
 }
 
-// Add a workspace to the current user's favorites.
-func (c *Client) AddToFavoritesRaw(ctx context.Context, workspace string, opts *AddToFavoritesOptions) (*client.Response, error) {
+// addToFavoritesRaw sends the AddToFavorites request and returns the undecoded response; the caller closes its body.
+func (c *Client) addToFavoritesRaw(ctx context.Context, workspace string, opts *AddToFavoritesOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/favorite"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -118,12 +117,12 @@ func (c *Client) AddToFavoritesRaw(ctx context.Context, workspace string, opts *
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Add a workspace to the current user's favorites.
 func (c *Client) AddToFavorites(ctx context.Context, workspace string, opts *AddToFavoritesOptions) (*schemas.Workspace, error) {
-	resp, err := c.AddToFavoritesRaw(ctx, workspace, opts)
+	resp, err := c.addToFavoritesRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -133,8 +132,8 @@ func (c *Client) AddToFavorites(ctx context.Context, workspace string, opts *Add
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -149,8 +148,8 @@ func (c *Client) AddToFavorites(ctx context.Context, workspace string, opts *Add
 type AddToFavoritesOptions struct {
 }
 
-// This endpoint adds provided variable sets to the workspace.
-func (c *Client) AddVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *AddVariableSetsOptions) (*client.Response, error) {
+// addVariableSetsRaw sends the AddVariableSets request and returns the undecoded response; the caller closes its body.
+func (c *Client) addVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *AddVariableSetsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -170,12 +169,12 @@ func (c *Client) AddVariableSetsRaw(ctx context.Context, workspace string, req [
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint adds provided variable sets to the workspace.
 func (c *Client) AddVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet, opts *AddVariableSetsOptions) error {
-	resp, err := c.AddVariableSetsRaw(ctx, workspace, req, opts)
+	resp, err := c.addVariableSetsRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -189,8 +188,8 @@ func (c *Client) AddVariableSets(ctx context.Context, workspace string, req []sc
 type AddVariableSetsOptions struct {
 }
 
-// Workspaces represent a unit of infrastructure managed by terraform. To create a workspace you must pass `name` attribute and `environment` relationship. A workspace might be linked to a VCS repository, so that any git push will trigger a terraform Run in the workspace.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.WorkspaceRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.WorkspaceRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/workspaces"
 
 	// Wrap request in JSON:API envelope
@@ -199,12 +198,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.WorkspaceRequest, o
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Workspaces represent a unit of infrastructure managed by terraform. To create a workspace you must pass `name` attribute and `environment` relationship. A workspace might be linked to a VCS repository, so that any git push will trigger a terraform Run in the workspace.
 func (c *Client) Create(ctx context.Context, req *schemas.WorkspaceRequest, opts *CreateOptions) (*schemas.Workspace, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -214,8 +213,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.WorkspaceRequest, opts
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -230,8 +229,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.WorkspaceRequest, opts
 type CreateOptions struct {
 }
 
-// Creates a link between a workspace and an SSH key.
-func (c *Client) CreateSSHKeyLinkRaw(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateSSHKeyLinkOptions) (*client.Response, error) {
+// createSSHKeyLinkRaw sends the CreateSSHKeyLink request and returns the undecoded response; the caller closes its body.
+func (c *Client) createSSHKeyLinkRaw(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateSSHKeyLinkOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/ssh-key-links"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -244,12 +243,12 @@ func (c *Client) CreateSSHKeyLinkRaw(ctx context.Context, workspace string, req 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Creates a link between a workspace and an SSH key.
 func (c *Client) CreateSSHKeyLink(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateSSHKeyLinkOptions) (*schemas.Workspace, error) {
-	resp, err := c.CreateSSHKeyLinkRaw(ctx, workspace, req, opts)
+	resp, err := c.createSSHKeyLinkRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -259,8 +258,8 @@ func (c *Client) CreateSSHKeyLink(ctx context.Context, workspace string, req *sc
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -275,7 +274,8 @@ func (c *Client) CreateSSHKeyLink(ctx context.Context, workspace string, req *sc
 type CreateSSHKeyLinkOptions struct {
 }
 
-func (c *Client) DeleteRaw(ctx context.Context, workspace string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, workspace string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -286,11 +286,11 @@ func (c *Client) DeleteRaw(ctx context.Context, workspace string, opts *DeleteOp
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, workspace string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, workspace, opts)
+	resp, err := c.deleteRaw(ctx, workspace, opts)
 	if err != nil {
 		return err
 	}
@@ -304,8 +304,8 @@ func (c *Client) Delete(ctx context.Context, workspace string, opts *DeleteOptio
 type DeleteOptions struct {
 }
 
-// This endpoint removes provided workspaces from a list of allowed remote state consumers for a given workspace.
-func (c *Client) DeleteRemoteStateConsumersRaw(ctx context.Context, workspace string, req []schemas.Workspace, opts *DeleteRemoteStateConsumersOptions) (*client.Response, error) {
+// deleteRemoteStateConsumersRaw sends the DeleteRemoteStateConsumers request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRemoteStateConsumersRaw(ctx context.Context, workspace string, req []schemas.Workspace, opts *DeleteRemoteStateConsumersOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/remote-state-consumers"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -325,12 +325,12 @@ func (c *Client) DeleteRemoteStateConsumersRaw(ctx context.Context, workspace st
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes provided workspaces from a list of allowed remote state consumers for a given workspace.
 func (c *Client) DeleteRemoteStateConsumers(ctx context.Context, workspace string, req []schemas.Workspace, opts *DeleteRemoteStateConsumersOptions) error {
-	resp, err := c.DeleteRemoteStateConsumersRaw(ctx, workspace, req, opts)
+	resp, err := c.deleteRemoteStateConsumersRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -344,8 +344,8 @@ func (c *Client) DeleteRemoteStateConsumers(ctx context.Context, workspace strin
 type DeleteRemoteStateConsumersOptions struct {
 }
 
-// Deletes a link between a workspace and an SSH key.
-func (c *Client) DeleteSSHKeyLinkRaw(ctx context.Context, workspace string, opts *DeleteSSHKeyLinkOptions) (*client.Response, error) {
+// deleteSSHKeyLinkRaw sends the DeleteSSHKeyLink request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteSSHKeyLinkRaw(ctx context.Context, workspace string, opts *DeleteSSHKeyLinkOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/ssh-key-links"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -356,12 +356,12 @@ func (c *Client) DeleteSSHKeyLinkRaw(ctx context.Context, workspace string, opts
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Deletes a link between a workspace and an SSH key.
 func (c *Client) DeleteSSHKeyLink(ctx context.Context, workspace string, opts *DeleteSSHKeyLinkOptions) error {
-	resp, err := c.DeleteSSHKeyLinkRaw(ctx, workspace, opts)
+	resp, err := c.deleteSSHKeyLinkRaw(ctx, workspace, opts)
 	if err != nil {
 		return err
 	}
@@ -375,8 +375,8 @@ func (c *Client) DeleteSSHKeyLink(ctx context.Context, workspace string, opts *D
 type DeleteSSHKeyLinkOptions struct {
 }
 
-// This endpoint removes given [tags](tags.html#the-tag-resource) from the workspace.
-func (c *Client) DeleteTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *DeleteTagsOptions) (*client.Response, error) {
+// deleteTagsRaw sends the DeleteTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *DeleteTagsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -396,12 +396,12 @@ func (c *Client) DeleteTagsRaw(ctx context.Context, workspace string, req []sche
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes given [tags](tags.html#the-tag-resource) from the workspace.
 func (c *Client) DeleteTags(ctx context.Context, workspace string, req []schemas.Tag, opts *DeleteTagsOptions) error {
-	resp, err := c.DeleteTagsRaw(ctx, workspace, req, opts)
+	resp, err := c.deleteTagsRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -415,8 +415,8 @@ func (c *Client) DeleteTags(ctx context.Context, workspace string, req []schemas
 type DeleteTagsOptions struct {
 }
 
-// This endpoint removes provided variable sets from the workspace. Variable sets that are not applied to the workspace are ignored.
-func (c *Client) DeleteVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *DeleteVariableSetsOptions) (*client.Response, error) {
+// deleteVariableSetsRaw sends the DeleteVariableSets request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *DeleteVariableSetsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -436,12 +436,12 @@ func (c *Client) DeleteVariableSetsRaw(ctx context.Context, workspace string, re
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes provided variable sets from the workspace. Variable sets that are not applied to the workspace are ignored.
 func (c *Client) DeleteVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet, opts *DeleteVariableSetsOptions) error {
-	resp, err := c.DeleteVariableSetsRaw(ctx, workspace, req, opts)
+	resp, err := c.deleteVariableSetsRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -455,8 +455,8 @@ func (c *Client) DeleteVariableSets(ctx context.Context, workspace string, req [
 type DeleteVariableSetsOptions struct {
 }
 
-// Show details of a specific workspace.
-func (c *Client) GetRaw(ctx context.Context, workspace string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, workspace string, opts *GetOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -480,12 +480,12 @@ func (c *Client) GetRaw(ctx context.Context, workspace string, opts *GetOptions)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific workspace.
 func (c *Client) Get(ctx context.Context, workspace string, opts *GetOptions) (*schemas.Workspace, error) {
-	resp, err := c.GetRaw(ctx, workspace, opts)
+	resp, err := c.getRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -495,8 +495,8 @@ func (c *Client) Get(ctx context.Context, workspace string, opts *GetOptions) (*
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -538,53 +538,8 @@ const (
 	GetIncludeVCSProvider                GetInclude = "vcs-provider"
 )
 
-// This endpoint returns a list of outputs from current state version run output. Depending on the account settings, a run of another workspace can read them only if the workspace state sharing settings allow it. Sensitive output values are `null` unless `sensitive=true` is requested. That requires the `state-versions:read` permission, and for a run of another workspace, access through the workspace state sharing settings. Sensitive values stay `null` when Scalr does not store the workspace state or it uses OpenTofu state encryption.
-func (c *Client) GetOutputsRaw(ctx context.Context, workspace string, opts *GetOutputsOptions) (*client.Response, error) {
-	path := "/workspaces/{workspace}/outputs"
-	if workspace == "" {
-		return nil, fmt.Errorf("workspace must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
-
-	params := url.Values{}
-	if opts != nil {
-		if opts.Sensitive != nil {
-			params.Set("sensitive", strconv.FormatBool(*opts.Sensitive))
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint returns a list of outputs from current state version run output. Depending on the account settings, a run of another workspace can read them only if the workspace state sharing settings allow it. Sensitive output values are `null` unless `sensitive=true` is requested. That requires the `state-versions:read` permission, and for a run of another workspace, access through the workspace state sharing settings. Sensitive values stay `null` when Scalr does not store the workspace state or it uses OpenTofu state encryption.
-func (c *Client) GetOutputs(ctx context.Context, workspace string, opts *GetOutputsOptions) (string, error) {
-	resp, err := c.GetOutputsRaw(ctx, workspace, opts)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
-	}
-	return string(bodyBytes), nil
-}
-
-// GetOutputsOptions holds the optional parameters of GetOutputs. A nil value is valid.
-type GetOutputsOptions struct {
-	Sensitive *bool
-}
-
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/workspaces"
 
 	params := url.Values{}
@@ -703,7 +658,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List iterates over all results, fetching pages as needed. Stop early with break.
@@ -747,8 +702,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Workspace]{
@@ -882,8 +837,64 @@ const (
 	ListSortUpdatedAt   ListSort = "updated-at"
 )
 
-// listRemoteStateConsumersRaw fetches one page of ListRemoteStateConsumers without decoding it.
-func (c *Client) listRemoteStateConsumersRaw(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) (*client.Response, error) {
+// listOutputsRaw sends the ListOutputs request and returns the undecoded response; the caller closes its body.
+func (c *Client) listOutputsRaw(ctx context.Context, workspace string, opts *ListOutputsOptions) (*http.Response, error) {
+	path := "/workspaces/{workspace}/outputs"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+
+	params := url.Values{}
+	if opts != nil {
+		if opts.Sensitive != nil {
+			params.Set("sensitive", strconv.FormatBool(*opts.Sensitive))
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// This endpoint returns a list of outputs from current state version run output. Depending on the account settings, a run of another workspace can read them only if the workspace state sharing settings allow it. Sensitive output values are `null` unless `sensitive=true` is requested. That requires the `state-versions:read` permission, and for a run of another workspace, access through the workspace state sharing settings. Sensitive values stay `null` when Scalr does not store the workspace state or it uses OpenTofu state encryption.
+func (c *Client) ListOutputs(ctx context.Context, workspace string, opts *ListOutputsOptions) ([]*schemas.WorkspaceOutput, error) {
+	resp, err := c.listOutputsRaw(ctx, workspace, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data []schemas.WorkspaceOutput `json:"data"`
+		Meta struct {
+			Pagination *client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	resources := make([]*schemas.WorkspaceOutput, len(result.Data))
+	for i := range result.Data {
+		resources[i] = &result.Data[i]
+	}
+	return resources, nil
+}
+
+// ListOutputsOptions holds the optional parameters of ListOutputs. A nil value is valid.
+type ListOutputsOptions struct {
+	Sensitive *bool
+}
+
+// listRemoteStateConsumersRaw sends the ListRemoteStateConsumers request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRemoteStateConsumersRaw(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/remote-state-consumers"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -907,7 +918,7 @@ func (c *Client) listRemoteStateConsumersRaw(ctx context.Context, workspace stri
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of other workspaces that that were explicitly added as state consumers for given workspace.
@@ -953,8 +964,8 @@ func (c *Client) ListRemoteStateConsumersPage(ctx context.Context, workspace str
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Workspace]{
@@ -975,8 +986,8 @@ type ListRemoteStateConsumersOptions struct {
 	PageSize int
 }
 
-// listTagsRaw fetches one page of ListTags without decoding it.
-func (c *Client) listTagsRaw(ctx context.Context, workspace string, opts *ListTagsOptions) (*client.Response, error) {
+// listTagsRaw sends the ListTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) listTagsRaw(ctx context.Context, workspace string, opts *ListTagsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1000,7 +1011,7 @@ func (c *Client) listTagsRaw(ctx context.Context, workspace string, opts *ListTa
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of [tags](tags.html#the-tag-resource), assigned to a workspace.
@@ -1046,8 +1057,8 @@ func (c *Client) ListTagsPage(ctx context.Context, workspace string, opts *ListT
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Tag]{
@@ -1068,8 +1079,8 @@ type ListTagsOptions struct {
 	PageSize int
 }
 
-// listVariableSetsRaw fetches one page of ListVariableSets without decoding it.
-func (c *Client) listVariableSetsRaw(ctx context.Context, workspace string, opts *ListVariableSetsOptions) (*client.Response, error) {
+// listVariableSetsRaw sends the ListVariableSets request and returns the undecoded response; the caller closes its body.
+func (c *Client) listVariableSetsRaw(ctx context.Context, workspace string, opts *ListVariableSetsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1093,7 +1104,7 @@ func (c *Client) listVariableSetsRaw(ctx context.Context, workspace string, opts
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of variable sets linked to the workspace.
@@ -1139,8 +1150,8 @@ func (c *Client) ListVariableSetsPage(ctx context.Context, workspace string, opt
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.VariableSet]{
@@ -1161,8 +1172,8 @@ type ListVariableSetsOptions struct {
 	PageSize int
 }
 
-// This endpoint locks a workspace.
-func (c *Client) LockRaw(ctx context.Context, workspace string, req *schemas.Reason, opts *LockOptions) (*client.Response, error) {
+// lockRaw sends the Lock request and returns the undecoded response; the caller closes its body.
+func (c *Client) lockRaw(ctx context.Context, workspace string, req *schemas.ReasonRequest, opts *LockOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/lock"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1175,12 +1186,12 @@ func (c *Client) LockRaw(ctx context.Context, workspace string, req *schemas.Rea
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint locks a workspace.
-func (c *Client) Lock(ctx context.Context, workspace string, req *schemas.Reason, opts *LockOptions) (*schemas.Workspace, error) {
-	resp, err := c.LockRaw(ctx, workspace, req, opts)
+func (c *Client) Lock(ctx context.Context, workspace string, req *schemas.ReasonRequest, opts *LockOptions) (*schemas.Workspace, error) {
+	resp, err := c.lockRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1190,8 +1201,8 @@ func (c *Client) Lock(ctx context.Context, workspace string, req *schemas.Reason
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -1206,8 +1217,8 @@ func (c *Client) Lock(ctx context.Context, workspace string, req *schemas.Reason
 type LockOptions struct {
 }
 
-// Remove a workspace from the current user's favorites.
-func (c *Client) RemoveFromFavoritesRaw(ctx context.Context, workspace string, opts *RemoveFromFavoritesOptions) (*client.Response, error) {
+// removeFromFavoritesRaw sends the RemoveFromFavorites request and returns the undecoded response; the caller closes its body.
+func (c *Client) removeFromFavoritesRaw(ctx context.Context, workspace string, opts *RemoveFromFavoritesOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/unfavorite"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1218,12 +1229,12 @@ func (c *Client) RemoveFromFavoritesRaw(ctx context.Context, workspace string, o
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Remove a workspace from the current user's favorites.
 func (c *Client) RemoveFromFavorites(ctx context.Context, workspace string, opts *RemoveFromFavoritesOptions) (*schemas.Workspace, error) {
-	resp, err := c.RemoveFromFavoritesRaw(ctx, workspace, opts)
+	resp, err := c.removeFromFavoritesRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1233,8 +1244,8 @@ func (c *Client) RemoveFromFavorites(ctx context.Context, workspace string, opts
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -1249,8 +1260,8 @@ func (c *Client) RemoveFromFavorites(ctx context.Context, workspace string, opts
 type RemoveFromFavoritesOptions struct {
 }
 
-// This endpoint replaces a list of allowed remote state consumers for a given workspace.
-func (c *Client) ReplaceRemoteStateConsumersRaw(ctx context.Context, workspace string, req []schemas.Workspace, opts *ReplaceRemoteStateConsumersOptions) (*client.Response, error) {
+// replaceRemoteStateConsumersRaw sends the ReplaceRemoteStateConsumers request and returns the undecoded response; the caller closes its body.
+func (c *Client) replaceRemoteStateConsumersRaw(ctx context.Context, workspace string, req []schemas.Workspace, opts *ReplaceRemoteStateConsumersOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/remote-state-consumers"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1270,12 +1281,12 @@ func (c *Client) ReplaceRemoteStateConsumersRaw(ctx context.Context, workspace s
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint replaces a list of allowed remote state consumers for a given workspace.
 func (c *Client) ReplaceRemoteStateConsumers(ctx context.Context, workspace string, req []schemas.Workspace, opts *ReplaceRemoteStateConsumersOptions) error {
-	resp, err := c.ReplaceRemoteStateConsumersRaw(ctx, workspace, req, opts)
+	resp, err := c.replaceRemoteStateConsumersRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -1289,8 +1300,8 @@ func (c *Client) ReplaceRemoteStateConsumers(ctx context.Context, workspace stri
 type ReplaceRemoteStateConsumersOptions struct {
 }
 
-// This endpoint completely replaces workspace's tags with provided list.
-func (c *Client) ReplaceTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *ReplaceTagsOptions) (*client.Response, error) {
+// replaceTagsRaw sends the ReplaceTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) replaceTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *ReplaceTagsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1310,12 +1321,12 @@ func (c *Client) ReplaceTagsRaw(ctx context.Context, workspace string, req []sch
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint completely replaces workspace's tags with provided list.
 func (c *Client) ReplaceTags(ctx context.Context, workspace string, req []schemas.Tag, opts *ReplaceTagsOptions) error {
-	resp, err := c.ReplaceTagsRaw(ctx, workspace, req, opts)
+	resp, err := c.replaceTagsRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -1329,8 +1340,8 @@ func (c *Client) ReplaceTags(ctx context.Context, workspace string, req []schema
 type ReplaceTagsOptions struct {
 }
 
-// This endpoint replaces variable sets on the workspace with the provided values.
-func (c *Client) ReplaceVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *ReplaceVariableSetsOptions) (*client.Response, error) {
+// replaceVariableSetsRaw sends the ReplaceVariableSets request and returns the undecoded response; the caller closes its body.
+func (c *Client) replaceVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *ReplaceVariableSetsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1350,12 +1361,12 @@ func (c *Client) ReplaceVariableSetsRaw(ctx context.Context, workspace string, r
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint replaces variable sets on the workspace with the provided values.
 func (c *Client) ReplaceVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet, opts *ReplaceVariableSetsOptions) error {
-	resp, err := c.ReplaceVariableSetsRaw(ctx, workspace, req, opts)
+	resp, err := c.replaceVariableSetsRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -1369,7 +1380,8 @@ func (c *Client) ReplaceVariableSets(ctx context.Context, workspace string, req 
 type ReplaceVariableSetsOptions struct {
 }
 
-func (c *Client) ResumeScheduleRaw(ctx context.Context, workspace string, opts *ResumeScheduleOptions) (*client.Response, error) {
+// resumeScheduleRaw sends the ResumeSchedule request and returns the undecoded response; the caller closes its body.
+func (c *Client) resumeScheduleRaw(ctx context.Context, workspace string, opts *ResumeScheduleOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/resume-schedule"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1380,11 +1392,11 @@ func (c *Client) ResumeScheduleRaw(ctx context.Context, workspace string, opts *
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) ResumeSchedule(ctx context.Context, workspace string, opts *ResumeScheduleOptions) error {
-	resp, err := c.ResumeScheduleRaw(ctx, workspace, opts)
+	resp, err := c.resumeScheduleRaw(ctx, workspace, opts)
 	if err != nil {
 		return err
 	}
@@ -1398,8 +1410,8 @@ func (c *Client) ResumeSchedule(ctx context.Context, workspace string, opts *Res
 type ResumeScheduleOptions struct {
 }
 
-// This endpoint triggers a Configuration Version resync for a Workspace associated with a VCS repository.
-func (c *Client) ResyncRaw(ctx context.Context, workspace string, opts *ResyncOptions) (*client.Response, error) {
+// resyncRaw sends the Resync request and returns the undecoded response; the caller closes its body.
+func (c *Client) resyncRaw(ctx context.Context, workspace string, opts *ResyncOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/resync"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1410,12 +1422,12 @@ func (c *Client) ResyncRaw(ctx context.Context, workspace string, opts *ResyncOp
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint triggers a Configuration Version resync for a Workspace associated with a VCS repository.
 func (c *Client) Resync(ctx context.Context, workspace string, opts *ResyncOptions) (*schemas.ConfigurationVersion, error) {
-	resp, err := c.ResyncRaw(ctx, workspace, opts)
+	resp, err := c.resyncRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1425,8 +1437,8 @@ func (c *Client) Resync(ctx context.Context, workspace string, opts *ResyncOptio
 		Data     schemas.ConfigurationVersion `json:"data"`
 		Included []map[string]interface{}     `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -1441,8 +1453,8 @@ func (c *Client) Resync(ctx context.Context, workspace string, opts *ResyncOptio
 type ResyncOptions struct {
 }
 
-// An attribute set to `null` removes that schedule; an omitted one keeps it.
-func (c *Client) SetScheduleRaw(ctx context.Context, workspace string, req *schemas.WorkspaceSchedule, opts *SetScheduleOptions) (*client.Response, error) {
+// setScheduleRaw sends the SetSchedule request and returns the undecoded response; the caller closes its body.
+func (c *Client) setScheduleRaw(ctx context.Context, workspace string, req *schemas.WorkspaceScheduleRequest, opts *SetScheduleOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/set-schedule"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1455,12 +1467,12 @@ func (c *Client) SetScheduleRaw(ctx context.Context, workspace string, req *sche
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // An attribute set to `null` removes that schedule; an omitted one keeps it.
-func (c *Client) SetSchedule(ctx context.Context, workspace string, req *schemas.WorkspaceSchedule, opts *SetScheduleOptions) (*schemas.Workspace, error) {
-	resp, err := c.SetScheduleRaw(ctx, workspace, req, opts)
+func (c *Client) SetSchedule(ctx context.Context, workspace string, req *schemas.WorkspaceScheduleRequest, opts *SetScheduleOptions) (*schemas.Workspace, error) {
+	resp, err := c.setScheduleRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1470,8 +1482,8 @@ func (c *Client) SetSchedule(ctx context.Context, workspace string, req *schemas
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -1486,8 +1498,8 @@ func (c *Client) SetSchedule(ctx context.Context, workspace string, req *schemas
 type SetScheduleOptions struct {
 }
 
-// This endpoint unlocks a workspace.
-func (c *Client) UnlockRaw(ctx context.Context, workspace string, opts *UnlockOptions) (*client.Response, error) {
+// unlockRaw sends the Unlock request and returns the undecoded response; the caller closes its body.
+func (c *Client) unlockRaw(ctx context.Context, workspace string, opts *UnlockOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/unlock"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1498,12 +1510,12 @@ func (c *Client) UnlockRaw(ctx context.Context, workspace string, opts *UnlockOp
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint unlocks a workspace.
 func (c *Client) Unlock(ctx context.Context, workspace string, opts *UnlockOptions) (*schemas.Workspace, error) {
-	resp, err := c.UnlockRaw(ctx, workspace, opts)
+	resp, err := c.unlockRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1513,8 +1525,8 @@ func (c *Client) Unlock(ctx context.Context, workspace string, opts *UnlockOptio
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -1529,7 +1541,8 @@ func (c *Client) Unlock(ctx context.Context, workspace string, opts *UnlockOptio
 type UnlockOptions struct {
 }
 
-func (c *Client) UpdateRaw(ctx context.Context, workspace string, req *schemas.WorkspaceRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, workspace string, req *schemas.WorkspaceRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1542,11 +1555,11 @@ func (c *Client) UpdateRaw(ctx context.Context, workspace string, req *schemas.W
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Update(ctx context.Context, workspace string, req *schemas.WorkspaceRequest, opts *UpdateOptions) (*schemas.Workspace, error) {
-	resp, err := c.UpdateRaw(ctx, workspace, req, opts)
+	resp, err := c.updateRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1556,8 +1569,8 @@ func (c *Client) Update(ctx context.Context, workspace string, req *schemas.Work
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

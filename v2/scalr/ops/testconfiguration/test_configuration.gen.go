@@ -4,8 +4,8 @@ package testconfiguration
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -23,8 +23,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint returns a specific module test configuration.
-func (c *Client) GetRaw(ctx context.Context, testConfiguration string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, testConfiguration string, opts *GetOptions) (*http.Response, error) {
 	path := "/test-configurations/{test_configuration}"
 	if testConfiguration == "" {
 		return nil, fmt.Errorf("testConfiguration must not be empty")
@@ -45,12 +45,12 @@ func (c *Client) GetRaw(ctx context.Context, testConfiguration string, opts *Get
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a specific module test configuration.
 func (c *Client) Get(ctx context.Context, testConfiguration string, opts *GetOptions) (*schemas.TestConfiguration, error) {
-	resp, err := c.GetRaw(ctx, testConfiguration, opts)
+	resp, err := c.getRaw(ctx, testConfiguration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,8 @@ func (c *Client) Get(ctx context.Context, testConfiguration string, opts *GetOpt
 		Data     schemas.TestConfiguration `json:"data"`
 		Included []map[string]interface{}  `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -85,8 +85,8 @@ const (
 	GetIncludeSoftwareVersion GetInclude = "software-version"
 )
 
-// This endpoint creates or updates the module test configuration for a module.
-func (c *Client) UpdateRaw(ctx context.Context, module string, req *schemas.TestConfigurationRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, module string, req *schemas.TestConfigurationRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/modules/{module}/test-configuration"
 	if module == "" {
 		return nil, fmt.Errorf("module must not be empty")
@@ -99,12 +99,12 @@ func (c *Client) UpdateRaw(ctx context.Context, module string, req *schemas.Test
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint creates or updates the module test configuration for a module.
 func (c *Client) Update(ctx context.Context, module string, req *schemas.TestConfigurationRequest, opts *UpdateOptions) (*schemas.TestConfiguration, error) {
-	resp, err := c.UpdateRaw(ctx, module, req, opts)
+	resp, err := c.updateRaw(ctx, module, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -114,8 +114,8 @@ func (c *Client) Update(ctx context.Context, module string, req *schemas.TestCon
 		Data     schemas.TestConfiguration `json:"data"`
 		Included []map[string]interface{}  `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

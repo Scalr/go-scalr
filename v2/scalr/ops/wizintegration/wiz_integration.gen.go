@@ -4,9 +4,9 @@ package wizintegration
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint creates a Wiz integration.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.WizIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.WizIntegrationRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/integrations/wiz"
 
 	params := url.Values{}
@@ -45,12 +45,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.WizIntegrationReque
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint creates a Wiz integration.
 func (c *Client) Create(ctx context.Context, req *schemas.WizIntegrationRequest, opts *CreateOptions) (*schemas.WizIntegration, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.WizIntegrationRequest,
 		Data     schemas.WizIntegration   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -85,7 +85,8 @@ const (
 	CreateIncludeEnvironments CreateInclude = "environments"
 )
 
-func (c *Client) DeleteRaw(ctx context.Context, wizIntegration string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, wizIntegration string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/integrations/wiz/{wiz_integration}"
 	if wizIntegration == "" {
 		return nil, fmt.Errorf("wizIntegration must not be empty")
@@ -96,11 +97,11 @@ func (c *Client) DeleteRaw(ctx context.Context, wizIntegration string, opts *Del
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, wizIntegration string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, wizIntegration, opts)
+	resp, err := c.deleteRaw(ctx, wizIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -114,8 +115,8 @@ func (c *Client) Delete(ctx context.Context, wizIntegration string, opts *Delete
 type DeleteOptions struct {
 }
 
-// Show details of a specific Wiz integration.
-func (c *Client) GetRaw(ctx context.Context, wizIntegration string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, wizIntegration string, opts *GetOptions) (*http.Response, error) {
 	path := "/integrations/wiz/{wiz_integration}"
 	if wizIntegration == "" {
 		return nil, fmt.Errorf("wizIntegration must not be empty")
@@ -136,12 +137,12 @@ func (c *Client) GetRaw(ctx context.Context, wizIntegration string, opts *GetOpt
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Wiz integration.
 func (c *Client) Get(ctx context.Context, wizIntegration string, opts *GetOptions) (*schemas.WizIntegration, error) {
-	resp, err := c.GetRaw(ctx, wizIntegration, opts)
+	resp, err := c.getRaw(ctx, wizIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -151,8 +152,8 @@ func (c *Client) Get(ctx context.Context, wizIntegration string, opts *GetOption
 		Data     schemas.WizIntegration   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -176,8 +177,8 @@ const (
 	GetIncludeEnvironments GetInclude = "environments"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/integrations/wiz"
 
 	params := url.Values{}
@@ -203,7 +204,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of Wiz integrations.
@@ -249,8 +250,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.WizIntegration]{
@@ -296,8 +297,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-// This endpoint updates a Wiz integration.
-func (c *Client) UpdateRaw(ctx context.Context, wizIntegration string, req *schemas.WizIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, wizIntegration string, req *schemas.WizIntegrationRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/integrations/wiz/{wiz_integration}"
 	if wizIntegration == "" {
 		return nil, fmt.Errorf("wizIntegration must not be empty")
@@ -320,12 +321,12 @@ func (c *Client) UpdateRaw(ctx context.Context, wizIntegration string, req *sche
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates a Wiz integration.
 func (c *Client) Update(ctx context.Context, wizIntegration string, req *schemas.WizIntegrationRequest, opts *UpdateOptions) (*schemas.WizIntegration, error) {
-	resp, err := c.UpdateRaw(ctx, wizIntegration, req, opts)
+	resp, err := c.updateRaw(ctx, wizIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -335,8 +336,8 @@ func (c *Client) Update(ctx context.Context, wizIntegration string, req *schemas
 		Data     schemas.WizIntegration   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

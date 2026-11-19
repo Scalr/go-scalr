@@ -215,6 +215,63 @@ paths:
         "204":
           description: No content.
 
+  /widgets/{widget}/stats:
+    get:
+      operationId: get_widget_stats
+      x-resource: Widget
+      description: Plain JSON object without a data envelope.
+      parameters:
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WidgetStats'
+
+  /widgets/{widget}/outputs:
+    get:
+      operationId: get_widget_outputs
+      x-resource: Widget
+      description: Plain JSON listing with a data envelope.
+      parameters:
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WidgetOutputListingDocument'
+
+  /widgets/{widget}/actions/refresh:
+    post:
+      operationId: refresh_widget
+      x-resource: Widget
+      description: Accepted asynchronously; the 202 response carries the widget.
+      parameters:
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: '#/components/schemas/WidgetDocument'
+
   /widgets/{widget}/logs:
     get:
       operationId: get_widget_logs
@@ -437,6 +494,33 @@ components:
           type: string
         retries:
           type: integer
+
+    WidgetStats:
+      type: object
+      description: Plain JSON statistics.
+      properties:
+        runs-count:
+          type: integer
+        last-run-id:
+          type: string
+          nullable: true
+
+    WidgetOutput:
+      type: object
+      description: A widget output; its value can be any JSON.
+      properties:
+        name:
+          type: string
+        value:
+          nullable: true
+
+    WidgetOutputListingDocument:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WidgetOutput'
 
     Account:
       type: object

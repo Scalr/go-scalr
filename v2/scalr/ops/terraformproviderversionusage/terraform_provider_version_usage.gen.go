@@ -4,10 +4,9 @@ package terraformproviderversionusage
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint lists unique terraform provider versions.
-func (c *Client) ListRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/reports/provider-versions-usage"
 
 	if opts == nil || opts.Filter.TFProviderUsage == "" {
@@ -50,22 +49,33 @@ func (c *Client) ListRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists unique terraform provider versions.
-func (c *Client) List(ctx context.Context, opts *ListOptions) (string, error) {
-	resp, err := c.ListRaw(ctx, opts)
+func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.TerraformProviderUsageVersion, error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	var result struct {
+		Data []schemas.TerraformProviderUsageVersion `json:"data"`
+		Meta struct {
+			Pagination *client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
 	}
-	return string(bodyBytes), nil
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	resources := make([]*schemas.TerraformProviderUsageVersion, len(result.Data))
+	for i := range result.Data {
+		resources[i] = &result.Data[i]
+	}
+	return resources, nil
 }
 
 // ListOptions holds the optional parameters of List. A nil value is valid.
@@ -82,8 +92,8 @@ type ListFilter struct {
 	TFProviderUsage string
 }
 
-// listProviderUsageRaw fetches one page of ListProviderUsage without decoding it.
-func (c *Client) listProviderUsageRaw(ctx context.Context, opts *ListProviderUsageOptions) (*client.Response, error) {
+// listProviderUsageRaw sends the ListProviderUsage request and returns the undecoded response; the caller closes its body.
+func (c *Client) listProviderUsageRaw(ctx context.Context, opts *ListProviderUsageOptions) (*http.Response, error) {
 	path := "/reports/provider-usage"
 
 	if opts == nil || opts.Filter.TFProviderUsage == "" {
@@ -130,7 +140,7 @@ func (c *Client) listProviderUsageRaw(ctx context.Context, opts *ListProviderUsa
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists terraform provider version usages.
@@ -176,8 +186,8 @@ func (c *Client) ListProviderUsagePage(ctx context.Context, opts *ListProviderUs
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.TerraformProviderVersionUsage]{

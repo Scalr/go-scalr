@@ -4,10 +4,9 @@ package terraformmoduleversionusage
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint lists unique terraform module versions.
-func (c *Client) ListRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/reports/module-versions-usage"
 
 	if opts == nil || opts.Filter.TFModuleUsage == "" {
@@ -50,22 +49,33 @@ func (c *Client) ListRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists unique terraform module versions.
-func (c *Client) List(ctx context.Context, opts *ListOptions) (string, error) {
-	resp, err := c.ListRaw(ctx, opts)
+func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.TerraformModuleUsageVersion, error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	var result struct {
+		Data []schemas.TerraformModuleUsageVersion `json:"data"`
+		Meta struct {
+			Pagination *client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
 	}
-	return string(bodyBytes), nil
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	resources := make([]*schemas.TerraformModuleUsageVersion, len(result.Data))
+	for i := range result.Data {
+		resources[i] = &result.Data[i]
+	}
+	return resources, nil
 }
 
 // ListOptions holds the optional parameters of List. A nil value is valid.
@@ -82,8 +92,8 @@ type ListFilter struct {
 	Version string
 }
 
-// listModuleUsageRaw fetches one page of ListModuleUsage without decoding it.
-func (c *Client) listModuleUsageRaw(ctx context.Context, opts *ListModuleUsageOptions) (*client.Response, error) {
+// listModuleUsageRaw sends the ListModuleUsage request and returns the undecoded response; the caller closes its body.
+func (c *Client) listModuleUsageRaw(ctx context.Context, opts *ListModuleUsageOptions) (*http.Response, error) {
 	path := "/reports/module-usage"
 
 	if opts == nil || opts.Filter.TFModuleUsage == "" {
@@ -133,7 +143,7 @@ func (c *Client) listModuleUsageRaw(ctx context.Context, opts *ListModuleUsageOp
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists terraform module usage.
@@ -179,8 +189,8 @@ func (c *Client) ListModuleUsagePage(ctx context.Context, opts *ListModuleUsageO
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.TerraformModuleVersionUsage]{

@@ -4,9 +4,9 @@ package variable
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new terraform or ENV variable.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.VariableRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.VariableRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/vars"
 
 	params := url.Values{}
@@ -48,12 +48,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.VariableRequest, op
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new terraform or ENV variable.
 func (c *Client) Create(ctx context.Context, req *schemas.VariableRequest, opts *CreateOptions) (*schemas.Variable, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -63,8 +63,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.VariableRequest, opts 
 		Data     schemas.Variable         `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -90,7 +90,8 @@ const (
 	CreateIncludeUpdatedBy CreateInclude = "updated-by"
 )
 
-func (c *Client) DeleteRaw(ctx context.Context, var_ string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, var_ string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/vars/{var}"
 	if var_ == "" {
 		return nil, fmt.Errorf("var_ must not be empty")
@@ -101,11 +102,11 @@ func (c *Client) DeleteRaw(ctx context.Context, var_ string, opts *DeleteOptions
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, var_ string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, var_, opts)
+	resp, err := c.deleteRaw(ctx, var_, opts)
 	if err != nil {
 		return err
 	}
@@ -119,8 +120,8 @@ func (c *Client) Delete(ctx context.Context, var_ string, opts *DeleteOptions) e
 type DeleteOptions struct {
 }
 
-// Show details of a specific variable. For `sensitive: true` variables, their actual `value` is not exposed, and `null` returned instead.
-func (c *Client) GetRaw(ctx context.Context, var_ string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, var_ string, opts *GetOptions) (*http.Response, error) {
 	path := "/vars/{var}"
 	if var_ == "" {
 		return nil, fmt.Errorf("var_ must not be empty")
@@ -144,12 +145,12 @@ func (c *Client) GetRaw(ctx context.Context, var_ string, opts *GetOptions) (*cl
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific variable. For `sensitive: true` variables, their actual `value` is not exposed, and `null` returned instead.
 func (c *Client) Get(ctx context.Context, var_ string, opts *GetOptions) (*schemas.Variable, error) {
-	resp, err := c.GetRaw(ctx, var_, opts)
+	resp, err := c.getRaw(ctx, var_, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -159,8 +160,8 @@ func (c *Client) Get(ctx context.Context, var_ string, opts *GetOptions) (*schem
 		Data     schemas.Variable         `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -186,8 +187,8 @@ const (
 	GetIncludeUpdatedBy GetInclude = "updated-by"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/vars"
 
 	params := url.Values{}
@@ -228,7 +229,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of variables. Cloud Credentials are exposed as Terraform ENV Variables if filters are specified.
@@ -274,8 +275,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.Variable]{
@@ -339,7 +340,8 @@ const (
 	ListSortUpdatedAt ListSort = "updated-at"
 )
 
-func (c *Client) UpdateRaw(ctx context.Context, var_ string, req *schemas.VariableRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, var_ string, req *schemas.VariableRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/vars/{var}"
 	if var_ == "" {
 		return nil, fmt.Errorf("var_ must not be empty")
@@ -365,11 +367,11 @@ func (c *Client) UpdateRaw(ctx context.Context, var_ string, req *schemas.Variab
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Update(ctx context.Context, var_ string, req *schemas.VariableRequest, opts *UpdateOptions) (*schemas.Variable, error) {
-	resp, err := c.UpdateRaw(ctx, var_, req, opts)
+	resp, err := c.updateRaw(ctx, var_, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -379,8 +381,8 @@ func (c *Client) Update(ctx context.Context, var_ string, req *schemas.VariableR
 		Data     schemas.Variable         `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

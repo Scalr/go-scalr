@@ -4,8 +4,8 @@ package policycheck
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -24,8 +24,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Show details of a specific Terraform policy check stage.
-func (c *Client) GetRaw(ctx context.Context, policyCheck string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, policyCheck string, opts *GetOptions) (*http.Response, error) {
 	path := "/policy-checks/{policy_check}"
 	if policyCheck == "" {
 		return nil, fmt.Errorf("policyCheck must not be empty")
@@ -36,12 +36,12 @@ func (c *Client) GetRaw(ctx context.Context, policyCheck string, opts *GetOption
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Terraform policy check stage.
 func (c *Client) Get(ctx context.Context, policyCheck string, opts *GetOptions) (*schemas.PolicyCheck, error) {
-	resp, err := c.GetRaw(ctx, policyCheck, opts)
+	resp, err := c.getRaw(ctx, policyCheck, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -51,8 +51,8 @@ func (c *Client) Get(ctx context.Context, policyCheck string, opts *GetOptions) 
 		Data     schemas.PolicyCheck      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil
@@ -63,8 +63,8 @@ func (c *Client) Get(ctx context.Context, policyCheck string, opts *GetOptions) 
 type GetOptions struct {
 }
 
-// Download the raw output of the OPA policy check stage.
-func (c *Client) GetLogRaw(ctx context.Context, policyCheck string, opts *GetLogOptions) (*client.Response, error) {
+// getLogRaw sends the GetLog request and returns the undecoded response; the caller closes its body.
+func (c *Client) getLogRaw(ctx context.Context, policyCheck string, opts *GetLogOptions) (*http.Response, error) {
 	path := "/policy-checks/{policy_check}/output"
 	if policyCheck == "" {
 		return nil, fmt.Errorf("policyCheck must not be empty")
@@ -85,12 +85,12 @@ func (c *Client) GetLogRaw(ctx context.Context, policyCheck string, opts *GetLog
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Download the raw output of the OPA policy check stage.
 func (c *Client) GetLog(ctx context.Context, policyCheck string, opts *GetLogOptions) error {
-	resp, err := c.GetLogRaw(ctx, policyCheck, opts)
+	resp, err := c.getLogRaw(ctx, policyCheck, opts)
 	if err != nil {
 		return err
 	}
@@ -105,8 +105,8 @@ type GetLogOptions struct {
 	Clean *bool
 }
 
-// List policy checks for a specific run.
-func (c *Client) ListRaw(ctx context.Context, run string, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, run string, opts *ListOptions) (*http.Response, error) {
 	path := "/runs/{run}/policy-checks"
 	if run == "" {
 		return nil, fmt.Errorf("run must not be empty")
@@ -117,12 +117,12 @@ func (c *Client) ListRaw(ctx context.Context, run string, opts *ListOptions) (*c
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List policy checks for a specific run.
 func (c *Client) List(ctx context.Context, run string, opts *ListOptions) ([]*schemas.PolicyCheck, error) {
-	resp, err := c.ListRaw(ctx, run, opts)
+	resp, err := c.listRaw(ctx, run, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -135,8 +135,8 @@ func (c *Client) List(ctx context.Context, run string, opts *ListOptions) ([]*sc
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	resources := make([]*schemas.PolicyCheck, len(result.Data))
@@ -151,8 +151,8 @@ func (c *Client) List(ctx context.Context, run string, opts *ListOptions) ([]*sc
 type ListOptions struct {
 }
 
-// This endpoint overrides a soft-mandatory policy.
-func (c *Client) OverrideRaw(ctx context.Context, policyCheck string, opts *OverrideOptions) (*client.Response, error) {
+// overrideRaw sends the Override request and returns the undecoded response; the caller closes its body.
+func (c *Client) overrideRaw(ctx context.Context, policyCheck string, opts *OverrideOptions) (*http.Response, error) {
 	path := "/policy-checks/{policy_check}/actions/override"
 	if policyCheck == "" {
 		return nil, fmt.Errorf("policyCheck must not be empty")
@@ -163,12 +163,12 @@ func (c *Client) OverrideRaw(ctx context.Context, policyCheck string, opts *Over
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint overrides a soft-mandatory policy.
 func (c *Client) Override(ctx context.Context, policyCheck string, opts *OverrideOptions) (*schemas.PolicyCheck, error) {
-	resp, err := c.OverrideRaw(ctx, policyCheck, opts)
+	resp, err := c.overrideRaw(ctx, policyCheck, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -178,8 +178,8 @@ func (c *Client) Override(ctx context.Context, policyCheck string, opts *Overrid
 		Data     schemas.PolicyCheck      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil

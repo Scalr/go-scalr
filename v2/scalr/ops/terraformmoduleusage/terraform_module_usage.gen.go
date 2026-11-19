@@ -4,10 +4,9 @@ package terraformmoduleusage
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint returns instance of module usage.
-func (c *Client) GetRaw(ctx context.Context, moduleUsage string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, moduleUsage string, opts *GetOptions) (*http.Response, error) {
 	path := "/reports/modules/{module_usage}"
 	if moduleUsage == "" {
 		return nil, fmt.Errorf("moduleUsage must not be empty")
@@ -51,12 +50,12 @@ func (c *Client) GetRaw(ctx context.Context, moduleUsage string, opts *GetOption
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns instance of module usage.
 func (c *Client) Get(ctx context.Context, moduleUsage string, opts *GetOptions) (*schemas.TerraformModuleUsage, error) {
-	resp, err := c.GetRaw(ctx, moduleUsage, opts)
+	resp, err := c.getRaw(ctx, moduleUsage, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -66,8 +65,8 @@ func (c *Client) Get(ctx context.Context, moduleUsage string, opts *GetOptions) 
 		Data     schemas.TerraformModuleUsage `json:"data"`
 		Included []map[string]interface{}     `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -93,8 +92,8 @@ const (
 	GetIncludeNamespace GetInclude = "namespace"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/reports/modules"
 
 	params := url.Values{}
@@ -141,7 +140,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists terraform module usages.
@@ -187,8 +186,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.TerraformModuleUsage]{
@@ -259,8 +258,8 @@ const (
 	ListIncludeNamespace ListInclude = "namespace"
 )
 
-// This endpoint lists unique terraform module sources.
-func (c *Client) ListSourcesRaw(ctx context.Context, opts *ListSourcesOptions) (*client.Response, error) {
+// listSourcesRaw sends the ListSources request and returns the undecoded response; the caller closes its body.
+func (c *Client) listSourcesRaw(ctx context.Context, opts *ListSourcesOptions) (*http.Response, error) {
 	path := "/reports/module-sources"
 
 	params := url.Values{}
@@ -283,22 +282,64 @@ func (c *Client) ListSourcesRaw(ctx context.Context, opts *ListSourcesOptions) (
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists unique terraform module sources.
-func (c *Client) ListSources(ctx context.Context, opts *ListSourcesOptions) (string, error) {
-	resp, err := c.ListSourcesRaw(ctx, opts)
+//
+// ListSources iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListSourcesPage to fetch a single page.
+//
+//	for item, err := range c.ListSources(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListSources(ctx context.Context, opts *ListSourcesOptions) iter.Seq2[*schemas.TerraformModuleUsageSource, error] {
+	var pageOpts ListSourcesOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.TerraformModuleUsageSource], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListSourcesPage(ctx, &o)
+	})
+}
+
+// ListSourcesPage fetches a single page of results with its pagination metadata.
+// Use ListSources to iterate over all results.
+func (c *Client) ListSourcesPage(ctx context.Context, opts *ListSourcesOptions) (*client.Page[schemas.TerraformModuleUsageSource], error) {
+	resp, err := c.listSourcesRaw(ctx, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	var result struct {
+		Data []schemas.TerraformModuleUsageSource `json:"data"`
+		Meta struct {
+			Pagination client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
 	}
-	return string(bodyBytes), nil
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	page := &client.Page[schemas.TerraformModuleUsageSource]{
+		Items:      make([]*schemas.TerraformModuleUsageSource, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
+	for i := range result.Data {
+		page.Items[i] = &result.Data[i]
+	}
+	return page, nil
 }
 
 // ListSourcesOptions holds the optional parameters of ListSources. A nil value is valid.

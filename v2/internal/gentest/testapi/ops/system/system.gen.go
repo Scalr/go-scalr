@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 
 	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/client"
 )
@@ -20,20 +21,20 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Operation without x-resource, placed by naming.toml.
-func (c *Client) PingRaw(ctx context.Context, opts *PingOptions) (*client.Response, error) {
+// pingRaw sends the Ping request and returns the undecoded response; the caller closes its body.
+func (c *Client) pingRaw(ctx context.Context, opts *PingOptions) (*http.Response, error) {
 	path := "/ping"
 
 	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Operation without x-resource, placed by naming.toml.
 func (c *Client) Ping(ctx context.Context, opts *PingOptions) (string, error) {
-	resp, err := c.PingRaw(ctx, opts)
+	resp, err := c.pingRaw(ctx, opts)
 	if err != nil {
 		return "", err
 	}

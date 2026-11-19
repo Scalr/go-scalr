@@ -4,9 +4,9 @@ package webhookintegrationdelivery
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint returns a single webhook integration delivery.
-func (c *Client) GetRaw(ctx context.Context, webhookDelivery string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, webhookDelivery string, opts *GetOptions) (*http.Response, error) {
 	path := "/integrations/webhook-deliveries/{webhook_delivery}"
 	if webhookDelivery == "" {
 		return nil, fmt.Errorf("webhookDelivery must not be empty")
@@ -50,12 +50,12 @@ func (c *Client) GetRaw(ctx context.Context, webhookDelivery string, opts *GetOp
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a single webhook integration delivery.
 func (c *Client) Get(ctx context.Context, webhookDelivery string, opts *GetOptions) (*schemas.WebhookIntegrationDelivery, error) {
-	resp, err := c.GetRaw(ctx, webhookDelivery, opts)
+	resp, err := c.getRaw(ctx, webhookDelivery, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -65,8 +65,8 @@ func (c *Client) Get(ctx context.Context, webhookDelivery string, opts *GetOptio
 		Data     schemas.WebhookIntegrationDelivery `json:"data"`
 		Included []map[string]interface{}           `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -97,8 +97,8 @@ const (
 	GetIncludeWorkspace   GetInclude = "workspace"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/integrations/webhook-deliveries"
 
 	params := url.Values{}
@@ -154,7 +154,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of webhook integration deliveries filtered according to various criteria.
@@ -200,8 +200,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.WebhookIntegrationDelivery]{

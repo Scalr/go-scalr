@@ -4,9 +4,9 @@ package vcsprovider
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new VCS connection between Scalr and a VCS provider. VCS providers are created at the Scalr account. Only VCS providers with `personal_token` auth type, can be created through the API. If you need to set up `oauth2` provider, you should use Scalr [web interface](/docs/github) to do this.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.VCSProviderRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.VCSProviderRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/vcs-providers"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.VCSProviderRequest,
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new VCS connection between Scalr and a VCS provider. VCS providers are created at the Scalr account. Only VCS providers with `personal_token` auth type, can be created through the API. If you need to set up `oauth2` provider, you should use Scalr [web interface](/docs/github) to do this.
 func (c *Client) Create(ctx context.Context, req *schemas.VCSProviderRequest, opts *CreateOptions) (*schemas.VCSProvider, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.VCSProviderRequest, op
 		Data     schemas.VCSProvider      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,8 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.VCSProviderRequest, op
 type CreateOptions struct {
 }
 
-// The endpoint deletes a VCS provider by ID.
-func (c *Client) DeleteRaw(ctx context.Context, vcsProvider string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, vcsProvider string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/vcs-providers/{vcs_provider}"
 	if vcsProvider == "" {
 		return nil, fmt.Errorf("vcsProvider must not be empty")
@@ -78,12 +78,12 @@ func (c *Client) DeleteRaw(ctx context.Context, vcsProvider string, opts *Delete
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes a VCS provider by ID.
 func (c *Client) Delete(ctx context.Context, vcsProvider string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, vcsProvider, opts)
+	resp, err := c.deleteRaw(ctx, vcsProvider, opts)
 	if err != nil {
 		return err
 	}
@@ -97,8 +97,8 @@ func (c *Client) Delete(ctx context.Context, vcsProvider string, opts *DeleteOpt
 type DeleteOptions struct {
 }
 
-// Show details of a specific VCS provider.
-func (c *Client) GetRaw(ctx context.Context, vcsProvider string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, vcsProvider string, opts *GetOptions) (*http.Response, error) {
 	path := "/vcs-providers/{vcs_provider}"
 	if vcsProvider == "" {
 		return nil, fmt.Errorf("vcsProvider must not be empty")
@@ -122,12 +122,12 @@ func (c *Client) GetRaw(ctx context.Context, vcsProvider string, opts *GetOption
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific VCS provider.
 func (c *Client) Get(ctx context.Context, vcsProvider string, opts *GetOptions) (*schemas.VCSProvider, error) {
-	resp, err := c.GetRaw(ctx, vcsProvider, opts)
+	resp, err := c.getRaw(ctx, vcsProvider, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -137,8 +137,8 @@ func (c *Client) Get(ctx context.Context, vcsProvider string, opts *GetOptions) 
 		Data     schemas.VCSProvider      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -164,8 +164,8 @@ const (
 	GetIncludeAgentPool GetInclude = "agent-pool"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/vcs-providers"
 
 	params := url.Values{}
@@ -215,7 +215,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of VCS providers by various filters. To list VCS providers accessible from a specific environment - `filter[environment]`, or when from a specific account - `filter[account]` has to be specified. If no `environment` or `account` filters were specified, all VCS providers to which a current user has read access will be returned.
@@ -261,8 +261,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.VCSProvider]{
@@ -331,8 +331,8 @@ const (
 	ListIncludeAgentPool ListInclude = "agent-pool"
 )
 
-// This endpoint allows updates to attributes of an existing VCS provider.
-func (c *Client) UpdateRaw(ctx context.Context, vcsProvider string, req *schemas.VCSProviderRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, vcsProvider string, req *schemas.VCSProviderRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/vcs-providers/{vcs_provider}"
 	if vcsProvider == "" {
 		return nil, fmt.Errorf("vcsProvider must not be empty")
@@ -345,12 +345,12 @@ func (c *Client) UpdateRaw(ctx context.Context, vcsProvider string, req *schemas
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint allows updates to attributes of an existing VCS provider.
 func (c *Client) Update(ctx context.Context, vcsProvider string, req *schemas.VCSProviderRequest, opts *UpdateOptions) (*schemas.VCSProvider, error) {
-	resp, err := c.UpdateRaw(ctx, vcsProvider, req, opts)
+	resp, err := c.updateRaw(ctx, vcsProvider, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -360,8 +360,8 @@ func (c *Client) Update(ctx context.Context, vcsProvider string, req *schemas.VC
 		Data     schemas.VCSProvider      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

@@ -4,9 +4,9 @@ package modulenamespace
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new module namespace.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.ModuleNamespaceRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.ModuleNamespaceRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/module-namespaces"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.ModuleNamespaceRequ
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new module namespace.
 func (c *Client) Create(ctx context.Context, req *schemas.ModuleNamespaceRequest, opts *CreateOptions) (*schemas.ModuleNamespace, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.ModuleNamespaceRequest
 		Data     schemas.ModuleNamespace  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,8 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.ModuleNamespaceRequest
 type CreateOptions struct {
 }
 
-// Delete a module namespace.
-func (c *Client) DeleteRaw(ctx context.Context, moduleNamespace string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, moduleNamespace string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/module-namespaces/{module_namespace}"
 	if moduleNamespace == "" {
 		return nil, fmt.Errorf("moduleNamespace must not be empty")
@@ -78,12 +78,12 @@ func (c *Client) DeleteRaw(ctx context.Context, moduleNamespace string, opts *De
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Delete a module namespace.
 func (c *Client) Delete(ctx context.Context, moduleNamespace string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, moduleNamespace, opts)
+	resp, err := c.deleteRaw(ctx, moduleNamespace, opts)
 	if err != nil {
 		return err
 	}
@@ -97,8 +97,8 @@ func (c *Client) Delete(ctx context.Context, moduleNamespace string, opts *Delet
 type DeleteOptions struct {
 }
 
-// Show details of a specific module namespace.
-func (c *Client) GetRaw(ctx context.Context, moduleNamespace string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, moduleNamespace string, opts *GetOptions) (*http.Response, error) {
 	path := "/module-namespaces/{module_namespace}"
 	if moduleNamespace == "" {
 		return nil, fmt.Errorf("moduleNamespace must not be empty")
@@ -109,12 +109,12 @@ func (c *Client) GetRaw(ctx context.Context, moduleNamespace string, opts *GetOp
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific module namespace.
 func (c *Client) Get(ctx context.Context, moduleNamespace string, opts *GetOptions) (*schemas.ModuleNamespace, error) {
-	resp, err := c.GetRaw(ctx, moduleNamespace, opts)
+	resp, err := c.getRaw(ctx, moduleNamespace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -124,8 +124,8 @@ func (c *Client) Get(ctx context.Context, moduleNamespace string, opts *GetOptio
 		Data     schemas.ModuleNamespace  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -140,8 +140,8 @@ func (c *Client) Get(ctx context.Context, moduleNamespace string, opts *GetOptio
 type GetOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/module-namespaces"
 
 	params := url.Values{}
@@ -170,7 +170,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists module namespaces by various filters. To list module namespaces accessible from a certain environment, `filter[environment]` has to be specified. Module namespaces from the account which this environment belongs to will be listed as well. To list module namespaces accessible from a certain account, `filter[account]` has to be specified. If no filters were specified, all module namespaces which the user has read access to will be listed.
@@ -216,8 +216,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.ModuleNamespace]{
@@ -263,8 +263,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-// Update an existing module namespace.
-func (c *Client) UpdateRaw(ctx context.Context, moduleNamespace string, req *schemas.ModuleNamespaceRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, moduleNamespace string, req *schemas.ModuleNamespaceRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/module-namespaces/{module_namespace}"
 	if moduleNamespace == "" {
 		return nil, fmt.Errorf("moduleNamespace must not be empty")
@@ -277,12 +277,12 @@ func (c *Client) UpdateRaw(ctx context.Context, moduleNamespace string, req *sch
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Update an existing module namespace.
 func (c *Client) Update(ctx context.Context, moduleNamespace string, req *schemas.ModuleNamespaceRequest, opts *UpdateOptions) (*schemas.ModuleNamespace, error) {
-	resp, err := c.UpdateRaw(ctx, moduleNamespace, req, opts)
+	resp, err := c.updateRaw(ctx, moduleNamespace, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -292,8 +292,8 @@ func (c *Client) Update(ctx context.Context, moduleNamespace string, req *schema
 		Data     schemas.ModuleNamespace  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

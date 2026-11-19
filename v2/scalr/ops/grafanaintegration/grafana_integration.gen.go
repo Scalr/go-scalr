@@ -4,9 +4,9 @@ package grafanaintegration
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint checks the connection and creates a Grafana integration.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.GrafanaIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.GrafanaIntegrationRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/integrations/grafana"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.GrafanaIntegrationR
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint checks the connection and creates a Grafana integration.
 func (c *Client) Create(ctx context.Context, req *schemas.GrafanaIntegrationRequest, opts *CreateOptions) (*schemas.GrafanaIntegration, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.GrafanaIntegrationRequ
 		Data     schemas.GrafanaIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,7 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.GrafanaIntegrationRequ
 type CreateOptions struct {
 }
 
-func (c *Client) DeleteRaw(ctx context.Context, grafanaIntegration string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, grafanaIntegration string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/integrations/grafana/{grafana_integration}"
 	if grafanaIntegration == "" {
 		return nil, fmt.Errorf("grafanaIntegration must not be empty")
@@ -77,11 +78,11 @@ func (c *Client) DeleteRaw(ctx context.Context, grafanaIntegration string, opts 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) Delete(ctx context.Context, grafanaIntegration string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, grafanaIntegration, opts)
+	resp, err := c.deleteRaw(ctx, grafanaIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -95,8 +96,8 @@ func (c *Client) Delete(ctx context.Context, grafanaIntegration string, opts *De
 type DeleteOptions struct {
 }
 
-// Show details of a specific Grafana integration.
-func (c *Client) GetRaw(ctx context.Context, grafanaIntegration string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, grafanaIntegration string, opts *GetOptions) (*http.Response, error) {
 	path := "/integrations/grafana/{grafana_integration}"
 	if grafanaIntegration == "" {
 		return nil, fmt.Errorf("grafanaIntegration must not be empty")
@@ -107,12 +108,12 @@ func (c *Client) GetRaw(ctx context.Context, grafanaIntegration string, opts *Ge
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Grafana integration.
 func (c *Client) Get(ctx context.Context, grafanaIntegration string, opts *GetOptions) (*schemas.GrafanaIntegration, error) {
-	resp, err := c.GetRaw(ctx, grafanaIntegration, opts)
+	resp, err := c.getRaw(ctx, grafanaIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -122,8 +123,8 @@ func (c *Client) Get(ctx context.Context, grafanaIntegration string, opts *GetOp
 		Data     schemas.GrafanaIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -138,8 +139,8 @@ func (c *Client) Get(ctx context.Context, grafanaIntegration string, opts *GetOp
 type GetOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/integrations/grafana"
 
 	params := url.Values{}
@@ -165,7 +166,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists Grafana integrations.
@@ -211,8 +212,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.GrafanaIntegration]{
@@ -256,8 +257,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-// This endpoint updates a Grafana integration and checks the connection again unless the integration is disabled.
-func (c *Client) UpdateRaw(ctx context.Context, grafanaIntegration string, req *schemas.GrafanaIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, grafanaIntegration string, req *schemas.GrafanaIntegrationRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/integrations/grafana/{grafana_integration}"
 	if grafanaIntegration == "" {
 		return nil, fmt.Errorf("grafanaIntegration must not be empty")
@@ -270,12 +271,12 @@ func (c *Client) UpdateRaw(ctx context.Context, grafanaIntegration string, req *
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates a Grafana integration and checks the connection again unless the integration is disabled.
 func (c *Client) Update(ctx context.Context, grafanaIntegration string, req *schemas.GrafanaIntegrationRequest, opts *UpdateOptions) (*schemas.GrafanaIntegration, error) {
-	resp, err := c.UpdateRaw(ctx, grafanaIntegration, req, opts)
+	resp, err := c.updateRaw(ctx, grafanaIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -285,8 +286,8 @@ func (c *Client) Update(ctx context.Context, grafanaIntegration string, req *sch
 		Data     schemas.GrafanaIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

@@ -4,9 +4,9 @@ package slackconnection
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
+	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Remove Slack App connection for the account.
-func (c *Client) DeleteRaw(ctx context.Context, account string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, account string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/integrations/slack/{account}/connection"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -37,12 +37,12 @@ func (c *Client) DeleteRaw(ctx context.Context, account string, opts *DeleteOpti
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Remove Slack App connection for the account.
 func (c *Client) Delete(ctx context.Context, account string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, account, opts)
+	resp, err := c.deleteRaw(ctx, account, opts)
 	if err != nil {
 		return err
 	}
@@ -56,8 +56,8 @@ func (c *Client) Delete(ctx context.Context, account string, opts *DeleteOptions
 type DeleteOptions struct {
 }
 
-// Show details of account's Slack App connection.
-func (c *Client) GetRaw(ctx context.Context, account string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, account string, opts *GetOptions) (*http.Response, error) {
 	path := "/integrations/slack/{account}/connection"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -68,12 +68,12 @@ func (c *Client) GetRaw(ctx context.Context, account string, opts *GetOptions) (
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of account's Slack App connection.
 func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*schemas.SlackConnection, error) {
-	resp, err := c.GetRaw(ctx, account, opts)
+	resp, err := c.getRaw(ctx, account, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -83,8 +83,8 @@ func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*sc
 		Data     schemas.SlackConnection  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -99,8 +99,8 @@ func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*sc
 type GetOptions struct {
 }
 
-// Get a specific Slack channel by ID.
-func (c *Client) GetChannelRaw(ctx context.Context, account string, channelID string, opts *GetChannelOptions) (*client.Response, error) {
+// getChannelRaw sends the GetChannel request and returns the undecoded response; the caller closes its body.
+func (c *Client) getChannelRaw(ctx context.Context, account string, channelID string, opts *GetChannelOptions) (*http.Response, error) {
 	path := "/integrations/slack/{account}/connection/channels/{channel_id}"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -115,22 +115,22 @@ func (c *Client) GetChannelRaw(ctx context.Context, account string, channelID st
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get a specific Slack channel by ID.
-func (c *Client) GetChannel(ctx context.Context, account string, channelID string, opts *GetChannelOptions) (string, error) {
-	resp, err := c.GetChannelRaw(ctx, account, channelID, opts)
+func (c *Client) GetChannel(ctx context.Context, account string, channelID string, opts *GetChannelOptions) (*schemas.SlackChannel, error) {
+	resp, err := c.getChannelRaw(ctx, account, channelID, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	var result schemas.SlackChannel
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
-	return string(bodyBytes), nil
+	return &result, nil
 }
 
 // GetChannelOptions holds the optional parameters of GetChannel. A nil value is valid.
@@ -138,8 +138,8 @@ func (c *Client) GetChannel(ctx context.Context, account string, channelID strin
 type GetChannelOptions struct {
 }
 
-// Get a list of channels from associated Slack workspace.
-func (c *Client) ListChannelsRaw(ctx context.Context, account string, opts *ListChannelsOptions) (*client.Response, error) {
+// listChannelsRaw sends the ListChannels request and returns the undecoded response; the caller closes its body.
+func (c *Client) listChannelsRaw(ctx context.Context, account string, opts *ListChannelsOptions) (*http.Response, error) {
 	path := "/integrations/slack/{account}/connection/channels"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -169,22 +169,64 @@ func (c *Client) ListChannelsRaw(ctx context.Context, account string, opts *List
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get a list of channels from associated Slack workspace.
-func (c *Client) ListChannels(ctx context.Context, account string, opts *ListChannelsOptions) (string, error) {
-	resp, err := c.ListChannelsRaw(ctx, account, opts)
+//
+// ListChannels iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListChannelsPage to fetch a single page.
+//
+//	for item, err := range c.ListChannels(ctx, account, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListChannels(ctx context.Context, account string, opts *ListChannelsOptions) iter.Seq2[*schemas.SlackChannel, error] {
+	var pageOpts ListChannelsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.SlackChannel], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListChannelsPage(ctx, account, &o)
+	})
+}
+
+// ListChannelsPage fetches a single page of results with its pagination metadata.
+// Use ListChannels to iterate over all results.
+func (c *Client) ListChannelsPage(ctx context.Context, account string, opts *ListChannelsOptions) (*client.Page[schemas.SlackChannel], error) {
+	resp, err := c.listChannelsRaw(ctx, account, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	var result struct {
+		Data []schemas.SlackChannel `json:"data"`
+		Meta struct {
+			Pagination client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
 	}
-	return string(bodyBytes), nil
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	page := &client.Page[schemas.SlackChannel]{
+		Items:      make([]*schemas.SlackChannel, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
+	for i := range result.Data {
+		page.Items[i] = &result.Data[i]
+	}
+	return page, nil
 }
 
 // ListChannelsOptions holds the optional parameters of ListChannels. A nil value is valid.

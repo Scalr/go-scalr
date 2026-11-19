@@ -4,8 +4,8 @@ package usagestatistic
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -22,8 +22,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint returns billing usage statistics for an account within a period of time. Required permission: accounts:billing
-func (c *Client) ListRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/usage-statistics"
 
 	if opts == nil || opts.Filter.Date == "" {
@@ -52,12 +52,12 @@ func (c *Client) ListRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns billing usage statistics for an account within a period of time. Required permission: accounts:billing
 func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.UsageStatistic, error) {
-	resp, err := c.ListRaw(ctx, opts)
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -70,8 +70,8 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.UsageS
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	resources := make([]*schemas.UsageStatistic, len(result.Data))

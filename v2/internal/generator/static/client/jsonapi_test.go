@@ -2,7 +2,6 @@ package client
 
 import (
 	"encoding/json"
-	"net/http"
 	"testing"
 )
 
@@ -280,27 +279,6 @@ func TestResourceIdentifierMarshaling(t *testing.T) {
 	if decoded.Type != identifier.Type {
 		t.Errorf("Unmarshaled Type = %q, want %q", decoded.Type, identifier.Type)
 	}
-}
-
-// TestResponseWrapper tests the Response wrapper
-func TestResponseWrapper(t *testing.T) {
-	// Create a mock HTTP response
-	httpResp := &http.Response{
-		StatusCode: 200,
-		Status:     "200 OK",
-	}
-
-	resp := &Response{Response: httpResp}
-
-	// Test that Response wraps http.Response
-	if resp.StatusCode != 200 {
-		t.Errorf("StatusCode = %d, want 200", resp.StatusCode)
-	}
-
-	if resp.Status != "200 OK" {
-		t.Errorf("Status = %q, want %q", resp.Status, "200 OK")
-	}
-
 }
 
 // TestPaginationMarshaling tests JSON marshaling of Pagination

@@ -4,9 +4,9 @@ package providerconfigurationlink
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Attach a Provider configuration to the workspace.
-func (c *Client) CreateRaw(ctx context.Context, workspace string, req *schemas.ProviderConfigurationLinkRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, workspace string, req *schemas.ProviderConfigurationLinkRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/provider-configuration-links"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -39,12 +39,12 @@ func (c *Client) CreateRaw(ctx context.Context, workspace string, req *schemas.P
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Attach a Provider configuration to the workspace.
 func (c *Client) Create(ctx context.Context, workspace string, req *schemas.ProviderConfigurationLinkRequest, opts *CreateOptions) (*schemas.ProviderConfigurationLink, error) {
-	resp, err := c.CreateRaw(ctx, workspace, req, opts)
+	resp, err := c.createRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -54,8 +54,8 @@ func (c *Client) Create(ctx context.Context, workspace string, req *schemas.Prov
 		Data     schemas.ProviderConfigurationLink `json:"data"`
 		Included []map[string]interface{}          `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -70,8 +70,8 @@ func (c *Client) Create(ctx context.Context, workspace string, req *schemas.Prov
 type CreateOptions struct {
 }
 
-// The endpoint deletes a Provider configuration workspace link by ID.
-func (c *Client) DeleteRaw(ctx context.Context, providerConfigurationLink string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, providerConfigurationLink string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/provider-configuration-links/{provider_configuration_link}"
 	if providerConfigurationLink == "" {
 		return nil, fmt.Errorf("providerConfigurationLink must not be empty")
@@ -82,12 +82,12 @@ func (c *Client) DeleteRaw(ctx context.Context, providerConfigurationLink string
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // The endpoint deletes a Provider configuration workspace link by ID.
 func (c *Client) Delete(ctx context.Context, providerConfigurationLink string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, providerConfigurationLink, opts)
+	resp, err := c.deleteRaw(ctx, providerConfigurationLink, opts)
 	if err != nil {
 		return err
 	}
@@ -101,8 +101,8 @@ func (c *Client) Delete(ctx context.Context, providerConfigurationLink string, o
 type DeleteOptions struct {
 }
 
-// Show details of a specific Provider configuration link.
-func (c *Client) GetRaw(ctx context.Context, providerConfigurationLink string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, providerConfigurationLink string, opts *GetOptions) (*http.Response, error) {
 	path := "/provider-configuration-links/{provider_configuration_link}"
 	if providerConfigurationLink == "" {
 		return nil, fmt.Errorf("providerConfigurationLink must not be empty")
@@ -113,12 +113,12 @@ func (c *Client) GetRaw(ctx context.Context, providerConfigurationLink string, o
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Provider configuration link.
 func (c *Client) Get(ctx context.Context, providerConfigurationLink string, opts *GetOptions) (*schemas.ProviderConfigurationLink, error) {
-	resp, err := c.GetRaw(ctx, providerConfigurationLink, opts)
+	resp, err := c.getRaw(ctx, providerConfigurationLink, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -128,8 +128,8 @@ func (c *Client) Get(ctx context.Context, providerConfigurationLink string, opts
 		Data     schemas.ProviderConfigurationLink `json:"data"`
 		Included []map[string]interface{}          `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -144,8 +144,8 @@ func (c *Client) Get(ctx context.Context, providerConfigurationLink string, opts
 type GetOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, workspace string, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, workspace string, opts *ListOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/provider-configuration-links"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -175,7 +175,7 @@ func (c *Client) listRaw(ctx context.Context, workspace string, opts *ListOption
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of Provider configuration links or configurations that are used during the workspace runs.
@@ -221,8 +221,8 @@ func (c *Client) ListPage(ctx context.Context, workspace string, opts *ListOptio
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.ProviderConfigurationLink]{
@@ -268,8 +268,8 @@ const (
 	ListIncludeProviderConfiguration ListInclude = "provider-configuration"
 )
 
-// This endpoint allows updates to attributes of an existing Provider configuration link.
-func (c *Client) UpdateRaw(ctx context.Context, providerConfigurationLink string, req *schemas.ProviderConfigurationLinkRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, providerConfigurationLink string, req *schemas.ProviderConfigurationLinkRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/provider-configuration-links/{provider_configuration_link}"
 	if providerConfigurationLink == "" {
 		return nil, fmt.Errorf("providerConfigurationLink must not be empty")
@@ -282,12 +282,12 @@ func (c *Client) UpdateRaw(ctx context.Context, providerConfigurationLink string
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint allows updates to attributes of an existing Provider configuration link.
 func (c *Client) Update(ctx context.Context, providerConfigurationLink string, req *schemas.ProviderConfigurationLinkRequest, opts *UpdateOptions) (*schemas.ProviderConfigurationLink, error) {
-	resp, err := c.UpdateRaw(ctx, providerConfigurationLink, req, opts)
+	resp, err := c.updateRaw(ctx, providerConfigurationLink, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -297,8 +297,8 @@ func (c *Client) Update(ctx context.Context, providerConfigurationLink string, r
 		Data     schemas.ProviderConfigurationLink `json:"data"`
 		Included []map[string]interface{}          `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

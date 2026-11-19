@@ -4,8 +4,7 @@ package securityrules
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
+	"net/http"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
@@ -21,20 +20,20 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint returns the security rules for the current account. If no security rules exist for the account, they will be automatically created with default values.
-func (c *Client) GetRaw(ctx context.Context, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, opts *GetOptions) (*http.Response, error) {
 	path := "/security-rules"
 
 	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns the security rules for the current account. If no security rules exist for the account, they will be automatically created with default values.
 func (c *Client) Get(ctx context.Context, opts *GetOptions) (*schemas.SecurityRules, error) {
-	resp, err := c.GetRaw(ctx, opts)
+	resp, err := c.getRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -44,8 +43,8 @@ func (c *Client) Get(ctx context.Context, opts *GetOptions) (*schemas.SecurityRu
 		Data     schemas.SecurityRules    `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil
@@ -56,8 +55,8 @@ func (c *Client) Get(ctx context.Context, opts *GetOptions) (*schemas.SecurityRu
 type GetOptions struct {
 }
 
-// This endpoint updates the security rules for the current account. If no security rules exist for the account, they will be automatically created.
-func (c *Client) UpdateRaw(ctx context.Context, req *schemas.SecurityRulesRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, req *schemas.SecurityRulesRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/security-rules"
 
 	// Wrap request in JSON:API envelope
@@ -66,12 +65,12 @@ func (c *Client) UpdateRaw(ctx context.Context, req *schemas.SecurityRulesReques
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates the security rules for the current account. If no security rules exist for the account, they will be automatically created.
 func (c *Client) Update(ctx context.Context, req *schemas.SecurityRulesRequest, opts *UpdateOptions) (*schemas.SecurityRules, error) {
-	resp, err := c.UpdateRaw(ctx, req, opts)
+	resp, err := c.updateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -81,8 +80,8 @@ func (c *Client) Update(ctx context.Context, req *schemas.SecurityRulesRequest, 
 		Data     schemas.SecurityRules    `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil

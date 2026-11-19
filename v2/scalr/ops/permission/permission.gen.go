@@ -4,8 +4,8 @@ package permission
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -23,8 +23,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Show details of a specific Scalr IAM Permission.
-func (c *Client) GetRaw(ctx context.Context, permission string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, permission string, opts *GetOptions) (*http.Response, error) {
 	path := "/permissions/{permission}"
 	if permission == "" {
 		return nil, fmt.Errorf("permission must not be empty")
@@ -35,12 +35,12 @@ func (c *Client) GetRaw(ctx context.Context, permission string, opts *GetOptions
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Scalr IAM Permission.
 func (c *Client) Get(ctx context.Context, permission string, opts *GetOptions) (*schemas.Permission, error) {
-	resp, err := c.GetRaw(ctx, permission, opts)
+	resp, err := c.getRaw(ctx, permission, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Get(ctx context.Context, permission string, opts *GetOptions) (
 		Data     schemas.Permission       `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil
@@ -62,20 +62,20 @@ func (c *Client) Get(ctx context.Context, permission string, opts *GetOptions) (
 type GetOptions struct {
 }
 
-// This endpoint returns a list of all Scalr [IAM](/docs/identity-and-access-management) permissions, available to use in a [Role](/docs/identity-and-access-management#roles) resource.
-func (c *Client) ListRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/permissions"
 
 	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of all Scalr [IAM](/docs/identity-and-access-management) permissions, available to use in a [Role](/docs/identity-and-access-management#roles) resource.
 func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.Permission, error) {
-	resp, err := c.ListRaw(ctx, opts)
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -88,8 +88,8 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.Permis
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	resources := make([]*schemas.Permission, len(result.Data))

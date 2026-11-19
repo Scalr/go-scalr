@@ -209,7 +209,7 @@ func TestRequestMethodAndPath(t *testing.T) {
 		{
 			name: "action with plain JSON body",
 			call: func(c *testapi.Client) error {
-				return c.Widgets.Configure(ctx, "wg-1", &schemas.WidgetConfig{}, nil)
+				return c.Widgets.Configure(ctx, "wg-1", &schemas.WidgetConfigRequest{}, nil)
 			},
 			status:     http.StatusNoContent,
 			wantMethod: http.MethodPost, wantPath: "/widgets/wg-1/actions/configure",
@@ -293,7 +293,7 @@ func TestRequestHeaders(t *testing.T) {
 	if err := c.Widgets.Lock(ctx, "wg-1", nil); err != nil {
 		t.Fatalf("Lock: %v", err)
 	}
-	if err := c.Widgets.Configure(ctx, "wg-1", &schemas.WidgetConfig{Mode: "fast"}, nil); err != nil {
+	if err := c.Widgets.Configure(ctx, "wg-1", &schemas.WidgetConfigRequest{Mode: value.Set("fast")}, nil); err != nil {
 		t.Fatalf("Configure: %v", err)
 	}
 	reqs := api.recorded()
@@ -484,7 +484,7 @@ func TestRequestBodies(t *testing.T) {
 
 	t.Run("plain JSON without envelope", func(t *testing.T) {
 		c, api := newClient(t, respond(http.StatusNoContent, ""))
-		if err := c.Widgets.Configure(ctx, "wg-1", &schemas.WidgetConfig{Mode: "fast", Retries: 3}, nil); err != nil {
+		if err := c.Widgets.Configure(ctx, "wg-1", &schemas.WidgetConfigRequest{Mode: value.Set("fast"), Retries: value.Set(3)}, nil); err != nil {
 			t.Fatalf("Configure: %v", err)
 		}
 		assertJSONEqual(t, api.last(t).Body, `{"mode": "fast", "retries": 3}`)
@@ -899,4 +899,81 @@ func TestNestedEnumTypeIsSharedByRequestAndResponse(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertJSONEqual(t, got, `{"modes": ["fast"]}`)
+}
+
+func TestPlainJSONResponses(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("object without envelope", func(t *testing.T) {
+		c, _ := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"runs-count": 7, "last-run-id": null}`)
+		})
+		stats, err := c.Widgets.GetStats(ctx, "wg-1", nil)
+		if err != nil {
+			t.Fatalf("GetStats: %v", err)
+		}
+		if stats.RunsCount != 7 || stats.LastRunID != nil {
+			t.Errorf("stats = %+v", stats)
+		}
+	})
+
+	t.Run("listing with data envelope and values of any type", func(t *testing.T) {
+		c, _ := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(
+				w,
+				`{"data": [{"name": "url", "value": "https://x"}, {"name": "ids", "value": [1, 2]}]}`,
+			)
+		})
+		outputs, err := c.Widgets.ListOutputs(ctx, "wg-1", nil)
+		if err != nil {
+			t.Fatalf("ListOutputs: %v", err)
+		}
+		if len(outputs) != 2 || outputs[0].Name != "url" {
+			t.Fatalf("outputs = %+v", outputs)
+		}
+		// Values are kept as raw JSON for the caller to decode.
+		var ids []int
+		if err := json.Unmarshal(outputs[1].Value, &ids); err != nil || !slices.Equal(ids, []int{1, 2}) {
+			t.Errorf("value = %s (%v), want [1,2]", outputs[1].Value, err)
+		}
+	})
+}
+
+func TestAcceptedResponseBody(t *testing.T) {
+	c, api := newClient(t, respond(http.StatusAccepted, widgetDoc))
+	w, err := c.Widgets.Refresh(context.Background(), "wg-1", nil)
+	if err != nil {
+		t.Fatalf("Refresh: %v", err)
+	}
+	if w.ID != "wg-1" {
+		t.Errorf("ID = %q, want the widget from the 202 response", w.ID)
+	}
+	if req := api.last(t); req.Method != http.MethodPost || req.Path != "/widgets/wg-1/actions/refresh" {
+		t.Errorf("request = %s %s", req.Method, req.Path)
+	}
+}
+
+func TestPlainJSONRequestCanSendNull(t *testing.T) {
+	c, api := newClient(t, respond(http.StatusNoContent, ""))
+	err := c.Widgets.Configure(context.Background(), "wg-1", &schemas.WidgetConfigRequest{
+		Mode: value.Null[string](), // clear it
+		// Retries unset: not sent
+	}, nil)
+	if err != nil {
+		t.Fatalf("Configure: %v", err)
+	}
+	assertJSONEqual(t, api.last(t).Body, `{"mode": null}`)
+}
+
+func TestUnexpectedContentType(t *testing.T) {
+	c, _ := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/csv")
+		_, _ = io.WriteString(w, "id,name\nwg-1,alpha\n")
+	})
+	_, err := c.Widgets.Get(context.Background(), "wg-1", nil)
+	if err == nil || !strings.Contains(err.Error(), `unexpected response content type "text/csv"`) {
+		t.Errorf("err = %v, want an unexpected content type error", err)
+	}
 }

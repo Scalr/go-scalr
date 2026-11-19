@@ -4,10 +4,9 @@ package agentpoolmtlscertificate
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Disables mTLS client certificate enforcement for the specified agent pool. Once disabled, agent sessions are no longer required to present a client certificate.
-func (c *Client) DisableMTLSEnforcementRaw(ctx context.Context, agentPool string, opts *DisableMTLSEnforcementOptions) (*client.Response, error) {
+// disableMTLSEnforcementRaw sends the DisableMTLSEnforcement request and returns the undecoded response; the caller closes its body.
+func (c *Client) disableMTLSEnforcementRaw(ctx context.Context, agentPool string, opts *DisableMTLSEnforcementOptions) (*http.Response, error) {
 	path := "/agent-pools/{agent_pool}/actions/disable-mtls-enforcement"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -38,12 +37,12 @@ func (c *Client) DisableMTLSEnforcementRaw(ctx context.Context, agentPool string
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Disables mTLS client certificate enforcement for the specified agent pool. Once disabled, agent sessions are no longer required to present a client certificate.
 func (c *Client) DisableMTLSEnforcement(ctx context.Context, agentPool string, opts *DisableMTLSEnforcementOptions) error {
-	resp, err := c.DisableMTLSEnforcementRaw(ctx, agentPool, opts)
+	resp, err := c.disableMTLSEnforcementRaw(ctx, agentPool, opts)
 	if err != nil {
 		return err
 	}
@@ -57,8 +56,8 @@ func (c *Client) DisableMTLSEnforcement(ctx context.Context, agentPool string, o
 type DisableMTLSEnforcementOptions struct {
 }
 
-// Once enabled, all agent sessions connecting to this pool must present a valid mTLS client certificate signed by the Scalr platform. Sessions without a verified certificate are rejected with “401 Unauthorized“.
-func (c *Client) EnableMTLSEnforcementRaw(ctx context.Context, agentPool string, opts *EnableMTLSEnforcementOptions) (*client.Response, error) {
+// enableMTLSEnforcementRaw sends the EnableMTLSEnforcement request and returns the undecoded response; the caller closes its body.
+func (c *Client) enableMTLSEnforcementRaw(ctx context.Context, agentPool string, opts *EnableMTLSEnforcementOptions) (*http.Response, error) {
 	path := "/agent-pools/{agent_pool}/actions/enable-mtls-enforcement"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -69,12 +68,12 @@ func (c *Client) EnableMTLSEnforcementRaw(ctx context.Context, agentPool string,
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Once enabled, all agent sessions connecting to this pool must present a valid mTLS client certificate signed by the Scalr platform. Sessions without a verified certificate are rejected with “401 Unauthorized“.
 func (c *Client) EnableMTLSEnforcement(ctx context.Context, agentPool string, opts *EnableMTLSEnforcementOptions) error {
-	resp, err := c.EnableMTLSEnforcementRaw(ctx, agentPool, opts)
+	resp, err := c.enableMTLSEnforcementRaw(ctx, agentPool, opts)
 	if err != nil {
 		return err
 	}
@@ -88,8 +87,8 @@ func (c *Client) EnableMTLSEnforcement(ctx context.Context, agentPool string, op
 type EnableMTLSEnforcementOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, agentPool string, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, agentPool string, opts *ListOptions) (*http.Response, error) {
 	path := "/agent-pools/{agent_pool}/mtls-certificates"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -125,7 +124,7 @@ func (c *Client) listRaw(ctx context.Context, agentPool string, opts *ListOption
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Returns all mTLS certificates issued for the specified agent pool. Each certificate includes a computed “status“ field derived from its “is_active“ flag and “not_valid_after“ expiry.
@@ -171,8 +170,8 @@ func (c *Client) ListPage(ctx context.Context, agentPool string, opts *ListOptio
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.AgentPoolMTLSCertificate]{
@@ -222,8 +221,8 @@ const (
 	ListSortStatus        ListSort = "status"
 )
 
-// Revokes an mTLS certificate by deactivating it. Agents presenting this certificate will no longer be accepted when mTLS enforcement is enabled on the pool.
-func (c *Client) RevokeRaw(ctx context.Context, agentPool string, certificateID string, opts *RevokeOptions) (*client.Response, error) {
+// revokeRaw sends the Revoke request and returns the undecoded response; the caller closes its body.
+func (c *Client) revokeRaw(ctx context.Context, agentPool string, certificateID string, opts *RevokeOptions) (*http.Response, error) {
 	path := "/agent-pools/{agent_pool}/mtls-certificates/{certificate_id}/actions/revoke"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -238,12 +237,12 @@ func (c *Client) RevokeRaw(ctx context.Context, agentPool string, certificateID 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Revokes an mTLS certificate by deactivating it. Agents presenting this certificate will no longer be accepted when mTLS enforcement is enabled on the pool.
 func (c *Client) Revoke(ctx context.Context, agentPool string, certificateID string, opts *RevokeOptions) error {
-	resp, err := c.RevokeRaw(ctx, agentPool, certificateID, opts)
+	resp, err := c.revokeRaw(ctx, agentPool, certificateID, opts)
 	if err != nil {
 		return err
 	}
@@ -257,8 +256,8 @@ func (c *Client) Revoke(ctx context.Context, agentPool string, certificateID str
 type RevokeOptions struct {
 }
 
-// This endpoint signs a CSR for an agent pool certificate to use it for agent mTLS connection. Example CSR generation with OpenSSL (EC P-256):: openssl ecparam -genkey -name prime256v1 -noout -out scalr-agent.key openssl req -new -key scalr-agent.key -out scalr-agent.csr -subj "/CN=agent-pool"
-func (c *Client) SignCSRRaw(ctx context.Context, agentPool string, req *schemas.CertificateSigningRequest, opts *SignCSROptions) (*client.Response, error) {
+// signCSRRaw sends the SignCSR request and returns the undecoded response; the caller closes its body.
+func (c *Client) signCSRRaw(ctx context.Context, agentPool string, req *schemas.CertificateSigningRequest, opts *SignCSROptions) (*http.Response, error) {
 	path := "/agent-pools/{agent_pool}/actions/sign-csr"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -271,22 +270,22 @@ func (c *Client) SignCSRRaw(ctx context.Context, agentPool string, req *schemas.
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint signs a CSR for an agent pool certificate to use it for agent mTLS connection. Example CSR generation with OpenSSL (EC P-256):: openssl ecparam -genkey -name prime256v1 -noout -out scalr-agent.key openssl req -new -key scalr-agent.key -out scalr-agent.csr -subj "/CN=agent-pool"
-func (c *Client) SignCSR(ctx context.Context, agentPool string, req *schemas.CertificateSigningRequest, opts *SignCSROptions) (string, error) {
-	resp, err := c.SignCSRRaw(ctx, agentPool, req, opts)
+func (c *Client) SignCSR(ctx context.Context, agentPool string, req *schemas.CertificateSigningRequest, opts *SignCSROptions) (*schemas.CertificateSigningResponse, error) {
+	resp, err := c.signCSRRaw(ctx, agentPool, req, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	var result schemas.CertificateSigningResponse
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
-	return string(bodyBytes), nil
+	return &result, nil
 }
 
 // SignCSROptions holds the optional parameters of SignCSR. A nil value is valid.

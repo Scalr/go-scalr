@@ -5,7 +5,6 @@ package client
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
 )
 
 // JSONAPIError represents a JSON:API error object
@@ -54,10 +53,4 @@ type ResourceIdentifier struct {
 type ResourceLike interface {
 	GetID() string
 	GetResourceType() string
-}
-
-// Response wraps the undecoded http.Response returned by Raw methods.
-// The caller must close Response.Body.
-type Response struct {
-	*http.Response
 }

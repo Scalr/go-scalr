@@ -4,9 +4,9 @@ package samlintegration
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create SAML Integration.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.SAMLIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.SAMLIntegrationRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/integrations/saml"
 
 	// Wrap request in JSON:API envelope
@@ -35,12 +35,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.SAMLIntegrationRequ
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create SAML Integration.
 func (c *Client) Create(ctx context.Context, req *schemas.SAMLIntegrationRequest, opts *CreateOptions) (*schemas.SAMLIntegration, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.SAMLIntegrationRequest
 		Data     schemas.SAMLIntegration  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -66,8 +66,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.SAMLIntegrationRequest
 type CreateOptions struct {
 }
 
-// Delete SAML Integration.
-func (c *Client) DeleteRaw(ctx context.Context, samlIntegration string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, samlIntegration string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/integrations/saml/{saml_integration}"
 	if samlIntegration == "" {
 		return nil, fmt.Errorf("samlIntegration must not be empty")
@@ -78,12 +78,12 @@ func (c *Client) DeleteRaw(ctx context.Context, samlIntegration string, opts *De
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Delete SAML Integration.
 func (c *Client) Delete(ctx context.Context, samlIntegration string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, samlIntegration, opts)
+	resp, err := c.deleteRaw(ctx, samlIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -97,8 +97,8 @@ func (c *Client) Delete(ctx context.Context, samlIntegration string, opts *Delet
 type DeleteOptions struct {
 }
 
-// Show details of a specific SAML Integration.
-func (c *Client) GetRaw(ctx context.Context, samlIntegration string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, samlIntegration string, opts *GetOptions) (*http.Response, error) {
 	path := "/integrations/saml/{saml_integration}"
 	if samlIntegration == "" {
 		return nil, fmt.Errorf("samlIntegration must not be empty")
@@ -109,12 +109,12 @@ func (c *Client) GetRaw(ctx context.Context, samlIntegration string, opts *GetOp
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific SAML Integration.
 func (c *Client) Get(ctx context.Context, samlIntegration string, opts *GetOptions) (*schemas.SAMLIntegration, error) {
-	resp, err := c.GetRaw(ctx, samlIntegration, opts)
+	resp, err := c.getRaw(ctx, samlIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -124,8 +124,8 @@ func (c *Client) Get(ctx context.Context, samlIntegration string, opts *GetOptio
 		Data     schemas.SAMLIntegration  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -140,8 +140,8 @@ func (c *Client) Get(ctx context.Context, samlIntegration string, opts *GetOptio
 type GetOptions struct {
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/integrations/saml"
 
 	if opts == nil || opts.Filter.Account == "" {
@@ -173,7 +173,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists SAML integrations.
@@ -219,8 +219,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.SAMLIntegration]{
@@ -266,8 +266,8 @@ const (
 	ListSortName ListSort = "name"
 )
 
-// Update SAML Integration.
-func (c *Client) UpdateRaw(ctx context.Context, samlIntegration string, req *schemas.SAMLIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, samlIntegration string, req *schemas.SAMLIntegrationRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/integrations/saml/{saml_integration}"
 	if samlIntegration == "" {
 		return nil, fmt.Errorf("samlIntegration must not be empty")
@@ -280,12 +280,12 @@ func (c *Client) UpdateRaw(ctx context.Context, samlIntegration string, req *sch
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Update SAML Integration.
 func (c *Client) Update(ctx context.Context, samlIntegration string, req *schemas.SAMLIntegrationRequest, opts *UpdateOptions) (*schemas.SAMLIntegration, error) {
-	resp, err := c.UpdateRaw(ctx, samlIntegration, req, opts)
+	resp, err := c.updateRaw(ctx, samlIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -295,8 +295,8 @@ func (c *Client) Update(ctx context.Context, samlIntegration string, req *schema
 		Data     schemas.SAMLIntegration  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

@@ -4,9 +4,9 @@ package costestimate
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -24,8 +24,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Show details of a specific Cost Estimate phase.
-func (c *Client) GetRaw(ctx context.Context, costEstimate string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, costEstimate string, opts *GetOptions) (*http.Response, error) {
 	path := "/cost-estimates/{cost_estimate}"
 	if costEstimate == "" {
 		return nil, fmt.Errorf("costEstimate must not be empty")
@@ -36,12 +36,12 @@ func (c *Client) GetRaw(ctx context.Context, costEstimate string, opts *GetOptio
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Cost Estimate phase.
 func (c *Client) Get(ctx context.Context, costEstimate string, opts *GetOptions) (*schemas.CostEstimate, error) {
-	resp, err := c.GetRaw(ctx, costEstimate, opts)
+	resp, err := c.getRaw(ctx, costEstimate, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -51,8 +51,8 @@ func (c *Client) Get(ctx context.Context, costEstimate string, opts *GetOptions)
 		Data     schemas.CostEstimate     `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil
@@ -63,8 +63,8 @@ func (c *Client) Get(ctx context.Context, costEstimate string, opts *GetOptions)
 type GetOptions struct {
 }
 
-// This endpoint generates a temporary public URL, that can be used to download a [JSON formatted cost breakdown](https://www.infracost.io/docs/multi_project/report/#examples).
-func (c *Client) GetBreakdownRaw(ctx context.Context, costEstimate string, opts *GetBreakdownOptions) (*client.Response, error) {
+// getBreakdownRaw sends the GetBreakdown request and returns the undecoded response; the caller closes its body.
+func (c *Client) getBreakdownRaw(ctx context.Context, costEstimate string, opts *GetBreakdownOptions) (*http.Response, error) {
 	path := "/cost-estimates/{cost_estimate}/breakdown"
 	if costEstimate == "" {
 		return nil, fmt.Errorf("costEstimate must not be empty")
@@ -75,12 +75,12 @@ func (c *Client) GetBreakdownRaw(ctx context.Context, costEstimate string, opts 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint generates a temporary public URL, that can be used to download a [JSON formatted cost breakdown](https://www.infracost.io/docs/multi_project/report/#examples).
 func (c *Client) GetBreakdown(ctx context.Context, costEstimate string, opts *GetBreakdownOptions) error {
-	resp, err := c.GetBreakdownRaw(ctx, costEstimate, opts)
+	resp, err := c.getBreakdownRaw(ctx, costEstimate, opts)
 	if err != nil {
 		return err
 	}
@@ -94,8 +94,8 @@ func (c *Client) GetBreakdown(ctx context.Context, costEstimate string, opts *Ge
 type GetBreakdownOptions struct {
 }
 
-// This endpoint generates a temporary public URL, that can be used to download a raw `text/plan` output of the cost estimation.
-func (c *Client) GetLogRaw(ctx context.Context, costEstimate string, opts *GetLogOptions) (*client.Response, error) {
+// getLogRaw sends the GetLog request and returns the undecoded response; the caller closes its body.
+func (c *Client) getLogRaw(ctx context.Context, costEstimate string, opts *GetLogOptions) (*http.Response, error) {
 	path := "/cost-estimates/{cost_estimate}/output"
 	if costEstimate == "" {
 		return nil, fmt.Errorf("costEstimate must not be empty")
@@ -106,12 +106,12 @@ func (c *Client) GetLogRaw(ctx context.Context, costEstimate string, opts *GetLo
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint generates a temporary public URL, that can be used to download a raw `text/plan` output of the cost estimation.
 func (c *Client) GetLog(ctx context.Context, costEstimate string, opts *GetLogOptions) (string, error) {
-	resp, err := c.GetLogRaw(ctx, costEstimate, opts)
+	resp, err := c.getLogRaw(ctx, costEstimate, opts)
 	if err != nil {
 		return "", err
 	}

@@ -4,9 +4,9 @@ package policygroup
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new [policy group](/docs/policy-governance#open-policy-agent) in the account.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.PolicyGroupRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.PolicyGroupRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/policy-groups"
 
 	params := url.Values{}
@@ -45,12 +45,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.PolicyGroupRequest,
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new [policy group](/docs/policy-governance#open-policy-agent) in the account.
 func (c *Client) Create(ctx context.Context, req *schemas.PolicyGroupRequest, opts *CreateOptions) (*schemas.PolicyGroup, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.PolicyGroupRequest, op
 		Data     schemas.PolicyGroup      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -88,7 +88,8 @@ const (
 	CreateIncludeVCSRevision CreateInclude = "vcs-revision"
 )
 
-func (c *Client) CreateEnvironmentsRaw(ctx context.Context, policyGroup string, req []schemas.Environment, opts *CreateEnvironmentsOptions) (*client.Response, error) {
+// createEnvironmentsRaw sends the CreateEnvironments request and returns the undecoded response; the caller closes its body.
+func (c *Client) createEnvironmentsRaw(ctx context.Context, policyGroup string, req []schemas.Environment, opts *CreateEnvironmentsOptions) (*http.Response, error) {
 	path := "/policy-groups/{policy_group}/relationships/environments"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -108,11 +109,11 @@ func (c *Client) CreateEnvironmentsRaw(ctx context.Context, policyGroup string, 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) CreateEnvironments(ctx context.Context, policyGroup string, req []schemas.Environment, opts *CreateEnvironmentsOptions) error {
-	resp, err := c.CreateEnvironmentsRaw(ctx, policyGroup, req, opts)
+	resp, err := c.createEnvironmentsRaw(ctx, policyGroup, req, opts)
 	if err != nil {
 		return err
 	}
@@ -126,8 +127,8 @@ func (c *Client) CreateEnvironments(ctx context.Context, policyGroup string, req
 type CreateEnvironmentsOptions struct {
 }
 
-// This endpoint deletes a [policy group](/docs/policy-governance#open-policy-agent) by ID. Only an unused policy group (that is not linked to any environment) can be removed.
-func (c *Client) DeleteRaw(ctx context.Context, policyGroup string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, policyGroup string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/policy-groups/{policy_group}"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -138,12 +139,12 @@ func (c *Client) DeleteRaw(ctx context.Context, policyGroup string, opts *Delete
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint deletes a [policy group](/docs/policy-governance#open-policy-agent) by ID. Only an unused policy group (that is not linked to any environment) can be removed.
 func (c *Client) Delete(ctx context.Context, policyGroup string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, policyGroup, opts)
+	resp, err := c.deleteRaw(ctx, policyGroup, opts)
 	if err != nil {
 		return err
 	}
@@ -157,7 +158,8 @@ func (c *Client) Delete(ctx context.Context, policyGroup string, opts *DeleteOpt
 type DeleteOptions struct {
 }
 
-func (c *Client) DeleteEnvironmentsRaw(ctx context.Context, policyGroup string, environment string, opts *DeleteEnvironmentsOptions) (*client.Response, error) {
+// deleteEnvironmentsRaw sends the DeleteEnvironments request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteEnvironmentsRaw(ctx context.Context, policyGroup string, environment string, opts *DeleteEnvironmentsOptions) (*http.Response, error) {
 	path := "/policy-groups/{policy_group}/relationships/environments/{environment}"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -172,11 +174,11 @@ func (c *Client) DeleteEnvironmentsRaw(ctx context.Context, policyGroup string, 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) DeleteEnvironments(ctx context.Context, policyGroup string, environment string, opts *DeleteEnvironmentsOptions) error {
-	resp, err := c.DeleteEnvironmentsRaw(ctx, policyGroup, environment, opts)
+	resp, err := c.deleteEnvironmentsRaw(ctx, policyGroup, environment, opts)
 	if err != nil {
 		return err
 	}
@@ -190,8 +192,8 @@ func (c *Client) DeleteEnvironments(ctx context.Context, policyGroup string, env
 type DeleteEnvironmentsOptions struct {
 }
 
-// Show details of a specific [policy group](/docs/policy-governance#open-policy-agent).
-func (c *Client) GetRaw(ctx context.Context, policyGroup string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, policyGroup string, opts *GetOptions) (*http.Response, error) {
 	path := "/policy-groups/{policy_group}"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -212,12 +214,12 @@ func (c *Client) GetRaw(ctx context.Context, policyGroup string, opts *GetOption
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific [policy group](/docs/policy-governance#open-policy-agent).
 func (c *Client) Get(ctx context.Context, policyGroup string, opts *GetOptions) (*schemas.PolicyGroup, error) {
-	resp, err := c.GetRaw(ctx, policyGroup, opts)
+	resp, err := c.getRaw(ctx, policyGroup, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -227,8 +229,8 @@ func (c *Client) Get(ctx context.Context, policyGroup string, opts *GetOptions) 
 		Data     schemas.PolicyGroup      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -255,8 +257,8 @@ const (
 	GetIncludeVCSRevision GetInclude = "vcs-revision"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/policy-groups"
 
 	params := url.Values{}
@@ -303,7 +305,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of [policy groups](/docs/policy-governance#open-policy-agent).
@@ -349,8 +351,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.PolicyGroup]{
@@ -422,8 +424,8 @@ const (
 	ListSortStatus    ListSort = "status"
 )
 
-// listPullRequestPolicyCheckResultsRaw fetches one page of ListPullRequestPolicyCheckResults without decoding it.
-func (c *Client) listPullRequestPolicyCheckResultsRaw(ctx context.Context, policyGroup string, opts *ListPullRequestPolicyCheckResultsOptions) (*client.Response, error) {
+// listPullRequestPolicyCheckResultsRaw sends the ListPullRequestPolicyCheckResults request and returns the undecoded response; the caller closes its body.
+func (c *Client) listPullRequestPolicyCheckResultsRaw(ctx context.Context, policyGroup string, opts *ListPullRequestPolicyCheckResultsOptions) (*http.Response, error) {
 	path := "/policy-groups/{policy_group}/pull-request-policy-check-results"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -477,7 +479,7 @@ func (c *Client) listPullRequestPolicyCheckResultsRaw(ctx context.Context, polic
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // ListPullRequestPolicyCheckResults iterates over all results, fetching pages as needed. Stop early with break.
@@ -521,8 +523,8 @@ func (c *Client) ListPullRequestPolicyCheckResultsPage(ctx context.Context, poli
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.PolicyCheckResult]{
@@ -593,8 +595,8 @@ const (
 	ListPullRequestPolicyCheckResultsIncludeWorkspace   ListPullRequestPolicyCheckResultsInclude = "workspace"
 )
 
-// This endpoint resyncs a [policy group](/docs/policy-governance#open-policy-agent).
-func (c *Client) ResyncRaw(ctx context.Context, policyGroup string, opts *ResyncOptions) (*client.Response, error) {
+// resyncRaw sends the Resync request and returns the undecoded response; the caller closes its body.
+func (c *Client) resyncRaw(ctx context.Context, policyGroup string, opts *ResyncOptions) (*http.Response, error) {
 	path := "/policy-groups/{policy_group}/actions/resync"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -605,12 +607,12 @@ func (c *Client) ResyncRaw(ctx context.Context, policyGroup string, opts *Resync
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint resyncs a [policy group](/docs/policy-governance#open-policy-agent).
 func (c *Client) Resync(ctx context.Context, policyGroup string, opts *ResyncOptions) error {
-	resp, err := c.ResyncRaw(ctx, policyGroup, opts)
+	resp, err := c.resyncRaw(ctx, policyGroup, opts)
 	if err != nil {
 		return err
 	}
@@ -624,8 +626,8 @@ func (c *Client) Resync(ctx context.Context, policyGroup string, opts *ResyncOpt
 type ResyncOptions struct {
 }
 
-// This endpoint updates a [policy group](/docs/policy-governance#open-policy-agent) by ID.
-func (c *Client) UpdateRaw(ctx context.Context, policyGroup string, req *schemas.PolicyGroupRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, policyGroup string, req *schemas.PolicyGroupRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/policy-groups/{policy_group}"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -648,12 +650,12 @@ func (c *Client) UpdateRaw(ctx context.Context, policyGroup string, req *schemas
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint updates a [policy group](/docs/policy-governance#open-policy-agent) by ID.
 func (c *Client) Update(ctx context.Context, policyGroup string, req *schemas.PolicyGroupRequest, opts *UpdateOptions) (*schemas.PolicyGroup, error) {
-	resp, err := c.UpdateRaw(ctx, policyGroup, req, opts)
+	resp, err := c.updateRaw(ctx, policyGroup, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -663,8 +665,8 @@ func (c *Client) Update(ctx context.Context, policyGroup string, req *schemas.Po
 		Data     schemas.PolicyGroup      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -691,7 +693,8 @@ const (
 	UpdateIncludeVCSRevision UpdateInclude = "vcs-revision"
 )
 
-func (c *Client) UpdateEnvironmentsRaw(ctx context.Context, policyGroup string, req []schemas.Environment, opts *UpdateEnvironmentsOptions) (*client.Response, error) {
+// updateEnvironmentsRaw sends the UpdateEnvironments request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateEnvironmentsRaw(ctx context.Context, policyGroup string, req []schemas.Environment, opts *UpdateEnvironmentsOptions) (*http.Response, error) {
 	path := "/policy-groups/{policy_group}/relationships/environments"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -711,11 +714,11 @@ func (c *Client) UpdateEnvironmentsRaw(ctx context.Context, policyGroup string, 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 func (c *Client) UpdateEnvironments(ctx context.Context, policyGroup string, req []schemas.Environment, opts *UpdateEnvironmentsOptions) error {
-	resp, err := c.UpdateEnvironmentsRaw(ctx, policyGroup, req, opts)
+	resp, err := c.updateEnvironmentsRaw(ctx, policyGroup, req, opts)
 	if err != nil {
 		return err
 	}

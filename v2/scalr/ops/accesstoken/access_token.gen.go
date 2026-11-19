@@ -4,10 +4,9 @@ package accesstoken
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -26,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint creates service account's access token.
-func (c *Client) AssumeServiceAccountRaw(ctx context.Context, req *schemas.AssumeServiceAccountRequest, opts *AssumeServiceAccountOptions) (*client.Response, error) {
+// assumeServiceAccountRaw sends the AssumeServiceAccount request and returns the undecoded response; the caller closes its body.
+func (c *Client) assumeServiceAccountRaw(ctx context.Context, req *schemas.AssumeServiceAccountRequest, opts *AssumeServiceAccountOptions) (*http.Response, error) {
 	path := "/service-accounts/assume"
 
 	// Plain JSON request (not JSON:API)
@@ -36,22 +35,22 @@ func (c *Client) AssumeServiceAccountRaw(ctx context.Context, req *schemas.Assum
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint creates service account's access token.
-func (c *Client) AssumeServiceAccount(ctx context.Context, req *schemas.AssumeServiceAccountRequest, opts *AssumeServiceAccountOptions) (string, error) {
-	resp, err := c.AssumeServiceAccountRaw(ctx, req, opts)
+func (c *Client) AssumeServiceAccount(ctx context.Context, req *schemas.AssumeServiceAccountRequest, opts *AssumeServiceAccountOptions) (*schemas.ServiceAccountTemporaryToken, error) {
+	resp, err := c.assumeServiceAccountRaw(ctx, req, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	var result schemas.ServiceAccountTemporaryToken
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
-	return string(bodyBytes), nil
+	return &result, nil
 }
 
 // AssumeServiceAccountOptions holds the optional parameters of AssumeServiceAccount. A nil value is valid.
@@ -59,8 +58,8 @@ func (c *Client) AssumeServiceAccount(ctx context.Context, req *schemas.AssumeSe
 type AssumeServiceAccountOptions struct {
 }
 
-// This endpoint creates access token.
-func (c *Client) CreateRaw(ctx context.Context, req *schemas.AccessTokenRequest, opts *CreateOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.AccessTokenRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/access-tokens"
 
 	params := url.Values{}
@@ -79,12 +78,12 @@ func (c *Client) CreateRaw(ctx context.Context, req *schemas.AccessTokenRequest,
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint creates access token.
 func (c *Client) Create(ctx context.Context, req *schemas.AccessTokenRequest, opts *CreateOptions) (*schemas.AccessToken, error) {
-	resp, err := c.CreateRaw(ctx, req, opts)
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -94,8 +93,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.AccessTokenRequest, op
 		Data     schemas.AccessToken      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -119,8 +118,8 @@ const (
 	CreateIncludeCreatedBy CreateInclude = "created-by"
 )
 
-// This endpoint creates agent pool's access token.
-func (c *Client) CreateAgentPoolTokenRaw(ctx context.Context, agentPool string, req *schemas.AccessTokenRequest, opts *CreateAgentPoolTokenOptions) (*client.Response, error) {
+// createAgentPoolTokenRaw sends the CreateAgentPoolToken request and returns the undecoded response; the caller closes its body.
+func (c *Client) createAgentPoolTokenRaw(ctx context.Context, agentPool string, req *schemas.AccessTokenRequest, opts *CreateAgentPoolTokenOptions) (*http.Response, error) {
 	path := "/agent-pools/{agent_pool}/access-tokens"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -143,12 +142,12 @@ func (c *Client) CreateAgentPoolTokenRaw(ctx context.Context, agentPool string, 
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint creates agent pool's access token.
 func (c *Client) CreateAgentPoolToken(ctx context.Context, agentPool string, req *schemas.AccessTokenRequest, opts *CreateAgentPoolTokenOptions) (*schemas.AccessToken, error) {
-	resp, err := c.CreateAgentPoolTokenRaw(ctx, agentPool, req, opts)
+	resp, err := c.createAgentPoolTokenRaw(ctx, agentPool, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -158,8 +157,8 @@ func (c *Client) CreateAgentPoolToken(ctx context.Context, agentPool string, req
 		Data     schemas.AccessToken      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -183,8 +182,8 @@ const (
 	CreateAgentPoolTokenIncludeCreatedBy CreateAgentPoolTokenInclude = "created-by"
 )
 
-// This endpoint creates service account's access token.
-func (c *Client) CreateServiceAccountTokenRaw(ctx context.Context, serviceAccount string, req *schemas.AccessTokenRequest, opts *CreateServiceAccountTokenOptions) (*client.Response, error) {
+// createServiceAccountTokenRaw sends the CreateServiceAccountToken request and returns the undecoded response; the caller closes its body.
+func (c *Client) createServiceAccountTokenRaw(ctx context.Context, serviceAccount string, req *schemas.AccessTokenRequest, opts *CreateServiceAccountTokenOptions) (*http.Response, error) {
 	path := "/service-accounts/{service_account}/access-tokens"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -207,12 +206,12 @@ func (c *Client) CreateServiceAccountTokenRaw(ctx context.Context, serviceAccoun
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint creates service account's access token.
 func (c *Client) CreateServiceAccountToken(ctx context.Context, serviceAccount string, req *schemas.AccessTokenRequest, opts *CreateServiceAccountTokenOptions) (*schemas.AccessToken, error) {
-	resp, err := c.CreateServiceAccountTokenRaw(ctx, serviceAccount, req, opts)
+	resp, err := c.createServiceAccountTokenRaw(ctx, serviceAccount, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -222,8 +221,8 @@ func (c *Client) CreateServiceAccountToken(ctx context.Context, serviceAccount s
 		Data     schemas.AccessToken      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -247,8 +246,8 @@ const (
 	CreateServiceAccountTokenIncludeCreatedBy CreateServiceAccountTokenInclude = "created-by"
 )
 
-// Delete an access token by ID.
-func (c *Client) DeleteRaw(ctx context.Context, accessToken string, opts *DeleteOptions) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, accessToken string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/access-tokens/{access_token}"
 	if accessToken == "" {
 		return nil, fmt.Errorf("accessToken must not be empty")
@@ -259,12 +258,12 @@ func (c *Client) DeleteRaw(ctx context.Context, accessToken string, opts *Delete
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Delete an access token by ID.
 func (c *Client) Delete(ctx context.Context, accessToken string, opts *DeleteOptions) error {
-	resp, err := c.DeleteRaw(ctx, accessToken, opts)
+	resp, err := c.deleteRaw(ctx, accessToken, opts)
 	if err != nil {
 		return err
 	}
@@ -278,8 +277,8 @@ func (c *Client) Delete(ctx context.Context, accessToken string, opts *DeleteOpt
 type DeleteOptions struct {
 }
 
-// Get an access token by ID.
-func (c *Client) GetRaw(ctx context.Context, accessToken string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, accessToken string, opts *GetOptions) (*http.Response, error) {
 	path := "/access-tokens/{access_token}"
 	if accessToken == "" {
 		return nil, fmt.Errorf("accessToken must not be empty")
@@ -300,12 +299,12 @@ func (c *Client) GetRaw(ctx context.Context, accessToken string, opts *GetOption
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get an access token by ID.
 func (c *Client) Get(ctx context.Context, accessToken string, opts *GetOptions) (*schemas.AccessToken, error) {
-	resp, err := c.GetRaw(ctx, accessToken, opts)
+	resp, err := c.getRaw(ctx, accessToken, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -315,8 +314,8 @@ func (c *Client) Get(ctx context.Context, accessToken string, opts *GetOptions) 
 		Data     schemas.AccessToken      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
@@ -340,8 +339,8 @@ const (
 	GetIncludeCreatedBy GetInclude = "created-by"
 )
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/access-tokens"
 
 	params := url.Values{}
@@ -373,7 +372,7 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Respon
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists user access tokens.
@@ -419,8 +418,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.AccessToken]{
@@ -480,8 +479,8 @@ const (
 	ListIncludeCreatedBy ListInclude = "created-by"
 )
 
-// listAgentPoolTokensRaw fetches one page of ListAgentPoolTokens without decoding it.
-func (c *Client) listAgentPoolTokensRaw(ctx context.Context, agentPool string, opts *ListAgentPoolTokensOptions) (*client.Response, error) {
+// listAgentPoolTokensRaw sends the ListAgentPoolTokens request and returns the undecoded response; the caller closes its body.
+func (c *Client) listAgentPoolTokensRaw(ctx context.Context, agentPool string, opts *ListAgentPoolTokensOptions) (*http.Response, error) {
 	path := "/agent-pools/{agent_pool}/access-tokens"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -514,7 +513,7 @@ func (c *Client) listAgentPoolTokensRaw(ctx context.Context, agentPool string, o
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // ListAgentPoolTokens iterates over all results, fetching pages as needed. Stop early with break.
@@ -558,8 +557,8 @@ func (c *Client) ListAgentPoolTokensPage(ctx context.Context, agentPool string, 
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.AccessToken]{
@@ -611,8 +610,8 @@ const (
 	ListAgentPoolTokensIncludeCreatedBy ListAgentPoolTokensInclude = "created-by"
 )
 
-// listServiceAccountTokensRaw fetches one page of ListServiceAccountTokens without decoding it.
-func (c *Client) listServiceAccountTokensRaw(ctx context.Context, serviceAccount string, opts *ListServiceAccountTokensOptions) (*client.Response, error) {
+// listServiceAccountTokensRaw sends the ListServiceAccountTokens request and returns the undecoded response; the caller closes its body.
+func (c *Client) listServiceAccountTokensRaw(ctx context.Context, serviceAccount string, opts *ListServiceAccountTokensOptions) (*http.Response, error) {
 	path := "/service-accounts/{service_account}/access-tokens"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -648,7 +647,7 @@ func (c *Client) listServiceAccountTokensRaw(ctx context.Context, serviceAccount
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists service account's access tokens.
@@ -694,8 +693,8 @@ func (c *Client) ListServiceAccountTokensPage(ctx context.Context, serviceAccoun
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.AccessToken]{
@@ -755,8 +754,8 @@ const (
 	ListServiceAccountTokensIncludeCreatedBy ListServiceAccountTokensInclude = "created-by"
 )
 
-// Update an access token by ID.
-func (c *Client) UpdateRaw(ctx context.Context, accessToken string, req *schemas.AccessTokenRequest, opts *UpdateOptions) (*client.Response, error) {
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, accessToken string, req *schemas.AccessTokenRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/access-tokens/{access_token}"
 	if accessToken == "" {
 		return nil, fmt.Errorf("accessToken must not be empty")
@@ -779,12 +778,12 @@ func (c *Client) UpdateRaw(ctx context.Context, accessToken string, req *schemas
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Update an access token by ID.
 func (c *Client) Update(ctx context.Context, accessToken string, req *schemas.AccessTokenRequest, opts *UpdateOptions) (*schemas.AccessToken, error) {
-	resp, err := c.UpdateRaw(ctx, accessToken, req, opts)
+	resp, err := c.updateRaw(ctx, accessToken, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -794,8 +793,8 @@ func (c *Client) Update(ctx context.Context, accessToken string, req *schemas.Ac
 		Data     schemas.AccessToken      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships

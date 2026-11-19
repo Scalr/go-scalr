@@ -4,9 +4,9 @@ package policycheckresult
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// listRaw fetches one page of List without decoding it.
-func (c *Client) listRaw(ctx context.Context, policyGroupCheck string, opts *ListOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, policyGroupCheck string, opts *ListOptions) (*http.Response, error) {
 	path := "/policy-group-checks/{policy_group_check}/policy-check-results"
 	if policyGroupCheck == "" {
 		return nil, fmt.Errorf("policyGroupCheck must not be empty")
@@ -83,7 +83,7 @@ func (c *Client) listRaw(ctx context.Context, policyGroupCheck string, opts *Lis
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // List policy check results for a specific policy group check. Required permission: policy_groups:read
@@ -129,8 +129,8 @@ func (c *Client) ListPage(ctx context.Context, policyGroupCheck string, opts *Li
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	page := &client.Page[schemas.PolicyCheckResult]{

@@ -4,8 +4,8 @@ package policy
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -23,8 +23,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Show details of a specific OPA policy.
-func (c *Client) GetRaw(ctx context.Context, policy string, opts *GetOptions) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, policy string, opts *GetOptions) (*http.Response, error) {
 	path := "/policies/{policy}"
 	if policy == "" {
 		return nil, fmt.Errorf("policy must not be empty")
@@ -35,12 +35,12 @@ func (c *Client) GetRaw(ctx context.Context, policy string, opts *GetOptions) (*
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific OPA policy.
 func (c *Client) Get(ctx context.Context, policy string, opts *GetOptions) (*schemas.Policy, error) {
-	resp, err := c.GetRaw(ctx, policy, opts)
+	resp, err := c.getRaw(ctx, policy, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -50,8 +50,8 @@ func (c *Client) Get(ctx context.Context, policy string, opts *GetOptions) (*sch
 		Data     schemas.Policy           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	// Populate included resources into relationships
