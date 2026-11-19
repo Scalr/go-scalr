@@ -28,6 +28,7 @@ func New(httpClient *client.HTTPClient) *Client {
 // Filter key constants for StateVersion operations
 const (
 	FilterRun       = "filter[run]"
+	FilterStatus    = "filter[status]" // The state version status filter.
 	FilterWorkspace = "filter[workspace]"
 )
 

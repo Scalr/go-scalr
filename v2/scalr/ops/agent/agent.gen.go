@@ -26,9 +26,12 @@ func New(httpClient *client.HTTPClient) *Client {
 
 // Filter key constants for Agent operations
 const (
-	FilterAgent     = "filter[agent]"      // The agent identifier.
-	FilterAgentPool = "filter[agent-pool]" // The agent pool identifier.
-	FilterName      = "filter[name]"       // The agent name.
+	FilterAgent                        = "filter[agent]"                            // The agent identifier.
+	FilterAgentPool                    = "filter[agent-pool]"                       // The agent pool identifier.
+	FilterMtlsCertificateFingerprint   = "filter[mtls-certificate-fingerprint]"     // Partial SHA-256 fingerprint of the agent's mTLS certificate (case-insensitive, colons stripped).
+	FilterMtlsCertificateNotValidAfter = "filter[mtls-certificate-not-valid-after]" // The mTLS certificate expiration time.
+	FilterMtlsCertificateStatus        = "filter[mtls-certificate-status]"          // The mTLS certificate status. Accepts a single value or the ``in:`` operator with a comma-separated list (e.g. ``in:active,expired``).
+	FilterName                         = "filter[name]"                             // The agent name.
 )
 
 // This endpoint deletes an agent by ID. Only `offline` or `errored` agents can be removed from the pool. Offline or errored agents will be removed automatically after 4 hours of inactivity.

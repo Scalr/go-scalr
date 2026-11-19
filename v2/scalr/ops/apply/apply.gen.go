@@ -70,6 +70,10 @@ func (c *Client) GetApplyLogRaw(ctx context.Context, apply string, opts *GetAppl
 	if opts != nil {
 		// Handle parameter: Clean (bool)
 		params.Set("clean", fmt.Sprintf("%t", opts.Clean))
+		// Handle parameter: Format (string)
+		if opts.Format != "" {
+			params.Set("format", opts.Format)
+		}
 		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
 			params.Set("fields["+resourceType+"]", fields)
@@ -109,6 +113,8 @@ func (c *Client) GetApplyLog(ctx context.Context, apply string, opts *GetApplyLo
 type GetApplyLogOptions struct {
 	// Strip ANSI escape codes.
 	Clean bool
+	// Format of the response.
+	Format string
 	// Fields specifies which attributes to return for each resource type.
 	Fields map[string]string
 	// Filters maps filter keys to their values.

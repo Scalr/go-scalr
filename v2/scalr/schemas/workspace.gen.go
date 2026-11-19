@@ -18,7 +18,10 @@ const (
 	WorkspaceAutoDestroyDays1  WorkspaceAutoDestroyDays = 1
 	WorkspaceAutoDestroyDays14 WorkspaceAutoDestroyDays = 14
 	WorkspaceAutoDestroyDays2  WorkspaceAutoDestroyDays = 2
+	WorkspaceAutoDestroyDays30 WorkspaceAutoDestroyDays = 30
+	WorkspaceAutoDestroyDays60 WorkspaceAutoDestroyDays = 60
 	WorkspaceAutoDestroyDays7  WorkspaceAutoDestroyDays = 7
+	WorkspaceAutoDestroyDays90 WorkspaceAutoDestroyDays = 90
 )
 
 // WorkspaceAutoQueueRuns represents the type for WorkspaceAutoQueueRuns
@@ -139,6 +142,8 @@ type WorkspaceAttributes struct {
 	RemoteStateSharing bool `json:"remote-state-sharing"`
 	// The timeout for the Terraform Run operations (in minutes).
 	RunOperationTimeout *int `json:"run-operation-timeout"`
+	// Whether scheduled runs stopped after consecutive failed scheduled runs.
+	SchedulePaused bool `json:"schedule-paused"`
 	// The version of Terraform the workspace performs runs on. If omitted, the system default version is assigned.
 	TerraformVersion string               `json:"terraform-version"`
 	Terragrunt       *WorkspaceTerragrunt `json:"terragrunt"`
@@ -149,6 +154,10 @@ type WorkspaceAttributes struct {
 	// The list of Terraform variables files.
 	VarFiles *[]string         `json:"var-files"`
 	VcsRepo  *WorkspaceVcsRepo `json:"vcs-repo"`
+	// The last error the VCS returned for the workspace VCS repository. Null while the repository is accessible.
+	VcsRepoError *WorkspaceVcsRepoError `json:"vcs-repo-error"`
+	// True when the VCS provider can no longer access the workspace VCS repository (403 or 404 from the VCS). Configuration versions from this repository cannot be downloaded.
+	VcsRepoInaccessible bool `json:"vcs-repo-inaccessible"`
 	// A relative path where Terraform commands will execute in.
 	WorkingDirectory *string `json:"working-directory"`
 }
@@ -179,6 +188,8 @@ type WorkspaceRelationships struct {
 	ModuleVersion *ModuleVersion `json:"module-version"`
 	// The readme for the workspace.
 	ReadmeId *WorkspaceReadme `json:"readme-id"`
+	// Workspace runner image version for Scalr-managed agent pools.
+	RunnerImageVersion *ContainerImageVersion `json:"runner-image-version"`
 	// The SSH key used to this workspace.
 	SshKey *SSHKey `json:"ssh-key"`
 	Tags   []*Tag  `json:"tags"`
@@ -425,6 +436,24 @@ func (r *WorkspaceRelationships) UnmarshalJSON(data []byte) error {
 		}
 		if rel.Data != nil {
 			r.ReadmeId = &WorkspaceReadme{
+				ID:   rel.Data.ID,
+				Type: rel.Data.Type,
+			}
+		}
+	}
+	if raw, ok := temp["runner-image-version"]; ok {
+		// To-one relationship
+		var rel struct {
+			Data *struct {
+				ID   string `json:"id"`
+				Type string `json:"type"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(raw, &rel); err != nil {
+			return err
+		}
+		if rel.Data != nil {
+			r.RunnerImageVersion = &ContainerImageVersion{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -681,6 +710,18 @@ func (r *WorkspaceRelationships) PopulateIncludes(included []map[string]interfac
 			}
 		}
 	}
+	// Populate to-one relationship: RunnerImageVersion
+	if r.RunnerImageVersion != nil && r.RunnerImageVersion.ID != "" {
+		key := r.RunnerImageVersion.Type + ":" + r.RunnerImageVersion.ID
+		if fullResource, ok := includedMap[key]; ok {
+			// Unmarshal the full resource
+			data, _ := json.Marshal(fullResource)
+			var full ContainerImageVersion
+			if err := json.Unmarshal(data, &full); err == nil {
+				r.RunnerImageVersion = &full
+			}
+		}
+	}
 	// Populate to-one relationship: SshKey
 	if r.SshKey != nil && r.SshKey.ID != "" {
 		key := r.SshKey.Type + ":" + r.SshKey.ID
@@ -815,7 +856,9 @@ type WorkspaceRelationshipsRequest struct {
 	Environment *value.Value[Environment] `json:"environment,omitempty"`
 	// The ID of the module version.
 	ModuleVersion *value.Value[ModuleVersion] `json:"module-version,omitempty"`
-	Tags          *value.Value[[]Tag]         `json:"tags,omitempty"`
+	// Workspace runner image version for Scalr-managed agent pools.
+	RunnerImageVersion *value.Value[ContainerImageVersion] `json:"runner-image-version,omitempty"`
+	Tags               *value.Value[[]Tag]                 `json:"tags,omitempty"`
 	// VCS provider of the Run's workspace
 	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitempty"`
 }
@@ -861,6 +904,14 @@ type WorkspaceVcsRepo struct {
 	VersionConstraint *string `json:"version-constraint"`
 }
 
+// The last error the VCS returned for the workspace VCS repository. Null while the repository is accessible.
+type WorkspaceVcsRepoError struct {
+	// The description of the error, with the VCS response when there is one.
+	Message string `json:"message"`
+	// The HTTP status the VCS returned.
+	StatusCode int `json:"status-code"`
+}
+
 type WorkspaceHooksRequest struct {
 	// Command that should be run after terraform apply operation executed.
 	PostApply *value.Value[string] `json:"post-apply,omitempty"`
@@ -881,6 +932,14 @@ type WorkspaceTerragruntRequest struct {
 	UseRunAll *value.Value[bool] `json:"use-run-all,omitempty"`
 	// The version of Terragrunt the workspace performs runs on.
 	Version *value.Value[string] `json:"version,omitempty"`
+}
+
+// The last error the VCS returned for the workspace VCS repository. Null while the repository is accessible. (for requests)
+type WorkspaceVcsRepoErrorRequest struct {
+	// The description of the error, with the VCS response when there is one.
+	Message *value.Value[string] `json:"message,omitempty"`
+	// The HTTP status the VCS returned.
+	StatusCode *value.Value[int] `json:"status-code,omitempty"`
 }
 
 type WorkspaceVcsRepoRequest struct {

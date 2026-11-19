@@ -29,6 +29,7 @@ func New(httpClient *client.HTTPClient) *Client {
 const (
 	FilterAccount                    = "filter[account]"                         // Filter modules by account
 	FilterEnvironment                = "filter[environment]"                     // Filter modules by environment
+	FilterModule                     = "filter[module]"                          // The ID(s) of the Module.
 	FilterModuleNamespace            = "filter[module-namespace]"                // Filter modules by namespace
 	FilterModuleVersionsIsRootModule = "filter[module-versions][is-root-module]" // Filter modules by module-version is-root-module
 	FilterModuleVersionsStatus       = "filter[module-versions][status]"         // Filter modules by module-version status
@@ -36,6 +37,7 @@ const (
 	FilterNamespaceEnvironments      = "filter[namespace][environments]"         // Filter modules by namespace environments
 	FilterProvider                   = "filter[provider]"                        // Filter modules by provider
 	FilterSource                     = "filter[source]"                          // Filter modules by source
+	FilterSourceType                 = "filter[source-type]"                     // Filter modules by source type
 	FilterStatus                     = "filter[status]"                          // Filter modules by status
 	FilterVcsProvider                = "filter[vcs-provider]"                    // The ID of the VCS provider
 )
@@ -424,7 +426,7 @@ type ListModulesOptions struct {
 	PageNumber int
 	// Page size
 	PageSize int
-	// Query string, search by id, name, provider, and submodules recursively
+	// Query string, search by id, name, provider, namespace name, and submodules recursively
 	Query string
 	// The comma-separated list of relationship paths.
 	Include []string

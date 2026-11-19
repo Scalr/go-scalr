@@ -26,7 +26,8 @@ func New(httpClient *client.HTTPClient) *Client {
 
 // Filter key constants for BillingUsage operations
 const (
-	FilterDate = "filter[date]" // The date filter. Example: `filter[date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z`
+	FilterAccount = "filter[account]" // Restrict the report to specific accounts within the Control Tower parent's billing group. Honored only for a parent account; each ID must belong to the parent's billing group. Example: `filter[account]=in:acc-xxx,acc-yyy`.
+	FilterDate    = "filter[date]"    // The date filter. Example: `filter[date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z`
 )
 
 // This endpoint returns billing usage statistics.

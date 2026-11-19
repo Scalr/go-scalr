@@ -24,6 +24,12 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
+// Filter key constants for CheckovIntegration operations
+const (
+	FilterName        = "filter[name]"         // The Checkov integration name filter.
+	FilterVcsProvider = "filter[vcs-provider]" // The ID of the VCS provider
+)
+
 // This endpoint creates Checkov integration.
 func (c *Client) CreateCheckovIntegrationRaw(ctx context.Context, req *schemas.CheckovIntegrationRequest, opts *CreateCheckovIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/checkov"

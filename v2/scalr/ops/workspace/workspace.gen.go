@@ -31,6 +31,7 @@ const (
 	FilterAgentPool                 = "filter[agent-pool]"                  // The ID(s) of the Agent Pool.
 	FilterCreatedBy                 = "filter[created-by]"                  // The ID of the User who created this workspace
 	FilterDeletionProtectionEnabled = "filter[deletion-protection-enabled]" // Deletion protection enabled filter
+	FilterDriftDetected             = "filter[drift-detected]"              // Filter workspaces by detected drift. Set to 'true' to show only workspaces with drift awaiting a manual action, 'false' to exclude them.
 	FilterDriftDetectionEnabled     = "filter[drift-detection-enabled]"     // Is drift detection enabled
 	FilterEnvironment               = "filter[environment]"                 // The ID of the Environment
 	FilterEnvironmentName           = "filter[environment][name]"           // The name of the Environment
@@ -49,8 +50,10 @@ const (
 	FilterTag                       = "filter[tag]"                         // Filter workspaces by tags
 	FilterUpdatedAt                 = "filter[updated-at]"                  // Date of workspace modification.
 	FilterUpdatedBy                 = "filter[updated-by]"                  // The ID of the User who update this workspace
+	FilterVarSet                    = "filter[var-set]"                     // Filter by variable set ID(s) applied to the workspace.
 	FilterVcsProvider               = "filter[vcs-provider]"                // The ID of the VCS provider
 	FilterVcsRepoIdentifier         = "filter[vcs-repo][identifier]"        // Filter by VCS repository
+	FilterVcsRepoInaccessible       = "filter[vcs-repo-inaccessible]"       // Filter workspaces by VCS repository access. Set to 'true' to show only workspaces whose VCS provider can no longer access the repository, 'false' to exclude them.
 	FilterWorkspace                 = "filter[workspace]"                   // The ID(s) of the Workspace.
 )
 
@@ -160,6 +163,41 @@ func (c *Client) AddWorkspaceToFavorites(ctx context.Context, workspace string) 
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// This endpoint adds provided variable sets to the workspace.
+func (c *Client) AddWorkspaceVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet) (*client.Response, error) {
+	path := "/workspaces/{workspace}/relationships/var-sets"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+
+	// This is a relationship operation - convert resources to relationship identifiers
+	relationshipData := make([]map[string]interface{}, len(req))
+	for i, item := range req {
+		relationshipData[i] = map[string]interface{}{
+			"id":   item.GetID(),
+			"type": item.GetResourceType(),
+		}
+	}
+	body := map[string]interface{}{"data": relationshipData}
+	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// This endpoint adds provided variable sets to the workspace.
+func (c *Client) AddWorkspaceVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet) error {
+	resp, err := c.AddWorkspaceVariableSetsRaw(ctx, workspace, req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return nil
 }
 
 // Workspaces represent a unit of infrastructure managed by terraform. To create a workspace you must pass `name` attribute and `environment` relationship. A workspace might be linked to a VCS repository, so that any git push will trigger a terraform Run in the workspace.
@@ -292,6 +330,41 @@ func (c *Client) DeleteWorkspaceTags(ctx context.Context, workspace string, req 
 	return nil
 }
 
+// This endpoint removes provided variable sets from the workspace. Variable sets that are not applied to the workspace are ignored.
+func (c *Client) DeleteWorkspaceVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet) (*client.Response, error) {
+	path := "/workspaces/{workspace}/relationships/var-sets"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+
+	// This is a relationship operation - convert resources to relationship identifiers
+	relationshipData := make([]map[string]interface{}, len(req))
+	for i, item := range req {
+		relationshipData[i] = map[string]interface{}{
+			"id":   item.GetID(),
+			"type": item.GetResourceType(),
+		}
+	}
+	body := map[string]interface{}{"data": relationshipData}
+	httpResp, err := c.httpClient.Delete(ctx, path, body, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// This endpoint removes provided variable sets from the workspace. Variable sets that are not applied to the workspace are ignored.
+func (c *Client) DeleteWorkspaceVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet) error {
+	resp, err := c.DeleteWorkspaceVariableSetsRaw(ctx, workspace, req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return nil
+}
+
 // Show details of a specific workspace.
 func (c *Client) GetWorkspaceRaw(ctx context.Context, workspace string, opts *GetWorkspaceOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}"
@@ -359,13 +432,30 @@ type GetWorkspaceOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint returns a list of outputs from current state version run output.
-func (c *Client) GetWorkspaceOutputsRaw(ctx context.Context, workspace string) (*client.Response, error) {
+// This endpoint returns a list of outputs from current state version run output. Depending on the account settings, a run of another workspace can read them only if the workspace state sharing settings allow it. Sensitive output values are `null` unless `sensitive=true` is requested. That requires the `state-versions:read` permission, and for a run of another workspace, access through the workspace state sharing settings. Sensitive values stay `null` when Scalr does not store the workspace state or it uses OpenTofu state encryption.
+func (c *Client) GetWorkspaceOutputsRaw(ctx context.Context, workspace string, opts *GetWorkspaceOutputsOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/outputs"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+
+	params := url.Values{}
+	if opts != nil {
+		// Handle parameter: Sensitive (bool)
+		params.Set("sensitive", fmt.Sprintf("%t", opts.Sensitive))
+		// Sparse fieldsets
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", fields)
+		}
+		// Add filters (keys should be full parameter names like "filter[account]")
+		for k, v := range opts.Filters {
+			params.Set(k, v)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
 
 	httpResp, err := c.httpClient.Get(ctx, path, nil)
 	if err != nil {
@@ -374,9 +464,9 @@ func (c *Client) GetWorkspaceOutputsRaw(ctx context.Context, workspace string) (
 	return &client.Response{Response: httpResp}, nil
 }
 
-// This endpoint returns a list of outputs from current state version run output.
-func (c *Client) GetWorkspaceOutputs(ctx context.Context, workspace string) (string, error) {
-	resp, err := c.GetWorkspaceOutputsRaw(ctx, workspace)
+// This endpoint returns a list of outputs from current state version run output. Depending on the account settings, a run of another workspace can read them only if the workspace state sharing settings allow it. Sensitive output values are `null` unless `sensitive=true` is requested. That requires the `state-versions:read` permission, and for a run of another workspace, access through the workspace state sharing settings. Sensitive values stay `null` when Scalr does not store the workspace state or it uses OpenTofu state encryption.
+func (c *Client) GetWorkspaceOutputs(ctx context.Context, workspace string, opts *GetWorkspaceOutputsOptions) (string, error) {
+	resp, err := c.GetWorkspaceOutputsRaw(ctx, workspace, opts)
 	if err != nil {
 		return "", err
 	}
@@ -387,6 +477,16 @@ func (c *Client) GetWorkspaceOutputs(ctx context.Context, workspace string) (str
 		return "", fmt.Errorf("failed to read response body: %w", err)
 	}
 	return string(bodyBytes), nil
+}
+
+// GetWorkspaceOutputsOptions holds optional parameters for GetWorkspaceOutputs
+type GetWorkspaceOutputsOptions struct {
+	Sensitive bool
+	// Fields specifies which attributes to return for each resource type.
+	Fields map[string]string
+	// Filters maps filter keys to their values.
+	// Use the Filter* constants defined in this package.
+	Filters map[string]string
 }
 
 func (c *Client) GetWorkspacesRaw(ctx context.Context, opts *GetWorkspacesOptions) (*client.Response, error) {
@@ -1059,6 +1159,220 @@ type ListWorkspaceTagsOptions struct {
 	Filters map[string]string
 }
 
+// This endpoint returns a list of variable sets linked to the workspace.
+func (c *Client) ListWorkspaceVariableSetsRaw(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) (*client.Response, error) {
+	path := "/workspaces/{workspace}/relationships/var-sets"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+
+	params := url.Values{}
+	if opts != nil {
+		if opts.PageNumber > 0 {
+			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+		}
+		if opts.PageSize > 0 {
+			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+		}
+		// Sparse fieldsets
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", fields)
+		}
+		// Add filters (keys should be full parameter names like "filter[account]")
+		for k, v := range opts.Filters {
+			params.Set(k, v)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// This endpoint returns a list of variable sets linked to the workspace.
+func (c *Client) ListWorkspaceVariableSets(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) ([]*schemas.VariableSet, error) {
+	resp, err := c.ListWorkspaceVariableSetsRaw(ctx, workspace, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data []schemas.VariableSet `json:"data"`
+		Meta struct {
+			Pagination *client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	resources := make([]*schemas.VariableSet, len(result.Data))
+	for i := range result.Data {
+		resources[i] = &result.Data[i]
+	}
+	return resources, nil
+}
+
+// ListWorkspaceVariableSetsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
+// This is the recommended and simple way to iterate through all the results.
+//
+// The iterator automatically fetches pages as needed and handles errors inline.
+//
+// Example:
+//
+//	for item, err := range client.Workspace.ListWorkspaceVariableSetsIter(ctx, workspace, opts) {
+//	    if err != nil {
+//	        return err
+//	    }
+//	    // Process item
+//	}
+func (c *Client) ListWorkspaceVariableSetsIter(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) iter.Seq2[schemas.VariableSet, error] {
+	return func(yield func(schemas.VariableSet, error) bool) {
+		// Determine page size from opts or use default
+		pageSize := 20
+		if opts != nil && opts.PageSize > 0 {
+			pageSize = opts.PageSize
+		}
+
+		pageNum := 1
+
+		for {
+			// Check context
+			if err := ctx.Err(); err != nil {
+				yield(schemas.VariableSet{}, err)
+				return
+			}
+
+			// Copy options and set page number
+			pageOpts := &ListWorkspaceVariableSetsOptions{}
+			if opts != nil {
+				*pageOpts = *opts
+			}
+			pageOpts.PageNumber = pageNum
+			pageOpts.PageSize = pageSize
+
+			// Fetch page using Raw method to get pagination metadata
+			resp, err := c.ListWorkspaceVariableSetsRaw(ctx, workspace, pageOpts)
+			if err != nil {
+				yield(schemas.VariableSet{}, err)
+				return
+			}
+
+			// Decode response
+			var result struct {
+				Data []schemas.VariableSet `json:"data"`
+				Meta struct {
+					Pagination *client.Pagination `json:"pagination"`
+				} `json:"meta"`
+				Included []map[string]interface{} `json:"included"`
+			}
+			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
+			resp.Body.Close()
+			if decodeErr != nil {
+				yield(schemas.VariableSet{}, fmt.Errorf("failed to decode response: %w", decodeErr))
+				return
+			}
+
+			// Yield each item
+			for i := range result.Data {
+				if !yield(result.Data[i], nil) {
+					return // Consumer requested early exit
+				}
+			}
+
+			// Check if there are more pages
+			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
+				break
+			}
+
+			pageNum++
+		}
+	}
+}
+
+// ListWorkspaceVariableSetsPaged returns a stateful iterator with access to pagination metadata.
+// Use this when you need PageInfo(), Remaining(), or Collect() methods.
+//
+// Example:
+//
+//	iter := client.Workspace.ListWorkspaceVariableSetsPaged(ctx, workspace, opts)
+//	for iter.Next() {
+//	    item := iter.Value()
+//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
+//	    fmt.Printf("%d items remaining", iter.Remaining())
+//	}
+//	if err := iter.Err(); err != nil {
+//	    // Handle error
+//	}
+func (c *Client) ListWorkspaceVariableSetsPaged(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) *client.Iterator[schemas.VariableSet] {
+	// Determine page size from opts or use default
+	pageSize := 20
+	if opts != nil && opts.PageSize > 0 {
+		pageSize = opts.PageSize
+	}
+
+	// Fetch function that will be called for each page
+	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.VariableSet, *client.Pagination, error) {
+		// Copy options and set page number
+		pageOpts := &ListWorkspaceVariableSetsOptions{}
+		if opts != nil {
+			*pageOpts = *opts
+		}
+		pageOpts.PageNumber = pageNum
+		pageOpts.PageSize = pageSize
+
+		// Call the Raw method to get pagination metadata
+		resp, err := c.ListWorkspaceVariableSetsRaw(ctx, workspace, pageOpts)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer resp.Body.Close()
+
+		// Decode response
+		var result struct {
+			Data []schemas.VariableSet `json:"data"`
+			Meta struct {
+				Pagination *client.Pagination `json:"pagination"`
+			} `json:"meta"`
+			Included []map[string]interface{} `json:"included"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
+		}
+
+		// Convert to slice of pointers and populate includes
+		items := make([]*schemas.VariableSet, len(result.Data))
+		for i := range result.Data {
+			items[i] = &result.Data[i]
+		}
+
+		return items, result.Meta.Pagination, nil
+	}
+
+	return client.NewIterator[schemas.VariableSet](ctx, pageSize, fetchPage)
+}
+
+// ListWorkspaceVariableSetsOptions holds optional parameters for ListWorkspaceVariableSets
+type ListWorkspaceVariableSetsOptions struct {
+	// Page number
+	PageNumber int
+	// Page size
+	PageSize int
+	// Fields specifies which attributes to return for each resource type.
+	Fields map[string]string
+	// Filters maps filter keys to their values.
+	// Use the Filter* constants defined in this package.
+	Filters map[string]string
+}
+
 // This endpoint locks a workspace.
 func (c *Client) LockWorkspaceRaw(ctx context.Context, workspace string, req *schemas.Reason) (*client.Response, error) {
 	path := "/workspaces/{workspace}/actions/lock"
@@ -1207,6 +1521,65 @@ func (c *Client) ReplaceWorkspaceTags(ctx context.Context, workspace string, req
 	return nil
 }
 
+// This endpoint replaces variable sets on the workspace with the provided values.
+func (c *Client) ReplaceWorkspaceVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet) (*client.Response, error) {
+	path := "/workspaces/{workspace}/relationships/var-sets"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+
+	// This is a relationship operation - convert resources to relationship identifiers
+	relationshipData := make([]map[string]interface{}, len(req))
+	for i, item := range req {
+		relationshipData[i] = map[string]interface{}{
+			"id":   item.GetID(),
+			"type": item.GetResourceType(),
+		}
+	}
+	body := map[string]interface{}{"data": relationshipData}
+	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// This endpoint replaces variable sets on the workspace with the provided values.
+func (c *Client) ReplaceWorkspaceVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet) error {
+	resp, err := c.ReplaceWorkspaceVariableSetsRaw(ctx, workspace, req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return nil
+}
+
+func (c *Client) ResumeScheduleRaw(ctx context.Context, workspace string) (*client.Response, error) {
+	path := "/workspaces/{workspace}/actions/resume-schedule"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+
+	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+func (c *Client) ResumeSchedule(ctx context.Context, workspace string) error {
+	resp, err := c.ResumeScheduleRaw(ctx, workspace)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return nil
+}
+
 // This endpoint triggers a Configuration Version resync for a Workspace associated with a VCS repository.
 func (c *Client) ResyncWorkspaceRaw(ctx context.Context, workspace string) (*client.Response, error) {
 	path := "/workspaces/{workspace}/actions/resync"
@@ -1245,6 +1618,7 @@ func (c *Client) ResyncWorkspace(ctx context.Context, workspace string) (*schema
 	return &result.Data, nil
 }
 
+// An attribute set to `null` removes that schedule; an omitted one keeps it.
 func (c *Client) SetScheduleRaw(ctx context.Context, workspace string, req *schemas.WorkspaceSchedule) (*client.Response, error) {
 	path := "/workspaces/{workspace}/actions/set-schedule"
 	if workspace == "" {
@@ -1261,6 +1635,7 @@ func (c *Client) SetScheduleRaw(ctx context.Context, workspace string, req *sche
 	return &client.Response{Response: httpResp}, nil
 }
 
+// An attribute set to `null` removes that schedule; an omitted one keeps it.
 func (c *Client) SetSchedule(ctx context.Context, workspace string, req *schemas.WorkspaceSchedule) (*schemas.Workspace, error) {
 	resp, err := c.SetScheduleRaw(ctx, workspace, req)
 	if err != nil {

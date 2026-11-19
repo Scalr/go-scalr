@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 
 // Filter key constants for DatadogIntegration operations
 const (
-	FilterAccount = "filter[account]" // The ID of the Account
+	FilterName = "filter[name]" // Filter by Datadog integration name
 )
 
 // This endpoint creates Datadog integrations.

@@ -24,6 +24,14 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
+// Filter key constants for Misc operations
+const (
+	FilterIsDrifted   = "filter[is-drifted]"    // Filter by whether the workspace has detected resource drift.
+	FilterLastCheckAt = "filter[last-check-at]" // Filter by last drift check date range. Example: `filter[last-check-at]=between:2026-01-01T00:00:00Z,2026-02-01T00:00:00Z`.
+	FilterStatus      = "filter[status]"        // Filter by drift report status.
+	FilterTag         = "filter[tag]"           // Filter by workspace tags.
+)
+
 func (c *Client) CreateVcsTaskRaw(ctx context.Context, req *schemas.VcsTaskRequest) (*client.Response, error) {
 	path := "/vcs-tasks"
 
@@ -136,6 +144,87 @@ func (c *Client) GetOpenMetrics(ctx context.Context) (string, error) {
 	return string(bodyBytes), nil
 }
 
+// This endpoint lists drifted workspaces.
+func (c *Client) ListDriftedWorkspacesForEnvironmentRaw(ctx context.Context, environment string, opts *ListDriftedWorkspacesForEnvironmentOptions) (*client.Response, error) {
+	path := "/reports/environments/{environment}/drifted-workspaces"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+
+	params := url.Values{}
+	if opts != nil {
+		// Handle parameter: Query (string)
+		if opts.Query != "" {
+			params.Set("query", opts.Query)
+		}
+		if opts.PageNumber > 0 {
+			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+		}
+		if opts.PageSize > 0 {
+			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+		}
+		if len(opts.Sort) > 0 {
+			params.Set("sort", strings.Join(opts.Sort, ","))
+		}
+		// Handle parameter: Format (string)
+		if opts.Format != "" {
+			params.Set("format", opts.Format)
+		}
+		// Sparse fieldsets
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", fields)
+		}
+		// Add filters (keys should be full parameter names like "filter[account]")
+		for k, v := range opts.Filters {
+			params.Set(k, v)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// This endpoint lists drifted workspaces.
+func (c *Client) ListDriftedWorkspacesForEnvironment(ctx context.Context, environment string, opts *ListDriftedWorkspacesForEnvironmentOptions) (string, error) {
+	resp, err := c.ListDriftedWorkspacesForEnvironmentRaw(ctx, environment, opts)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("failed to read response body: %w", err)
+	}
+	return string(bodyBytes), nil
+}
+
+// ListDriftedWorkspacesForEnvironmentOptions holds optional parameters for ListDriftedWorkspacesForEnvironment
+type ListDriftedWorkspacesForEnvironmentOptions struct {
+	// The search string. Supports search by workspace id or workspace name.
+	Query string
+	// Page number
+	PageNumber int
+	// Page size
+	PageSize int
+	// The comma-separated list of attributes. `status` sorts by priority: `awaiting_manual_action` and `errored` first, `no_drift_detected` last. Ties are ordered by workspace name.
+	Sort []string
+	// Format of the response. It can be 'json' or 'csv'.
+	Format string
+	// Fields specifies which attributes to return for each resource type.
+	Fields map[string]string
+	// Filters maps filter keys to their values.
+	// Use the Filter* constants defined in this package.
+	Filters map[string]string
+}
+
 // Destroys user's session. In case of the SAML additionally performs SAML logout action.
 func (c *Client) LogoutRaw(ctx context.Context) (*client.Response, error) {
 	path := "/logout"
@@ -158,12 +247,39 @@ func (c *Client) Logout(ctx context.Context) error {
 	return nil
 }
 
-func (c *Client) OauthSigninRaw(ctx context.Context, provider string) (*client.Response, error) {
+func (c *Client) OauthSigninRaw(ctx context.Context, provider string, opts *OauthSigninOptions) (*client.Response, error) {
 	path := "/iam/signin/{provider}"
 	if provider == "" {
 		return nil, fmt.Errorf("provider must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{provider}", url.PathEscape(provider))
+
+	params := url.Values{}
+	if opts != nil {
+		// Handle parameter: PostAuthAction (string)
+		if opts.PostAuthAction != "" {
+			params.Set("post_auth_action", opts.PostAuthAction)
+		}
+		// Handle parameter: PostAuthState (string)
+		if opts.PostAuthState != "" {
+			params.Set("post_auth_state", opts.PostAuthState)
+		}
+		// Handle parameter: PostAuthToken (string)
+		if opts.PostAuthToken != "" {
+			params.Set("post_auth_token", opts.PostAuthToken)
+		}
+		// Sparse fieldsets
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", fields)
+		}
+		// Add filters (keys should be full parameter names like "filter[account]")
+		for k, v := range opts.Filters {
+			params.Set(k, v)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
 
 	httpResp, err := c.httpClient.Get(ctx, path, nil)
 	if err != nil {
@@ -172,14 +288,26 @@ func (c *Client) OauthSigninRaw(ctx context.Context, provider string) (*client.R
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) OauthSignin(ctx context.Context, provider string) error {
-	resp, err := c.OauthSigninRaw(ctx, provider)
+func (c *Client) OauthSignin(ctx context.Context, provider string, opts *OauthSigninOptions) error {
+	resp, err := c.OauthSigninRaw(ctx, provider, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// OauthSigninOptions holds optional parameters for OauthSignin
+type OauthSigninOptions struct {
+	PostAuthAction string
+	PostAuthState  string
+	PostAuthToken  string
+	// Fields specifies which attributes to return for each resource type.
+	Fields map[string]string
+	// Filters maps filter keys to their values.
+	// Use the Filter* constants defined in this package.
+	Filters map[string]string
 }
 
 func (c *Client) OauthSignupRaw(ctx context.Context, provider string) (*client.Response, error) {

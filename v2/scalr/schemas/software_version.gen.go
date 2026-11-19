@@ -21,6 +21,7 @@ const (
 	SoftwareVersionSoftwareTypeOpentofu   SoftwareVersionSoftwareType = "opentofu"
 	SoftwareVersionSoftwareTypeTerraform  SoftwareVersionSoftwareType = "terraform"
 	SoftwareVersionSoftwareTypeTerragrunt SoftwareVersionSoftwareType = "terragrunt"
+	SoftwareVersionSoftwareTypeWiz        SoftwareVersionSoftwareType = "wiz"
 )
 
 // SoftwareVersionStatus represents the type for SoftwareVersionStatus

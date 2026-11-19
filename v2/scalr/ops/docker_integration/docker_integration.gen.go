@@ -24,6 +24,11 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
+// Filter key constants for DockerIntegration operations
+const (
+	FilterName = "filter[name]" // Filter by Docker integration name
+)
+
 // Create a Docker integration.
 func (c *Client) CreateDockerIntegrationRaw(ctx context.Context, req *schemas.DockerIntegrationRequest) (*client.Response, error) {
 	path := "/integrations/docker"

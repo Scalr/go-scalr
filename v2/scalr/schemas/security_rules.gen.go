@@ -33,10 +33,16 @@ func (r SecurityRules) GetResourceType() string {
 type SecurityRulesAttributes struct {
 	// Whether to require a self-hosted agent pool when creating workspaces.
 	EnforceAgentPool bool `json:"enforce-agent-pool"`
+	// Whether to require assume service account policies to include an 'eq' claim condition on a claim other than 'aud' or 'iss'.
+	EnforceAnchoredAssumePolicyConditions bool `json:"enforce-anchored-assume-policy-conditions"`
 	// The maximum lifetime of a personal user access token in minutes.
 	MaxPersonalTokenLifetime *int `json:"max-personal-token-lifetime"`
 	// The maximum lifetime of a service account access token in minutes.
 	MaxServiceAccountTokenLifetime *int `json:"max-service-account-token-lifetime"`
+	// Whether to require owners when saving module namespaces.
+	RequireOwnersForModuleNamespaces bool `json:"require-owners-for-module-namespaces"`
+	// Whether to require owners when saving provider configurations.
+	RequireOwnersForProviderConfigurations bool `json:"require-owners-for-provider-configurations"`
 	// Whether to require owners for service accounts.
 	RequireOwnersForServiceAccounts bool `json:"require-owners-for-service-accounts"`
 }
@@ -72,10 +78,16 @@ func (r SecurityRulesRequest) GetResourceType() string {
 type SecurityRulesAttributesRequest struct {
 	// Whether to require a self-hosted agent pool when creating workspaces.
 	EnforceAgentPool *value.Value[bool] `json:"enforce-agent-pool,omitempty"`
+	// Whether to require assume service account policies to include an 'eq' claim condition on a claim other than 'aud' or 'iss'.
+	EnforceAnchoredAssumePolicyConditions *value.Value[bool] `json:"enforce-anchored-assume-policy-conditions,omitempty"`
 	// The maximum lifetime of a personal user access token in minutes.
 	MaxPersonalTokenLifetime *value.Value[int] `json:"max-personal-token-lifetime,omitempty"`
 	// The maximum lifetime of a service account access token in minutes.
 	MaxServiceAccountTokenLifetime *value.Value[int] `json:"max-service-account-token-lifetime,omitempty"`
+	// Whether to require owners when saving module namespaces.
+	RequireOwnersForModuleNamespaces *value.Value[bool] `json:"require-owners-for-module-namespaces,omitempty"`
+	// Whether to require owners when saving provider configurations.
+	RequireOwnersForProviderConfigurations *value.Value[bool] `json:"require-owners-for-provider-configurations,omitempty"`
 	// Whether to require owners for service accounts.
 	RequireOwnersForServiceAccounts *value.Value[bool] `json:"require-owners-for-service-accounts,omitempty"`
 }

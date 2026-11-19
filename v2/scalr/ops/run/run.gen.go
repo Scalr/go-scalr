@@ -28,6 +28,7 @@ func New(httpClient *client.HTTPClient) *Client {
 // Filter key constants for Run operations
 const (
 	FilterAccount        = "filter[account]"         // The account ID to list runs for.
+	FilterActor          = "filter[actor]"           // Filter runs by who created them, e.g. `in:ai-agent,service-account`.
 	FilterCreatedAt      = "filter[created-at]"      // The run created at filter.
 	FilterCreatedBy      = "filter[created-by]"      // The ID of the User who triggered this run
 	FilterCreatedByRun   = "filter[created-by-run]"  // The ID of the Run which triggered this run

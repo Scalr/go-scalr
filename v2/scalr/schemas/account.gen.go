@@ -9,6 +9,21 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
+// AccountBillingPlanAddonsItem represents the type for AccountBillingPlanAddonsItem
+
+type AccountBillingPlanAddonsItem string
+
+// AccountBillingPlanAddonsItem constants
+const (
+	AccountBillingPlanAddonsItemBfAiUsage         AccountBillingPlanAddonsItem = "bf-ai-usage"
+	AccountBillingPlanAddonsItemBfAuditLog        AccountBillingPlanAddonsItem = "bf-audit-log"
+	AccountBillingPlanAddonsItemBfAuditLogSp      AccountBillingPlanAddonsItem = "bf-audit-log-sp"
+	AccountBillingPlanAddonsItemBfByok            AccountBillingPlanAddonsItem = "bf-byok"
+	AccountBillingPlanAddonsItemBfControlTower    AccountBillingPlanAddonsItem = "bf-control-tower"
+	AccountBillingPlanAddonsItemBfScim            AccountBillingPlanAddonsItem = "bf-scim"
+	AccountBillingPlanAddonsItemBfStorageProfiles AccountBillingPlanAddonsItem = "bf-storage-profiles"
+)
+
 // Response version - used when unmarshalling from API responses
 // API Resource for the account.
 type Account struct {
@@ -35,10 +50,12 @@ func (r Account) GetResourceType() string {
 // AccountAttributes holds the attributes for Account (response)
 type AccountAttributes struct {
 	// The list of allowed IP networks for IP fencing
-	AllowedIps         []string   `json:"allowed-ips"`
-	CreatedAt          time.Time  `json:"created-at"`
-	LastLoginAttemptAt *time.Time `json:"last-login-attempt-at"`
-	LoginAttempts      *int       `json:"login-attempts"`
+	AllowedIps []string `json:"allowed-ips"`
+	// Enterprise addon features active for this account's billing plan.
+	BillingPlanAddons  *[]AccountBillingPlanAddonsItem `json:"billing-plan-addons"`
+	CreatedAt          time.Time                       `json:"created-at"`
+	LastLoginAttemptAt *time.Time                      `json:"last-login-attempt-at"`
+	LoginAttempts      *int                            `json:"login-attempts"`
 	// The name of the account
 	Name string `json:"name"`
 	// The list of account's quotas
@@ -55,6 +72,8 @@ type AccountRelationships struct {
 	IdentityProvider *IdentityProvider `json:"identity-provider"`
 	// The user that owns this account
 	Owner *User `json:"owner"`
+	// Default runner image version for Scalr-managed agent pools.
+	RunnerImageVersion *ContainerImageVersion `json:"runner-image-version"`
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
@@ -119,6 +138,24 @@ func (r *AccountRelationships) UnmarshalJSON(data []byte) error {
 			}
 		}
 	}
+	if raw, ok := temp["runner-image-version"]; ok {
+		// To-one relationship
+		var rel struct {
+			Data *struct {
+				ID   string `json:"id"`
+				Type string `json:"type"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(raw, &rel); err != nil {
+			return err
+		}
+		if rel.Data != nil {
+			r.RunnerImageVersion = &ContainerImageVersion{
+				ID:   rel.Data.ID,
+				Type: rel.Data.Type,
+			}
+		}
+	}
 	return nil
 }
 
@@ -175,6 +212,18 @@ func (r *AccountRelationships) PopulateIncludes(included []map[string]interface{
 			}
 		}
 	}
+	// Populate to-one relationship: RunnerImageVersion
+	if r.RunnerImageVersion != nil && r.RunnerImageVersion.ID != "" {
+		key := r.RunnerImageVersion.Type + ":" + r.RunnerImageVersion.ID
+		if fullResource, ok := includedMap[key]; ok {
+			// Unmarshal the full resource
+			data, _ := json.Marshal(fullResource)
+			var full ContainerImageVersion
+			if err := json.Unmarshal(data, &full); err == nil {
+				r.RunnerImageVersion = &full
+			}
+		}
+	}
 }
 
 // AccountLinks holds the resource links for Account (response only).
@@ -228,19 +277,19 @@ type AccountRelationshipsRequest struct {
 	IdentityProvider *value.Value[IdentityProvider] `json:"identity-provider,omitempty"`
 	// The user that owns this account
 	Owner *value.Value[User] `json:"owner,omitempty"`
+	// Default runner image version for Scalr-managed agent pools.
+	RunnerImageVersion *value.Value[ContainerImageVersion] `json:"runner-image-version,omitempty"`
 }
 
 // The list of account's quotas
 type AccountQuotas struct {
-	// Indicates if the agent relay is available for an account
-	AgentRelayAvailable bool `json:"agent-relay-available"`
 	// The maximal number of agents
 	Agents int `json:"agents"`
-	// Indicates if the before-after hooks are available for an account
-	BeforeAfterHooksAvailable bool `json:"before-after-hooks-available"`
 	// The maximal number of environments
 	Environments int `json:"environments"`
-	// The maximal number of concurrent runs
+	// The maximal number of concurrent runs on self-hosted agents, -1 for unlimited
+	MaxConcurrentAgentRuns int `json:"max-concurrent-agent-runs"`
+	// The maximal number of concurrent runs, -1 for unlimited
 	MaxConcurrentRuns int `json:"max-concurrent-runs"`
 	// Indicates if the policy group checks are available for an account
 	PolicyGroupChecksAvailable bool `json:"policy-group-checks-available"`
@@ -248,33 +297,25 @@ type AccountQuotas struct {
 	PolicyGroups int `json:"policy-groups"`
 	// The maximal number of registry modules
 	RegistryModules int `json:"registry-modules"`
-	// The maximal number of registry templates
-	RegistryTemplates int `json:"registry-templates"`
 	// The maximal number of run triggers
 	RunTriggers int `json:"run-triggers"`
-	// Indicates if the service accounts are available for an account
-	ServiceAccountsAvailable bool `json:"service-accounts-available"`
-	// Indicates if the SSO is available for an account
-	SsoAvailable bool `json:"sso-available"`
 	// The maximal number of users
 	Users int `json:"users"`
 	// The maximal number of VCS providers
 	VcsProviders int `json:"vcs-providers"`
-	// The maximal number of workspaces
+	// The maximal number of workspaces, -1 for unlimited
 	Workspaces int `json:"workspaces"`
 }
 
 // The list of account's quotas (for requests)
 type AccountQuotasRequest struct {
-	// Indicates if the agent relay is available for an account
-	AgentRelayAvailable *value.Value[bool] `json:"agent-relay-available,omitempty"`
 	// The maximal number of agents
 	Agents *value.Value[int] `json:"agents,omitempty"`
-	// Indicates if the before-after hooks are available for an account
-	BeforeAfterHooksAvailable *value.Value[bool] `json:"before-after-hooks-available,omitempty"`
 	// The maximal number of environments
 	Environments *value.Value[int] `json:"environments,omitempty"`
-	// The maximal number of concurrent runs
+	// The maximal number of concurrent runs on self-hosted agents, -1 for unlimited
+	MaxConcurrentAgentRuns *value.Value[int] `json:"max-concurrent-agent-runs,omitempty"`
+	// The maximal number of concurrent runs, -1 for unlimited
 	MaxConcurrentRuns *value.Value[int] `json:"max-concurrent-runs,omitempty"`
 	// Indicates if the policy group checks are available for an account
 	PolicyGroupChecksAvailable *value.Value[bool] `json:"policy-group-checks-available,omitempty"`
@@ -282,18 +323,12 @@ type AccountQuotasRequest struct {
 	PolicyGroups *value.Value[int] `json:"policy-groups,omitempty"`
 	// The maximal number of registry modules
 	RegistryModules *value.Value[int] `json:"registry-modules,omitempty"`
-	// The maximal number of registry templates
-	RegistryTemplates *value.Value[int] `json:"registry-templates,omitempty"`
 	// The maximal number of run triggers
 	RunTriggers *value.Value[int] `json:"run-triggers,omitempty"`
-	// Indicates if the service accounts are available for an account
-	ServiceAccountsAvailable *value.Value[bool] `json:"service-accounts-available,omitempty"`
-	// Indicates if the SSO is available for an account
-	SsoAvailable *value.Value[bool] `json:"sso-available,omitempty"`
 	// The maximal number of users
 	Users *value.Value[int] `json:"users,omitempty"`
 	// The maximal number of VCS providers
 	VcsProviders *value.Value[int] `json:"vcs-providers,omitempty"`
-	// The maximal number of workspaces
+	// The maximal number of workspaces, -1 for unlimited
 	Workspaces *value.Value[int] `json:"workspaces,omitempty"`
 }

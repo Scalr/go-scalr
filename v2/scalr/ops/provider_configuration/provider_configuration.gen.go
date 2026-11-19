@@ -30,6 +30,7 @@ const (
 	FilterAccount               = "filter[account]"                   // The provider configuration account filter.
 	FilterEnvironment           = "filter[environment]"               // The provider configuration environment filter.
 	FilterIsAllowedInModuleTest = "filter[is-allowed-in-module-test]" // Filter provider configurations allowed for use in module tests.
+	FilterIsUsedInModuleTest    = "filter[is-used-in-module-test]"    // Filter provider configurations used in module tests.
 	FilterName                  = "filter[name]"                      // The provider configuration name filter.
 	FilterProviderConfiguration = "filter[provider-configuration]"    // The ID(s) of provider configuration(s).
 	FilterProviderName          = "filter[provider-name]"             // The provider configuration type filter.
