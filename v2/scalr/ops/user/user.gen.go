@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,17 +25,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for User operations
-const (
-	FilterAccount          = "filter[account]"           // The account filter.
-	FilterEmail            = "filter[email]"             // Email filter.
-	FilterIdentityProvider = "filter[identity-provider]" // The identity provider filter.
-	FilterIsAdmin          = "filter[is-admin]"          // List only users who have admin role on the account.
-	FilterStatus           = "filter[status]"            // The AccountUser status filter.
-	FilterTeam             = "filter[team]"              // The Team filter.
-	FilterUser             = "filter[user]"              // User filter.
-)
-
 // Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) user owned by the account from the request hostname. The admin API accepts an explicit account instead. To grant access, invite the user through /accounts/:id/actions/invite.
 func (c *Client) CreateUserRaw(ctx context.Context, req *schemas.CreateUserRequest, opts *CreateUserOptions) (*client.Response, error) {
 	path := "/users"
@@ -42,15 +32,7 @@ func (c *Client) CreateUserRaw(ctx context.Context, req *schemas.CreateUserReque
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -89,19 +71,22 @@ func (c *Client) CreateUser(ctx context.Context, req *schemas.CreateUserRequest,
 	return &result.Data, nil
 }
 
-// CreateUserOptions holds optional parameters for CreateUser
+// CreateUserOptions holds the optional parameters of CreateUser. A nil value is valid.
 type CreateUserOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateUserInclude
 }
 
+// CreateUserInclude is a value of the include parameter of CreateUser.
+type CreateUserInclude string
+
+// Values of CreateUserInclude.
+const (
+	CreateUserIncludeIdentityProviders CreateUserInclude = "identity-providers"
+)
+
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
-func (c *Client) DeleteUserRaw(ctx context.Context, user string) (*client.Response, error) {
+func (c *Client) DeleteUserRaw(ctx context.Context, user string, opts *DeleteUserOptions) (*client.Response, error) {
 	path := "/users/{user}"
 	if user == "" {
 		return nil, fmt.Errorf("user must not be empty")
@@ -116,8 +101,8 @@ func (c *Client) DeleteUserRaw(ctx context.Context, user string) (*client.Respon
 }
 
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
-func (c *Client) DeleteUser(ctx context.Context, user string) error {
-	resp, err := c.DeleteUserRaw(ctx, user)
+func (c *Client) DeleteUser(ctx context.Context, user string, opts *DeleteUserOptions) error {
+	resp, err := c.DeleteUserRaw(ctx, user, opts)
 	if err != nil {
 		return err
 	}
@@ -126,35 +111,46 @@ func (c *Client) DeleteUser(ctx context.Context, user string) error {
 	return nil
 }
 
+// DeleteUserOptions holds the optional parameters of DeleteUser. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteUserOptions struct {
+}
+
 // getAccountUsersRaw fetches one page of GetAccountUsers without decoding it.
 func (c *Client) getAccountUsersRaw(ctx context.Context, opts *GetAccountUsersOptions) (*client.Response, error) {
 	path := "/account-users"
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.IsAdmin != "" {
+			params.Set("filter[is-admin]", opts.Filter.IsAdmin)
+		}
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
+		}
+		if opts.Filter.Team != "" {
+			params.Set("filter[team]", opts.Filter.Team)
+		}
+		if opts.Filter.User != "" {
+			params.Set("filter[user]", opts.Filter.User)
 		}
 	}
 	if len(params) > 0 {
@@ -229,7 +225,7 @@ func (c *Client) GetAccountUsersPage(ctx context.Context, opts *GetAccountUsersO
 	return page, nil
 }
 
-// GetAccountUsersOptions holds optional parameters for GetAccountUsers
+// GetAccountUsersOptions holds the optional parameters of GetAccountUsers. A nil value is valid.
 type GetAccountUsersOptions struct {
 	// Query string
 	Query string
@@ -238,15 +234,49 @@ type GetAccountUsersOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []GetAccountUsersSort
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetAccountUsersInclude
+	// Filter narrows the results. Unset fields are not sent.
+	Filter GetAccountUsersFilter
 }
+
+// GetAccountUsersFilter holds the filters of GetAccountUsers.
+type GetAccountUsersFilter struct {
+	// Account sets filter[account]. The account filter.
+	Account string
+	// IsAdmin sets filter[is-admin]. List only users who have admin role on the account.
+	IsAdmin string
+	// Status sets filter[status]. The AccountUser status filter.
+	Status string
+	// Team sets filter[team]. The Team filter.
+	Team string
+	// User sets filter[user]. The user filter.
+	User string
+}
+
+// GetAccountUsersSort is a value of the sort parameter of GetAccountUsers.
+// Use client.Desc for descending order.
+type GetAccountUsersSort string
+
+// Values of GetAccountUsersSort.
+const (
+	GetAccountUsersSortCreatedAt   GetAccountUsersSort = "created-at"
+	GetAccountUsersSortEmail       GetAccountUsersSort = "email"
+	GetAccountUsersSortFullName    GetAccountUsersSort = "full-name"
+	GetAccountUsersSortLastLoginAt GetAccountUsersSort = "last-login-at"
+	GetAccountUsersSortStatus      GetAccountUsersSort = "status"
+)
+
+// GetAccountUsersInclude is a value of the include parameter of GetAccountUsers.
+type GetAccountUsersInclude string
+
+// Values of GetAccountUsersInclude.
+const (
+	GetAccountUsersIncludeAccount GetAccountUsersInclude = "account"
+	GetAccountUsersIncludeTeams   GetAccountUsersInclude = "teams"
+	GetAccountUsersIncludeUser    GetAccountUsersInclude = "user"
+)
 
 // This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
 func (c *Client) GetUserRaw(ctx context.Context, user string, opts *GetUserOptions) (*client.Response, error) {
@@ -259,15 +289,7 @@ func (c *Client) GetUserRaw(ctx context.Context, user string, opts *GetUserOptio
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -304,16 +326,20 @@ func (c *Client) GetUser(ctx context.Context, user string, opts *GetUserOptions)
 	return &result.Data, nil
 }
 
-// GetUserOptions holds optional parameters for GetUser
+// GetUserOptions holds the optional parameters of GetUser. A nil value is valid.
 type GetUserOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetUserInclude
 }
+
+// GetUserInclude is a value of the include parameter of GetUser.
+type GetUserInclude string
+
+// Values of GetUserInclude.
+const (
+	GetUserIncludeIdentityProviders GetUserInclude = "identity-providers"
+	GetUserIncludeTeams             GetUserInclude = "teams"
+)
 
 // getUsersRaw fetches one page of GetUsers without decoding it.
 func (c *Client) getUsersRaw(ctx context.Context, opts *GetUsersOptions) (*client.Response, error) {
@@ -322,32 +348,31 @@ func (c *Client) getUsersRaw(ctx context.Context, opts *GetUsersOptions) (*clien
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Handle parameter: AccessQuery (string)
 		if opts.AccessQuery != "" {
 			params.Set("access_query", opts.AccessQuery)
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Email != "" {
+			params.Set("filter[email]", opts.Filter.Email)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.IdentityProvider != "" {
+			params.Set("filter[identity-provider]", opts.Filter.IdentityProvider)
+		}
+		if opts.Filter.User != "" {
+			params.Set("filter[user]", opts.Filter.User)
 		}
 	}
 	if len(params) > 0 {
@@ -422,26 +447,55 @@ func (c *Client) GetUsersPage(ctx context.Context, opts *GetUsersOptions) (*clie
 	return page, nil
 }
 
-// GetUsersOptions holds optional parameters for GetUsers
+// GetUsersOptions holds the optional parameters of GetUsers. A nil value is valid.
 type GetUsersOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []GetUsersInclude
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []GetUsersSort
 	// Query string
 	Query string
 	// Query by access on given scope.
 	AccessQuery string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter GetUsersFilter
 }
+
+// GetUsersFilter holds the filters of GetUsers.
+type GetUsersFilter struct {
+	// Email sets filter[email]. Email filter.
+	Email string
+	// IdentityProvider sets filter[identity-provider]. The identity provider filter.
+	IdentityProvider string
+	// User sets filter[user]. User filter.
+	User string
+}
+
+// GetUsersInclude is a value of the include parameter of GetUsers.
+type GetUsersInclude string
+
+// Values of GetUsersInclude.
+const (
+	GetUsersIncludeIdentityProviders GetUsersInclude = "identity-providers"
+	GetUsersIncludeTeams             GetUsersInclude = "teams"
+)
+
+// GetUsersSort is a value of the sort parameter of GetUsers.
+// Use client.Desc for descending order.
+type GetUsersSort string
+
+// Values of GetUsersSort.
+const (
+	GetUsersSortCreatedAt   GetUsersSort = "created-at"
+	GetUsersSortEmail       GetUsersSort = "email"
+	GetUsersSortFullName    GetUsersSort = "full-name"
+	GetUsersSortLastLoginAt GetUsersSort = "last-login-at"
+	GetUsersSortStatus      GetUsersSort = "status"
+)
 
 // Invite the user to the account by adding it to the account teams and/or creating access policies within the account. If the user with a specified email does not exist - a new one will be created. The new user will be in the 'pending' status until the first login to the account. This is the preferred way to create users.
 func (c *Client) InviteUserToAccountRaw(ctx context.Context, account string, req *schemas.UserInviteRequest, opts *InviteUserToAccountOptions) (*client.Response, error) {
@@ -454,15 +508,7 @@ func (c *Client) InviteUserToAccountRaw(ctx context.Context, account string, req
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -501,19 +547,24 @@ func (c *Client) InviteUserToAccount(ctx context.Context, account string, req *s
 	return &result.Data, nil
 }
 
-// InviteUserToAccountOptions holds optional parameters for InviteUserToAccount
+// InviteUserToAccountOptions holds the optional parameters of InviteUserToAccount. A nil value is valid.
 type InviteUserToAccountOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []InviteUserToAccountInclude
 }
 
+// InviteUserToAccountInclude is a value of the include parameter of InviteUserToAccount.
+type InviteUserToAccountInclude string
+
+// Values of InviteUserToAccountInclude.
+const (
+	InviteUserToAccountIncludeAccount InviteUserToAccountInclude = "account"
+	InviteUserToAccountIncludeTeams   InviteUserToAccountInclude = "teams"
+	InviteUserToAccountIncludeUser    InviteUserToAccountInclude = "user"
+)
+
 // Removes a user from the account. This revokes all access policies and team memberships associated with the account for that user.
-func (c *Client) RemoveUserFromAccountRaw(ctx context.Context, account string, user string) (*client.Response, error) {
+func (c *Client) RemoveUserFromAccountRaw(ctx context.Context, account string, user string, opts *RemoveUserFromAccountOptions) (*client.Response, error) {
 	path := "/accounts/{account}/actions/remove/{user}"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -532,14 +583,19 @@ func (c *Client) RemoveUserFromAccountRaw(ctx context.Context, account string, u
 }
 
 // Removes a user from the account. This revokes all access policies and team memberships associated with the account for that user.
-func (c *Client) RemoveUserFromAccount(ctx context.Context, account string, user string) error {
-	resp, err := c.RemoveUserFromAccountRaw(ctx, account, user)
+func (c *Client) RemoveUserFromAccount(ctx context.Context, account string, user string, opts *RemoveUserFromAccountOptions) error {
+	resp, err := c.RemoveUserFromAccountRaw(ctx, account, user, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// RemoveUserFromAccountOptions holds the optional parameters of RemoveUserFromAccount. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type RemoveUserFromAccountOptions struct {
 }
 
 // This endpoint updates [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
@@ -553,15 +609,7 @@ func (c *Client) UpdateUserRaw(ctx context.Context, user string, req *schemas.Us
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -600,13 +648,17 @@ func (c *Client) UpdateUser(ctx context.Context, user string, req *schemas.UserR
 	return &result.Data, nil
 }
 
-// UpdateUserOptions holds optional parameters for UpdateUser
+// UpdateUserOptions holds the optional parameters of UpdateUser. A nil value is valid.
 type UpdateUserOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []UpdateUserInclude
 }
+
+// UpdateUserInclude is a value of the include parameter of UpdateUser.
+type UpdateUserInclude string
+
+// Values of UpdateUserInclude.
+const (
+	UpdateUserIncludeIdentityProviders UpdateUserInclude = "identity-providers"
+	UpdateUserIncludeTeams             UpdateUserInclude = "teams"
+)

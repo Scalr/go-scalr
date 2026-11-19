@@ -9,6 +9,7 @@ import (
 	"io"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -25,13 +26,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for Account operations
-const (
-	FilterName = "filter[name]" // The account name filter.
-)
-
 // This endpoint adds provided [users](users.html#the-user-resource) to those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) AddSsoBypassUsersRaw(ctx context.Context, account string, req []schemas.User) (*client.Response, error) {
+func (c *Client) AddSsoBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *AddSsoBypassUsersOptions) (*client.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -55,8 +51,8 @@ func (c *Client) AddSsoBypassUsersRaw(ctx context.Context, account string, req [
 }
 
 // This endpoint adds provided [users](users.html#the-user-resource) to those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) AddSsoBypassUsers(ctx context.Context, account string, req []schemas.User) error {
-	resp, err := c.AddSsoBypassUsersRaw(ctx, account, req)
+func (c *Client) AddSsoBypassUsers(ctx context.Context, account string, req []schemas.User, opts *AddSsoBypassUsersOptions) error {
+	resp, err := c.AddSsoBypassUsersRaw(ctx, account, req, opts)
 	if err != nil {
 		return err
 	}
@@ -65,8 +61,13 @@ func (c *Client) AddSsoBypassUsers(ctx context.Context, account string, req []sc
 	return nil
 }
 
+// AddSsoBypassUsersOptions holds the optional parameters of AddSsoBypassUsers. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AddSsoBypassUsersOptions struct {
+}
+
 // This endpoint removes given [users](users.html#the-user-resource) from the list of those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) DeleteSsoBypassUsersRaw(ctx context.Context, account string, req []schemas.User) (*client.Response, error) {
+func (c *Client) DeleteSsoBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *DeleteSsoBypassUsersOptions) (*client.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -90,14 +91,19 @@ func (c *Client) DeleteSsoBypassUsersRaw(ctx context.Context, account string, re
 }
 
 // This endpoint removes given [users](users.html#the-user-resource) from the list of those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) DeleteSsoBypassUsers(ctx context.Context, account string, req []schemas.User) error {
-	resp, err := c.DeleteSsoBypassUsersRaw(ctx, account, req)
+func (c *Client) DeleteSsoBypassUsers(ctx context.Context, account string, req []schemas.User, opts *DeleteSsoBypassUsersOptions) error {
+	resp, err := c.DeleteSsoBypassUsersRaw(ctx, account, req, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteSsoBypassUsersOptions holds the optional parameters of DeleteSsoBypassUsers. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteSsoBypassUsersOptions struct {
 }
 
 // Show details of a specific account.
@@ -111,15 +117,7 @@ func (c *Client) GetAccountRaw(ctx context.Context, account string, opts *GetAcc
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -156,16 +154,22 @@ func (c *Client) GetAccount(ctx context.Context, account string, opts *GetAccoun
 	return &result.Data, nil
 }
 
-// GetAccountOptions holds optional parameters for GetAccount
+// GetAccountOptions holds the optional parameters of GetAccount. A nil value is valid.
 type GetAccountOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetAccountInclude
 }
+
+// GetAccountInclude is a value of the include parameter of GetAccount.
+type GetAccountInclude string
+
+// Values of GetAccountInclude.
+const (
+	GetAccountIncludeBillingPlan        GetAccountInclude = "billing-plan"
+	GetAccountIncludeIdentityProvider   GetAccountInclude = "identity-provider"
+	GetAccountIncludeOwner              GetAccountInclude = "owner"
+	GetAccountIncludeRunnerImageVersion GetAccountInclude = "runner-image-version"
+)
 
 // getAccountsRaw fetches one page of GetAccounts without decoding it.
 func (c *Client) getAccountsRaw(ctx context.Context, opts *GetAccountsOptions) (*client.Response, error) {
@@ -174,21 +178,19 @@ func (c *Client) getAccountsRaw(ctx context.Context, opts *GetAccountsOptions) (
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
 		}
 	}
 	if len(params) > 0 {
@@ -261,22 +263,38 @@ func (c *Client) GetAccountsPage(ctx context.Context, opts *GetAccountsOptions) 
 	return page, nil
 }
 
-// GetAccountsOptions holds optional parameters for GetAccounts
+// GetAccountsOptions holds the optional parameters of GetAccounts. A nil value is valid.
 type GetAccountsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetAccountsInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter GetAccountsFilter
 }
 
-func (c *Client) GetMetricsRaw(ctx context.Context, account string) (*client.Response, error) {
+// GetAccountsFilter holds the filters of GetAccounts.
+type GetAccountsFilter struct {
+	// Name sets filter[name]. The account name filter.
+	Name string
+}
+
+// GetAccountsInclude is a value of the include parameter of GetAccounts.
+type GetAccountsInclude string
+
+// Values of GetAccountsInclude.
+const (
+	GetAccountsIncludeBillingPlan        GetAccountsInclude = "billing-plan"
+	GetAccountsIncludeIdentityProvider   GetAccountsInclude = "identity-provider"
+	GetAccountsIncludeOwner              GetAccountsInclude = "owner"
+	GetAccountsIncludeRunnerImageVersion GetAccountsInclude = "runner-image-version"
+)
+
+func (c *Client) GetMetricsRaw(ctx context.Context, account string, opts *GetMetricsOptions) (*client.Response, error) {
 	path := "/accounts/{account}/metrics"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -290,8 +308,8 @@ func (c *Client) GetMetricsRaw(ctx context.Context, account string) (*client.Res
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) GetMetrics(ctx context.Context, account string) (string, error) {
-	resp, err := c.GetMetricsRaw(ctx, account)
+func (c *Client) GetMetrics(ctx context.Context, account string, opts *GetMetricsOptions) (string, error) {
+	resp, err := c.GetMetricsRaw(ctx, account, opts)
 	if err != nil {
 		return "", err
 	}
@@ -302,6 +320,11 @@ func (c *Client) GetMetrics(ctx context.Context, account string) (string, error)
 		return "", fmt.Errorf("failed to read response body: %w", err)
 	}
 	return string(bodyBytes), nil
+}
+
+// GetMetricsOptions holds the optional parameters of GetMetrics. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetMetricsOptions struct {
 }
 
 // listSsoBypassUsersRaw fetches one page of ListSsoBypassUsers without decoding it.
@@ -315,18 +338,10 @@ func (c *Client) listSsoBypassUsersRaw(ctx context.Context, account string, opts
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 	}
 	if len(params) > 0 {
@@ -397,21 +412,16 @@ func (c *Client) ListSsoBypassUsersPage(ctx context.Context, account string, opt
 	return page, nil
 }
 
-// ListSsoBypassUsersOptions holds optional parameters for ListSsoBypassUsers
+// ListSsoBypassUsersOptions holds the optional parameters of ListSsoBypassUsers. A nil value is valid.
 type ListSsoBypassUsersOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }
 
 // This endpoint completely replaces the list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced, with a provided list.
-func (c *Client) ReplaceSsoBypassUsersRaw(ctx context.Context, account string, req []schemas.User) (*client.Response, error) {
+func (c *Client) ReplaceSsoBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *ReplaceSsoBypassUsersOptions) (*client.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -435,8 +445,8 @@ func (c *Client) ReplaceSsoBypassUsersRaw(ctx context.Context, account string, r
 }
 
 // This endpoint completely replaces the list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced, with a provided list.
-func (c *Client) ReplaceSsoBypassUsers(ctx context.Context, account string, req []schemas.User) error {
-	resp, err := c.ReplaceSsoBypassUsersRaw(ctx, account, req)
+func (c *Client) ReplaceSsoBypassUsers(ctx context.Context, account string, req []schemas.User, opts *ReplaceSsoBypassUsersOptions) error {
+	resp, err := c.ReplaceSsoBypassUsersRaw(ctx, account, req, opts)
 	if err != nil {
 		return err
 	}
@@ -445,7 +455,12 @@ func (c *Client) ReplaceSsoBypassUsers(ctx context.Context, account string, req 
 	return nil
 }
 
-func (c *Client) UpdateAccountRaw(ctx context.Context, account string, req *schemas.AccountRequest) (*client.Response, error) {
+// ReplaceSsoBypassUsersOptions holds the optional parameters of ReplaceSsoBypassUsers. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ReplaceSsoBypassUsersOptions struct {
+}
+
+func (c *Client) UpdateAccountRaw(ctx context.Context, account string, req *schemas.AccountRequest, opts *UpdateAccountOptions) (*client.Response, error) {
 	path := "/accounts/{account}"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -461,8 +476,8 @@ func (c *Client) UpdateAccountRaw(ctx context.Context, account string, req *sche
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) UpdateAccount(ctx context.Context, account string, req *schemas.AccountRequest) (*schemas.Account, error) {
-	resp, err := c.UpdateAccountRaw(ctx, account, req)
+func (c *Client) UpdateAccount(ctx context.Context, account string, req *schemas.AccountRequest, opts *UpdateAccountOptions) (*schemas.Account, error) {
+	resp, err := c.UpdateAccountRaw(ctx, account, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -481,4 +496,9 @@ func (c *Client) UpdateAccount(ctx context.Context, account string, req *schemas
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateAccountOptions holds the optional parameters of UpdateAccount. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateAccountOptions struct {
 }

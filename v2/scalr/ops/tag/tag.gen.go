@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,15 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for Tag operations
-const (
-	FilterName         = "filter[name]"          // The tag name filter
-	FilterResourceType = "filter[resource-type]" // The resource type filter
-	FilterTag          = "filter[tag]"           // The ID(s) of tag(s).
-)
-
 // Create a new tag in the account.
-func (c *Client) CreateTagRaw(ctx context.Context, req *schemas.TagRequest) (*client.Response, error) {
+func (c *Client) CreateTagRaw(ctx context.Context, req *schemas.TagRequest, opts *CreateTagOptions) (*client.Response, error) {
 	path := "/tags"
 
 	// Wrap request in JSON:API envelope
@@ -45,8 +39,8 @@ func (c *Client) CreateTagRaw(ctx context.Context, req *schemas.TagRequest) (*cl
 }
 
 // Create a new tag in the account.
-func (c *Client) CreateTag(ctx context.Context, req *schemas.TagRequest) (*schemas.Tag, error) {
-	resp, err := c.CreateTagRaw(ctx, req)
+func (c *Client) CreateTag(ctx context.Context, req *schemas.TagRequest, opts *CreateTagOptions) (*schemas.Tag, error) {
+	resp, err := c.CreateTagRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -67,8 +61,13 @@ func (c *Client) CreateTag(ctx context.Context, req *schemas.TagRequest) (*schem
 	return &result.Data, nil
 }
 
+// CreateTagOptions holds the optional parameters of CreateTag. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateTagOptions struct {
+}
+
 // The endpoint deletes tag by ID.
-func (c *Client) DeleteTagRaw(ctx context.Context, tag string) (*client.Response, error) {
+func (c *Client) DeleteTagRaw(ctx context.Context, tag string, opts *DeleteTagOptions) (*client.Response, error) {
 	path := "/tags/{tag}"
 	if tag == "" {
 		return nil, fmt.Errorf("tag must not be empty")
@@ -83,8 +82,8 @@ func (c *Client) DeleteTagRaw(ctx context.Context, tag string) (*client.Response
 }
 
 // The endpoint deletes tag by ID.
-func (c *Client) DeleteTag(ctx context.Context, tag string) error {
-	resp, err := c.DeleteTagRaw(ctx, tag)
+func (c *Client) DeleteTag(ctx context.Context, tag string, opts *DeleteTagOptions) error {
+	resp, err := c.DeleteTagRaw(ctx, tag, opts)
 	if err != nil {
 		return err
 	}
@@ -93,8 +92,13 @@ func (c *Client) DeleteTag(ctx context.Context, tag string) error {
 	return nil
 }
 
+// DeleteTagOptions holds the optional parameters of DeleteTag. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteTagOptions struct {
+}
+
 // Show details of a specific tag.
-func (c *Client) GetTagRaw(ctx context.Context, tag string) (*client.Response, error) {
+func (c *Client) GetTagRaw(ctx context.Context, tag string, opts *GetTagOptions) (*client.Response, error) {
 	path := "/tags/{tag}"
 	if tag == "" {
 		return nil, fmt.Errorf("tag must not be empty")
@@ -109,8 +113,8 @@ func (c *Client) GetTagRaw(ctx context.Context, tag string) (*client.Response, e
 }
 
 // Show details of a specific tag.
-func (c *Client) GetTag(ctx context.Context, tag string) (*schemas.Tag, error) {
-	resp, err := c.GetTagRaw(ctx, tag)
+func (c *Client) GetTag(ctx context.Context, tag string, opts *GetTagOptions) (*schemas.Tag, error) {
+	resp, err := c.GetTagRaw(ctx, tag, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -131,6 +135,11 @@ func (c *Client) GetTag(ctx context.Context, tag string) (*schemas.Tag, error) {
 	return &result.Data, nil
 }
 
+// GetTagOptions holds the optional parameters of GetTag. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetTagOptions struct {
+}
+
 // listTagsRaw fetches one page of ListTags without decoding it.
 func (c *Client) listTagsRaw(ctx context.Context, opts *ListTagsOptions) (*client.Response, error) {
 	path := "/tags"
@@ -138,25 +147,28 @@ func (c *Client) listTagsRaw(ctx context.Context, opts *ListTagsOptions) (*clien
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.ResourceType != "" {
+			params.Set("filter[resource-type]", opts.Filter.ResourceType)
+		}
+		if opts.Filter.Tag != "" {
+			params.Set("filter[tag]", opts.Filter.Tag)
 		}
 	}
 	if len(params) > 0 {
@@ -231,25 +243,43 @@ func (c *Client) ListTagsPage(ctx context.Context, opts *ListTagsOptions) (*clie
 	return page, nil
 }
 
-// ListTagsOptions holds optional parameters for ListTags
+// ListTagsOptions holds the optional parameters of ListTags. A nil value is valid.
 type ListTagsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListTagsSort
 	// Query string
 	Query string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListTagsFilter
 }
 
+// ListTagsFilter holds the filters of ListTags.
+type ListTagsFilter struct {
+	// Name sets filter[name]. The tag name filter
+	Name string
+	// ResourceType sets filter[resource-type]. The resource type filter
+	ResourceType string
+	// Tag sets filter[tag]. The ID(s) of tag(s).
+	Tag string
+}
+
+// ListTagsSort is a value of the sort parameter of ListTags.
+// Use client.Desc for descending order.
+type ListTagsSort string
+
+// Values of ListTagsSort.
+const (
+	ListTagsSortName ListTagsSort = "name"
+)
+
 // This endpoint updates tag by ID.
-func (c *Client) UpdateTagRaw(ctx context.Context, tag string, req *schemas.TagRequest) (*client.Response, error) {
+func (c *Client) UpdateTagRaw(ctx context.Context, tag string, req *schemas.TagRequest, opts *UpdateTagOptions) (*client.Response, error) {
 	path := "/tags/{tag}"
 	if tag == "" {
 		return nil, fmt.Errorf("tag must not be empty")
@@ -266,8 +296,8 @@ func (c *Client) UpdateTagRaw(ctx context.Context, tag string, req *schemas.TagR
 }
 
 // This endpoint updates tag by ID.
-func (c *Client) UpdateTag(ctx context.Context, tag string, req *schemas.TagRequest) (*schemas.Tag, error) {
-	resp, err := c.UpdateTagRaw(ctx, tag, req)
+func (c *Client) UpdateTag(ctx context.Context, tag string, req *schemas.TagRequest, opts *UpdateTagOptions) (*schemas.Tag, error) {
+	resp, err := c.UpdateTagRaw(ctx, tag, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -286,4 +316,9 @@ func (c *Client) UpdateTag(ctx context.Context, tag string, req *schemas.TagRequ
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateTagOptions holds the optional parameters of UpdateTag. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateTagOptions struct {
 }

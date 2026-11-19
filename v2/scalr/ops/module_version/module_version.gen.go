@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,13 +25,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for ModuleVersion operations
-const (
-	FilterModule  = "filter[module]"  // Filter module versions by module
-	FilterStatus  = "filter[status]"  // Filter module versions by status
-	FilterVersion = "filter[version]" // Filter module versions by semantic version
-)
-
 // Show details of a specific terraform module version.
 func (c *Client) GetModuleVersionRaw(ctx context.Context, moduleVersion string, opts *GetModuleVersionOptions) (*client.Response, error) {
 	path := "/module-versions/{module_version}"
@@ -42,15 +36,7 @@ func (c *Client) GetModuleVersionRaw(ctx context.Context, moduleVersion string, 
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -87,42 +73,53 @@ func (c *Client) GetModuleVersion(ctx context.Context, moduleVersion string, opt
 	return &result.Data, nil
 }
 
-// GetModuleVersionOptions holds optional parameters for GetModuleVersion
+// GetModuleVersionOptions holds the optional parameters of GetModuleVersion. A nil value is valid.
 type GetModuleVersionOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetModuleVersionInclude
 }
+
+// GetModuleVersionInclude is a value of the include parameter of GetModuleVersion.
+type GetModuleVersionInclude string
+
+// Values of GetModuleVersionInclude.
+const (
+	GetModuleVersionIncludeModule      GetModuleVersionInclude = "module"
+	GetModuleVersionIncludeVcsRevision GetModuleVersionInclude = "vcs-revision"
+)
 
 // listModuleVersionsRaw fetches one page of ListModuleVersions without decoding it.
 func (c *Client) listModuleVersionsRaw(ctx context.Context, opts *ListModuleVersionsOptions) (*client.Response, error) {
 	path := "/module-versions"
 
+	if opts == nil || opts.Filter.Module == "" {
+		return nil, fmt.Errorf("query parameter filter[module] is required")
+	}
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Module != "" {
+			params.Set("filter[module]", opts.Filter.Module)
+		}
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
+		}
+		if opts.Filter.Version != "" {
+			params.Set("filter[version]", opts.Filter.Version)
 		}
 	}
 	if len(params) > 0 {
@@ -197,25 +194,52 @@ func (c *Client) ListModuleVersionsPage(ctx context.Context, opts *ListModuleVer
 	return page, nil
 }
 
-// ListModuleVersionsOptions holds optional parameters for ListModuleVersions
+// ListModuleVersionsOptions holds the optional parameters of ListModuleVersions. A nil value is valid.
 type ListModuleVersionsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListModuleVersionsSort
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListModuleVersionsInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListModuleVersionsFilter
 }
 
+// ListModuleVersionsFilter holds the filters of ListModuleVersions.
+type ListModuleVersionsFilter struct {
+	// Module sets filter[module]. Filter module versions by module Required.
+	Module string
+	// Status sets filter[status]. Filter module versions by status
+	Status string
+	// Version sets filter[version]. Filter module versions by semantic version
+	Version string
+}
+
+// ListModuleVersionsSort is a value of the sort parameter of ListModuleVersions.
+// Use client.Desc for descending order.
+type ListModuleVersionsSort string
+
+// Values of ListModuleVersionsSort.
+const (
+	ListModuleVersionsSortVersion ListModuleVersionsSort = "version"
+)
+
+// ListModuleVersionsInclude is a value of the include parameter of ListModuleVersions.
+type ListModuleVersionsInclude string
+
+// Values of ListModuleVersionsInclude.
+const (
+	ListModuleVersionsIncludeModule      ListModuleVersionsInclude = "module"
+	ListModuleVersionsIncludeVcsRevision ListModuleVersionsInclude = "vcs-revision"
+)
+
 // Trigger resync of the Module Version associated with the `relationships.vcs-revision`. Only modules associated with a VCS can be resynchronized.
-func (c *Client) ResyncModuleVersionRaw(ctx context.Context, moduleVersion string) (*client.Response, error) {
+func (c *Client) ResyncModuleVersionRaw(ctx context.Context, moduleVersion string, opts *ResyncModuleVersionOptions) (*client.Response, error) {
 	path := "/module-versions/{module_version}/actions/resync"
 	if moduleVersion == "" {
 		return nil, fmt.Errorf("moduleVersion must not be empty")
@@ -230,12 +254,17 @@ func (c *Client) ResyncModuleVersionRaw(ctx context.Context, moduleVersion strin
 }
 
 // Trigger resync of the Module Version associated with the `relationships.vcs-revision`. Only modules associated with a VCS can be resynchronized.
-func (c *Client) ResyncModuleVersion(ctx context.Context, moduleVersion string) error {
-	resp, err := c.ResyncModuleVersionRaw(ctx, moduleVersion)
+func (c *Client) ResyncModuleVersion(ctx context.Context, moduleVersion string, opts *ResyncModuleVersionOptions) error {
+	resp, err := c.ResyncModuleVersionRaw(ctx, moduleVersion, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// ResyncModuleVersionOptions holds the optional parameters of ResyncModuleVersion. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ResyncModuleVersionOptions struct {
 }

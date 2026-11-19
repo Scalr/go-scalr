@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,18 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for VcsProvider operations
-const (
-	FilterAccount     = "filter[account]"      // The account filter
-	FilterAgentPool   = "filter[agent-pool]"   // The agent pool filter
-	FilterEnvironment = "filter[environment]"  // The environment filter
-	FilterName        = "filter[name]"         // Filter by VCS name
-	FilterVcsProvider = "filter[vcs-provider]" // The ID of the VCS provider. Multiple values are allowed through COMMA `,`
-	FilterVcsType     = "filter[vcs-type]"     // Filter by VCS type
-)
-
 // Create a new VCS connection between Scalr and a VCS provider. VCS providers are created at the Scalr account. Only VCS providers with `personal_token` auth type, can be created through the API. If you need to set up `oauth2` provider, you should use Scalr [web interface](/docs/github) to do this.
-func (c *Client) CreateVcsProviderRaw(ctx context.Context, req *schemas.VcsProviderRequest) (*client.Response, error) {
+func (c *Client) CreateVcsProviderRaw(ctx context.Context, req *schemas.VcsProviderRequest, opts *CreateVcsProviderOptions) (*client.Response, error) {
 	path := "/vcs-providers"
 
 	// Wrap request in JSON:API envelope
@@ -48,8 +39,8 @@ func (c *Client) CreateVcsProviderRaw(ctx context.Context, req *schemas.VcsProvi
 }
 
 // Create a new VCS connection between Scalr and a VCS provider. VCS providers are created at the Scalr account. Only VCS providers with `personal_token` auth type, can be created through the API. If you need to set up `oauth2` provider, you should use Scalr [web interface](/docs/github) to do this.
-func (c *Client) CreateVcsProvider(ctx context.Context, req *schemas.VcsProviderRequest) (*schemas.VcsProvider, error) {
-	resp, err := c.CreateVcsProviderRaw(ctx, req)
+func (c *Client) CreateVcsProvider(ctx context.Context, req *schemas.VcsProviderRequest, opts *CreateVcsProviderOptions) (*schemas.VcsProvider, error) {
+	resp, err := c.CreateVcsProviderRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -70,8 +61,13 @@ func (c *Client) CreateVcsProvider(ctx context.Context, req *schemas.VcsProvider
 	return &result.Data, nil
 }
 
+// CreateVcsProviderOptions holds the optional parameters of CreateVcsProvider. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateVcsProviderOptions struct {
+}
+
 // The endpoint deletes a VCS provider by ID.
-func (c *Client) DeleteVcsProviderRaw(ctx context.Context, vcsProvider string) (*client.Response, error) {
+func (c *Client) DeleteVcsProviderRaw(ctx context.Context, vcsProvider string, opts *DeleteVcsProviderOptions) (*client.Response, error) {
 	path := "/vcs-providers/{vcs_provider}"
 	if vcsProvider == "" {
 		return nil, fmt.Errorf("vcsProvider must not be empty")
@@ -86,14 +82,19 @@ func (c *Client) DeleteVcsProviderRaw(ctx context.Context, vcsProvider string) (
 }
 
 // The endpoint deletes a VCS provider by ID.
-func (c *Client) DeleteVcsProvider(ctx context.Context, vcsProvider string) error {
-	resp, err := c.DeleteVcsProviderRaw(ctx, vcsProvider)
+func (c *Client) DeleteVcsProvider(ctx context.Context, vcsProvider string, opts *DeleteVcsProviderOptions) error {
+	resp, err := c.DeleteVcsProviderRaw(ctx, vcsProvider, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteVcsProviderOptions holds the optional parameters of DeleteVcsProvider. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteVcsProviderOptions struct {
 }
 
 // Show details of a specific VCS provider.
@@ -107,15 +108,10 @@ func (c *Client) GetVcsProviderRaw(ctx context.Context, vcsProvider string, opts
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -152,16 +148,21 @@ func (c *Client) GetVcsProvider(ctx context.Context, vcsProvider string, opts *G
 	return &result.Data, nil
 }
 
-// GetVcsProviderOptions holds optional parameters for GetVcsProvider
+// GetVcsProviderOptions holds the optional parameters of GetVcsProvider. A nil value is valid.
 type GetVcsProviderOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetVcsProviderInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
+
+// GetVcsProviderInclude is a value of the include parameter of GetVcsProvider.
+type GetVcsProviderInclude string
+
+// Values of GetVcsProviderInclude.
+const (
+	GetVcsProviderIncludeAgentPool GetVcsProviderInclude = "agent-pool"
+)
 
 // listVcsProvidersRaw fetches one page of ListVcsProviders without decoding it.
 func (c *Client) listVcsProvidersRaw(ctx context.Context, opts *ListVcsProvidersOptions) (*client.Response, error) {
@@ -169,29 +170,41 @@ func (c *Client) listVcsProvidersRaw(ctx context.Context, opts *ListVcsProviders
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
+		}
+		if opts.Filter.AgentPool != "" {
+			params.Set("filter[agent-pool]", opts.Filter.AgentPool)
+		}
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.VcsProvider != "" {
+			params.Set("filter[vcs-provider]", opts.Filter.VcsProvider)
+		}
+		if opts.Filter.VcsType != "" {
+			params.Set("filter[vcs-type]", opts.Filter.VcsType)
 		}
 	}
 	if len(params) > 0 {
@@ -266,7 +279,7 @@ func (c *Client) ListVcsProvidersPage(ctx context.Context, opts *ListVcsProvider
 	return page, nil
 }
 
-// ListVcsProvidersOptions holds optional parameters for ListVcsProviders
+// ListVcsProvidersOptions holds the optional parameters of ListVcsProviders. A nil value is valid.
 type ListVcsProvidersOptions struct {
 	// Full text search based on a VCS provider's `name`
 	Query string
@@ -275,18 +288,51 @@ type ListVcsProvidersOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListVcsProvidersSort
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListVcsProvidersInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListVcsProvidersFilter
 }
 
+// ListVcsProvidersFilter holds the filters of ListVcsProviders.
+type ListVcsProvidersFilter struct {
+	// Account sets filter[account]. The account filter
+	Account string
+	// AgentPool sets filter[agent-pool]. The agent pool filter
+	AgentPool string
+	// Environment sets filter[environment]. The environment filter
+	Environment string
+	// Name sets filter[name]. Filter by VCS name
+	Name string
+	// VcsProvider sets filter[vcs-provider]. The ID of the VCS provider. Multiple values are allowed through COMMA `,`
+	VcsProvider string
+	// VcsType sets filter[vcs-type]. Filter by VCS type
+	VcsType string
+}
+
+// ListVcsProvidersSort is a value of the sort parameter of ListVcsProviders.
+// Use client.Desc for descending order.
+type ListVcsProvidersSort string
+
+// Values of ListVcsProvidersSort.
+const (
+	ListVcsProvidersSortName    ListVcsProvidersSort = "name"
+	ListVcsProvidersSortVcsType ListVcsProvidersSort = "vcs-type"
+)
+
+// ListVcsProvidersInclude is a value of the include parameter of ListVcsProviders.
+type ListVcsProvidersInclude string
+
+// Values of ListVcsProvidersInclude.
+const (
+	ListVcsProvidersIncludeAgentPool ListVcsProvidersInclude = "agent-pool"
+)
+
 // This endpoint allows updates to attributes of an existing VCS provider.
-func (c *Client) UpdateVcsProviderRaw(ctx context.Context, vcsProvider string, req *schemas.VcsProviderRequest) (*client.Response, error) {
+func (c *Client) UpdateVcsProviderRaw(ctx context.Context, vcsProvider string, req *schemas.VcsProviderRequest, opts *UpdateVcsProviderOptions) (*client.Response, error) {
 	path := "/vcs-providers/{vcs_provider}"
 	if vcsProvider == "" {
 		return nil, fmt.Errorf("vcsProvider must not be empty")
@@ -303,8 +349,8 @@ func (c *Client) UpdateVcsProviderRaw(ctx context.Context, vcsProvider string, r
 }
 
 // This endpoint allows updates to attributes of an existing VCS provider.
-func (c *Client) UpdateVcsProvider(ctx context.Context, vcsProvider string, req *schemas.VcsProviderRequest) (*schemas.VcsProvider, error) {
-	resp, err := c.UpdateVcsProviderRaw(ctx, vcsProvider, req)
+func (c *Client) UpdateVcsProvider(ctx context.Context, vcsProvider string, req *schemas.VcsProviderRequest, opts *UpdateVcsProviderOptions) (*schemas.VcsProvider, error) {
+	resp, err := c.UpdateVcsProviderRaw(ctx, vcsProvider, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -323,4 +369,9 @@ func (c *Client) UpdateVcsProvider(ctx context.Context, vcsProvider string, req 
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateVcsProviderOptions holds the optional parameters of UpdateVcsProvider. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateVcsProviderOptions struct {
 }

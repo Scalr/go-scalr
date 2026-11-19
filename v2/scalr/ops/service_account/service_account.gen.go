@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,19 +25,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for ServiceAccount operations
-const (
-	FilterAccount                    = "filter[account]"                       // The account filter.
-	FilterAssumeServiceAccountPolicy = "filter[assume-service-account-policy]" // The ID(s) of assume service account policy(ies).
-	FilterEmail                      = "filter[email]"                         // The service account email filter.
-	FilterHasOwners                  = "filter[has-owners]"                    // Filter service accounts with/without owners.
-	FilterName                       = "filter[name]"                          // The assume service account policy name filter.
-	FilterOwnedByMe                  = "filter[owned-by-me]"                   // Show service accounts owned by me.
-	FilterOwner                      = "filter[owner]"                         // The service account owner filter.
-	FilterServiceAccount             = "filter[service-account]"               // The service account filter.
-	FilterWorkloadIdentityProvider   = "filter[workload-identity-provider]"    // The workload identity provider filter.
-)
-
 // Create an assume service account policy.
 func (c *Client) CreateAssumeServiceAccountPolicyRaw(ctx context.Context, serviceAccount string, req *schemas.AssumeServiceAccountPolicyRequest, opts *CreateAssumeServiceAccountPolicyOptions) (*client.Response, error) {
 	path := "/service-accounts/{service_account}/assume-policies"
@@ -48,15 +36,7 @@ func (c *Client) CreateAssumeServiceAccountPolicyRaw(ctx context.Context, servic
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -95,16 +75,20 @@ func (c *Client) CreateAssumeServiceAccountPolicy(ctx context.Context, serviceAc
 	return &result.Data, nil
 }
 
-// CreateAssumeServiceAccountPolicyOptions holds optional parameters for CreateAssumeServiceAccountPolicy
+// CreateAssumeServiceAccountPolicyOptions holds the optional parameters of CreateAssumeServiceAccountPolicy. A nil value is valid.
 type CreateAssumeServiceAccountPolicyOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateAssumeServiceAccountPolicyInclude
 }
+
+// CreateAssumeServiceAccountPolicyInclude is a value of the include parameter of CreateAssumeServiceAccountPolicy.
+type CreateAssumeServiceAccountPolicyInclude string
+
+// Values of CreateAssumeServiceAccountPolicyInclude.
+const (
+	CreateAssumeServiceAccountPolicyIncludeProvider       CreateAssumeServiceAccountPolicyInclude = "provider"
+	CreateAssumeServiceAccountPolicyIncludeServiceAccount CreateAssumeServiceAccountPolicyInclude = "service-account"
+)
 
 // Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account.
 func (c *Client) CreateServiceAccountRaw(ctx context.Context, req *schemas.ServiceAccountRequest, opts *CreateServiceAccountOptions) (*client.Response, error) {
@@ -113,15 +97,7 @@ func (c *Client) CreateServiceAccountRaw(ctx context.Context, req *schemas.Servi
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -160,19 +136,23 @@ func (c *Client) CreateServiceAccount(ctx context.Context, req *schemas.ServiceA
 	return &result.Data, nil
 }
 
-// CreateServiceAccountOptions holds optional parameters for CreateServiceAccount
+// CreateServiceAccountOptions holds the optional parameters of CreateServiceAccount. A nil value is valid.
 type CreateServiceAccountOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateServiceAccountInclude
 }
 
+// CreateServiceAccountInclude is a value of the include parameter of CreateServiceAccount.
+type CreateServiceAccountInclude string
+
+// Values of CreateServiceAccountInclude.
+const (
+	CreateServiceAccountIncludeAccount   CreateServiceAccountInclude = "account"
+	CreateServiceAccountIncludeCreatedBy CreateServiceAccountInclude = "created-by"
+)
+
 // The endpoint deletes an assume service account policy by ID.
-func (c *Client) DeleteAssumeServiceAccountPolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string) (*client.Response, error) {
+func (c *Client) DeleteAssumeServiceAccountPolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *DeleteAssumeServiceAccountPolicyOptions) (*client.Response, error) {
 	path := "/service-accounts/{service_account}/assume-policies/{assume_service_account_policy}"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -191,8 +171,8 @@ func (c *Client) DeleteAssumeServiceAccountPolicyRaw(ctx context.Context, servic
 }
 
 // The endpoint deletes an assume service account policy by ID.
-func (c *Client) DeleteAssumeServiceAccountPolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string) error {
-	resp, err := c.DeleteAssumeServiceAccountPolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy)
+func (c *Client) DeleteAssumeServiceAccountPolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *DeleteAssumeServiceAccountPolicyOptions) error {
+	resp, err := c.DeleteAssumeServiceAccountPolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, opts)
 	if err != nil {
 		return err
 	}
@@ -201,8 +181,13 @@ func (c *Client) DeleteAssumeServiceAccountPolicy(ctx context.Context, serviceAc
 	return nil
 }
 
+// DeleteAssumeServiceAccountPolicyOptions holds the optional parameters of DeleteAssumeServiceAccountPolicy. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteAssumeServiceAccountPolicyOptions struct {
+}
+
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
-func (c *Client) DeleteServiceAccountRaw(ctx context.Context, serviceAccount string) (*client.Response, error) {
+func (c *Client) DeleteServiceAccountRaw(ctx context.Context, serviceAccount string, opts *DeleteServiceAccountOptions) (*client.Response, error) {
 	path := "/service-accounts/{service_account}"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -217,14 +202,19 @@ func (c *Client) DeleteServiceAccountRaw(ctx context.Context, serviceAccount str
 }
 
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
-func (c *Client) DeleteServiceAccount(ctx context.Context, serviceAccount string) error {
-	resp, err := c.DeleteServiceAccountRaw(ctx, serviceAccount)
+func (c *Client) DeleteServiceAccount(ctx context.Context, serviceAccount string, opts *DeleteServiceAccountOptions) error {
+	resp, err := c.DeleteServiceAccountRaw(ctx, serviceAccount, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteServiceAccountOptions holds the optional parameters of DeleteServiceAccount. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteServiceAccountOptions struct {
 }
 
 // Get an assume service account policy.
@@ -242,15 +232,7 @@ func (c *Client) GetAssumeServiceAccountPolicyRaw(ctx context.Context, serviceAc
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -287,16 +269,20 @@ func (c *Client) GetAssumeServiceAccountPolicy(ctx context.Context, serviceAccou
 	return &result.Data, nil
 }
 
-// GetAssumeServiceAccountPolicyOptions holds optional parameters for GetAssumeServiceAccountPolicy
+// GetAssumeServiceAccountPolicyOptions holds the optional parameters of GetAssumeServiceAccountPolicy. A nil value is valid.
 type GetAssumeServiceAccountPolicyOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetAssumeServiceAccountPolicyInclude
 }
+
+// GetAssumeServiceAccountPolicyInclude is a value of the include parameter of GetAssumeServiceAccountPolicy.
+type GetAssumeServiceAccountPolicyInclude string
+
+// Values of GetAssumeServiceAccountPolicyInclude.
+const (
+	GetAssumeServiceAccountPolicyIncludeProvider       GetAssumeServiceAccountPolicyInclude = "provider"
+	GetAssumeServiceAccountPolicyIncludeServiceAccount GetAssumeServiceAccountPolicyInclude = "service-account"
+)
 
 // This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
 func (c *Client) GetServiceAccountRaw(ctx context.Context, serviceAccount string, opts *GetServiceAccountOptions) (*client.Response, error) {
@@ -309,15 +295,7 @@ func (c *Client) GetServiceAccountRaw(ctx context.Context, serviceAccount string
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -354,16 +332,20 @@ func (c *Client) GetServiceAccount(ctx context.Context, serviceAccount string, o
 	return &result.Data, nil
 }
 
-// GetServiceAccountOptions holds optional parameters for GetServiceAccount
+// GetServiceAccountOptions holds the optional parameters of GetServiceAccount. A nil value is valid.
 type GetServiceAccountOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetServiceAccountInclude
 }
+
+// GetServiceAccountInclude is a value of the include parameter of GetServiceAccount.
+type GetServiceAccountInclude string
+
+// Values of GetServiceAccountInclude.
+const (
+	GetServiceAccountIncludeAccount   GetServiceAccountInclude = "account"
+	GetServiceAccountIncludeCreatedBy GetServiceAccountInclude = "created-by"
+)
 
 // getServiceAccountsRaw fetches one page of GetServiceAccounts without decoding it.
 func (c *Client) getServiceAccountsRaw(ctx context.Context, opts *GetServiceAccountsOptions) (*client.Response, error) {
@@ -372,28 +354,37 @@ func (c *Client) getServiceAccountsRaw(ctx context.Context, opts *GetServiceAcco
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Email != "" {
+			params.Set("filter[email]", opts.Filter.Email)
+		}
+		if opts.Filter.HasOwners != "" {
+			params.Set("filter[has-owners]", opts.Filter.HasOwners)
+		}
+		if opts.Filter.OwnedByMe != "" {
+			params.Set("filter[owned-by-me]", opts.Filter.OwnedByMe)
+		}
+		if opts.Filter.Owner != "" {
+			params.Set("filter[owner]", opts.Filter.Owner)
+		}
+		if opts.Filter.ServiceAccount != "" {
+			params.Set("filter[service-account]", opts.Filter.ServiceAccount)
 		}
 	}
 	if len(params) > 0 {
@@ -468,24 +459,58 @@ func (c *Client) GetServiceAccountsPage(ctx context.Context, opts *GetServiceAcc
 	return page, nil
 }
 
-// GetServiceAccountsOptions holds optional parameters for GetServiceAccounts
+// GetServiceAccountsOptions holds the optional parameters of GetServiceAccounts. A nil value is valid.
 type GetServiceAccountsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []GetServiceAccountsInclude
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []GetServiceAccountsSort
 	// Query string
 	Query string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter GetServiceAccountsFilter
 }
+
+// GetServiceAccountsFilter holds the filters of GetServiceAccounts.
+type GetServiceAccountsFilter struct {
+	// Account sets filter[account]. The account filter.
+	Account string
+	// Email sets filter[email]. The service account email filter.
+	Email string
+	// HasOwners sets filter[has-owners]. Filter service accounts with/without owners.
+	HasOwners string
+	// OwnedByMe sets filter[owned-by-me]. Show service accounts owned by me.
+	OwnedByMe string
+	// Owner sets filter[owner]. The service account owner filter.
+	Owner string
+	// ServiceAccount sets filter[service-account]. The service account filter.
+	ServiceAccount string
+}
+
+// GetServiceAccountsInclude is a value of the include parameter of GetServiceAccounts.
+type GetServiceAccountsInclude string
+
+// Values of GetServiceAccountsInclude.
+const (
+	GetServiceAccountsIncludeAccount   GetServiceAccountsInclude = "account"
+	GetServiceAccountsIncludeCreatedBy GetServiceAccountsInclude = "created-by"
+)
+
+// GetServiceAccountsSort is a value of the sort parameter of GetServiceAccounts.
+// Use client.Desc for descending order.
+type GetServiceAccountsSort string
+
+// Values of GetServiceAccountsSort.
+const (
+	GetServiceAccountsSortDescription GetServiceAccountsSort = "description"
+	GetServiceAccountsSortEmail       GetServiceAccountsSort = "email"
+	GetServiceAccountsSortName        GetServiceAccountsSort = "name"
+	GetServiceAccountsSortStatus      GetServiceAccountsSort = "status"
+)
 
 // listAssumeServiceAccountPoliciesRaw fetches one page of ListAssumeServiceAccountPolicies without decoding it.
 func (c *Client) listAssumeServiceAccountPoliciesRaw(ctx context.Context, opts *ListAssumeServiceAccountPoliciesOptions) (*client.Response, error) {
@@ -494,28 +519,31 @@ func (c *Client) listAssumeServiceAccountPoliciesRaw(ctx context.Context, opts *
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.AssumeServiceAccountPolicy != "" {
+			params.Set("filter[assume-service-account-policy]", opts.Filter.AssumeServiceAccountPolicy)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.ServiceAccount != "" {
+			params.Set("filter[service-account]", opts.Filter.ServiceAccount)
+		}
+		if opts.Filter.WorkloadIdentityProvider != "" {
+			params.Set("filter[workload-identity-provider]", opts.Filter.WorkloadIdentityProvider)
 		}
 	}
 	if len(params) > 0 {
@@ -590,24 +618,52 @@ func (c *Client) ListAssumeServiceAccountPoliciesPage(ctx context.Context, opts 
 	return page, nil
 }
 
-// ListAssumeServiceAccountPoliciesOptions holds optional parameters for ListAssumeServiceAccountPolicies
+// ListAssumeServiceAccountPoliciesOptions holds the optional parameters of ListAssumeServiceAccountPolicies. A nil value is valid.
 type ListAssumeServiceAccountPoliciesOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListAssumeServiceAccountPoliciesInclude
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListAssumeServiceAccountPoliciesSort
 	// Query string
 	Query string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListAssumeServiceAccountPoliciesFilter
 }
+
+// ListAssumeServiceAccountPoliciesFilter holds the filters of ListAssumeServiceAccountPolicies.
+type ListAssumeServiceAccountPoliciesFilter struct {
+	// AssumeServiceAccountPolicy sets filter[assume-service-account-policy]. The ID(s) of assume service account policy(ies).
+	AssumeServiceAccountPolicy string
+	// Name sets filter[name]. The assume service account policy name filter.
+	Name string
+	// ServiceAccount sets filter[service-account]. The service account filter.
+	ServiceAccount string
+	// WorkloadIdentityProvider sets filter[workload-identity-provider]. The workload identity provider filter.
+	WorkloadIdentityProvider string
+}
+
+// ListAssumeServiceAccountPoliciesInclude is a value of the include parameter of ListAssumeServiceAccountPolicies.
+type ListAssumeServiceAccountPoliciesInclude string
+
+// Values of ListAssumeServiceAccountPoliciesInclude.
+const (
+	ListAssumeServiceAccountPoliciesIncludeProvider       ListAssumeServiceAccountPoliciesInclude = "provider"
+	ListAssumeServiceAccountPoliciesIncludeServiceAccount ListAssumeServiceAccountPoliciesInclude = "service-account"
+)
+
+// ListAssumeServiceAccountPoliciesSort is a value of the sort parameter of ListAssumeServiceAccountPolicies.
+// Use client.Desc for descending order.
+type ListAssumeServiceAccountPoliciesSort string
+
+// Values of ListAssumeServiceAccountPoliciesSort.
+const (
+	ListAssumeServiceAccountPoliciesSortEmail ListAssumeServiceAccountPoliciesSort = "email"
+	ListAssumeServiceAccountPoliciesSortName  ListAssumeServiceAccountPoliciesSort = "name"
+)
 
 // Update an assume service account policy.
 func (c *Client) UpdateAssumeServiceAccountPolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, req *schemas.AssumeServiceAccountPolicyRequest, opts *UpdateAssumeServiceAccountPolicyOptions) (*client.Response, error) {
@@ -624,15 +680,7 @@ func (c *Client) UpdateAssumeServiceAccountPolicyRaw(ctx context.Context, servic
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -671,16 +719,20 @@ func (c *Client) UpdateAssumeServiceAccountPolicy(ctx context.Context, serviceAc
 	return &result.Data, nil
 }
 
-// UpdateAssumeServiceAccountPolicyOptions holds optional parameters for UpdateAssumeServiceAccountPolicy
+// UpdateAssumeServiceAccountPolicyOptions holds the optional parameters of UpdateAssumeServiceAccountPolicy. A nil value is valid.
 type UpdateAssumeServiceAccountPolicyOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []UpdateAssumeServiceAccountPolicyInclude
 }
+
+// UpdateAssumeServiceAccountPolicyInclude is a value of the include parameter of UpdateAssumeServiceAccountPolicy.
+type UpdateAssumeServiceAccountPolicyInclude string
+
+// Values of UpdateAssumeServiceAccountPolicyInclude.
+const (
+	UpdateAssumeServiceAccountPolicyIncludeProvider       UpdateAssumeServiceAccountPolicyInclude = "provider"
+	UpdateAssumeServiceAccountPolicyIncludeServiceAccount UpdateAssumeServiceAccountPolicyInclude = "service-account"
+)
 
 // This endpoint updates [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
 func (c *Client) UpdateServiceAccountRaw(ctx context.Context, serviceAccount string, req *schemas.ServiceAccountRequest, opts *UpdateServiceAccountOptions) (*client.Response, error) {
@@ -693,15 +745,7 @@ func (c *Client) UpdateServiceAccountRaw(ctx context.Context, serviceAccount str
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -740,13 +784,17 @@ func (c *Client) UpdateServiceAccount(ctx context.Context, serviceAccount string
 	return &result.Data, nil
 }
 
-// UpdateServiceAccountOptions holds optional parameters for UpdateServiceAccount
+// UpdateServiceAccountOptions holds the optional parameters of UpdateServiceAccount. A nil value is valid.
 type UpdateServiceAccountOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []UpdateServiceAccountInclude
 }
+
+// UpdateServiceAccountInclude is a value of the include parameter of UpdateServiceAccount.
+type UpdateServiceAccountInclude string
+
+// Values of UpdateServiceAccountInclude.
+const (
+	UpdateServiceAccountIncludeAccount   UpdateServiceAccountInclude = "account"
+	UpdateServiceAccountIncludeCreatedBy UpdateServiceAccountInclude = "created-by"
+)

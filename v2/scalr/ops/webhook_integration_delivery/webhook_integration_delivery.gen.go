@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,18 +25,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for WebhookIntegrationDelivery operations
-const (
-	FilterEnvironment        = "filter[environment]"         // Environment filter
-	FilterEvent              = "filter[event]"               // Event filter
-	FilterResponseCode       = "filter[response-code]"       // Response code filter
-	FilterRun                = "filter[run]"                 // Run filter
-	FilterStatus             = "filter[status]"              // Status filter
-	FilterTriggeredAt        = "filter[triggered-at]"        // The triggered-at date filter. Example: `filter[date]=between:2024-01-01T00:00:00Z,2024-02-01T00:00:00Z`
-	FilterWebhookIntegration = "filter[webhook-integration]" // Webhook integration filter
-	FilterWorkspace          = "filter[workspace]"           // Workspace filter
-)
-
 // This endpoint returns a single webhook integration delivery.
 func (c *Client) GetWebhookIntegrationDeliveryRaw(ctx context.Context, webhookDelivery string, opts *GetWebhookIntegrationDeliveryOptions) (*client.Response, error) {
 	path := "/integrations/webhook-deliveries/{webhook_delivery}"
@@ -47,15 +36,10 @@ func (c *Client) GetWebhookIntegrationDeliveryRaw(ctx context.Context, webhookDe
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -92,16 +76,26 @@ func (c *Client) GetWebhookIntegrationDelivery(ctx context.Context, webhookDeliv
 	return &result.Data, nil
 }
 
-// GetWebhookIntegrationDeliveryOptions holds optional parameters for GetWebhookIntegrationDelivery
+// GetWebhookIntegrationDeliveryOptions holds the optional parameters of GetWebhookIntegrationDelivery. A nil value is valid.
 type GetWebhookIntegrationDeliveryOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetWebhookIntegrationDeliveryInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
+
+// GetWebhookIntegrationDeliveryInclude is a value of the include parameter of GetWebhookIntegrationDelivery.
+type GetWebhookIntegrationDeliveryInclude string
+
+// Values of GetWebhookIntegrationDeliveryInclude.
+const (
+	GetWebhookIntegrationDeliveryIncludeEnvironment GetWebhookIntegrationDeliveryInclude = "environment"
+	GetWebhookIntegrationDeliveryIncludeEvent       GetWebhookIntegrationDeliveryInclude = "event"
+	GetWebhookIntegrationDeliveryIncludeRun         GetWebhookIntegrationDeliveryInclude = "run"
+	GetWebhookIntegrationDeliveryIncludeTriggeredBy GetWebhookIntegrationDeliveryInclude = "triggered-by"
+	GetWebhookIntegrationDeliveryIncludeWebhook     GetWebhookIntegrationDeliveryInclude = "webhook"
+	GetWebhookIntegrationDeliveryIncludeWorkspace   GetWebhookIntegrationDeliveryInclude = "workspace"
+)
 
 // listWebhookIntegrationDeliveriesRaw fetches one page of ListWebhookIntegrationDeliveries without decoding it.
 func (c *Client) listWebhookIntegrationDeliveriesRaw(ctx context.Context, opts *ListWebhookIntegrationDeliveriesOptions) (*client.Response, error) {
@@ -110,28 +104,46 @@ func (c *Client) listWebhookIntegrationDeliveriesRaw(ctx context.Context, opts *
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.Event != "" {
+			params.Set("filter[event]", opts.Filter.Event)
+		}
+		if opts.Filter.ResponseCode != "" {
+			params.Set("filter[response-code]", opts.Filter.ResponseCode)
+		}
+		if opts.Filter.Run != "" {
+			params.Set("filter[run]", opts.Filter.Run)
+		}
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
+		}
+		if opts.Filter.TriggeredAt != "" {
+			params.Set("filter[triggered-at]", opts.Filter.TriggeredAt)
+		}
+		if opts.Filter.WebhookIntegration != "" {
+			params.Set("filter[webhook-integration]", opts.Filter.WebhookIntegration)
+		}
+		if opts.Filter.Workspace != "" {
+			params.Set("filter[workspace]", opts.Filter.Workspace)
 		}
 	}
 	if len(params) > 0 {
@@ -206,21 +218,66 @@ func (c *Client) ListWebhookIntegrationDeliveriesPage(ctx context.Context, opts 
 	return page, nil
 }
 
-// ListWebhookIntegrationDeliveriesOptions holds optional parameters for ListWebhookIntegrationDeliveries
+// ListWebhookIntegrationDeliveriesOptions holds the optional parameters of ListWebhookIntegrationDeliveries. A nil value is valid.
 type ListWebhookIntegrationDeliveriesOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListWebhookIntegrationDeliveriesInclude
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListWebhookIntegrationDeliveriesSort
 	// Query string
 	Query string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListWebhookIntegrationDeliveriesFilter
 }
+
+// ListWebhookIntegrationDeliveriesFilter holds the filters of ListWebhookIntegrationDeliveries.
+type ListWebhookIntegrationDeliveriesFilter struct {
+	// Environment sets filter[environment]. Environment filter
+	Environment string
+	// Event sets filter[event]. Event filter
+	Event string
+	// ResponseCode sets filter[response-code]. Response code filter
+	ResponseCode string
+	// Run sets filter[run]. Run filter
+	Run string
+	// Status sets filter[status]. Status filter
+	Status string
+	// TriggeredAt sets filter[triggered-at]. The triggered-at date filter. Example: `filter[date]=between:2024-01-01T00:00:00Z,2024-02-01T00:00:00Z`
+	TriggeredAt string
+	// WebhookIntegration sets filter[webhook-integration]. Webhook integration filter
+	WebhookIntegration string
+	// Workspace sets filter[workspace]. Workspace filter
+	Workspace string
+}
+
+// ListWebhookIntegrationDeliveriesInclude is a value of the include parameter of ListWebhookIntegrationDeliveries.
+type ListWebhookIntegrationDeliveriesInclude string
+
+// Values of ListWebhookIntegrationDeliveriesInclude.
+const (
+	ListWebhookIntegrationDeliveriesIncludeEnvironment ListWebhookIntegrationDeliveriesInclude = "environment"
+	ListWebhookIntegrationDeliveriesIncludeEvent       ListWebhookIntegrationDeliveriesInclude = "event"
+	ListWebhookIntegrationDeliveriesIncludeRun         ListWebhookIntegrationDeliveriesInclude = "run"
+	ListWebhookIntegrationDeliveriesIncludeTriggeredBy ListWebhookIntegrationDeliveriesInclude = "triggered-by"
+	ListWebhookIntegrationDeliveriesIncludeWebhook     ListWebhookIntegrationDeliveriesInclude = "webhook"
+	ListWebhookIntegrationDeliveriesIncludeWorkspace   ListWebhookIntegrationDeliveriesInclude = "workspace"
+)
+
+// ListWebhookIntegrationDeliveriesSort is a value of the sort parameter of ListWebhookIntegrationDeliveries.
+// Use client.Desc for descending order.
+type ListWebhookIntegrationDeliveriesSort string
+
+// Values of ListWebhookIntegrationDeliveriesSort.
+const (
+	ListWebhookIntegrationDeliveriesSortEvent        ListWebhookIntegrationDeliveriesSort = "event"
+	ListWebhookIntegrationDeliveriesSortResponseCode ListWebhookIntegrationDeliveriesSort = "response-code"
+	ListWebhookIntegrationDeliveriesSortRun          ListWebhookIntegrationDeliveriesSort = "run"
+	ListWebhookIntegrationDeliveriesSortTriggeredAt  ListWebhookIntegrationDeliveriesSort = "triggered-at"
+	ListWebhookIntegrationDeliveriesSortWebhook      ListWebhookIntegrationDeliveriesSort = "webhook"
+)

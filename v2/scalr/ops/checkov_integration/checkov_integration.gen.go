@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,12 +25,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for CheckovIntegration operations
-const (
-	FilterName        = "filter[name]"         // The Checkov integration name filter.
-	FilterVcsProvider = "filter[vcs-provider]" // The ID of the VCS provider
-)
-
 // This endpoint creates Checkov integration.
 func (c *Client) CreateCheckovIntegrationRaw(ctx context.Context, req *schemas.CheckovIntegrationRequest, opts *CreateCheckovIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/checkov"
@@ -37,15 +32,7 @@ func (c *Client) CreateCheckovIntegrationRaw(ctx context.Context, req *schemas.C
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -84,18 +71,22 @@ func (c *Client) CreateCheckovIntegration(ctx context.Context, req *schemas.Chec
 	return &result.Data, nil
 }
 
-// CreateCheckovIntegrationOptions holds optional parameters for CreateCheckovIntegration
+// CreateCheckovIntegrationOptions holds the optional parameters of CreateCheckovIntegration. A nil value is valid.
 type CreateCheckovIntegrationOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateCheckovIntegrationInclude
 }
 
-func (c *Client) DeleteCheckovIntegrationRaw(ctx context.Context, integration string) (*client.Response, error) {
+// CreateCheckovIntegrationInclude is a value of the include parameter of CreateCheckovIntegration.
+type CreateCheckovIntegrationInclude string
+
+// Values of CreateCheckovIntegrationInclude.
+const (
+	CreateCheckovIntegrationIncludeEnvironments CreateCheckovIntegrationInclude = "environments"
+	CreateCheckovIntegrationIncludeVcsProvider  CreateCheckovIntegrationInclude = "vcs-provider"
+)
+
+func (c *Client) DeleteCheckovIntegrationRaw(ctx context.Context, integration string, opts *DeleteCheckovIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/checkov/{integration}"
 	if integration == "" {
 		return nil, fmt.Errorf("integration must not be empty")
@@ -109,14 +100,19 @@ func (c *Client) DeleteCheckovIntegrationRaw(ctx context.Context, integration st
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteCheckovIntegration(ctx context.Context, integration string) error {
-	resp, err := c.DeleteCheckovIntegrationRaw(ctx, integration)
+func (c *Client) DeleteCheckovIntegration(ctx context.Context, integration string, opts *DeleteCheckovIntegrationOptions) error {
+	resp, err := c.DeleteCheckovIntegrationRaw(ctx, integration, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteCheckovIntegrationOptions holds the optional parameters of DeleteCheckovIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteCheckovIntegrationOptions struct {
 }
 
 // Show details of a specific Checkov Integration.
@@ -130,15 +126,7 @@ func (c *Client) GetCheckovIntegrationRaw(ctx context.Context, integration strin
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -175,16 +163,20 @@ func (c *Client) GetCheckovIntegration(ctx context.Context, integration string, 
 	return &result.Data, nil
 }
 
-// GetCheckovIntegrationOptions holds optional parameters for GetCheckovIntegration
+// GetCheckovIntegrationOptions holds the optional parameters of GetCheckovIntegration. A nil value is valid.
 type GetCheckovIntegrationOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetCheckovIntegrationInclude
 }
+
+// GetCheckovIntegrationInclude is a value of the include parameter of GetCheckovIntegration.
+type GetCheckovIntegrationInclude string
+
+// Values of GetCheckovIntegrationInclude.
+const (
+	GetCheckovIntegrationIncludeEnvironments GetCheckovIntegrationInclude = "environments"
+	GetCheckovIntegrationIncludeVcsProvider  GetCheckovIntegrationInclude = "vcs-provider"
+)
 
 // listCheckovIntegrationsRaw fetches one page of ListCheckovIntegrations without decoding it.
 func (c *Client) listCheckovIntegrationsRaw(ctx context.Context, opts *ListCheckovIntegrationsOptions) (*client.Response, error) {
@@ -193,24 +185,22 @@ func (c *Client) listCheckovIntegrationsRaw(ctx context.Context, opts *ListCheck
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.VcsProvider != "" {
+			params.Set("filter[vcs-provider]", opts.Filter.VcsProvider)
 		}
 	}
 	if len(params) > 0 {
@@ -285,24 +275,47 @@ func (c *Client) ListCheckovIntegrationsPage(ctx context.Context, opts *ListChec
 	return page, nil
 }
 
-// ListCheckovIntegrationsOptions holds optional parameters for ListCheckovIntegrations
+// ListCheckovIntegrationsOptions holds the optional parameters of ListCheckovIntegrations. A nil value is valid.
 type ListCheckovIntegrationsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListCheckovIntegrationsInclude
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []ListCheckovIntegrationsSort
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListCheckovIntegrationsFilter
 }
 
-func (c *Client) ResyncCheckovIntegrationRaw(ctx context.Context, integration string) (*client.Response, error) {
+// ListCheckovIntegrationsFilter holds the filters of ListCheckovIntegrations.
+type ListCheckovIntegrationsFilter struct {
+	// Name sets filter[name]. The Checkov integration name filter.
+	Name string
+	// VcsProvider sets filter[vcs-provider]. The ID of the VCS provider
+	VcsProvider string
+}
+
+// ListCheckovIntegrationsInclude is a value of the include parameter of ListCheckovIntegrations.
+type ListCheckovIntegrationsInclude string
+
+// Values of ListCheckovIntegrationsInclude.
+const (
+	ListCheckovIntegrationsIncludeEnvironments ListCheckovIntegrationsInclude = "environments"
+	ListCheckovIntegrationsIncludeVcsProvider  ListCheckovIntegrationsInclude = "vcs-provider"
+)
+
+// ListCheckovIntegrationsSort is a value of the sort parameter of ListCheckovIntegrations.
+// Use client.Desc for descending order.
+type ListCheckovIntegrationsSort string
+
+// Values of ListCheckovIntegrationsSort.
+const (
+	ListCheckovIntegrationsSortName ListCheckovIntegrationsSort = "name"
+)
+
+func (c *Client) ResyncCheckovIntegrationRaw(ctx context.Context, integration string, opts *ResyncCheckovIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/checkov/{integration}/actions/resync"
 	if integration == "" {
 		return nil, fmt.Errorf("integration must not be empty")
@@ -316,14 +329,19 @@ func (c *Client) ResyncCheckovIntegrationRaw(ctx context.Context, integration st
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) ResyncCheckovIntegration(ctx context.Context, integration string) error {
-	resp, err := c.ResyncCheckovIntegrationRaw(ctx, integration)
+func (c *Client) ResyncCheckovIntegration(ctx context.Context, integration string, opts *ResyncCheckovIntegrationOptions) error {
+	resp, err := c.ResyncCheckovIntegrationRaw(ctx, integration, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// ResyncCheckovIntegrationOptions holds the optional parameters of ResyncCheckovIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ResyncCheckovIntegrationOptions struct {
 }
 
 // This endpoint updates Checkov integration.
@@ -337,15 +355,7 @@ func (c *Client) UpdateCheckovIntegrationRaw(ctx context.Context, integration st
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -384,13 +394,17 @@ func (c *Client) UpdateCheckovIntegration(ctx context.Context, integration strin
 	return &result.Data, nil
 }
 
-// UpdateCheckovIntegrationOptions holds optional parameters for UpdateCheckovIntegration
+// UpdateCheckovIntegrationOptions holds the optional parameters of UpdateCheckovIntegration. A nil value is valid.
 type UpdateCheckovIntegrationOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []UpdateCheckovIntegrationInclude
 }
+
+// UpdateCheckovIntegrationInclude is a value of the include parameter of UpdateCheckovIntegration.
+type UpdateCheckovIntegrationInclude string
+
+// Values of UpdateCheckovIntegrationInclude.
+const (
+	UpdateCheckovIntegrationIncludeEnvironments UpdateCheckovIntegrationInclude = "environments"
+	UpdateCheckovIntegrationIncludeVcsProvider  UpdateCheckovIntegrationInclude = "vcs-provider"
+)

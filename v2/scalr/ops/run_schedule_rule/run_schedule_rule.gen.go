@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,14 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for RunScheduleRule operations
-const (
-	FilterScheduleMode = "filter[schedule-mode]" // Filter by the schedule mode.
-	FilterWorkspace    = "filter[workspace]"     // Filter by the ID of the workspace.
-)
-
 // Create a new run schedule rule. In order to create a run schedule rule, the user must have `workspaces:set-schedule` permission.
-func (c *Client) CreateRunScheduleRuleRaw(ctx context.Context, req *schemas.RunScheduleRuleRequest) (*client.Response, error) {
+func (c *Client) CreateRunScheduleRuleRaw(ctx context.Context, req *schemas.RunScheduleRuleRequest, opts *CreateRunScheduleRuleOptions) (*client.Response, error) {
 	path := "/run-schedule-rules"
 
 	// Wrap request in JSON:API envelope
@@ -44,8 +39,8 @@ func (c *Client) CreateRunScheduleRuleRaw(ctx context.Context, req *schemas.RunS
 }
 
 // Create a new run schedule rule. In order to create a run schedule rule, the user must have `workspaces:set-schedule` permission.
-func (c *Client) CreateRunScheduleRule(ctx context.Context, req *schemas.RunScheduleRuleRequest) (*schemas.RunScheduleRule, error) {
-	resp, err := c.CreateRunScheduleRuleRaw(ctx, req)
+func (c *Client) CreateRunScheduleRule(ctx context.Context, req *schemas.RunScheduleRuleRequest, opts *CreateRunScheduleRuleOptions) (*schemas.RunScheduleRule, error) {
+	resp, err := c.CreateRunScheduleRuleRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +61,12 @@ func (c *Client) CreateRunScheduleRule(ctx context.Context, req *schemas.RunSche
 	return &result.Data, nil
 }
 
-func (c *Client) DeleteRunScheduleRuleRaw(ctx context.Context, runScheduleRule string) (*client.Response, error) {
+// CreateRunScheduleRuleOptions holds the optional parameters of CreateRunScheduleRule. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateRunScheduleRuleOptions struct {
+}
+
+func (c *Client) DeleteRunScheduleRuleRaw(ctx context.Context, runScheduleRule string, opts *DeleteRunScheduleRuleOptions) (*client.Response, error) {
 	path := "/run-schedule-rules/{run_schedule_rule}"
 	if runScheduleRule == "" {
 		return nil, fmt.Errorf("runScheduleRule must not be empty")
@@ -80,14 +80,19 @@ func (c *Client) DeleteRunScheduleRuleRaw(ctx context.Context, runScheduleRule s
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteRunScheduleRule(ctx context.Context, runScheduleRule string) error {
-	resp, err := c.DeleteRunScheduleRuleRaw(ctx, runScheduleRule)
+func (c *Client) DeleteRunScheduleRule(ctx context.Context, runScheduleRule string, opts *DeleteRunScheduleRuleOptions) error {
+	resp, err := c.DeleteRunScheduleRuleRaw(ctx, runScheduleRule, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteRunScheduleRuleOptions holds the optional parameters of DeleteRunScheduleRule. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteRunScheduleRuleOptions struct {
 }
 
 // Show details of a specific run schedule rule.
@@ -101,15 +106,7 @@ func (c *Client) GetRunScheduleRuleRaw(ctx context.Context, runScheduleRule stri
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -146,39 +143,43 @@ func (c *Client) GetRunScheduleRule(ctx context.Context, runScheduleRule string,
 	return &result.Data, nil
 }
 
-// GetRunScheduleRuleOptions holds optional parameters for GetRunScheduleRule
+// GetRunScheduleRuleOptions holds the optional parameters of GetRunScheduleRule. A nil value is valid.
 type GetRunScheduleRuleOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetRunScheduleRuleInclude
 }
+
+// GetRunScheduleRuleInclude is a value of the include parameter of GetRunScheduleRule.
+type GetRunScheduleRuleInclude string
+
+// Values of GetRunScheduleRuleInclude.
+const (
+	GetRunScheduleRuleIncludeWorkspace GetRunScheduleRuleInclude = "workspace"
+)
 
 // listScheduleRulesRaw fetches one page of ListScheduleRules without decoding it.
 func (c *Client) listScheduleRulesRaw(ctx context.Context, opts *ListScheduleRulesOptions) (*client.Response, error) {
 	path := "/run-schedule-rules"
 
+	if opts == nil || opts.Filter.Workspace == "" {
+		return nil, fmt.Errorf("query parameter filter[workspace] is required")
+	}
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.ScheduleMode != "" {
+			params.Set("filter[schedule-mode]", opts.Filter.ScheduleMode)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Workspace != "" {
+			params.Set("filter[workspace]", opts.Filter.Workspace)
 		}
 	}
 	if len(params) > 0 {
@@ -253,23 +254,36 @@ func (c *Client) ListScheduleRulesPage(ctx context.Context, opts *ListScheduleRu
 	return page, nil
 }
 
-// ListScheduleRulesOptions holds optional parameters for ListScheduleRules
+// ListScheduleRulesOptions holds the optional parameters of ListScheduleRules. A nil value is valid.
 type ListScheduleRulesOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListScheduleRulesInclude
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListScheduleRulesFilter
 }
 
+// ListScheduleRulesFilter holds the filters of ListScheduleRules.
+type ListScheduleRulesFilter struct {
+	// ScheduleMode sets filter[schedule-mode]. Filter by the schedule mode.
+	ScheduleMode string
+	// Workspace sets filter[workspace]. Filter by the ID of the workspace. Required.
+	Workspace string
+}
+
+// ListScheduleRulesInclude is a value of the include parameter of ListScheduleRules.
+type ListScheduleRulesInclude string
+
+// Values of ListScheduleRulesInclude.
+const (
+	ListScheduleRulesIncludeWorkspace ListScheduleRulesInclude = "workspace"
+)
+
 // Updates a specific run schedule rule based on the provided rule ID, schedule mode, and schedule. It validates the cron expression and raises an error if it's invalid.
-func (c *Client) UpdateRunScheduleRuleRaw(ctx context.Context, runScheduleRule string, req *schemas.RunScheduleRuleRequest) (*client.Response, error) {
+func (c *Client) UpdateRunScheduleRuleRaw(ctx context.Context, runScheduleRule string, req *schemas.RunScheduleRuleRequest, opts *UpdateRunScheduleRuleOptions) (*client.Response, error) {
 	path := "/run-schedule-rules/{run_schedule_rule}"
 	if runScheduleRule == "" {
 		return nil, fmt.Errorf("runScheduleRule must not be empty")
@@ -286,8 +300,8 @@ func (c *Client) UpdateRunScheduleRuleRaw(ctx context.Context, runScheduleRule s
 }
 
 // Updates a specific run schedule rule based on the provided rule ID, schedule mode, and schedule. It validates the cron expression and raises an error if it's invalid.
-func (c *Client) UpdateRunScheduleRule(ctx context.Context, runScheduleRule string, req *schemas.RunScheduleRuleRequest) (*schemas.RunScheduleRule, error) {
-	resp, err := c.UpdateRunScheduleRuleRaw(ctx, runScheduleRule, req)
+func (c *Client) UpdateRunScheduleRule(ctx context.Context, runScheduleRule string, req *schemas.RunScheduleRuleRequest, opts *UpdateRunScheduleRuleOptions) (*schemas.RunScheduleRule, error) {
+	resp, err := c.UpdateRunScheduleRuleRaw(ctx, runScheduleRule, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -306,4 +320,9 @@ func (c *Client) UpdateRunScheduleRule(ctx context.Context, runScheduleRule stri
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateRunScheduleRuleOptions holds the optional parameters of UpdateRunScheduleRule. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateRunScheduleRuleOptions struct {
 }

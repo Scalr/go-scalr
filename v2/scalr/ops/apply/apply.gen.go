@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -25,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Show details of a specific Terraform Apply stage.
-func (c *Client) GetApplyRaw(ctx context.Context, apply string) (*client.Response, error) {
+func (c *Client) GetApplyRaw(ctx context.Context, apply string, opts *GetApplyOptions) (*client.Response, error) {
 	path := "/applies/{apply}"
 	if apply == "" {
 		return nil, fmt.Errorf("apply must not be empty")
@@ -40,8 +41,8 @@ func (c *Client) GetApplyRaw(ctx context.Context, apply string) (*client.Respons
 }
 
 // Show details of a specific Terraform Apply stage.
-func (c *Client) GetApply(ctx context.Context, apply string) (*schemas.Apply, error) {
-	resp, err := c.GetApplyRaw(ctx, apply)
+func (c *Client) GetApply(ctx context.Context, apply string, opts *GetApplyOptions) (*schemas.Apply, error) {
+	resp, err := c.GetApplyRaw(ctx, apply, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -58,6 +59,11 @@ func (c *Client) GetApply(ctx context.Context, apply string) (*schemas.Apply, er
 	return &result.Data, nil
 }
 
+// GetApplyOptions holds the optional parameters of GetApply. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetApplyOptions struct {
+}
+
 // Download the raw output of the terraform apply stage.
 func (c *Client) GetApplyLogRaw(ctx context.Context, apply string, opts *GetApplyLogOptions) (*client.Response, error) {
 	path := "/applies/{apply}/output"
@@ -68,19 +74,11 @@ func (c *Client) GetApplyLogRaw(ctx context.Context, apply string, opts *GetAppl
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Clean (bool)
-		params.Set("clean", fmt.Sprintf("%t", opts.Clean))
-		// Handle parameter: Format (string)
+		if opts.Clean != nil {
+			params.Set("clean", strconv.FormatBool(*opts.Clean))
+		}
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
 		}
 	}
 	if len(params) > 0 {
@@ -109,15 +107,10 @@ func (c *Client) GetApplyLog(ctx context.Context, apply string, opts *GetApplyLo
 	return string(bodyBytes), nil
 }
 
-// GetApplyLogOptions holds optional parameters for GetApplyLog
+// GetApplyLogOptions holds the optional parameters of GetApplyLog. A nil value is valid.
 type GetApplyLogOptions struct {
 	// Strip ANSI escape codes.
-	Clean bool
+	Clean *bool
 	// Format of the response.
 	Format string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }

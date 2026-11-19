@@ -22,33 +22,26 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for UsageStatistic operations
-const (
-	FilterAccount = "filter[account]" // Filter data by account. This filter is applicable only for the parent control tower account. Example: `filter[account]=acc-ttpu7uslju6igv8`
-	FilterDate    = "filter[date]"    // The date filter. Example: `filter[date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z`
-)
-
 // This endpoint returns billing usage statistics for an account within a period of time. Required permission: accounts:billing
 func (c *Client) ListUsageStatisticsRaw(ctx context.Context, opts *ListUsageStatisticsOptions) (*client.Response, error) {
 	path := "/usage-statistics"
 
+	if opts == nil || opts.Filter.Date == "" {
+		return nil, fmt.Errorf("query parameter filter[date] is required")
+	}
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: BreakdownBy (string)
 		if opts.BreakdownBy != "" {
 			params.Set("breakdown_by", opts.BreakdownBy)
 		}
-		// Handle parameter: Total (string)
 		if opts.Total != "" {
 			params.Set("total", opts.Total)
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Date != "" {
+			params.Set("filter[date]", opts.Filter.Date)
 		}
 	}
 	if len(params) > 0 {
@@ -92,15 +85,20 @@ func (c *Client) ListUsageStatistics(ctx context.Context, opts *ListUsageStatist
 	return resources, nil
 }
 
-// ListUsageStatisticsOptions holds optional parameters for ListUsageStatistics
+// ListUsageStatisticsOptions holds the optional parameters of ListUsageStatistics. A nil value is valid.
 type ListUsageStatisticsOptions struct {
 	// Breakdown by environment or workspace.
 	BreakdownBy string
 	// Summarize usage statistics by the whole period.
 	Total string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListUsageStatisticsFilter
+}
+
+// ListUsageStatisticsFilter holds the filters of ListUsageStatistics.
+type ListUsageStatisticsFilter struct {
+	// Account sets filter[account]. Filter data by account. This filter is applicable only for the parent control tower account. Example: `filter[account]=acc-ttpu7uslju6igv8`
+	Account string
+	// Date sets filter[date]. The date filter. Example: `filter[date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z` Required.
+	Date string
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,46 +25,44 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for TerraformResourceInstanceUsage operations
-const (
-	FilterIsActive        = "filter[is-active]"         // Filter by terraform resource usage status.
-	FilterIsDuplicate     = "filter[is-duplicate]"      // Filter duplicate resources usage.
-	FilterTfResourceUsage = "filter[tf-resource-usage]" // Filter by terraform resource usage.
-)
-
 // listTerraformResourceInstancesUsageRaw fetches one page of ListTerraformResourceInstancesUsage without decoding it.
 func (c *Client) listTerraformResourceInstancesUsageRaw(ctx context.Context, opts *ListTerraformResourceInstancesUsageOptions) (*client.Response, error) {
 	path := "/reports/resource-usage"
 
+	if opts == nil || opts.Filter.TfResourceUsage == "" {
+		return nil, fmt.Errorf("query parameter filter[tf-resource-usage] is required")
+	}
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Format (string)
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
+		}
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.IsActive != "" {
+			params.Set("filter[is-active]", opts.Filter.IsActive)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.IsDuplicate != "" {
+			params.Set("filter[is-duplicate]", opts.Filter.IsDuplicate)
+		}
+		if opts.Filter.TfResourceUsage != "" {
+			params.Set("filter[tf-resource-usage]", opts.Filter.TfResourceUsage)
 		}
 	}
 	if len(params) > 0 {
@@ -138,7 +137,7 @@ func (c *Client) ListTerraformResourceInstancesUsagePage(ctx context.Context, op
 	return page, nil
 }
 
-// ListTerraformResourceInstancesUsageOptions holds optional parameters for ListTerraformResourceInstancesUsage
+// ListTerraformResourceInstancesUsageOptions holds the optional parameters of ListTerraformResourceInstancesUsage. A nil value is valid.
 type ListTerraformResourceInstancesUsageOptions struct {
 	// The search string. Supports search by external id or resource address.
 	Query string
@@ -149,12 +148,43 @@ type ListTerraformResourceInstancesUsageOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListTerraformResourceInstancesUsageSort
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListTerraformResourceInstancesUsageInclude
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListTerraformResourceInstancesUsageFilter
 }
+
+// ListTerraformResourceInstancesUsageFilter holds the filters of ListTerraformResourceInstancesUsage.
+type ListTerraformResourceInstancesUsageFilter struct {
+	// IsActive sets filter[is-active]. Filter by terraform resource usage status.
+	IsActive string
+	// IsDuplicate sets filter[is-duplicate]. Filter duplicate resources usage.
+	IsDuplicate string
+	// TfResourceUsage sets filter[tf-resource-usage]. Filter by terraform resource usage. Required.
+	TfResourceUsage string
+}
+
+// ListTerraformResourceInstancesUsageSort is a value of the sort parameter of ListTerraformResourceInstancesUsage.
+// Use client.Desc for descending order.
+type ListTerraformResourceInstancesUsageSort string
+
+// Values of ListTerraformResourceInstancesUsageSort.
+const (
+	ListTerraformResourceInstancesUsageSortIsActive  ListTerraformResourceInstancesUsageSort = "is-active"
+	ListTerraformResourceInstancesUsageSortName      ListTerraformResourceInstancesUsageSort = "name"
+	ListTerraformResourceInstancesUsageSortUpdatedAt ListTerraformResourceInstancesUsageSort = "updated-at"
+)
+
+// ListTerraformResourceInstancesUsageInclude is a value of the include parameter of ListTerraformResourceInstancesUsage.
+type ListTerraformResourceInstancesUsageInclude string
+
+// Values of ListTerraformResourceInstancesUsageInclude.
+const (
+	ListTerraformResourceInstancesUsageIncludeEnvironment  ListTerraformResourceInstancesUsageInclude = "environment"
+	ListTerraformResourceInstancesUsageIncludeRun          ListTerraformResourceInstancesUsageInclude = "run"
+	ListTerraformResourceInstancesUsageIncludeStateVersion ListTerraformResourceInstancesUsageInclude = "state-version"
+	ListTerraformResourceInstancesUsageIncludeWorkspace    ListTerraformResourceInstancesUsageInclude = "workspace"
+)

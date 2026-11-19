@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
-	"strings"
+	"strconv"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
@@ -24,43 +24,35 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for AccessTokenUsage operations
-const (
-	FilterCreatedAt  = "filter[created-at]"   // Filter tokens by creation date.
-	FilterIsExpired  = "filter[is-expired]"   // Returns tokens by expiration status
-	FilterUserStatus = "filter[user][status]" // Filter tokens by owner identity status (user or service account). Allowed values: Active, Inactive.
-)
-
 // listAccessTokenUsageRaw fetches one page of ListAccessTokenUsage without decoding it.
 func (c *Client) listAccessTokenUsageRaw(ctx context.Context, opts *ListAccessTokenUsageOptions) (*client.Response, error) {
 	path := "/reports/access-tokens"
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Format (string)
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.CreatedAt != "" {
+			params.Set("filter[created-at]", opts.Filter.CreatedAt)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.IsExpired != "" {
+			params.Set("filter[is-expired]", opts.Filter.IsExpired)
+		}
+		if opts.Filter.UserStatus != "" {
+			params.Set("filter[user][status]", opts.Filter.UserStatus)
 		}
 	}
 	if len(params) > 0 {
@@ -131,7 +123,7 @@ func (c *Client) ListAccessTokenUsagePage(ctx context.Context, opts *ListAccessT
 	return page, nil
 }
 
-// ListAccessTokenUsageOptions holds optional parameters for ListAccessTokenUsage
+// ListAccessTokenUsageOptions holds the optional parameters of ListAccessTokenUsage. A nil value is valid.
 type ListAccessTokenUsageOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
@@ -142,10 +134,29 @@ type ListAccessTokenUsageOptions struct {
 	// Query by token and user email
 	Query string
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []ListAccessTokenUsageSort
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListAccessTokenUsageFilter
 }
+
+// ListAccessTokenUsageFilter holds the filters of ListAccessTokenUsage.
+type ListAccessTokenUsageFilter struct {
+	// CreatedAt sets filter[created-at]. Filter tokens by creation date.
+	CreatedAt string
+	// IsExpired sets filter[is-expired]. Returns tokens by expiration status
+	IsExpired string
+	// UserStatus sets filter[user][status]. Filter tokens by owner identity status (user or service account). Allowed values: Active, Inactive.
+	UserStatus string
+}
+
+// ListAccessTokenUsageSort is a value of the sort parameter of ListAccessTokenUsage.
+// Use client.Desc for descending order.
+type ListAccessTokenUsageSort string
+
+// Values of ListAccessTokenUsageSort.
+const (
+	ListAccessTokenUsageSortCreatedAt  ListAccessTokenUsageSort = "created-at"
+	ListAccessTokenUsageSortExpiresAt  ListAccessTokenUsageSort = "expires-at"
+	ListAccessTokenUsageSortLastUsedAt ListAccessTokenUsageSort = "last-used-at"
+	ListAccessTokenUsageSortOwnerEmail ListAccessTokenUsageSort = "owner-email"
+)

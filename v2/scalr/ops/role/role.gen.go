@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,13 +25,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for Role operations
-const (
-	FilterAccount = "filter[account]" // The account filter.
-	FilterName    = "filter[name]"    // The role name filter.
-	FilterRole    = "filter[role]"    // The role filter.
-)
-
 // Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) role.
 func (c *Client) CreateRoleRaw(ctx context.Context, req *schemas.RoleRequest, opts *CreateRoleOptions) (*client.Response, error) {
 	path := "/roles"
@@ -38,15 +32,7 @@ func (c *Client) CreateRoleRaw(ctx context.Context, req *schemas.RoleRequest, op
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -85,19 +71,23 @@ func (c *Client) CreateRole(ctx context.Context, req *schemas.RoleRequest, opts 
 	return &result.Data, nil
 }
 
-// CreateRoleOptions holds optional parameters for CreateRole
+// CreateRoleOptions holds the optional parameters of CreateRole. A nil value is valid.
 type CreateRoleOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateRoleInclude
 }
 
+// CreateRoleInclude is a value of the include parameter of CreateRole.
+type CreateRoleInclude string
+
+// Values of CreateRoleInclude.
+const (
+	CreateRoleIncludeAccount     CreateRoleInclude = "account"
+	CreateRoleIncludePermissions CreateRoleInclude = "permissions"
+)
+
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) role by ID.
-func (c *Client) DeleteRoleRaw(ctx context.Context, role string) (*client.Response, error) {
+func (c *Client) DeleteRoleRaw(ctx context.Context, role string, opts *DeleteRoleOptions) (*client.Response, error) {
 	path := "/roles/{role}"
 	if role == "" {
 		return nil, fmt.Errorf("role must not be empty")
@@ -112,14 +102,19 @@ func (c *Client) DeleteRoleRaw(ctx context.Context, role string) (*client.Respon
 }
 
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) role by ID.
-func (c *Client) DeleteRole(ctx context.Context, role string) error {
-	resp, err := c.DeleteRoleRaw(ctx, role)
+func (c *Client) DeleteRole(ctx context.Context, role string, opts *DeleteRoleOptions) error {
+	resp, err := c.DeleteRoleRaw(ctx, role, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteRoleOptions holds the optional parameters of DeleteRole. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteRoleOptions struct {
 }
 
 // The endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) role by ID.
@@ -133,15 +128,7 @@ func (c *Client) GetRoleRaw(ctx context.Context, role string, opts *GetRoleOptio
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -178,16 +165,20 @@ func (c *Client) GetRole(ctx context.Context, role string, opts *GetRoleOptions)
 	return &result.Data, nil
 }
 
-// GetRoleOptions holds optional parameters for GetRole
+// GetRoleOptions holds the optional parameters of GetRole. A nil value is valid.
 type GetRoleOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetRoleInclude
 }
+
+// GetRoleInclude is a value of the include parameter of GetRole.
+type GetRoleInclude string
+
+// Values of GetRoleInclude.
+const (
+	GetRoleIncludeAccount     GetRoleInclude = "account"
+	GetRoleIncludePermissions GetRoleInclude = "permissions"
+)
 
 // getRolesRaw fetches one page of GetRoles without decoding it.
 func (c *Client) getRolesRaw(ctx context.Context, opts *GetRolesOptions) (*client.Response, error) {
@@ -196,28 +187,28 @@ func (c *Client) getRolesRaw(ctx context.Context, opts *GetRolesOptions) (*clien
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.Role != "" {
+			params.Set("filter[role]", opts.Filter.Role)
 		}
 	}
 	if len(params) > 0 {
@@ -292,24 +283,49 @@ func (c *Client) GetRolesPage(ctx context.Context, opts *GetRolesOptions) (*clie
 	return page, nil
 }
 
-// GetRolesOptions holds optional parameters for GetRoles
+// GetRolesOptions holds the optional parameters of GetRoles. A nil value is valid.
 type GetRolesOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []GetRolesInclude
 	// Query string
 	Query string
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []GetRolesSort
+	// Filter narrows the results. Unset fields are not sent.
+	Filter GetRolesFilter
 }
+
+// GetRolesFilter holds the filters of GetRoles.
+type GetRolesFilter struct {
+	// Account sets filter[account]. The account filter.
+	Account string
+	// Name sets filter[name]. The role name filter.
+	Name string
+	// Role sets filter[role]. The role filter.
+	Role string
+}
+
+// GetRolesInclude is a value of the include parameter of GetRoles.
+type GetRolesInclude string
+
+// Values of GetRolesInclude.
+const (
+	GetRolesIncludeAccount     GetRolesInclude = "account"
+	GetRolesIncludePermissions GetRolesInclude = "permissions"
+)
+
+// GetRolesSort is a value of the sort parameter of GetRoles.
+// Use client.Desc for descending order.
+type GetRolesSort string
+
+// Values of GetRolesSort.
+const (
+	GetRolesSortName GetRolesSort = "name"
+)
 
 // This endpoint updates [IAM](https://docs.scalr.io/docs/identity-and-access-management) role by ID.
 func (c *Client) UpdateRoleRaw(ctx context.Context, role string, req *schemas.RoleRequest, opts *UpdateRoleOptions) (*client.Response, error) {
@@ -322,15 +338,7 @@ func (c *Client) UpdateRoleRaw(ctx context.Context, role string, req *schemas.Ro
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -369,13 +377,17 @@ func (c *Client) UpdateRole(ctx context.Context, role string, req *schemas.RoleR
 	return &result.Data, nil
 }
 
-// UpdateRoleOptions holds optional parameters for UpdateRole
+// UpdateRoleOptions holds the optional parameters of UpdateRole. A nil value is valid.
 type UpdateRoleOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []UpdateRoleInclude
 }
+
+// UpdateRoleInclude is a value of the include parameter of UpdateRole.
+type UpdateRoleInclude string
+
+// Values of UpdateRoleInclude.
+const (
+	UpdateRoleIncludeAccount     UpdateRoleInclude = "account"
+	UpdateRoleIncludePermissions UpdateRoleInclude = "permissions"
+)

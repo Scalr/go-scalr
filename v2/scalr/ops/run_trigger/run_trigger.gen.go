@@ -24,7 +24,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new run trigger. In order to create a run trigger, the user must have `workspaces:read` permission for the upstream workspace and permissions `workspaces:update` and `runs:create` for the downstream workspace.
-func (c *Client) CreateRunTriggerRaw(ctx context.Context, req *schemas.RunTriggerRequest) (*client.Response, error) {
+func (c *Client) CreateRunTriggerRaw(ctx context.Context, req *schemas.RunTriggerRequest, opts *CreateRunTriggerOptions) (*client.Response, error) {
 	path := "/run-triggers"
 
 	// Wrap request in JSON:API envelope
@@ -37,8 +37,8 @@ func (c *Client) CreateRunTriggerRaw(ctx context.Context, req *schemas.RunTrigge
 }
 
 // Create a new run trigger. In order to create a run trigger, the user must have `workspaces:read` permission for the upstream workspace and permissions `workspaces:update` and `runs:create` for the downstream workspace.
-func (c *Client) CreateRunTrigger(ctx context.Context, req *schemas.RunTriggerRequest) (*schemas.RunTrigger, error) {
-	resp, err := c.CreateRunTriggerRaw(ctx, req)
+func (c *Client) CreateRunTrigger(ctx context.Context, req *schemas.RunTriggerRequest, opts *CreateRunTriggerOptions) (*schemas.RunTrigger, error) {
+	resp, err := c.CreateRunTriggerRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +59,12 @@ func (c *Client) CreateRunTrigger(ctx context.Context, req *schemas.RunTriggerRe
 	return &result.Data, nil
 }
 
-func (c *Client) DeleteRunTriggerRaw(ctx context.Context, runTrigger string) (*client.Response, error) {
+// CreateRunTriggerOptions holds the optional parameters of CreateRunTrigger. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateRunTriggerOptions struct {
+}
+
+func (c *Client) DeleteRunTriggerRaw(ctx context.Context, runTrigger string, opts *DeleteRunTriggerOptions) (*client.Response, error) {
 	path := "/run-triggers/{run_trigger}"
 	if runTrigger == "" {
 		return nil, fmt.Errorf("runTrigger must not be empty")
@@ -73,14 +78,19 @@ func (c *Client) DeleteRunTriggerRaw(ctx context.Context, runTrigger string) (*c
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteRunTrigger(ctx context.Context, runTrigger string) error {
-	resp, err := c.DeleteRunTriggerRaw(ctx, runTrigger)
+func (c *Client) DeleteRunTrigger(ctx context.Context, runTrigger string, opts *DeleteRunTriggerOptions) error {
+	resp, err := c.DeleteRunTriggerRaw(ctx, runTrigger, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteRunTriggerOptions holds the optional parameters of DeleteRunTrigger. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteRunTriggerOptions struct {
 }
 
 // Show details of a specific trigger.
@@ -94,15 +104,7 @@ func (c *Client) GetRunTriggerRaw(ctx context.Context, runTrigger string, opts *
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -139,13 +141,17 @@ func (c *Client) GetRunTrigger(ctx context.Context, runTrigger string, opts *Get
 	return &result.Data, nil
 }
 
-// GetRunTriggerOptions holds optional parameters for GetRunTrigger
+// GetRunTriggerOptions holds the optional parameters of GetRunTrigger. A nil value is valid.
 type GetRunTriggerOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetRunTriggerInclude
 }
+
+// GetRunTriggerInclude is a value of the include parameter of GetRunTrigger.
+type GetRunTriggerInclude string
+
+// Values of GetRunTriggerInclude.
+const (
+	GetRunTriggerIncludeDownstream GetRunTriggerInclude = "downstream"
+	GetRunTriggerIncludeUpstream   GetRunTriggerInclude = "upstream"
+)

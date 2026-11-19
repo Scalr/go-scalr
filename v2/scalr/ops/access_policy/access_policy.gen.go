@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,19 +25,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for AccessPolicy operations
-const (
-	FilterAccessPolicy   = "filter[access-policy]"   // Access Policy filter.
-	FilterAccount        = "filter[account]"         // Account filter
-	FilterConditions     = "filter[conditions]"      // Conditions filter
-	FilterEnvironment    = "filter[environment]"     // Environment filter
-	FilterRole           = "filter[role]"            // Role filter
-	FilterServiceAccount = "filter[service-account]" // Service account filter
-	FilterTeam           = "filter[team]"            // Team filter
-	FilterUser           = "filter[user]"            // User filter
-	FilterWorkspace      = "filter[workspace]"       // Workspace filter
-)
-
 // Grant access for a member identity to a scope identity. Access is a set of `roles`. Member identity might be one of `user`, `team`, or `service-account`. Scope identity is one of `account`, `environment`, or `workspace`. Check out [identity and access management](https://docs.scalr.io/docs/identity-and-access-management) for a detailed description of the Scalr IAM model.
 func (c *Client) CreateAccessPolicyRaw(ctx context.Context, req *schemas.AccessPolicyRequest, opts *CreateAccessPolicyOptions) (*client.Response, error) {
 	path := "/access-policies"
@@ -44,15 +32,7 @@ func (c *Client) CreateAccessPolicyRaw(ctx context.Context, req *schemas.AccessP
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -91,18 +71,27 @@ func (c *Client) CreateAccessPolicy(ctx context.Context, req *schemas.AccessPoli
 	return &result.Data, nil
 }
 
-// CreateAccessPolicyOptions holds optional parameters for CreateAccessPolicy
+// CreateAccessPolicyOptions holds the optional parameters of CreateAccessPolicy. A nil value is valid.
 type CreateAccessPolicyOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateAccessPolicyInclude
 }
 
-func (c *Client) DeleteAccessPolicyRaw(ctx context.Context, accessPolicy string) (*client.Response, error) {
+// CreateAccessPolicyInclude is a value of the include parameter of CreateAccessPolicy.
+type CreateAccessPolicyInclude string
+
+// Values of CreateAccessPolicyInclude.
+const (
+	CreateAccessPolicyIncludeAccount        CreateAccessPolicyInclude = "account"
+	CreateAccessPolicyIncludeEnvironment    CreateAccessPolicyInclude = "environment"
+	CreateAccessPolicyIncludeRoles          CreateAccessPolicyInclude = "roles"
+	CreateAccessPolicyIncludeServiceAccount CreateAccessPolicyInclude = "service-account"
+	CreateAccessPolicyIncludeTeam           CreateAccessPolicyInclude = "team"
+	CreateAccessPolicyIncludeUser           CreateAccessPolicyInclude = "user"
+	CreateAccessPolicyIncludeWorkspace      CreateAccessPolicyInclude = "workspace"
+)
+
+func (c *Client) DeleteAccessPolicyRaw(ctx context.Context, accessPolicy string, opts *DeleteAccessPolicyOptions) (*client.Response, error) {
 	path := "/access-policies/{access_policy}"
 	if accessPolicy == "" {
 		return nil, fmt.Errorf("accessPolicy must not be empty")
@@ -116,14 +105,19 @@ func (c *Client) DeleteAccessPolicyRaw(ctx context.Context, accessPolicy string)
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteAccessPolicy(ctx context.Context, accessPolicy string) error {
-	resp, err := c.DeleteAccessPolicyRaw(ctx, accessPolicy)
+func (c *Client) DeleteAccessPolicy(ctx context.Context, accessPolicy string, opts *DeleteAccessPolicyOptions) error {
+	resp, err := c.DeleteAccessPolicyRaw(ctx, accessPolicy, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteAccessPolicyOptions holds the optional parameters of DeleteAccessPolicy. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteAccessPolicyOptions struct {
 }
 
 // getAccessPoliciesRaw fetches one page of GetAccessPolicies without decoding it.
@@ -133,28 +127,46 @@ func (c *Client) getAccessPoliciesRaw(ctx context.Context, opts *GetAccessPolici
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.AccessPolicy != "" {
+			params.Set("filter[access-policy]", opts.Filter.AccessPolicy)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
+		}
+		if opts.Filter.Conditions != "" {
+			params.Set("filter[conditions]", opts.Filter.Conditions)
+		}
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.Role != "" {
+			params.Set("filter[role]", opts.Filter.Role)
+		}
+		if opts.Filter.ServiceAccount != "" {
+			params.Set("filter[service-account]", opts.Filter.ServiceAccount)
+		}
+		if opts.Filter.Team != "" {
+			params.Set("filter[team]", opts.Filter.Team)
+		}
+		if opts.Filter.User != "" {
+			params.Set("filter[user]", opts.Filter.User)
+		}
+		if opts.Filter.Workspace != "" {
+			params.Set("filter[workspace]", opts.Filter.Workspace)
 		}
 	}
 	if len(params) > 0 {
@@ -229,7 +241,7 @@ func (c *Client) GetAccessPoliciesPage(ctx context.Context, opts *GetAccessPolic
 	return page, nil
 }
 
-// GetAccessPoliciesOptions holds optional parameters for GetAccessPolicies
+// GetAccessPoliciesOptions holds the optional parameters of GetAccessPolicies. A nil value is valid.
 type GetAccessPoliciesOptions struct {
 	// Page number
 	PageNumber int
@@ -238,15 +250,62 @@ type GetAccessPoliciesOptions struct {
 	// Query string
 	Query string
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []GetAccessPoliciesSort
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetAccessPoliciesInclude
+	// Filter narrows the results. Unset fields are not sent.
+	Filter GetAccessPoliciesFilter
 }
+
+// GetAccessPoliciesFilter holds the filters of GetAccessPolicies.
+type GetAccessPoliciesFilter struct {
+	// AccessPolicy sets filter[access-policy]. Access Policy filter.
+	AccessPolicy string
+	// Account sets filter[account]. Account filter
+	Account string
+	// Conditions sets filter[conditions]. Conditions filter
+	Conditions string
+	// Environment sets filter[environment]. Environment filter
+	Environment string
+	// Role sets filter[role]. Role filter
+	Role string
+	// ServiceAccount sets filter[service-account]. Service account filter
+	ServiceAccount string
+	// Team sets filter[team]. Team filter
+	Team string
+	// User sets filter[user]. User filter
+	User string
+	// Workspace sets filter[workspace]. Workspace filter
+	Workspace string
+}
+
+// GetAccessPoliciesSort is a value of the sort parameter of GetAccessPolicies.
+// Use client.Desc for descending order.
+type GetAccessPoliciesSort string
+
+// Values of GetAccessPoliciesSort.
+const (
+	GetAccessPoliciesSortAccount        GetAccessPoliciesSort = "account"
+	GetAccessPoliciesSortEnvironment    GetAccessPoliciesSort = "environment"
+	GetAccessPoliciesSortServiceAccount GetAccessPoliciesSort = "service-account"
+	GetAccessPoliciesSortTeam           GetAccessPoliciesSort = "team"
+	GetAccessPoliciesSortUser           GetAccessPoliciesSort = "user"
+	GetAccessPoliciesSortWorkspace      GetAccessPoliciesSort = "workspace"
+)
+
+// GetAccessPoliciesInclude is a value of the include parameter of GetAccessPolicies.
+type GetAccessPoliciesInclude string
+
+// Values of GetAccessPoliciesInclude.
+const (
+	GetAccessPoliciesIncludeAccount        GetAccessPoliciesInclude = "account"
+	GetAccessPoliciesIncludeEnvironment    GetAccessPoliciesInclude = "environment"
+	GetAccessPoliciesIncludeRoles          GetAccessPoliciesInclude = "roles"
+	GetAccessPoliciesIncludeServiceAccount GetAccessPoliciesInclude = "service-account"
+	GetAccessPoliciesIncludeTeam           GetAccessPoliciesInclude = "team"
+	GetAccessPoliciesIncludeUser           GetAccessPoliciesInclude = "user"
+	GetAccessPoliciesIncludeWorkspace      GetAccessPoliciesInclude = "workspace"
+)
 
 // The endpoint returns [IAM](https://docs.scalr.io/docs/identity-and-access-management) access policy by ID.
 func (c *Client) GetAccessPolicyRaw(ctx context.Context, accessPolicy string, opts *GetAccessPolicyOptions) (*client.Response, error) {
@@ -259,15 +318,7 @@ func (c *Client) GetAccessPolicyRaw(ctx context.Context, accessPolicy string, op
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -304,16 +355,25 @@ func (c *Client) GetAccessPolicy(ctx context.Context, accessPolicy string, opts 
 	return &result.Data, nil
 }
 
-// GetAccessPolicyOptions holds optional parameters for GetAccessPolicy
+// GetAccessPolicyOptions holds the optional parameters of GetAccessPolicy. A nil value is valid.
 type GetAccessPolicyOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetAccessPolicyInclude
 }
+
+// GetAccessPolicyInclude is a value of the include parameter of GetAccessPolicy.
+type GetAccessPolicyInclude string
+
+// Values of GetAccessPolicyInclude.
+const (
+	GetAccessPolicyIncludeAccount        GetAccessPolicyInclude = "account"
+	GetAccessPolicyIncludeEnvironment    GetAccessPolicyInclude = "environment"
+	GetAccessPolicyIncludeRoles          GetAccessPolicyInclude = "roles"
+	GetAccessPolicyIncludeServiceAccount GetAccessPolicyInclude = "service-account"
+	GetAccessPolicyIncludeTeam           GetAccessPolicyInclude = "team"
+	GetAccessPolicyIncludeUser           GetAccessPolicyInclude = "user"
+	GetAccessPolicyIncludeWorkspace      GetAccessPolicyInclude = "workspace"
+)
 
 func (c *Client) UpdateAccessPolicyRaw(ctx context.Context, accessPolicy string, req *schemas.AccessPolicyRequest, opts *UpdateAccessPolicyOptions) (*client.Response, error) {
 	path := "/access-policies/{access_policy}"
@@ -325,15 +385,7 @@ func (c *Client) UpdateAccessPolicyRaw(ctx context.Context, accessPolicy string,
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -371,13 +423,22 @@ func (c *Client) UpdateAccessPolicy(ctx context.Context, accessPolicy string, re
 	return &result.Data, nil
 }
 
-// UpdateAccessPolicyOptions holds optional parameters for UpdateAccessPolicy
+// UpdateAccessPolicyOptions holds the optional parameters of UpdateAccessPolicy. A nil value is valid.
 type UpdateAccessPolicyOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []UpdateAccessPolicyInclude
 }
+
+// UpdateAccessPolicyInclude is a value of the include parameter of UpdateAccessPolicy.
+type UpdateAccessPolicyInclude string
+
+// Values of UpdateAccessPolicyInclude.
+const (
+	UpdateAccessPolicyIncludeAccount        UpdateAccessPolicyInclude = "account"
+	UpdateAccessPolicyIncludeEnvironment    UpdateAccessPolicyInclude = "environment"
+	UpdateAccessPolicyIncludeRoles          UpdateAccessPolicyInclude = "roles"
+	UpdateAccessPolicyIncludeServiceAccount UpdateAccessPolicyInclude = "service-account"
+	UpdateAccessPolicyIncludeTeam           UpdateAccessPolicyInclude = "team"
+	UpdateAccessPolicyIncludeUser           UpdateAccessPolicyInclude = "user"
+	UpdateAccessPolicyIncludeWorkspace      UpdateAccessPolicyInclude = "workspace"
+)

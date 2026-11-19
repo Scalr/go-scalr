@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,20 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for Environment operations
-const (
-	FilterAccount        = "filter[account]"         // The ID of the Account
-	FilterEnvironment    = "filter[environment]"     // The ID of the Environment
-	FilterFavorite       = "filter[favorite]"        // Filter environments by favorite status. Set to 'true' to show only favorites, 'false' to exclude favorites.
-	FilterLatestRunDate  = "filter[latest-run-date]" // Filter by latest run date. Example: `filter[latest-run-date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z`
-	FilterName           = "filter[name]"            // The environment name filter.
-	FilterPolicyGroup    = "filter[policy-group]"    // The ID of the Policy Group.
-	FilterStorageProfile = "filter[storage-profile]" // The ID of the Storage Profile.
-	FilterTag            = "filter[tag]"             // Filter environments by tags
-)
-
 // This endpoint assigns the list of [tags](/docs/tags-1) to the environment.
-func (c *Client) AddEnvironmentTagsRaw(ctx context.Context, environment string, req []schemas.Tag) (*client.Response, error) {
+func (c *Client) AddEnvironmentTagsRaw(ctx context.Context, environment string, req []schemas.Tag, opts *AddEnvironmentTagsOptions) (*client.Response, error) {
 	path := "/environments/{environment}/relationships/tags"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -61,8 +50,8 @@ func (c *Client) AddEnvironmentTagsRaw(ctx context.Context, environment string, 
 }
 
 // This endpoint assigns the list of [tags](/docs/tags-1) to the environment.
-func (c *Client) AddEnvironmentTags(ctx context.Context, environment string, req []schemas.Tag) error {
-	resp, err := c.AddEnvironmentTagsRaw(ctx, environment, req)
+func (c *Client) AddEnvironmentTags(ctx context.Context, environment string, req []schemas.Tag, opts *AddEnvironmentTagsOptions) error {
+	resp, err := c.AddEnvironmentTagsRaw(ctx, environment, req, opts)
 	if err != nil {
 		return err
 	}
@@ -71,8 +60,13 @@ func (c *Client) AddEnvironmentTags(ctx context.Context, environment string, req
 	return nil
 }
 
+// AddEnvironmentTagsOptions holds the optional parameters of AddEnvironmentTags. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AddEnvironmentTagsOptions struct {
+}
+
 // Add an environment to the current user's favorites.
-func (c *Client) AddEnvironmentToFavoritesRaw(ctx context.Context, environment string) (*client.Response, error) {
+func (c *Client) AddEnvironmentToFavoritesRaw(ctx context.Context, environment string, opts *AddEnvironmentToFavoritesOptions) (*client.Response, error) {
 	path := "/environments/{environment}/actions/favorite"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -87,8 +81,8 @@ func (c *Client) AddEnvironmentToFavoritesRaw(ctx context.Context, environment s
 }
 
 // Add an environment to the current user's favorites.
-func (c *Client) AddEnvironmentToFavorites(ctx context.Context, environment string) (*schemas.Environment, error) {
-	resp, err := c.AddEnvironmentToFavoritesRaw(ctx, environment)
+func (c *Client) AddEnvironmentToFavorites(ctx context.Context, environment string, opts *AddEnvironmentToFavoritesOptions) (*schemas.Environment, error) {
+	resp, err := c.AddEnvironmentToFavoritesRaw(ctx, environment, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +103,12 @@ func (c *Client) AddEnvironmentToFavorites(ctx context.Context, environment stri
 	return &result.Data, nil
 }
 
-func (c *Client) AddFederatedEnvironmentsRaw(ctx context.Context, environment string, req []schemas.Environment) (*client.Response, error) {
+// AddEnvironmentToFavoritesOptions holds the optional parameters of AddEnvironmentToFavorites. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AddEnvironmentToFavoritesOptions struct {
+}
+
+func (c *Client) AddFederatedEnvironmentsRaw(ctx context.Context, environment string, req []schemas.Environment, opts *AddFederatedEnvironmentsOptions) (*client.Response, error) {
 	path := "/environments/{environment}/relationships/federated-environments"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -132,8 +131,8 @@ func (c *Client) AddFederatedEnvironmentsRaw(ctx context.Context, environment st
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) AddFederatedEnvironments(ctx context.Context, environment string, req []schemas.Environment) error {
-	resp, err := c.AddFederatedEnvironmentsRaw(ctx, environment, req)
+func (c *Client) AddFederatedEnvironments(ctx context.Context, environment string, req []schemas.Environment, opts *AddFederatedEnvironmentsOptions) error {
+	resp, err := c.AddFederatedEnvironmentsRaw(ctx, environment, req, opts)
 	if err != nil {
 		return err
 	}
@@ -142,19 +141,19 @@ func (c *Client) AddFederatedEnvironments(ctx context.Context, environment strin
 	return nil
 }
 
+// AddFederatedEnvironmentsOptions holds the optional parameters of AddFederatedEnvironments. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AddFederatedEnvironmentsOptions struct {
+}
+
 // Create a new environment in the account.
 func (c *Client) CreateEnvironmentRaw(ctx context.Context, req *schemas.EnvironmentRequest, opts *CreateEnvironmentOptions) (*client.Response, error) {
 	path := "/environments"
 
 	params := url.Values{}
 	if opts != nil {
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -193,16 +192,13 @@ func (c *Client) CreateEnvironment(ctx context.Context, req *schemas.Environment
 	return &result.Data, nil
 }
 
-// CreateEnvironmentOptions holds optional parameters for CreateEnvironment
+// CreateEnvironmentOptions holds the optional parameters of CreateEnvironment. A nil value is valid.
 type CreateEnvironmentOptions struct {
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
 
-func (c *Client) DeleteEnvironmentRaw(ctx context.Context, environment string) (*client.Response, error) {
+func (c *Client) DeleteEnvironmentRaw(ctx context.Context, environment string, opts *DeleteEnvironmentOptions) (*client.Response, error) {
 	path := "/environments/{environment}"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -216,8 +212,8 @@ func (c *Client) DeleteEnvironmentRaw(ctx context.Context, environment string) (
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteEnvironment(ctx context.Context, environment string) error {
-	resp, err := c.DeleteEnvironmentRaw(ctx, environment)
+func (c *Client) DeleteEnvironment(ctx context.Context, environment string, opts *DeleteEnvironmentOptions) error {
+	resp, err := c.DeleteEnvironmentRaw(ctx, environment, opts)
 	if err != nil {
 		return err
 	}
@@ -226,8 +222,13 @@ func (c *Client) DeleteEnvironment(ctx context.Context, environment string) erro
 	return nil
 }
 
+// DeleteEnvironmentOptions holds the optional parameters of DeleteEnvironment. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteEnvironmentOptions struct {
+}
+
 // This endpoint removes given [tags](/docs/tags-1) from the environment.
-func (c *Client) DeleteEnvironmentTagsRaw(ctx context.Context, environment string, req []schemas.Tag) (*client.Response, error) {
+func (c *Client) DeleteEnvironmentTagsRaw(ctx context.Context, environment string, req []schemas.Tag, opts *DeleteEnvironmentTagsOptions) (*client.Response, error) {
 	path := "/environments/{environment}/relationships/tags"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -251,8 +252,8 @@ func (c *Client) DeleteEnvironmentTagsRaw(ctx context.Context, environment strin
 }
 
 // This endpoint removes given [tags](/docs/tags-1) from the environment.
-func (c *Client) DeleteEnvironmentTags(ctx context.Context, environment string, req []schemas.Tag) error {
-	resp, err := c.DeleteEnvironmentTagsRaw(ctx, environment, req)
+func (c *Client) DeleteEnvironmentTags(ctx context.Context, environment string, req []schemas.Tag, opts *DeleteEnvironmentTagsOptions) error {
+	resp, err := c.DeleteEnvironmentTagsRaw(ctx, environment, req, opts)
 	if err != nil {
 		return err
 	}
@@ -261,8 +262,13 @@ func (c *Client) DeleteEnvironmentTags(ctx context.Context, environment string, 
 	return nil
 }
 
+// DeleteEnvironmentTagsOptions holds the optional parameters of DeleteEnvironmentTags. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteEnvironmentTagsOptions struct {
+}
+
 // This endpoint removes provided environments from a list of federated one for a given environment.
-func (c *Client) DeleteFederatedEnvironmentRaw(ctx context.Context, environment string, req []schemas.Environment) (*client.Response, error) {
+func (c *Client) DeleteFederatedEnvironmentRaw(ctx context.Context, environment string, req []schemas.Environment, opts *DeleteFederatedEnvironmentOptions) (*client.Response, error) {
 	path := "/environments/{environment}/relationships/federated-environments"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -286,14 +292,19 @@ func (c *Client) DeleteFederatedEnvironmentRaw(ctx context.Context, environment 
 }
 
 // This endpoint removes provided environments from a list of federated one for a given environment.
-func (c *Client) DeleteFederatedEnvironment(ctx context.Context, environment string, req []schemas.Environment) error {
-	resp, err := c.DeleteFederatedEnvironmentRaw(ctx, environment, req)
+func (c *Client) DeleteFederatedEnvironment(ctx context.Context, environment string, req []schemas.Environment, opts *DeleteFederatedEnvironmentOptions) error {
+	resp, err := c.DeleteFederatedEnvironmentRaw(ctx, environment, req, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteFederatedEnvironmentOptions holds the optional parameters of DeleteFederatedEnvironment. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteFederatedEnvironmentOptions struct {
 }
 
 // Show details of a specific environment.
@@ -306,18 +317,14 @@ func (c *Client) GetEnvironmentRaw(ctx context.Context, environment string, opts
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: TrackAccess (bool)
-		params.Set("track_access", fmt.Sprintf("%t", opts.TrackAccess))
+		if opts.TrackAccess != nil {
+			params.Set("track_access", strconv.FormatBool(*opts.TrackAccess))
+		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -354,18 +361,32 @@ func (c *Client) GetEnvironment(ctx context.Context, environment string, opts *G
 	return &result.Data, nil
 }
 
-// GetEnvironmentOptions holds optional parameters for GetEnvironment
+// GetEnvironmentOptions holds the optional parameters of GetEnvironment. A nil value is valid.
 type GetEnvironmentOptions struct {
 	// Track environment access by the user
-	TrackAccess bool
+	TrackAccess *bool
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetEnvironmentInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
+
+// GetEnvironmentInclude is a value of the include parameter of GetEnvironment.
+type GetEnvironmentInclude string
+
+// Values of GetEnvironmentInclude.
+const (
+	GetEnvironmentIncludeAccount                       GetEnvironmentInclude = "account"
+	GetEnvironmentIncludeCreatedBy                     GetEnvironmentInclude = "created-by"
+	GetEnvironmentIncludeDefaultProviderConfigurations GetEnvironmentInclude = "default-provider-configurations"
+	GetEnvironmentIncludeDefaultWorkspaceAgentPool     GetEnvironmentInclude = "default-workspace-agent-pool"
+	GetEnvironmentIncludeDriftDetectionSchedules       GetEnvironmentInclude = "drift-detection-schedules"
+	GetEnvironmentIncludeLockedBy                      GetEnvironmentInclude = "locked-by"
+	GetEnvironmentIncludePolicyGroups                  GetEnvironmentInclude = "policy-groups"
+	GetEnvironmentIncludeProviderConfigurations        GetEnvironmentInclude = "provider-configurations"
+	GetEnvironmentIncludeStorageProfile                GetEnvironmentInclude = "storage-profile"
+	GetEnvironmentIncludeTags                          GetEnvironmentInclude = "tags"
+)
 
 // listEnvironmentTagsRaw fetches one page of ListEnvironmentTags without decoding it.
 func (c *Client) listEnvironmentTagsRaw(ctx context.Context, environment string, opts *ListEnvironmentTagsOptions) (*client.Response, error) {
@@ -378,18 +399,10 @@ func (c *Client) listEnvironmentTagsRaw(ctx context.Context, environment string,
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 	}
 	if len(params) > 0 {
@@ -460,17 +473,12 @@ func (c *Client) ListEnvironmentTagsPage(ctx context.Context, environment string
 	return page, nil
 }
 
-// ListEnvironmentTagsOptions holds optional parameters for ListEnvironmentTags
+// ListEnvironmentTagsOptions holds the optional parameters of ListEnvironmentTags. A nil value is valid.
 type ListEnvironmentTagsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }
 
 // listEnvironmentsRaw fetches one page of ListEnvironments without decoding it.
@@ -480,32 +488,49 @@ func (c *Client) listEnvironmentsRaw(ctx context.Context, opts *ListEnvironments
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Handle parameter: SortFavoriteFirst (string)
 		if opts.SortFavoriteFirst != "" {
 			params.Set("sort[favorite-first]", opts.SortFavoriteFirst)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
+		}
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.Favorite != "" {
+			params.Set("filter[favorite]", opts.Filter.Favorite)
+		}
+		if opts.Filter.LatestRunDate != "" {
+			params.Set("filter[latest-run-date]", opts.Filter.LatestRunDate)
+		}
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.PolicyGroup != "" {
+			params.Set("filter[policy-group]", opts.Filter.PolicyGroup)
+		}
+		if opts.Filter.StorageProfile != "" {
+			params.Set("filter[storage-profile]", opts.Filter.StorageProfile)
+		}
+		if opts.Filter.Tag != "" {
+			params.Set("filter[tag]", opts.Filter.Tag)
 		}
 	}
 	if len(params) > 0 {
@@ -580,7 +605,7 @@ func (c *Client) ListEnvironmentsPage(ctx context.Context, opts *ListEnvironment
 	return page, nil
 }
 
-// ListEnvironmentsOptions holds optional parameters for ListEnvironments
+// ListEnvironmentsOptions holds the optional parameters of ListEnvironments. A nil value is valid.
 type ListEnvironmentsOptions struct {
 	// Page number
 	PageNumber int
@@ -591,15 +616,63 @@ type ListEnvironmentsOptions struct {
 	// When set to 'true', favorite environments are shown first, followed by non-favorites. Both groups respect the main sort order.
 	SortFavoriteFirst string
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListEnvironmentsSort
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListEnvironmentsInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListEnvironmentsFilter
 }
+
+// ListEnvironmentsFilter holds the filters of ListEnvironments.
+type ListEnvironmentsFilter struct {
+	// Account sets filter[account]. The ID of the Account
+	Account string
+	// Environment sets filter[environment]. The ID of the Environment
+	Environment string
+	// Favorite sets filter[favorite]. Filter environments by favorite status. Set to 'true' to show only favorites, 'false' to exclude favorites.
+	Favorite string
+	// LatestRunDate sets filter[latest-run-date]. Filter by latest run date. Example: `filter[latest-run-date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z`
+	LatestRunDate string
+	// Name sets filter[name]. The environment name filter.
+	Name string
+	// PolicyGroup sets filter[policy-group]. The ID of the Policy Group.
+	PolicyGroup string
+	// StorageProfile sets filter[storage-profile]. The ID of the Storage Profile.
+	StorageProfile string
+	// Tag sets filter[tag]. Filter environments by tags
+	Tag string
+}
+
+// ListEnvironmentsSort is a value of the sort parameter of ListEnvironments.
+// Use client.Desc for descending order.
+type ListEnvironmentsSort string
+
+// Values of ListEnvironmentsSort.
+const (
+	ListEnvironmentsSortAccount        ListEnvironmentsSort = "account"
+	ListEnvironmentsSortCreatedAt      ListEnvironmentsSort = "created-at"
+	ListEnvironmentsSortCreatedByEmail ListEnvironmentsSort = "created-by-email"
+	ListEnvironmentsSortName           ListEnvironmentsSort = "name"
+)
+
+// ListEnvironmentsInclude is a value of the include parameter of ListEnvironments.
+type ListEnvironmentsInclude string
+
+// Values of ListEnvironmentsInclude.
+const (
+	ListEnvironmentsIncludeAccount                       ListEnvironmentsInclude = "account"
+	ListEnvironmentsIncludeCreatedBy                     ListEnvironmentsInclude = "created-by"
+	ListEnvironmentsIncludeDefaultProviderConfigurations ListEnvironmentsInclude = "default-provider-configurations"
+	ListEnvironmentsIncludeDefaultWorkspaceAgentPool     ListEnvironmentsInclude = "default-workspace-agent-pool"
+	ListEnvironmentsIncludeDriftDetectionSchedules       ListEnvironmentsInclude = "drift-detection-schedules"
+	ListEnvironmentsIncludeLockedBy                      ListEnvironmentsInclude = "locked-by"
+	ListEnvironmentsIncludePolicyGroups                  ListEnvironmentsInclude = "policy-groups"
+	ListEnvironmentsIncludeProviderConfigurations        ListEnvironmentsInclude = "provider-configurations"
+	ListEnvironmentsIncludeStorageProfile                ListEnvironmentsInclude = "storage-profile"
+	ListEnvironmentsIncludeTags                          ListEnvironmentsInclude = "tags"
+)
 
 // listFederatedEnvironmentsRaw fetches one page of ListFederatedEnvironments without decoding it.
 func (c *Client) listFederatedEnvironmentsRaw(ctx context.Context, environment string, opts *ListFederatedEnvironmentsOptions) (*client.Response, error) {
@@ -612,18 +685,10 @@ func (c *Client) listFederatedEnvironmentsRaw(ctx context.Context, environment s
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 	}
 	if len(params) > 0 {
@@ -692,21 +757,16 @@ func (c *Client) ListFederatedEnvironmentsPage(ctx context.Context, environment 
 	return page, nil
 }
 
-// ListFederatedEnvironmentsOptions holds optional parameters for ListFederatedEnvironments
+// ListFederatedEnvironmentsOptions holds the optional parameters of ListFederatedEnvironments. A nil value is valid.
 type ListFederatedEnvironmentsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }
 
 // This endpoint locks an environment.
-func (c *Client) LockEnvironmentRaw(ctx context.Context, environment string, req *schemas.EnvLockReason) (*client.Response, error) {
+func (c *Client) LockEnvironmentRaw(ctx context.Context, environment string, req *schemas.EnvLockReason, opts *LockEnvironmentOptions) (*client.Response, error) {
 	path := "/environments/{environment}/actions/lock"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -723,8 +783,8 @@ func (c *Client) LockEnvironmentRaw(ctx context.Context, environment string, req
 }
 
 // This endpoint locks an environment.
-func (c *Client) LockEnvironment(ctx context.Context, environment string, req *schemas.EnvLockReason) (*schemas.Environment, error) {
-	resp, err := c.LockEnvironmentRaw(ctx, environment, req)
+func (c *Client) LockEnvironment(ctx context.Context, environment string, req *schemas.EnvLockReason, opts *LockEnvironmentOptions) (*schemas.Environment, error) {
+	resp, err := c.LockEnvironmentRaw(ctx, environment, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -745,8 +805,13 @@ func (c *Client) LockEnvironment(ctx context.Context, environment string, req *s
 	return &result.Data, nil
 }
 
+// LockEnvironmentOptions holds the optional parameters of LockEnvironment. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type LockEnvironmentOptions struct {
+}
+
 // Remove an environment from the current user's favorites.
-func (c *Client) RemoveEnvironmentFromFavoritesRaw(ctx context.Context, environment string) (*client.Response, error) {
+func (c *Client) RemoveEnvironmentFromFavoritesRaw(ctx context.Context, environment string, opts *RemoveEnvironmentFromFavoritesOptions) (*client.Response, error) {
 	path := "/environments/{environment}/actions/unfavorite"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -761,8 +826,8 @@ func (c *Client) RemoveEnvironmentFromFavoritesRaw(ctx context.Context, environm
 }
 
 // Remove an environment from the current user's favorites.
-func (c *Client) RemoveEnvironmentFromFavorites(ctx context.Context, environment string) (*schemas.Environment, error) {
-	resp, err := c.RemoveEnvironmentFromFavoritesRaw(ctx, environment)
+func (c *Client) RemoveEnvironmentFromFavorites(ctx context.Context, environment string, opts *RemoveEnvironmentFromFavoritesOptions) (*schemas.Environment, error) {
+	resp, err := c.RemoveEnvironmentFromFavoritesRaw(ctx, environment, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -783,8 +848,13 @@ func (c *Client) RemoveEnvironmentFromFavorites(ctx context.Context, environment
 	return &result.Data, nil
 }
 
+// RemoveEnvironmentFromFavoritesOptions holds the optional parameters of RemoveEnvironmentFromFavorites. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type RemoveEnvironmentFromFavoritesOptions struct {
+}
+
 // This endpoint completely replaces environment's tags with provided list.
-func (c *Client) ReplaceEnvironmentTagsRaw(ctx context.Context, environment string, req []schemas.Tag) (*client.Response, error) {
+func (c *Client) ReplaceEnvironmentTagsRaw(ctx context.Context, environment string, req []schemas.Tag, opts *ReplaceEnvironmentTagsOptions) (*client.Response, error) {
 	path := "/environments/{environment}/relationships/tags"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -808,8 +878,8 @@ func (c *Client) ReplaceEnvironmentTagsRaw(ctx context.Context, environment stri
 }
 
 // This endpoint completely replaces environment's tags with provided list.
-func (c *Client) ReplaceEnvironmentTags(ctx context.Context, environment string, req []schemas.Tag) error {
-	resp, err := c.ReplaceEnvironmentTagsRaw(ctx, environment, req)
+func (c *Client) ReplaceEnvironmentTags(ctx context.Context, environment string, req []schemas.Tag, opts *ReplaceEnvironmentTagsOptions) error {
+	resp, err := c.ReplaceEnvironmentTagsRaw(ctx, environment, req, opts)
 	if err != nil {
 		return err
 	}
@@ -818,7 +888,12 @@ func (c *Client) ReplaceEnvironmentTags(ctx context.Context, environment string,
 	return nil
 }
 
-func (c *Client) ReplaceFederatedEnvironmentsRaw(ctx context.Context, environment string, req []schemas.Environment) (*client.Response, error) {
+// ReplaceEnvironmentTagsOptions holds the optional parameters of ReplaceEnvironmentTags. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ReplaceEnvironmentTagsOptions struct {
+}
+
+func (c *Client) ReplaceFederatedEnvironmentsRaw(ctx context.Context, environment string, req []schemas.Environment, opts *ReplaceFederatedEnvironmentsOptions) (*client.Response, error) {
 	path := "/environments/{environment}/relationships/federated-environments"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -841,8 +916,8 @@ func (c *Client) ReplaceFederatedEnvironmentsRaw(ctx context.Context, environmen
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) ReplaceFederatedEnvironments(ctx context.Context, environment string, req []schemas.Environment) error {
-	resp, err := c.ReplaceFederatedEnvironmentsRaw(ctx, environment, req)
+func (c *Client) ReplaceFederatedEnvironments(ctx context.Context, environment string, req []schemas.Environment, opts *ReplaceFederatedEnvironmentsOptions) error {
+	resp, err := c.ReplaceFederatedEnvironmentsRaw(ctx, environment, req, opts)
 	if err != nil {
 		return err
 	}
@@ -851,8 +926,13 @@ func (c *Client) ReplaceFederatedEnvironments(ctx context.Context, environment s
 	return nil
 }
 
+// ReplaceFederatedEnvironmentsOptions holds the optional parameters of ReplaceFederatedEnvironments. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ReplaceFederatedEnvironmentsOptions struct {
+}
+
 // This endpoint unlocks an environment.
-func (c *Client) UnlockEnvironmentRaw(ctx context.Context, environment string) (*client.Response, error) {
+func (c *Client) UnlockEnvironmentRaw(ctx context.Context, environment string, opts *UnlockEnvironmentOptions) (*client.Response, error) {
 	path := "/environments/{environment}/actions/unlock"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -867,8 +947,8 @@ func (c *Client) UnlockEnvironmentRaw(ctx context.Context, environment string) (
 }
 
 // This endpoint unlocks an environment.
-func (c *Client) UnlockEnvironment(ctx context.Context, environment string) (*schemas.Environment, error) {
-	resp, err := c.UnlockEnvironmentRaw(ctx, environment)
+func (c *Client) UnlockEnvironment(ctx context.Context, environment string, opts *UnlockEnvironmentOptions) (*schemas.Environment, error) {
+	resp, err := c.UnlockEnvironmentRaw(ctx, environment, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -889,6 +969,11 @@ func (c *Client) UnlockEnvironment(ctx context.Context, environment string) (*sc
 	return &result.Data, nil
 }
 
+// UnlockEnvironmentOptions holds the optional parameters of UnlockEnvironment. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UnlockEnvironmentOptions struct {
+}
+
 func (c *Client) UpdateEnvironmentRaw(ctx context.Context, environment string, req *schemas.EnvironmentRequest, opts *UpdateEnvironmentOptions) (*client.Response, error) {
 	path := "/environments/{environment}"
 	if environment == "" {
@@ -898,13 +983,8 @@ func (c *Client) UpdateEnvironmentRaw(ctx context.Context, environment string, r
 
 	params := url.Values{}
 	if opts != nil {
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -942,11 +1022,8 @@ func (c *Client) UpdateEnvironment(ctx context.Context, environment string, req 
 	return &result.Data, nil
 }
 
-// UpdateEnvironmentOptions holds optional parameters for UpdateEnvironment
+// UpdateEnvironmentOptions holds the optional parameters of UpdateEnvironment. A nil value is valid.
 type UpdateEnvironmentOptions struct {
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }

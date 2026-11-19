@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,11 +25,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for McpConnection operations
-const (
-	FilterStatus = "filter[status]" // Authorization status: active or terminated. Supports eq, ne and in.
-)
-
 // listMcpConnectionsRaw fetches one page of ListMcpConnections without decoding it.
 func (c *Client) listMcpConnectionsRaw(ctx context.Context, opts *ListMcpConnectionsOptions) (*client.Response, error) {
 	path := "/integrations/mcp/connections"
@@ -36,22 +32,19 @@ func (c *Client) listMcpConnectionsRaw(ctx context.Context, opts *ListMcpConnect
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
 		}
 	}
 	if len(params) > 0 {
@@ -122,7 +115,7 @@ func (c *Client) ListMcpConnectionsPage(ctx context.Context, opts *ListMcpConnec
 	return page, nil
 }
 
-// ListMcpConnectionsOptions holds optional parameters for ListMcpConnections
+// ListMcpConnectionsOptions holds the optional parameters of ListMcpConnections. A nil value is valid.
 type ListMcpConnectionsOptions struct {
 	// Page number
 	PageNumber int
@@ -130,15 +123,20 @@ type ListMcpConnectionsOptions struct {
 	PageSize int
 	// Search application name, user name, user email or callback URI.
 	Query string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListMcpConnectionsFilter
+}
+
+// ListMcpConnectionsFilter holds the filters of ListMcpConnections.
+type ListMcpConnectionsFilter struct {
+	// Status sets filter[status]. Authorization status: active or terminated. Supports eq, ne and in.
+	Status string
 }
 
 // Revoke all refresh tokens and pending authorization codes for this account, user and OAuth client registration. After termination completes, access tokens issued for this connection are rejected at their next authentication. Repeating this action preserves the original termination time. The user can reconnect by explicitly authorizing the application again.
-func (c *Client) TerminateMcpConnectionRaw(ctx context.Context, mcpConnection string) (*client.Response, error) {
+func (c *Client) TerminateMcpConnectionRaw(ctx context.Context, mcpConnection string, opts *TerminateMcpConnectionOptions) (*client.Response, error) {
 	path := "/integrations/mcp/connections/{mcp_connection}/actions/terminate"
 	if mcpConnection == "" {
 		return nil, fmt.Errorf("mcpConnection must not be empty")
@@ -153,12 +151,17 @@ func (c *Client) TerminateMcpConnectionRaw(ctx context.Context, mcpConnection st
 }
 
 // Revoke all refresh tokens and pending authorization codes for this account, user and OAuth client registration. After termination completes, access tokens issued for this connection are rejected at their next authentication. Repeating this action preserves the original termination time. The user can reconnect by explicitly authorizing the application again.
-func (c *Client) TerminateMcpConnection(ctx context.Context, mcpConnection string) error {
-	resp, err := c.TerminateMcpConnectionRaw(ctx, mcpConnection)
+func (c *Client) TerminateMcpConnection(ctx context.Context, mcpConnection string, opts *TerminateMcpConnectionOptions) error {
+	resp, err := c.TerminateMcpConnectionRaw(ctx, mcpConnection, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// TerminateMcpConnectionOptions holds the optional parameters of TerminateMcpConnection. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type TerminateMcpConnectionOptions struct {
 }

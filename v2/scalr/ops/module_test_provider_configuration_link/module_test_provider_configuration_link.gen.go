@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -25,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Attach a Provider Configuration to the Module Test Configuration.
-func (c *Client) CreateModuleTestProviderConfigurationLinkRaw(ctx context.Context, testConfiguration string, req *schemas.ModuleTestProviderConfigurationLinkRequest) (*client.Response, error) {
+func (c *Client) CreateModuleTestProviderConfigurationLinkRaw(ctx context.Context, testConfiguration string, req *schemas.ModuleTestProviderConfigurationLinkRequest, opts *CreateModuleTestProviderConfigurationLinkOptions) (*client.Response, error) {
 	path := "/test-configurations/{test_configuration}/provider-configuration-links"
 	if testConfiguration == "" {
 		return nil, fmt.Errorf("testConfiguration must not be empty")
@@ -42,8 +43,8 @@ func (c *Client) CreateModuleTestProviderConfigurationLinkRaw(ctx context.Contex
 }
 
 // Attach a Provider Configuration to the Module Test Configuration.
-func (c *Client) CreateModuleTestProviderConfigurationLink(ctx context.Context, testConfiguration string, req *schemas.ModuleTestProviderConfigurationLinkRequest) (*schemas.ModuleTestProviderConfigurationLink, error) {
-	resp, err := c.CreateModuleTestProviderConfigurationLinkRaw(ctx, testConfiguration, req)
+func (c *Client) CreateModuleTestProviderConfigurationLink(ctx context.Context, testConfiguration string, req *schemas.ModuleTestProviderConfigurationLinkRequest, opts *CreateModuleTestProviderConfigurationLinkOptions) (*schemas.ModuleTestProviderConfigurationLink, error) {
+	resp, err := c.CreateModuleTestProviderConfigurationLinkRaw(ctx, testConfiguration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -64,8 +65,13 @@ func (c *Client) CreateModuleTestProviderConfigurationLink(ctx context.Context, 
 	return &result.Data, nil
 }
 
+// CreateModuleTestProviderConfigurationLinkOptions holds the optional parameters of CreateModuleTestProviderConfigurationLink. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateModuleTestProviderConfigurationLinkOptions struct {
+}
+
 // The endpoint deletes a Module Test Provider Configuration Link by ID.
-func (c *Client) DeleteModuleTestProviderConfigurationLinkRaw(ctx context.Context, moduleTestProviderConfigurationLink string) (*client.Response, error) {
+func (c *Client) DeleteModuleTestProviderConfigurationLinkRaw(ctx context.Context, moduleTestProviderConfigurationLink string, opts *DeleteModuleTestProviderConfigurationLinkOptions) (*client.Response, error) {
 	path := "/module-test-provider-configuration-links/{module_test_provider_configuration_link}"
 	if moduleTestProviderConfigurationLink == "" {
 		return nil, fmt.Errorf("moduleTestProviderConfigurationLink must not be empty")
@@ -80,14 +86,19 @@ func (c *Client) DeleteModuleTestProviderConfigurationLinkRaw(ctx context.Contex
 }
 
 // The endpoint deletes a Module Test Provider Configuration Link by ID.
-func (c *Client) DeleteModuleTestProviderConfigurationLink(ctx context.Context, moduleTestProviderConfigurationLink string) error {
-	resp, err := c.DeleteModuleTestProviderConfigurationLinkRaw(ctx, moduleTestProviderConfigurationLink)
+func (c *Client) DeleteModuleTestProviderConfigurationLink(ctx context.Context, moduleTestProviderConfigurationLink string, opts *DeleteModuleTestProviderConfigurationLinkOptions) error {
+	resp, err := c.DeleteModuleTestProviderConfigurationLinkRaw(ctx, moduleTestProviderConfigurationLink, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteModuleTestProviderConfigurationLinkOptions holds the optional parameters of DeleteModuleTestProviderConfigurationLink. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteModuleTestProviderConfigurationLinkOptions struct {
 }
 
 // Show details of a specific Module Test Provider Configuration Link.
@@ -101,15 +112,7 @@ func (c *Client) GetModuleTestProviderConfigurationLinkRaw(ctx context.Context, 
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -146,16 +149,19 @@ func (c *Client) GetModuleTestProviderConfigurationLink(ctx context.Context, mod
 	return &result.Data, nil
 }
 
-// GetModuleTestProviderConfigurationLinkOptions holds optional parameters for GetModuleTestProviderConfigurationLink
+// GetModuleTestProviderConfigurationLinkOptions holds the optional parameters of GetModuleTestProviderConfigurationLink. A nil value is valid.
 type GetModuleTestProviderConfigurationLinkOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetModuleTestProviderConfigurationLinkInclude
 }
+
+// GetModuleTestProviderConfigurationLinkInclude is a value of the include parameter of GetModuleTestProviderConfigurationLink.
+type GetModuleTestProviderConfigurationLinkInclude string
+
+// Values of GetModuleTestProviderConfigurationLinkInclude.
+const (
+	GetModuleTestProviderConfigurationLinkIncludeProviderConfiguration GetModuleTestProviderConfigurationLinkInclude = "provider-configuration"
+)
 
 // listModuleTestProviderConfigurationLinksRaw fetches one page of ListModuleTestProviderConfigurationLinks without decoding it.
 func (c *Client) listModuleTestProviderConfigurationLinksRaw(ctx context.Context, testConfiguration string, opts *ListModuleTestProviderConfigurationLinksOptions) (*client.Response, error) {
@@ -168,21 +174,13 @@ func (c *Client) listModuleTestProviderConfigurationLinksRaw(ctx context.Context
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -257,23 +255,26 @@ func (c *Client) ListModuleTestProviderConfigurationLinksPage(ctx context.Contex
 	return page, nil
 }
 
-// ListModuleTestProviderConfigurationLinksOptions holds optional parameters for ListModuleTestProviderConfigurationLinks
+// ListModuleTestProviderConfigurationLinksOptions holds the optional parameters of ListModuleTestProviderConfigurationLinks. A nil value is valid.
 type ListModuleTestProviderConfigurationLinksOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListModuleTestProviderConfigurationLinksInclude
 }
 
+// ListModuleTestProviderConfigurationLinksInclude is a value of the include parameter of ListModuleTestProviderConfigurationLinks.
+type ListModuleTestProviderConfigurationLinksInclude string
+
+// Values of ListModuleTestProviderConfigurationLinksInclude.
+const (
+	ListModuleTestProviderConfigurationLinksIncludeProviderConfiguration ListModuleTestProviderConfigurationLinksInclude = "provider-configuration"
+)
+
 // This endpoint allows updates to attributes of an existing Module Test Provider Configuration Link.
-func (c *Client) UpdateModuleTestProviderConfigurationLinkRaw(ctx context.Context, moduleTestProviderConfigurationLink string, req *schemas.ModuleTestProviderConfigurationLinkRequest) (*client.Response, error) {
+func (c *Client) UpdateModuleTestProviderConfigurationLinkRaw(ctx context.Context, moduleTestProviderConfigurationLink string, req *schemas.ModuleTestProviderConfigurationLinkRequest, opts *UpdateModuleTestProviderConfigurationLinkOptions) (*client.Response, error) {
 	path := "/module-test-provider-configuration-links/{module_test_provider_configuration_link}"
 	if moduleTestProviderConfigurationLink == "" {
 		return nil, fmt.Errorf("moduleTestProviderConfigurationLink must not be empty")
@@ -290,8 +291,8 @@ func (c *Client) UpdateModuleTestProviderConfigurationLinkRaw(ctx context.Contex
 }
 
 // This endpoint allows updates to attributes of an existing Module Test Provider Configuration Link.
-func (c *Client) UpdateModuleTestProviderConfigurationLink(ctx context.Context, moduleTestProviderConfigurationLink string, req *schemas.ModuleTestProviderConfigurationLinkRequest) (*schemas.ModuleTestProviderConfigurationLink, error) {
-	resp, err := c.UpdateModuleTestProviderConfigurationLinkRaw(ctx, moduleTestProviderConfigurationLink, req)
+func (c *Client) UpdateModuleTestProviderConfigurationLink(ctx context.Context, moduleTestProviderConfigurationLink string, req *schemas.ModuleTestProviderConfigurationLinkRequest, opts *UpdateModuleTestProviderConfigurationLinkOptions) (*schemas.ModuleTestProviderConfigurationLink, error) {
+	resp, err := c.UpdateModuleTestProviderConfigurationLinkRaw(ctx, moduleTestProviderConfigurationLink, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -310,4 +311,9 @@ func (c *Client) UpdateModuleTestProviderConfigurationLink(ctx context.Context, 
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateModuleTestProviderConfigurationLinkOptions holds the optional parameters of UpdateModuleTestProviderConfigurationLink. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateModuleTestProviderConfigurationLinkOptions struct {
 }

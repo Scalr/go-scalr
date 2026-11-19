@@ -9,6 +9,7 @@ import (
 	"io"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -25,13 +26,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for AccessToken operations
-const (
-	FilterIsExpired = "filter[is-expired]" // Returns tokens by expiration status
-)
-
 // This endpoint creates service account's access token.
-func (c *Client) AssumeServiceAccountRaw(ctx context.Context, req *schemas.AssumeServiceAccountRequest) (*client.Response, error) {
+func (c *Client) AssumeServiceAccountRaw(ctx context.Context, req *schemas.AssumeServiceAccountRequest, opts *AssumeServiceAccountOptions) (*client.Response, error) {
 	path := "/service-accounts/assume"
 
 	// Plain JSON request (not JSON:API)
@@ -44,8 +40,8 @@ func (c *Client) AssumeServiceAccountRaw(ctx context.Context, req *schemas.Assum
 }
 
 // This endpoint creates service account's access token.
-func (c *Client) AssumeServiceAccount(ctx context.Context, req *schemas.AssumeServiceAccountRequest) (string, error) {
-	resp, err := c.AssumeServiceAccountRaw(ctx, req)
+func (c *Client) AssumeServiceAccount(ctx context.Context, req *schemas.AssumeServiceAccountRequest, opts *AssumeServiceAccountOptions) (string, error) {
+	resp, err := c.AssumeServiceAccountRaw(ctx, req, opts)
 	if err != nil {
 		return "", err
 	}
@@ -58,6 +54,11 @@ func (c *Client) AssumeServiceAccount(ctx context.Context, req *schemas.AssumeSe
 	return string(bodyBytes), nil
 }
 
+// AssumeServiceAccountOptions holds the optional parameters of AssumeServiceAccount. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AssumeServiceAccountOptions struct {
+}
+
 // This endpoint creates access token.
 func (c *Client) CreateAccessTokenRaw(ctx context.Context, req *schemas.AccessTokenRequest, opts *CreateAccessTokenOptions) (*client.Response, error) {
 	path := "/access-tokens"
@@ -65,15 +66,7 @@ func (c *Client) CreateAccessTokenRaw(ctx context.Context, req *schemas.AccessTo
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -112,16 +105,19 @@ func (c *Client) CreateAccessToken(ctx context.Context, req *schemas.AccessToken
 	return &result.Data, nil
 }
 
-// CreateAccessTokenOptions holds optional parameters for CreateAccessToken
+// CreateAccessTokenOptions holds the optional parameters of CreateAccessToken. A nil value is valid.
 type CreateAccessTokenOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateAccessTokenInclude
 }
+
+// CreateAccessTokenInclude is a value of the include parameter of CreateAccessToken.
+type CreateAccessTokenInclude string
+
+// Values of CreateAccessTokenInclude.
+const (
+	CreateAccessTokenIncludeCreatedBy CreateAccessTokenInclude = "created-by"
+)
 
 // This endpoint creates agent pool's access token.
 func (c *Client) CreateAgentPoolTokenRaw(ctx context.Context, agentPool string, req *schemas.AccessTokenRequest, opts *CreateAgentPoolTokenOptions) (*client.Response, error) {
@@ -134,15 +130,7 @@ func (c *Client) CreateAgentPoolTokenRaw(ctx context.Context, agentPool string, 
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -181,16 +169,19 @@ func (c *Client) CreateAgentPoolToken(ctx context.Context, agentPool string, req
 	return &result.Data, nil
 }
 
-// CreateAgentPoolTokenOptions holds optional parameters for CreateAgentPoolToken
+// CreateAgentPoolTokenOptions holds the optional parameters of CreateAgentPoolToken. A nil value is valid.
 type CreateAgentPoolTokenOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateAgentPoolTokenInclude
 }
+
+// CreateAgentPoolTokenInclude is a value of the include parameter of CreateAgentPoolToken.
+type CreateAgentPoolTokenInclude string
+
+// Values of CreateAgentPoolTokenInclude.
+const (
+	CreateAgentPoolTokenIncludeCreatedBy CreateAgentPoolTokenInclude = "created-by"
+)
 
 // This endpoint creates service account's access token.
 func (c *Client) CreateServiceAccountTokenRaw(ctx context.Context, serviceAccount string, req *schemas.AccessTokenRequest, opts *CreateServiceAccountTokenOptions) (*client.Response, error) {
@@ -203,15 +194,7 @@ func (c *Client) CreateServiceAccountTokenRaw(ctx context.Context, serviceAccoun
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -250,19 +233,22 @@ func (c *Client) CreateServiceAccountToken(ctx context.Context, serviceAccount s
 	return &result.Data, nil
 }
 
-// CreateServiceAccountTokenOptions holds optional parameters for CreateServiceAccountToken
+// CreateServiceAccountTokenOptions holds the optional parameters of CreateServiceAccountToken. A nil value is valid.
 type CreateServiceAccountTokenOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateServiceAccountTokenInclude
 }
 
+// CreateServiceAccountTokenInclude is a value of the include parameter of CreateServiceAccountToken.
+type CreateServiceAccountTokenInclude string
+
+// Values of CreateServiceAccountTokenInclude.
+const (
+	CreateServiceAccountTokenIncludeCreatedBy CreateServiceAccountTokenInclude = "created-by"
+)
+
 // Delete an access token by ID.
-func (c *Client) DeleteAccessTokenRaw(ctx context.Context, accessToken string) (*client.Response, error) {
+func (c *Client) DeleteAccessTokenRaw(ctx context.Context, accessToken string, opts *DeleteAccessTokenOptions) (*client.Response, error) {
 	path := "/access-tokens/{access_token}"
 	if accessToken == "" {
 		return nil, fmt.Errorf("accessToken must not be empty")
@@ -277,14 +263,19 @@ func (c *Client) DeleteAccessTokenRaw(ctx context.Context, accessToken string) (
 }
 
 // Delete an access token by ID.
-func (c *Client) DeleteAccessToken(ctx context.Context, accessToken string) error {
-	resp, err := c.DeleteAccessTokenRaw(ctx, accessToken)
+func (c *Client) DeleteAccessToken(ctx context.Context, accessToken string, opts *DeleteAccessTokenOptions) error {
+	resp, err := c.DeleteAccessTokenRaw(ctx, accessToken, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteAccessTokenOptions holds the optional parameters of DeleteAccessToken. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteAccessTokenOptions struct {
 }
 
 // Get an access token by ID.
@@ -298,15 +289,7 @@ func (c *Client) GetAccessTokenRaw(ctx context.Context, accessToken string, opts
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -343,16 +326,19 @@ func (c *Client) GetAccessToken(ctx context.Context, accessToken string, opts *G
 	return &result.Data, nil
 }
 
-// GetAccessTokenOptions holds optional parameters for GetAccessToken
+// GetAccessTokenOptions holds the optional parameters of GetAccessToken. A nil value is valid.
 type GetAccessTokenOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetAccessTokenInclude
 }
+
+// GetAccessTokenInclude is a value of the include parameter of GetAccessToken.
+type GetAccessTokenInclude string
+
+// Values of GetAccessTokenInclude.
+const (
+	GetAccessTokenIncludeCreatedBy GetAccessTokenInclude = "created-by"
+)
 
 // listAccessTokensRaw fetches one page of ListAccessTokens without decoding it.
 func (c *Client) listAccessTokensRaw(ctx context.Context, opts *ListAccessTokensOptions) (*client.Response, error) {
@@ -361,28 +347,22 @@ func (c *Client) listAccessTokensRaw(ctx context.Context, opts *ListAccessTokens
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.IsExpired != "" {
+			params.Set("filter[is-expired]", opts.Filter.IsExpired)
 		}
 	}
 	if len(params) > 0 {
@@ -457,24 +437,48 @@ func (c *Client) ListAccessTokensPage(ctx context.Context, opts *ListAccessToken
 	return page, nil
 }
 
-// ListAccessTokensOptions holds optional parameters for ListAccessTokens
+// ListAccessTokensOptions holds the optional parameters of ListAccessTokens. A nil value is valid.
 type ListAccessTokensOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListAccessTokensSort
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListAccessTokensInclude
 	// Query string
 	Query string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListAccessTokensFilter
 }
+
+// ListAccessTokensFilter holds the filters of ListAccessTokens.
+type ListAccessTokensFilter struct {
+	// IsExpired sets filter[is-expired]. Returns tokens by expiration status
+	IsExpired string
+}
+
+// ListAccessTokensSort is a value of the sort parameter of ListAccessTokens.
+// Use client.Desc for descending order.
+type ListAccessTokensSort string
+
+// Values of ListAccessTokensSort.
+const (
+	ListAccessTokensSortCreatedAt   ListAccessTokensSort = "created-at"
+	ListAccessTokensSortDescription ListAccessTokensSort = "description"
+	ListAccessTokensSortExpiresAt   ListAccessTokensSort = "expires-at"
+	ListAccessTokensSortLastUsedAt  ListAccessTokensSort = "last-used-at"
+	ListAccessTokensSortName        ListAccessTokensSort = "name"
+)
+
+// ListAccessTokensInclude is a value of the include parameter of ListAccessTokens.
+type ListAccessTokensInclude string
+
+// Values of ListAccessTokensInclude.
+const (
+	ListAccessTokensIncludeCreatedBy ListAccessTokensInclude = "created-by"
+)
 
 // listAgentPoolAccessTokensRaw fetches one page of ListAgentPoolAccessTokens without decoding it.
 func (c *Client) listAgentPoolAccessTokensRaw(ctx context.Context, agentPool string, opts *ListAgentPoolAccessTokensOptions) (*client.Response, error) {
@@ -487,28 +491,19 @@ func (c *Client) listAgentPoolAccessTokensRaw(ctx context.Context, agentPool str
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
 		}
 	}
 	if len(params) > 0 {
@@ -581,24 +576,40 @@ func (c *Client) ListAgentPoolAccessTokensPage(ctx context.Context, agentPool st
 	return page, nil
 }
 
-// ListAgentPoolAccessTokensOptions holds optional parameters for ListAgentPoolAccessTokens
+// ListAgentPoolAccessTokensOptions holds the optional parameters of ListAgentPoolAccessTokens. A nil value is valid.
 type ListAgentPoolAccessTokensOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListAgentPoolAccessTokensSort
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListAgentPoolAccessTokensInclude
 	// Query string
 	Query string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }
+
+// ListAgentPoolAccessTokensSort is a value of the sort parameter of ListAgentPoolAccessTokens.
+// Use client.Desc for descending order.
+type ListAgentPoolAccessTokensSort string
+
+// Values of ListAgentPoolAccessTokensSort.
+const (
+	ListAgentPoolAccessTokensSortCreatedAt   ListAgentPoolAccessTokensSort = "created-at"
+	ListAgentPoolAccessTokensSortDescription ListAgentPoolAccessTokensSort = "description"
+	ListAgentPoolAccessTokensSortExpiresAt   ListAgentPoolAccessTokensSort = "expires-at"
+	ListAgentPoolAccessTokensSortLastUsedAt  ListAgentPoolAccessTokensSort = "last-used-at"
+	ListAgentPoolAccessTokensSortName        ListAgentPoolAccessTokensSort = "name"
+)
+
+// ListAgentPoolAccessTokensInclude is a value of the include parameter of ListAgentPoolAccessTokens.
+type ListAgentPoolAccessTokensInclude string
+
+// Values of ListAgentPoolAccessTokensInclude.
+const (
+	ListAgentPoolAccessTokensIncludeCreatedBy ListAgentPoolAccessTokensInclude = "created-by"
+)
 
 // listServiceAccountAccessTokensRaw fetches one page of ListServiceAccountAccessTokens without decoding it.
 func (c *Client) listServiceAccountAccessTokensRaw(ctx context.Context, serviceAccount string, opts *ListServiceAccountAccessTokensOptions) (*client.Response, error) {
@@ -611,28 +622,22 @@ func (c *Client) listServiceAccountAccessTokensRaw(ctx context.Context, serviceA
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.IsExpired != "" {
+			params.Set("filter[is-expired]", opts.Filter.IsExpired)
 		}
 	}
 	if len(params) > 0 {
@@ -707,24 +712,48 @@ func (c *Client) ListServiceAccountAccessTokensPage(ctx context.Context, service
 	return page, nil
 }
 
-// ListServiceAccountAccessTokensOptions holds optional parameters for ListServiceAccountAccessTokens
+// ListServiceAccountAccessTokensOptions holds the optional parameters of ListServiceAccountAccessTokens. A nil value is valid.
 type ListServiceAccountAccessTokensOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListServiceAccountAccessTokensSort
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListServiceAccountAccessTokensInclude
 	// Query string
 	Query string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListServiceAccountAccessTokensFilter
 }
+
+// ListServiceAccountAccessTokensFilter holds the filters of ListServiceAccountAccessTokens.
+type ListServiceAccountAccessTokensFilter struct {
+	// IsExpired sets filter[is-expired]. Returns tokens by expiration status
+	IsExpired string
+}
+
+// ListServiceAccountAccessTokensSort is a value of the sort parameter of ListServiceAccountAccessTokens.
+// Use client.Desc for descending order.
+type ListServiceAccountAccessTokensSort string
+
+// Values of ListServiceAccountAccessTokensSort.
+const (
+	ListServiceAccountAccessTokensSortCreatedAt   ListServiceAccountAccessTokensSort = "created-at"
+	ListServiceAccountAccessTokensSortDescription ListServiceAccountAccessTokensSort = "description"
+	ListServiceAccountAccessTokensSortExpiresAt   ListServiceAccountAccessTokensSort = "expires-at"
+	ListServiceAccountAccessTokensSortLastUsedAt  ListServiceAccountAccessTokensSort = "last-used-at"
+	ListServiceAccountAccessTokensSortName        ListServiceAccountAccessTokensSort = "name"
+)
+
+// ListServiceAccountAccessTokensInclude is a value of the include parameter of ListServiceAccountAccessTokens.
+type ListServiceAccountAccessTokensInclude string
+
+// Values of ListServiceAccountAccessTokensInclude.
+const (
+	ListServiceAccountAccessTokensIncludeCreatedBy ListServiceAccountAccessTokensInclude = "created-by"
+)
 
 // Update an access token by ID.
 func (c *Client) UpdateAccessTokenRaw(ctx context.Context, accessToken string, req *schemas.AccessTokenRequest, opts *UpdateAccessTokenOptions) (*client.Response, error) {
@@ -737,15 +766,7 @@ func (c *Client) UpdateAccessTokenRaw(ctx context.Context, accessToken string, r
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -784,13 +805,16 @@ func (c *Client) UpdateAccessToken(ctx context.Context, accessToken string, req 
 	return &result.Data, nil
 }
 
-// UpdateAccessTokenOptions holds optional parameters for UpdateAccessToken
+// UpdateAccessTokenOptions holds the optional parameters of UpdateAccessToken. A nil value is valid.
 type UpdateAccessTokenOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []UpdateAccessTokenInclude
 }
+
+// UpdateAccessTokenInclude is a value of the include parameter of UpdateAccessToken.
+type UpdateAccessTokenInclude string
+
+// Values of UpdateAccessTokenInclude.
+const (
+	UpdateAccessTokenIncludeCreatedBy UpdateAccessTokenInclude = "created-by"
+)

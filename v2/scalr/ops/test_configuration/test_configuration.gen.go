@@ -34,15 +34,7 @@ func (c *Client) GetTestConfigurationRaw(ctx context.Context, testConfiguration 
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -79,19 +71,22 @@ func (c *Client) GetTestConfiguration(ctx context.Context, testConfiguration str
 	return &result.Data, nil
 }
 
-// GetTestConfigurationOptions holds optional parameters for GetTestConfiguration
+// GetTestConfigurationOptions holds the optional parameters of GetTestConfiguration. A nil value is valid.
 type GetTestConfigurationOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetTestConfigurationInclude
 }
 
+// GetTestConfigurationInclude is a value of the include parameter of GetTestConfiguration.
+type GetTestConfigurationInclude string
+
+// Values of GetTestConfigurationInclude.
+const (
+	GetTestConfigurationIncludeSoftwareVersion GetTestConfigurationInclude = "software-version"
+)
+
 // This endpoint creates or updates the module test configuration for a module.
-func (c *Client) UpdateTestConfigurationRaw(ctx context.Context, module string, req *schemas.TestConfigurationRequest) (*client.Response, error) {
+func (c *Client) UpdateTestConfigurationRaw(ctx context.Context, module string, req *schemas.TestConfigurationRequest, opts *UpdateTestConfigurationOptions) (*client.Response, error) {
 	path := "/modules/{module}/test-configuration"
 	if module == "" {
 		return nil, fmt.Errorf("module must not be empty")
@@ -108,8 +103,8 @@ func (c *Client) UpdateTestConfigurationRaw(ctx context.Context, module string, 
 }
 
 // This endpoint creates or updates the module test configuration for a module.
-func (c *Client) UpdateTestConfiguration(ctx context.Context, module string, req *schemas.TestConfigurationRequest) (*schemas.TestConfiguration, error) {
-	resp, err := c.UpdateTestConfigurationRaw(ctx, module, req)
+func (c *Client) UpdateTestConfiguration(ctx context.Context, module string, req *schemas.TestConfigurationRequest, opts *UpdateTestConfigurationOptions) (*schemas.TestConfiguration, error) {
+	resp, err := c.UpdateTestConfigurationRaw(ctx, module, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -128,4 +123,9 @@ func (c *Client) UpdateTestConfiguration(ctx context.Context, module string, req
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateTestConfigurationOptions holds the optional parameters of UpdateTestConfiguration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateTestConfigurationOptions struct {
 }

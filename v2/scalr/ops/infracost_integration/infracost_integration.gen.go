@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,12 +25,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for InfracostIntegration operations
-const (
-	FilterInfracostIntegration = "filter[infracost-integration]" // The ID(s) of the Infracost integration(s).
-	FilterName                 = "filter[name]"                  // The Infracost integration name filter.
-)
-
 // This endpoint creates Infracost integration.
 func (c *Client) CreateInfracostIntegrationRaw(ctx context.Context, req *schemas.InfracostIntegrationRequest, opts *CreateInfracostIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/infracost"
@@ -37,15 +32,7 @@ func (c *Client) CreateInfracostIntegrationRaw(ctx context.Context, req *schemas
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -84,18 +71,21 @@ func (c *Client) CreateInfracostIntegration(ctx context.Context, req *schemas.In
 	return &result.Data, nil
 }
 
-// CreateInfracostIntegrationOptions holds optional parameters for CreateInfracostIntegration
+// CreateInfracostIntegrationOptions holds the optional parameters of CreateInfracostIntegration. A nil value is valid.
 type CreateInfracostIntegrationOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateInfracostIntegrationInclude
 }
 
-func (c *Client) DeleteInfracostIntegrationRaw(ctx context.Context, infracostIntegration string) (*client.Response, error) {
+// CreateInfracostIntegrationInclude is a value of the include parameter of CreateInfracostIntegration.
+type CreateInfracostIntegrationInclude string
+
+// Values of CreateInfracostIntegrationInclude.
+const (
+	CreateInfracostIntegrationIncludeEnvironments CreateInfracostIntegrationInclude = "environments"
+)
+
+func (c *Client) DeleteInfracostIntegrationRaw(ctx context.Context, infracostIntegration string, opts *DeleteInfracostIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/infracost/{infracost_integration}"
 	if infracostIntegration == "" {
 		return nil, fmt.Errorf("infracostIntegration must not be empty")
@@ -109,14 +99,19 @@ func (c *Client) DeleteInfracostIntegrationRaw(ctx context.Context, infracostInt
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteInfracostIntegration(ctx context.Context, infracostIntegration string) error {
-	resp, err := c.DeleteInfracostIntegrationRaw(ctx, infracostIntegration)
+func (c *Client) DeleteInfracostIntegration(ctx context.Context, infracostIntegration string, opts *DeleteInfracostIntegrationOptions) error {
+	resp, err := c.DeleteInfracostIntegrationRaw(ctx, infracostIntegration, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteInfracostIntegrationOptions holds the optional parameters of DeleteInfracostIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteInfracostIntegrationOptions struct {
 }
 
 // Show details of a specific Infracost Integration.
@@ -130,15 +125,7 @@ func (c *Client) GetInfracostIntegrationRaw(ctx context.Context, infracostIntegr
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -175,16 +162,19 @@ func (c *Client) GetInfracostIntegration(ctx context.Context, infracostIntegrati
 	return &result.Data, nil
 }
 
-// GetInfracostIntegrationOptions holds optional parameters for GetInfracostIntegration
+// GetInfracostIntegrationOptions holds the optional parameters of GetInfracostIntegration. A nil value is valid.
 type GetInfracostIntegrationOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetInfracostIntegrationInclude
 }
+
+// GetInfracostIntegrationInclude is a value of the include parameter of GetInfracostIntegration.
+type GetInfracostIntegrationInclude string
+
+// Values of GetInfracostIntegrationInclude.
+const (
+	GetInfracostIntegrationIncludeEnvironments GetInfracostIntegrationInclude = "environments"
+)
 
 // listInfracostIntegrationsRaw fetches one page of ListInfracostIntegrations without decoding it.
 func (c *Client) listInfracostIntegrationsRaw(ctx context.Context, opts *ListInfracostIntegrationsOptions) (*client.Response, error) {
@@ -193,24 +183,22 @@ func (c *Client) listInfracostIntegrationsRaw(ctx context.Context, opts *ListInf
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.InfracostIntegration != "" {
+			params.Set("filter[infracost-integration]", opts.Filter.InfracostIntegration)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
 		}
 	}
 	if len(params) > 0 {
@@ -285,22 +273,44 @@ func (c *Client) ListInfracostIntegrationsPage(ctx context.Context, opts *ListIn
 	return page, nil
 }
 
-// ListInfracostIntegrationsOptions holds optional parameters for ListInfracostIntegrations
+// ListInfracostIntegrationsOptions holds the optional parameters of ListInfracostIntegrations. A nil value is valid.
 type ListInfracostIntegrationsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListInfracostIntegrationsInclude
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []ListInfracostIntegrationsSort
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListInfracostIntegrationsFilter
 }
+
+// ListInfracostIntegrationsFilter holds the filters of ListInfracostIntegrations.
+type ListInfracostIntegrationsFilter struct {
+	// InfracostIntegration sets filter[infracost-integration]. The ID(s) of the Infracost integration(s).
+	InfracostIntegration string
+	// Name sets filter[name]. The Infracost integration name filter.
+	Name string
+}
+
+// ListInfracostIntegrationsInclude is a value of the include parameter of ListInfracostIntegrations.
+type ListInfracostIntegrationsInclude string
+
+// Values of ListInfracostIntegrationsInclude.
+const (
+	ListInfracostIntegrationsIncludeEnvironments ListInfracostIntegrationsInclude = "environments"
+)
+
+// ListInfracostIntegrationsSort is a value of the sort parameter of ListInfracostIntegrations.
+// Use client.Desc for descending order.
+type ListInfracostIntegrationsSort string
+
+// Values of ListInfracostIntegrationsSort.
+const (
+	ListInfracostIntegrationsSortName ListInfracostIntegrationsSort = "name"
+)
 
 // This endpoint updates Infracost integration.
 func (c *Client) UpdateInfracostIntegrationRaw(ctx context.Context, infracostIntegration string, req *schemas.InfracostIntegrationRequest, opts *UpdateInfracostIntegrationOptions) (*client.Response, error) {
@@ -313,15 +323,7 @@ func (c *Client) UpdateInfracostIntegrationRaw(ctx context.Context, infracostInt
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -360,13 +362,16 @@ func (c *Client) UpdateInfracostIntegration(ctx context.Context, infracostIntegr
 	return &result.Data, nil
 }
 
-// UpdateInfracostIntegrationOptions holds optional parameters for UpdateInfracostIntegration
+// UpdateInfracostIntegrationOptions holds the optional parameters of UpdateInfracostIntegration. A nil value is valid.
 type UpdateInfracostIntegrationOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []UpdateInfracostIntegrationInclude
 }
+
+// UpdateInfracostIntegrationInclude is a value of the include parameter of UpdateInfracostIntegration.
+type UpdateInfracostIntegrationInclude string
+
+// Values of UpdateInfracostIntegrationInclude.
+const (
+	UpdateInfracostIntegrationIncludeEnvironments UpdateInfracostIntegrationInclude = "environments"
+)

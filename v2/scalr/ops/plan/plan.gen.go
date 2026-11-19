@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -34,17 +35,8 @@ func (c *Client) GetJsonOutputRaw(ctx context.Context, plan string, opts *GetJso
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Format (string)
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
 		}
 	}
 	if len(params) > 0 {
@@ -73,19 +65,14 @@ func (c *Client) GetJsonOutput(ctx context.Context, plan string, opts *GetJsonOu
 	return string(bodyBytes), nil
 }
 
-// GetJsonOutputOptions holds optional parameters for GetJsonOutput
+// GetJsonOutputOptions holds the optional parameters of GetJsonOutput. A nil value is valid.
 type GetJsonOutputOptions struct {
 	// Format of the response.
 	Format string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }
 
 // Show details of a specific Terraform Plan stage.
-func (c *Client) GetPlanRaw(ctx context.Context, plan string) (*client.Response, error) {
+func (c *Client) GetPlanRaw(ctx context.Context, plan string, opts *GetPlanOptions) (*client.Response, error) {
 	path := "/plans/{plan}"
 	if plan == "" {
 		return nil, fmt.Errorf("plan must not be empty")
@@ -100,8 +87,8 @@ func (c *Client) GetPlanRaw(ctx context.Context, plan string) (*client.Response,
 }
 
 // Show details of a specific Terraform Plan stage.
-func (c *Client) GetPlan(ctx context.Context, plan string) (*schemas.Plan, error) {
-	resp, err := c.GetPlanRaw(ctx, plan)
+func (c *Client) GetPlan(ctx context.Context, plan string, opts *GetPlanOptions) (*schemas.Plan, error) {
+	resp, err := c.GetPlanRaw(ctx, plan, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -118,6 +105,11 @@ func (c *Client) GetPlan(ctx context.Context, plan string) (*schemas.Plan, error
 	return &result.Data, nil
 }
 
+// GetPlanOptions holds the optional parameters of GetPlan. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetPlanOptions struct {
+}
+
 // Download the raw output of the terraform plan stage.
 func (c *Client) GetPlanLogRaw(ctx context.Context, plan string, opts *GetPlanLogOptions) (*client.Response, error) {
 	path := "/plans/{plan}/output"
@@ -128,19 +120,11 @@ func (c *Client) GetPlanLogRaw(ctx context.Context, plan string, opts *GetPlanLo
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Clean (bool)
-		params.Set("clean", fmt.Sprintf("%t", opts.Clean))
-		// Handle parameter: Format (string)
+		if opts.Clean != nil {
+			params.Set("clean", strconv.FormatBool(*opts.Clean))
+		}
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
 		}
 	}
 	if len(params) > 0 {
@@ -169,17 +153,12 @@ func (c *Client) GetPlanLog(ctx context.Context, plan string, opts *GetPlanLogOp
 	return string(bodyBytes), nil
 }
 
-// GetPlanLogOptions holds optional parameters for GetPlanLog
+// GetPlanLogOptions holds the optional parameters of GetPlanLog. A nil value is valid.
 type GetPlanLogOptions struct {
 	// Strip ANSI escape codes.
-	Clean bool
+	Clean *bool
 	// Format of the response.
 	Format string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }
 
 // Download plan file in machine-readable format with sanitized sensitive values.
@@ -192,17 +171,8 @@ func (c *Client) GetSanitizedJsonOutputRaw(ctx context.Context, plan string, opt
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Format (string)
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
 		}
 	}
 	if len(params) > 0 {
@@ -231,13 +201,8 @@ func (c *Client) GetSanitizedJsonOutput(ctx context.Context, plan string, opts *
 	return string(bodyBytes), nil
 }
 
-// GetSanitizedJsonOutputOptions holds optional parameters for GetSanitizedJsonOutput
+// GetSanitizedJsonOutputOptions holds the optional parameters of GetSanitizedJsonOutput. A nil value is valid.
 type GetSanitizedJsonOutputOptions struct {
 	// Format of the response.
 	Format string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }

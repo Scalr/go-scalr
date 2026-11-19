@@ -22,7 +22,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint returns the security rules for the current account. If no security rules exist for the account, they will be automatically created with default values.
-func (c *Client) GetSecurityRulesRaw(ctx context.Context) (*client.Response, error) {
+func (c *Client) GetSecurityRulesRaw(ctx context.Context, opts *GetSecurityRulesOptions) (*client.Response, error) {
 	path := "/security-rules"
 
 	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
@@ -33,8 +33,8 @@ func (c *Client) GetSecurityRulesRaw(ctx context.Context) (*client.Response, err
 }
 
 // This endpoint returns the security rules for the current account. If no security rules exist for the account, they will be automatically created with default values.
-func (c *Client) GetSecurityRules(ctx context.Context) (*schemas.SecurityRules, error) {
-	resp, err := c.GetSecurityRulesRaw(ctx)
+func (c *Client) GetSecurityRules(ctx context.Context, opts *GetSecurityRulesOptions) (*schemas.SecurityRules, error) {
+	resp, err := c.GetSecurityRulesRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -51,8 +51,13 @@ func (c *Client) GetSecurityRules(ctx context.Context) (*schemas.SecurityRules, 
 	return &result.Data, nil
 }
 
+// GetSecurityRulesOptions holds the optional parameters of GetSecurityRules. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetSecurityRulesOptions struct {
+}
+
 // This endpoint updates the security rules for the current account. If no security rules exist for the account, they will be automatically created.
-func (c *Client) UpdateSecurityRulesRaw(ctx context.Context, req *schemas.SecurityRulesRequest) (*client.Response, error) {
+func (c *Client) UpdateSecurityRulesRaw(ctx context.Context, req *schemas.SecurityRulesRequest, opts *UpdateSecurityRulesOptions) (*client.Response, error) {
 	path := "/security-rules"
 
 	// Wrap request in JSON:API envelope
@@ -65,8 +70,8 @@ func (c *Client) UpdateSecurityRulesRaw(ctx context.Context, req *schemas.Securi
 }
 
 // This endpoint updates the security rules for the current account. If no security rules exist for the account, they will be automatically created.
-func (c *Client) UpdateSecurityRules(ctx context.Context, req *schemas.SecurityRulesRequest) (*schemas.SecurityRules, error) {
-	resp, err := c.UpdateSecurityRulesRaw(ctx, req)
+func (c *Client) UpdateSecurityRules(ctx context.Context, req *schemas.SecurityRulesRequest, opts *UpdateSecurityRulesOptions) (*schemas.SecurityRules, error) {
+	resp, err := c.UpdateSecurityRulesRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -81,4 +86,9 @@ func (c *Client) UpdateSecurityRules(ctx context.Context, req *schemas.SecurityR
 	}
 
 	return &result.Data, nil
+}
+
+// UpdateSecurityRulesOptions holds the optional parameters of UpdateSecurityRules. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateSecurityRulesOptions struct {
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,14 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for SamlIntegration operations
-const (
-	FilterAccount = "filter[account]" // The ID of the Account
-	FilterSource  = "filter[source]"  // Filter by source of SAML integration
-)
-
 // Create SAML Integration.
-func (c *Client) CreateSamlIntegrationRaw(ctx context.Context, req *schemas.SamlIntegrationRequest) (*client.Response, error) {
+func (c *Client) CreateSamlIntegrationRaw(ctx context.Context, req *schemas.SamlIntegrationRequest, opts *CreateSamlIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/saml"
 
 	// Wrap request in JSON:API envelope
@@ -44,8 +39,8 @@ func (c *Client) CreateSamlIntegrationRaw(ctx context.Context, req *schemas.Saml
 }
 
 // Create SAML Integration.
-func (c *Client) CreateSamlIntegration(ctx context.Context, req *schemas.SamlIntegrationRequest) (*schemas.SamlIntegration, error) {
-	resp, err := c.CreateSamlIntegrationRaw(ctx, req)
+func (c *Client) CreateSamlIntegration(ctx context.Context, req *schemas.SamlIntegrationRequest, opts *CreateSamlIntegrationOptions) (*schemas.SamlIntegration, error) {
+	resp, err := c.CreateSamlIntegrationRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -66,8 +61,13 @@ func (c *Client) CreateSamlIntegration(ctx context.Context, req *schemas.SamlInt
 	return &result.Data, nil
 }
 
+// CreateSamlIntegrationOptions holds the optional parameters of CreateSamlIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateSamlIntegrationOptions struct {
+}
+
 // Delete SAML Integration.
-func (c *Client) DeleteSamlIntegrationRaw(ctx context.Context, samlIntegration string) (*client.Response, error) {
+func (c *Client) DeleteSamlIntegrationRaw(ctx context.Context, samlIntegration string, opts *DeleteSamlIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/saml/{saml_integration}"
 	if samlIntegration == "" {
 		return nil, fmt.Errorf("samlIntegration must not be empty")
@@ -82,8 +82,8 @@ func (c *Client) DeleteSamlIntegrationRaw(ctx context.Context, samlIntegration s
 }
 
 // Delete SAML Integration.
-func (c *Client) DeleteSamlIntegration(ctx context.Context, samlIntegration string) error {
-	resp, err := c.DeleteSamlIntegrationRaw(ctx, samlIntegration)
+func (c *Client) DeleteSamlIntegration(ctx context.Context, samlIntegration string, opts *DeleteSamlIntegrationOptions) error {
+	resp, err := c.DeleteSamlIntegrationRaw(ctx, samlIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -92,8 +92,13 @@ func (c *Client) DeleteSamlIntegration(ctx context.Context, samlIntegration stri
 	return nil
 }
 
+// DeleteSamlIntegrationOptions holds the optional parameters of DeleteSamlIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteSamlIntegrationOptions struct {
+}
+
 // Show details of a specific SAML Integration.
-func (c *Client) GetSamlIntegrationRaw(ctx context.Context, samlIntegration string) (*client.Response, error) {
+func (c *Client) GetSamlIntegrationRaw(ctx context.Context, samlIntegration string, opts *GetSamlIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/saml/{saml_integration}"
 	if samlIntegration == "" {
 		return nil, fmt.Errorf("samlIntegration must not be empty")
@@ -108,8 +113,8 @@ func (c *Client) GetSamlIntegrationRaw(ctx context.Context, samlIntegration stri
 }
 
 // Show details of a specific SAML Integration.
-func (c *Client) GetSamlIntegration(ctx context.Context, samlIntegration string) (*schemas.SamlIntegration, error) {
-	resp, err := c.GetSamlIntegrationRaw(ctx, samlIntegration)
+func (c *Client) GetSamlIntegration(ctx context.Context, samlIntegration string, opts *GetSamlIntegrationOptions) (*schemas.SamlIntegration, error) {
+	resp, err := c.GetSamlIntegrationRaw(ctx, samlIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -130,28 +135,34 @@ func (c *Client) GetSamlIntegration(ctx context.Context, samlIntegration string)
 	return &result.Data, nil
 }
 
+// GetSamlIntegrationOptions holds the optional parameters of GetSamlIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetSamlIntegrationOptions struct {
+}
+
 // listSamlIntegrationsRaw fetches one page of ListSamlIntegrations without decoding it.
 func (c *Client) listSamlIntegrationsRaw(ctx context.Context, opts *ListSamlIntegrationsOptions) (*client.Response, error) {
 	path := "/integrations/saml"
 
+	if opts == nil || opts.Filter.Account == "" {
+		return nil, fmt.Errorf("query parameter filter[account] is required")
+	}
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Source != "" {
+			params.Set("filter[source]", opts.Filter.Source)
 		}
 	}
 	if len(params) > 0 {
@@ -226,23 +237,37 @@ func (c *Client) ListSamlIntegrationsPage(ctx context.Context, opts *ListSamlInt
 	return page, nil
 }
 
-// ListSamlIntegrationsOptions holds optional parameters for ListSamlIntegrations
+// ListSamlIntegrationsOptions holds the optional parameters of ListSamlIntegrations. A nil value is valid.
 type ListSamlIntegrationsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []ListSamlIntegrationsSort
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListSamlIntegrationsFilter
 }
 
+// ListSamlIntegrationsFilter holds the filters of ListSamlIntegrations.
+type ListSamlIntegrationsFilter struct {
+	// Account sets filter[account]. The ID of the Account Required.
+	Account string
+	// Source sets filter[source]. Filter by source of SAML integration
+	Source string
+}
+
+// ListSamlIntegrationsSort is a value of the sort parameter of ListSamlIntegrations.
+// Use client.Desc for descending order.
+type ListSamlIntegrationsSort string
+
+// Values of ListSamlIntegrationsSort.
+const (
+	ListSamlIntegrationsSortName ListSamlIntegrationsSort = "name"
+)
+
 // Update SAML Integration.
-func (c *Client) UpdateSamlIntegrationRaw(ctx context.Context, samlIntegration string, req *schemas.SamlIntegrationRequest) (*client.Response, error) {
+func (c *Client) UpdateSamlIntegrationRaw(ctx context.Context, samlIntegration string, req *schemas.SamlIntegrationRequest, opts *UpdateSamlIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/saml/{saml_integration}"
 	if samlIntegration == "" {
 		return nil, fmt.Errorf("samlIntegration must not be empty")
@@ -259,8 +284,8 @@ func (c *Client) UpdateSamlIntegrationRaw(ctx context.Context, samlIntegration s
 }
 
 // Update SAML Integration.
-func (c *Client) UpdateSamlIntegration(ctx context.Context, samlIntegration string, req *schemas.SamlIntegrationRequest) (*schemas.SamlIntegration, error) {
-	resp, err := c.UpdateSamlIntegrationRaw(ctx, samlIntegration, req)
+func (c *Client) UpdateSamlIntegration(ctx context.Context, samlIntegration string, req *schemas.SamlIntegrationRequest, opts *UpdateSamlIntegrationOptions) (*schemas.SamlIntegration, error) {
+	resp, err := c.UpdateSamlIntegrationRaw(ctx, samlIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -279,4 +304,9 @@ func (c *Client) UpdateSamlIntegration(ctx context.Context, samlIntegration stri
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateSamlIntegrationOptions holds the optional parameters of UpdateSamlIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateSamlIntegrationOptions struct {
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,13 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for DockerIntegration operations
-const (
-	FilterName = "filter[name]" // Filter by Docker integration name
-)
-
 // Create a Docker integration.
-func (c *Client) CreateDockerIntegrationRaw(ctx context.Context, req *schemas.DockerIntegrationRequest) (*client.Response, error) {
+func (c *Client) CreateDockerIntegrationRaw(ctx context.Context, req *schemas.DockerIntegrationRequest, opts *CreateDockerIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/docker"
 
 	// Wrap request in JSON:API envelope
@@ -43,8 +39,8 @@ func (c *Client) CreateDockerIntegrationRaw(ctx context.Context, req *schemas.Do
 }
 
 // Create a Docker integration.
-func (c *Client) CreateDockerIntegration(ctx context.Context, req *schemas.DockerIntegrationRequest) (*schemas.DockerIntegration, error) {
-	resp, err := c.CreateDockerIntegrationRaw(ctx, req)
+func (c *Client) CreateDockerIntegration(ctx context.Context, req *schemas.DockerIntegrationRequest, opts *CreateDockerIntegrationOptions) (*schemas.DockerIntegration, error) {
+	resp, err := c.CreateDockerIntegrationRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -65,8 +61,13 @@ func (c *Client) CreateDockerIntegration(ctx context.Context, req *schemas.Docke
 	return &result.Data, nil
 }
 
+// CreateDockerIntegrationOptions holds the optional parameters of CreateDockerIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateDockerIntegrationOptions struct {
+}
+
 // Delete a Docker integration.
-func (c *Client) DeleteDockerIntegrationRaw(ctx context.Context, dockerIntegration string) (*client.Response, error) {
+func (c *Client) DeleteDockerIntegrationRaw(ctx context.Context, dockerIntegration string, opts *DeleteDockerIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/docker/{docker_integration}"
 	if dockerIntegration == "" {
 		return nil, fmt.Errorf("dockerIntegration must not be empty")
@@ -81,14 +82,19 @@ func (c *Client) DeleteDockerIntegrationRaw(ctx context.Context, dockerIntegrati
 }
 
 // Delete a Docker integration.
-func (c *Client) DeleteDockerIntegration(ctx context.Context, dockerIntegration string) error {
-	resp, err := c.DeleteDockerIntegrationRaw(ctx, dockerIntegration)
+func (c *Client) DeleteDockerIntegration(ctx context.Context, dockerIntegration string, opts *DeleteDockerIntegrationOptions) error {
+	resp, err := c.DeleteDockerIntegrationRaw(ctx, dockerIntegration, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteDockerIntegrationOptions holds the optional parameters of DeleteDockerIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteDockerIntegrationOptions struct {
 }
 
 // Get a Docker integration.
@@ -101,13 +107,8 @@ func (c *Client) GetDockerIntegrationRaw(ctx context.Context, dockerIntegration 
 
 	params := url.Values{}
 	if opts != nil {
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -144,13 +145,10 @@ func (c *Client) GetDockerIntegration(ctx context.Context, dockerIntegration str
 	return &result.Data, nil
 }
 
-// GetDockerIntegrationOptions holds optional parameters for GetDockerIntegration
+// GetDockerIntegrationOptions holds the optional parameters of GetDockerIntegration. A nil value is valid.
 type GetDockerIntegrationOptions struct {
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
 
 // listDockerIntegrationsRaw fetches one page of ListDockerIntegrations without decoding it.
@@ -160,21 +158,19 @@ func (c *Client) listDockerIntegrationsRaw(ctx context.Context, opts *ListDocker
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
 		}
 	}
 	if len(params) > 0 {
@@ -249,23 +245,37 @@ func (c *Client) ListDockerIntegrationsPage(ctx context.Context, opts *ListDocke
 	return page, nil
 }
 
-// ListDockerIntegrationsOptions holds optional parameters for ListDockerIntegrations
+// ListDockerIntegrationsOptions holds the optional parameters of ListDockerIntegrations. A nil value is valid.
 type ListDockerIntegrationsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []ListDockerIntegrationsSort
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListDockerIntegrationsFilter
 }
 
+// ListDockerIntegrationsFilter holds the filters of ListDockerIntegrations.
+type ListDockerIntegrationsFilter struct {
+	// Name sets filter[name]. Filter by Docker integration name
+	Name string
+}
+
+// ListDockerIntegrationsSort is a value of the sort parameter of ListDockerIntegrations.
+// Use client.Desc for descending order.
+type ListDockerIntegrationsSort string
+
+// Values of ListDockerIntegrationsSort.
+const (
+	ListDockerIntegrationsSortName ListDockerIntegrationsSort = "name"
+)
+
 // Update a Docker integration.
-func (c *Client) UpdateDockerIntegrationRaw(ctx context.Context, dockerIntegration string, req *schemas.DockerIntegrationRequest) (*client.Response, error) {
+func (c *Client) UpdateDockerIntegrationRaw(ctx context.Context, dockerIntegration string, req *schemas.DockerIntegrationRequest, opts *UpdateDockerIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/docker/{docker_integration}"
 	if dockerIntegration == "" {
 		return nil, fmt.Errorf("dockerIntegration must not be empty")
@@ -282,8 +292,8 @@ func (c *Client) UpdateDockerIntegrationRaw(ctx context.Context, dockerIntegrati
 }
 
 // Update a Docker integration.
-func (c *Client) UpdateDockerIntegration(ctx context.Context, dockerIntegration string, req *schemas.DockerIntegrationRequest) (*schemas.DockerIntegration, error) {
-	resp, err := c.UpdateDockerIntegrationRaw(ctx, dockerIntegration, req)
+func (c *Client) UpdateDockerIntegration(ctx context.Context, dockerIntegration string, req *schemas.DockerIntegrationRequest, opts *UpdateDockerIntegrationOptions) (*schemas.DockerIntegration, error) {
+	resp, err := c.UpdateDockerIntegrationRaw(ctx, dockerIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -302,4 +312,9 @@ func (c *Client) UpdateDockerIntegration(ctx context.Context, dockerIntegration 
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateDockerIntegrationOptions holds the optional parameters of UpdateDockerIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateDockerIntegrationOptions struct {
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,27 +25,14 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for WebhookIntegration operations
-const (
-	FilterAccount     = "filter[account]"     // The ID of the Account
-	FilterEnabled     = "filter[enabled]"     // Enabled `true|false` only webhooks
-	FilterEnvironment = "filter[environment]" // The environment filter
-	FilterEvent       = "filter[event]"       // The ID of the Event definition
-)
-
 // Create a new webhook integration
 func (c *Client) CreateWebhookIntegrationRaw(ctx context.Context, req *schemas.WebhookIntegrationRequest, opts *CreateWebhookIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/webhooks"
 
 	params := url.Values{}
 	if opts != nil {
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -83,17 +71,14 @@ func (c *Client) CreateWebhookIntegration(ctx context.Context, req *schemas.Webh
 	return &result.Data, nil
 }
 
-// CreateWebhookIntegrationOptions holds optional parameters for CreateWebhookIntegration
+// CreateWebhookIntegrationOptions holds the optional parameters of CreateWebhookIntegration. A nil value is valid.
 type CreateWebhookIntegrationOptions struct {
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
 
 // The endpoint deletes webhook by ID.
-func (c *Client) DeleteWebhookIntegrationRaw(ctx context.Context, webhook string) (*client.Response, error) {
+func (c *Client) DeleteWebhookIntegrationRaw(ctx context.Context, webhook string, opts *DeleteWebhookIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/webhooks/{webhook}"
 	if webhook == "" {
 		return nil, fmt.Errorf("webhook must not be empty")
@@ -108,14 +93,19 @@ func (c *Client) DeleteWebhookIntegrationRaw(ctx context.Context, webhook string
 }
 
 // The endpoint deletes webhook by ID.
-func (c *Client) DeleteWebhookIntegration(ctx context.Context, webhook string) error {
-	resp, err := c.DeleteWebhookIntegrationRaw(ctx, webhook)
+func (c *Client) DeleteWebhookIntegration(ctx context.Context, webhook string, opts *DeleteWebhookIntegrationOptions) error {
+	resp, err := c.DeleteWebhookIntegrationRaw(ctx, webhook, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteWebhookIntegrationOptions holds the optional parameters of DeleteWebhookIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteWebhookIntegrationOptions struct {
 }
 
 // Show details of a specific webhook.
@@ -128,13 +118,8 @@ func (c *Client) GetWebhookIntegrationRaw(ctx context.Context, webhook string, o
 
 	params := url.Values{}
 	if opts != nil {
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -171,41 +156,47 @@ func (c *Client) GetWebhookIntegration(ctx context.Context, webhook string, opts
 	return &result.Data, nil
 }
 
-// GetWebhookIntegrationOptions holds optional parameters for GetWebhookIntegration
+// GetWebhookIntegrationOptions holds the optional parameters of GetWebhookIntegration. A nil value is valid.
 type GetWebhookIntegrationOptions struct {
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
 
 // listWebhookIntegrationsRaw fetches one page of ListWebhookIntegrations without decoding it.
 func (c *Client) listWebhookIntegrationsRaw(ctx context.Context, opts *ListWebhookIntegrationsOptions) (*client.Response, error) {
 	path := "/integrations/webhooks"
 
+	if opts == nil || opts.Filter.Account == "" {
+		return nil, fmt.Errorf("query parameter filter[account] is required")
+	}
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
+		}
+		if opts.Filter.Enabled != "" {
+			params.Set("filter[enabled]", opts.Filter.Enabled)
+		}
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.Event != "" {
+			params.Set("filter[event]", opts.Filter.Event)
 		}
 	}
 	if len(params) > 0 {
@@ -280,22 +271,42 @@ func (c *Client) ListWebhookIntegrationsPage(ctx context.Context, opts *ListWebh
 	return page, nil
 }
 
-// ListWebhookIntegrationsOptions holds optional parameters for ListWebhookIntegrations
+// ListWebhookIntegrationsOptions holds the optional parameters of ListWebhookIntegrations. A nil value is valid.
 type ListWebhookIntegrationsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListWebhookIntegrationsSort
 	// Query string
 	Query string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListWebhookIntegrationsFilter
 }
+
+// ListWebhookIntegrationsFilter holds the filters of ListWebhookIntegrations.
+type ListWebhookIntegrationsFilter struct {
+	// Account sets filter[account]. The ID of the Account Required.
+	Account string
+	// Enabled sets filter[enabled]. Enabled `true|false` only webhooks
+	Enabled string
+	// Environment sets filter[environment]. The environment filter
+	Environment string
+	// Event sets filter[event]. The ID of the Event definition
+	Event string
+}
+
+// ListWebhookIntegrationsSort is a value of the sort parameter of ListWebhookIntegrations.
+// Use client.Desc for descending order.
+type ListWebhookIntegrationsSort string
+
+// Values of ListWebhookIntegrationsSort.
+const (
+	ListWebhookIntegrationsSortName ListWebhookIntegrationsSort = "name"
+)
 
 // This endpoint updates webhook by ID.
 func (c *Client) UpdateWebhookIntegrationRaw(ctx context.Context, webhook string, req *schemas.WebhookIntegrationRequest, opts *UpdateWebhookIntegrationOptions) (*client.Response, error) {
@@ -307,13 +318,8 @@ func (c *Client) UpdateWebhookIntegrationRaw(ctx context.Context, webhook string
 
 	params := url.Values{}
 	if opts != nil {
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -352,11 +358,8 @@ func (c *Client) UpdateWebhookIntegration(ctx context.Context, webhook string, r
 	return &result.Data, nil
 }
 
-// UpdateWebhookIntegrationOptions holds optional parameters for UpdateWebhookIntegration
+// UpdateWebhookIntegrationOptions holds the optional parameters of UpdateWebhookIntegration. A nil value is valid.
 type UpdateWebhookIntegrationOptions struct {
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }

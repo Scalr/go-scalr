@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,13 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for SlackIntegration operations
-const (
-	FilterAccount = "filter[account]" // The ID of the Account
-)
-
 // This endpoint creates Slack integration.
-func (c *Client) CreateSlackIntegrationRaw(ctx context.Context, req *schemas.SlackIntegrationRequest) (*client.Response, error) {
+func (c *Client) CreateSlackIntegrationRaw(ctx context.Context, req *schemas.SlackIntegrationRequest, opts *CreateSlackIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/slack"
 
 	// Wrap request in JSON:API envelope
@@ -43,8 +39,8 @@ func (c *Client) CreateSlackIntegrationRaw(ctx context.Context, req *schemas.Sla
 }
 
 // This endpoint creates Slack integration.
-func (c *Client) CreateSlackIntegration(ctx context.Context, req *schemas.SlackIntegrationRequest) (*schemas.SlackIntegration, error) {
-	resp, err := c.CreateSlackIntegrationRaw(ctx, req)
+func (c *Client) CreateSlackIntegration(ctx context.Context, req *schemas.SlackIntegrationRequest, opts *CreateSlackIntegrationOptions) (*schemas.SlackIntegration, error) {
+	resp, err := c.CreateSlackIntegrationRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -65,8 +61,13 @@ func (c *Client) CreateSlackIntegration(ctx context.Context, req *schemas.SlackI
 	return &result.Data, nil
 }
 
+// CreateSlackIntegrationOptions holds the optional parameters of CreateSlackIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateSlackIntegrationOptions struct {
+}
+
 // This endpoint deletes Slack integration.
-func (c *Client) DeleteSlackIntegrationRaw(ctx context.Context, slackIntegration string) (*client.Response, error) {
+func (c *Client) DeleteSlackIntegrationRaw(ctx context.Context, slackIntegration string, opts *DeleteSlackIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/slack/{slack_integration}"
 	if slackIntegration == "" {
 		return nil, fmt.Errorf("slackIntegration must not be empty")
@@ -81,14 +82,19 @@ func (c *Client) DeleteSlackIntegrationRaw(ctx context.Context, slackIntegration
 }
 
 // This endpoint deletes Slack integration.
-func (c *Client) DeleteSlackIntegration(ctx context.Context, slackIntegration string) error {
-	resp, err := c.DeleteSlackIntegrationRaw(ctx, slackIntegration)
+func (c *Client) DeleteSlackIntegration(ctx context.Context, slackIntegration string, opts *DeleteSlackIntegrationOptions) error {
+	resp, err := c.DeleteSlackIntegrationRaw(ctx, slackIntegration, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteSlackIntegrationOptions holds the optional parameters of DeleteSlackIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteSlackIntegrationOptions struct {
 }
 
 // Show details of a specific Slack integration.
@@ -102,15 +108,7 @@ func (c *Client) GetSlackIntegrationRaw(ctx context.Context, slackIntegration st
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -147,42 +145,44 @@ func (c *Client) GetSlackIntegration(ctx context.Context, slackIntegration strin
 	return &result.Data, nil
 }
 
-// GetSlackIntegrationOptions holds optional parameters for GetSlackIntegration
+// GetSlackIntegrationOptions holds the optional parameters of GetSlackIntegration. A nil value is valid.
 type GetSlackIntegrationOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetSlackIntegrationInclude
 }
+
+// GetSlackIntegrationInclude is a value of the include parameter of GetSlackIntegration.
+type GetSlackIntegrationInclude string
+
+// Values of GetSlackIntegrationInclude.
+const (
+	GetSlackIntegrationIncludeEnvironments GetSlackIntegrationInclude = "environments"
+	GetSlackIntegrationIncludeWorkspaces   GetSlackIntegrationInclude = "workspaces"
+)
 
 // listSlackIntegrationsRaw fetches one page of ListSlackIntegrations without decoding it.
 func (c *Client) listSlackIntegrationsRaw(ctx context.Context, opts *ListSlackIntegrationsOptions) (*client.Response, error) {
 	path := "/integrations/slack"
 
+	if opts == nil || opts.Filter.Account == "" {
+		return nil, fmt.Errorf("query parameter filter[account] is required")
+	}
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
 		}
 	}
 	if len(params) > 0 {
@@ -257,25 +257,46 @@ func (c *Client) ListSlackIntegrationsPage(ctx context.Context, opts *ListSlackI
 	return page, nil
 }
 
-// ListSlackIntegrationsOptions holds optional parameters for ListSlackIntegrations
+// ListSlackIntegrationsOptions holds the optional parameters of ListSlackIntegrations. A nil value is valid.
 type ListSlackIntegrationsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListSlackIntegrationsInclude
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []ListSlackIntegrationsSort
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListSlackIntegrationsFilter
 }
 
+// ListSlackIntegrationsFilter holds the filters of ListSlackIntegrations.
+type ListSlackIntegrationsFilter struct {
+	// Account sets filter[account]. The ID of the Account Required.
+	Account string
+}
+
+// ListSlackIntegrationsInclude is a value of the include parameter of ListSlackIntegrations.
+type ListSlackIntegrationsInclude string
+
+// Values of ListSlackIntegrationsInclude.
+const (
+	ListSlackIntegrationsIncludeEnvironments ListSlackIntegrationsInclude = "environments"
+	ListSlackIntegrationsIncludeWorkspaces   ListSlackIntegrationsInclude = "workspaces"
+)
+
+// ListSlackIntegrationsSort is a value of the sort parameter of ListSlackIntegrations.
+// Use client.Desc for descending order.
+type ListSlackIntegrationsSort string
+
+// Values of ListSlackIntegrationsSort.
+const (
+	ListSlackIntegrationsSortName ListSlackIntegrationsSort = "name"
+)
+
 // This endpoint updates Slack integration.
-func (c *Client) UpdateSlackIntegrationRaw(ctx context.Context, slackIntegration string, req *schemas.SlackIntegrationRequest) (*client.Response, error) {
+func (c *Client) UpdateSlackIntegrationRaw(ctx context.Context, slackIntegration string, req *schemas.SlackIntegrationRequest, opts *UpdateSlackIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/slack/{slack_integration}"
 	if slackIntegration == "" {
 		return nil, fmt.Errorf("slackIntegration must not be empty")
@@ -292,8 +313,8 @@ func (c *Client) UpdateSlackIntegrationRaw(ctx context.Context, slackIntegration
 }
 
 // This endpoint updates Slack integration.
-func (c *Client) UpdateSlackIntegration(ctx context.Context, slackIntegration string, req *schemas.SlackIntegrationRequest) (*schemas.SlackIntegration, error) {
-	resp, err := c.UpdateSlackIntegrationRaw(ctx, slackIntegration, req)
+func (c *Client) UpdateSlackIntegration(ctx context.Context, slackIntegration string, req *schemas.SlackIntegrationRequest, opts *UpdateSlackIntegrationOptions) (*schemas.SlackIntegration, error) {
+	resp, err := c.UpdateSlackIntegrationRaw(ctx, slackIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -312,4 +333,9 @@ func (c *Client) UpdateSlackIntegration(ctx context.Context, slackIntegration st
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateSlackIntegrationOptions holds the optional parameters of UpdateSlackIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateSlackIntegrationOptions struct {
 }

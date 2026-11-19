@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -25,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new Provider configuration parameter.
-func (c *Client) CreateProviderConfigurationParameterRaw(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationParameterRequest) (*client.Response, error) {
+func (c *Client) CreateProviderConfigurationParameterRaw(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationParameterRequest, opts *CreateProviderConfigurationParameterOptions) (*client.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/parameters"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -42,8 +43,8 @@ func (c *Client) CreateProviderConfigurationParameterRaw(ctx context.Context, pr
 }
 
 // Create a new Provider configuration parameter.
-func (c *Client) CreateProviderConfigurationParameter(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationParameterRequest) (*schemas.ProviderConfigurationParameter, error) {
-	resp, err := c.CreateProviderConfigurationParameterRaw(ctx, providerConfiguration, req)
+func (c *Client) CreateProviderConfigurationParameter(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationParameterRequest, opts *CreateProviderConfigurationParameterOptions) (*schemas.ProviderConfigurationParameter, error) {
+	resp, err := c.CreateProviderConfigurationParameterRaw(ctx, providerConfiguration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -64,8 +65,13 @@ func (c *Client) CreateProviderConfigurationParameter(ctx context.Context, provi
 	return &result.Data, nil
 }
 
+// CreateProviderConfigurationParameterOptions holds the optional parameters of CreateProviderConfigurationParameter. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateProviderConfigurationParameterOptions struct {
+}
+
 // The endpoint deletes a Provider configuration parameter by ID.
-func (c *Client) DeleteProviderConfigurationParameterRaw(ctx context.Context, providerConfigurationParameter string) (*client.Response, error) {
+func (c *Client) DeleteProviderConfigurationParameterRaw(ctx context.Context, providerConfigurationParameter string, opts *DeleteProviderConfigurationParameterOptions) (*client.Response, error) {
 	path := "/provider-configuration-parameters/{provider_configuration_parameter}"
 	if providerConfigurationParameter == "" {
 		return nil, fmt.Errorf("providerConfigurationParameter must not be empty")
@@ -80,8 +86,8 @@ func (c *Client) DeleteProviderConfigurationParameterRaw(ctx context.Context, pr
 }
 
 // The endpoint deletes a Provider configuration parameter by ID.
-func (c *Client) DeleteProviderConfigurationParameter(ctx context.Context, providerConfigurationParameter string) error {
-	resp, err := c.DeleteProviderConfigurationParameterRaw(ctx, providerConfigurationParameter)
+func (c *Client) DeleteProviderConfigurationParameter(ctx context.Context, providerConfigurationParameter string, opts *DeleteProviderConfigurationParameterOptions) error {
+	resp, err := c.DeleteProviderConfigurationParameterRaw(ctx, providerConfigurationParameter, opts)
 	if err != nil {
 		return err
 	}
@@ -90,8 +96,13 @@ func (c *Client) DeleteProviderConfigurationParameter(ctx context.Context, provi
 	return nil
 }
 
+// DeleteProviderConfigurationParameterOptions holds the optional parameters of DeleteProviderConfigurationParameter. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteProviderConfigurationParameterOptions struct {
+}
+
 // Show details of a specific Provider configuration parameter.
-func (c *Client) GetProviderConfigurationParameterRaw(ctx context.Context, providerConfigurationParameter string) (*client.Response, error) {
+func (c *Client) GetProviderConfigurationParameterRaw(ctx context.Context, providerConfigurationParameter string, opts *GetProviderConfigurationParameterOptions) (*client.Response, error) {
 	path := "/provider-configuration-parameters/{provider_configuration_parameter}"
 	if providerConfigurationParameter == "" {
 		return nil, fmt.Errorf("providerConfigurationParameter must not be empty")
@@ -106,8 +117,8 @@ func (c *Client) GetProviderConfigurationParameterRaw(ctx context.Context, provi
 }
 
 // Show details of a specific Provider configuration parameter.
-func (c *Client) GetProviderConfigurationParameter(ctx context.Context, providerConfigurationParameter string) (*schemas.ProviderConfigurationParameter, error) {
-	resp, err := c.GetProviderConfigurationParameterRaw(ctx, providerConfigurationParameter)
+func (c *Client) GetProviderConfigurationParameter(ctx context.Context, providerConfigurationParameter string, opts *GetProviderConfigurationParameterOptions) (*schemas.ProviderConfigurationParameter, error) {
+	resp, err := c.GetProviderConfigurationParameterRaw(ctx, providerConfigurationParameter, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -128,6 +139,11 @@ func (c *Client) GetProviderConfigurationParameter(ctx context.Context, provider
 	return &result.Data, nil
 }
 
+// GetProviderConfigurationParameterOptions holds the optional parameters of GetProviderConfigurationParameter. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetProviderConfigurationParameterOptions struct {
+}
+
 // listProviderConfigurationParametersRaw fetches one page of ListProviderConfigurationParameters without decoding it.
 func (c *Client) listProviderConfigurationParametersRaw(ctx context.Context, providerConfiguration string, opts *ListProviderConfigurationParametersOptions) (*client.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/parameters"
@@ -139,18 +155,10 @@ func (c *Client) listProviderConfigurationParametersRaw(ctx context.Context, pro
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 	}
 	if len(params) > 0 {
@@ -225,21 +233,16 @@ func (c *Client) ListProviderConfigurationParametersPage(ctx context.Context, pr
 	return page, nil
 }
 
-// ListProviderConfigurationParametersOptions holds optional parameters for ListProviderConfigurationParameters
+// ListProviderConfigurationParametersOptions holds the optional parameters of ListProviderConfigurationParameters. A nil value is valid.
 type ListProviderConfigurationParametersOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }
 
 // This endpoint allows updates to attributes of an existing Provider configuration parameters.
-func (c *Client) UpdateProviderConfigurationParameterRaw(ctx context.Context, providerConfigurationParameter string, req *schemas.ProviderConfigurationParameterRequest) (*client.Response, error) {
+func (c *Client) UpdateProviderConfigurationParameterRaw(ctx context.Context, providerConfigurationParameter string, req *schemas.ProviderConfigurationParameterRequest, opts *UpdateProviderConfigurationParameterOptions) (*client.Response, error) {
 	path := "/provider-configuration-parameters/{provider_configuration_parameter}"
 	if providerConfigurationParameter == "" {
 		return nil, fmt.Errorf("providerConfigurationParameter must not be empty")
@@ -256,8 +259,8 @@ func (c *Client) UpdateProviderConfigurationParameterRaw(ctx context.Context, pr
 }
 
 // This endpoint allows updates to attributes of an existing Provider configuration parameters.
-func (c *Client) UpdateProviderConfigurationParameter(ctx context.Context, providerConfigurationParameter string, req *schemas.ProviderConfigurationParameterRequest) (*schemas.ProviderConfigurationParameter, error) {
-	resp, err := c.UpdateProviderConfigurationParameterRaw(ctx, providerConfigurationParameter, req)
+func (c *Client) UpdateProviderConfigurationParameter(ctx context.Context, providerConfigurationParameter string, req *schemas.ProviderConfigurationParameterRequest, opts *UpdateProviderConfigurationParameterOptions) (*schemas.ProviderConfigurationParameter, error) {
+	resp, err := c.UpdateProviderConfigurationParameterRaw(ctx, providerConfigurationParameter, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -276,4 +279,9 @@ func (c *Client) UpdateProviderConfigurationParameter(ctx context.Context, provi
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateProviderConfigurationParameterOptions holds the optional parameters of UpdateProviderConfigurationParameter. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateProviderConfigurationParameterOptions struct {
 }

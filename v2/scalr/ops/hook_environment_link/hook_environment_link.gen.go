@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,14 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for HookEnvironmentLink operations
-const (
-	FilterEnvironment = "filter[environment]" // The ID of the Environment
-	FilterEvents      = "filter[events]"      // The events to filter by
-)
-
 // Creates a link between a hook and an environment with enabled phases.
-func (c *Client) CreateHookEnvironmentLinkRaw(ctx context.Context, req *schemas.HookEnvironmentLinkRequest) (*client.Response, error) {
+func (c *Client) CreateHookEnvironmentLinkRaw(ctx context.Context, req *schemas.HookEnvironmentLinkRequest, opts *CreateHookEnvironmentLinkOptions) (*client.Response, error) {
 	path := "/hook-environment-links"
 
 	// Wrap request in JSON:API envelope
@@ -44,8 +39,8 @@ func (c *Client) CreateHookEnvironmentLinkRaw(ctx context.Context, req *schemas.
 }
 
 // Creates a link between a hook and an environment with enabled phases.
-func (c *Client) CreateHookEnvironmentLink(ctx context.Context, req *schemas.HookEnvironmentLinkRequest) (*schemas.HookEnvironmentLink, error) {
-	resp, err := c.CreateHookEnvironmentLinkRaw(ctx, req)
+func (c *Client) CreateHookEnvironmentLink(ctx context.Context, req *schemas.HookEnvironmentLinkRequest, opts *CreateHookEnvironmentLinkOptions) (*schemas.HookEnvironmentLink, error) {
+	resp, err := c.CreateHookEnvironmentLinkRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -66,8 +61,13 @@ func (c *Client) CreateHookEnvironmentLink(ctx context.Context, req *schemas.Hoo
 	return &result.Data, nil
 }
 
+// CreateHookEnvironmentLinkOptions holds the optional parameters of CreateHookEnvironmentLink. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateHookEnvironmentLinkOptions struct {
+}
+
 // Delete a hook-environment link.
-func (c *Client) DeleteHookEnvironmentLinkRaw(ctx context.Context, hookEnvironmentLink string) (*client.Response, error) {
+func (c *Client) DeleteHookEnvironmentLinkRaw(ctx context.Context, hookEnvironmentLink string, opts *DeleteHookEnvironmentLinkOptions) (*client.Response, error) {
 	path := "/hook-environment-links/{hook_environment_link}"
 	if hookEnvironmentLink == "" {
 		return nil, fmt.Errorf("hookEnvironmentLink must not be empty")
@@ -82,14 +82,19 @@ func (c *Client) DeleteHookEnvironmentLinkRaw(ctx context.Context, hookEnvironme
 }
 
 // Delete a hook-environment link.
-func (c *Client) DeleteHookEnvironmentLink(ctx context.Context, hookEnvironmentLink string) error {
-	resp, err := c.DeleteHookEnvironmentLinkRaw(ctx, hookEnvironmentLink)
+func (c *Client) DeleteHookEnvironmentLink(ctx context.Context, hookEnvironmentLink string, opts *DeleteHookEnvironmentLinkOptions) error {
+	resp, err := c.DeleteHookEnvironmentLinkRaw(ctx, hookEnvironmentLink, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteHookEnvironmentLinkOptions holds the optional parameters of DeleteHookEnvironmentLink. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteHookEnvironmentLinkOptions struct {
 }
 
 // Get a hook-environment link.
@@ -103,15 +108,10 @@ func (c *Client) GetHookEnvironmentLinkRaw(ctx context.Context, hookEnvironmentL
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -148,46 +148,56 @@ func (c *Client) GetHookEnvironmentLink(ctx context.Context, hookEnvironmentLink
 	return &result.Data, nil
 }
 
-// GetHookEnvironmentLinkOptions holds optional parameters for GetHookEnvironmentLink
+// GetHookEnvironmentLinkOptions holds the optional parameters of GetHookEnvironmentLink. A nil value is valid.
 type GetHookEnvironmentLinkOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetHookEnvironmentLinkInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
+
+// GetHookEnvironmentLinkInclude is a value of the include parameter of GetHookEnvironmentLink.
+type GetHookEnvironmentLinkInclude string
+
+// Values of GetHookEnvironmentLinkInclude.
+const (
+	GetHookEnvironmentLinkIncludeHook        GetHookEnvironmentLinkInclude = "hook"
+	GetHookEnvironmentLinkIncludeVcsProvider GetHookEnvironmentLinkInclude = "vcs-provider"
+	GetHookEnvironmentLinkIncludeVcsRevision GetHookEnvironmentLinkInclude = "vcs-revision"
+)
 
 // listHookEnvironmentLinksRaw fetches one page of ListHookEnvironmentLinks without decoding it.
 func (c *Client) listHookEnvironmentLinksRaw(ctx context.Context, opts *ListHookEnvironmentLinksOptions) (*client.Response, error) {
 	path := "/hook-environment-links"
 
+	if opts == nil || opts.Filter.Environment == "" {
+		return nil, fmt.Errorf("query parameter filter[environment] is required")
+	}
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.Events != "" {
+			params.Set("filter[events]", opts.Filter.Events)
 		}
 	}
 	if len(params) > 0 {
@@ -262,7 +272,7 @@ func (c *Client) ListHookEnvironmentLinksPage(ctx context.Context, opts *ListHoo
 	return page, nil
 }
 
-// ListHookEnvironmentLinksOptions holds optional parameters for ListHookEnvironmentLinks
+// ListHookEnvironmentLinksOptions holds the optional parameters of ListHookEnvironmentLinks. A nil value is valid.
 type ListHookEnvironmentLinksOptions struct {
 	// Page number
 	PageNumber int
@@ -271,18 +281,46 @@ type ListHookEnvironmentLinksOptions struct {
 	// The search string. Supports search by name/id of the Hook.
 	Query string
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListHookEnvironmentLinksSort
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListHookEnvironmentLinksInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListHookEnvironmentLinksFilter
 }
 
+// ListHookEnvironmentLinksFilter holds the filters of ListHookEnvironmentLinks.
+type ListHookEnvironmentLinksFilter struct {
+	// Environment sets filter[environment]. The ID of the Environment Required.
+	Environment string
+	// Events sets filter[events]. The events to filter by
+	Events string
+}
+
+// ListHookEnvironmentLinksSort is a value of the sort parameter of ListHookEnvironmentLinks.
+// Use client.Desc for descending order.
+type ListHookEnvironmentLinksSort string
+
+// Values of ListHookEnvironmentLinksSort.
+const (
+	ListHookEnvironmentLinksSortName      ListHookEnvironmentLinksSort = "name"
+	ListHookEnvironmentLinksSortUpdatedAt ListHookEnvironmentLinksSort = "updated-at"
+	ListHookEnvironmentLinksSortUpdatedBy ListHookEnvironmentLinksSort = "updated-by"
+)
+
+// ListHookEnvironmentLinksInclude is a value of the include parameter of ListHookEnvironmentLinks.
+type ListHookEnvironmentLinksInclude string
+
+// Values of ListHookEnvironmentLinksInclude.
+const (
+	ListHookEnvironmentLinksIncludeHook        ListHookEnvironmentLinksInclude = "hook"
+	ListHookEnvironmentLinksIncludeVcsProvider ListHookEnvironmentLinksInclude = "vcs-provider"
+	ListHookEnvironmentLinksIncludeVcsRevision ListHookEnvironmentLinksInclude = "vcs-revision"
+)
+
 // Update a hook-environment link.
-func (c *Client) UpdateHookEnvironmentLinkRaw(ctx context.Context, hookEnvironmentLink string, req *schemas.HookEnvironmentLinkRequest) (*client.Response, error) {
+func (c *Client) UpdateHookEnvironmentLinkRaw(ctx context.Context, hookEnvironmentLink string, req *schemas.HookEnvironmentLinkRequest, opts *UpdateHookEnvironmentLinkOptions) (*client.Response, error) {
 	path := "/hook-environment-links/{hook_environment_link}"
 	if hookEnvironmentLink == "" {
 		return nil, fmt.Errorf("hookEnvironmentLink must not be empty")
@@ -299,8 +337,8 @@ func (c *Client) UpdateHookEnvironmentLinkRaw(ctx context.Context, hookEnvironme
 }
 
 // Update a hook-environment link.
-func (c *Client) UpdateHookEnvironmentLink(ctx context.Context, hookEnvironmentLink string, req *schemas.HookEnvironmentLinkRequest) (*schemas.HookEnvironmentLink, error) {
-	resp, err := c.UpdateHookEnvironmentLinkRaw(ctx, hookEnvironmentLink, req)
+func (c *Client) UpdateHookEnvironmentLink(ctx context.Context, hookEnvironmentLink string, req *schemas.HookEnvironmentLinkRequest, opts *UpdateHookEnvironmentLinkOptions) (*schemas.HookEnvironmentLink, error) {
+	resp, err := c.UpdateHookEnvironmentLinkRaw(ctx, hookEnvironmentLink, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -319,4 +357,9 @@ func (c *Client) UpdateHookEnvironmentLink(ctx context.Context, hookEnvironmentL
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateHookEnvironmentLinkOptions holds the optional parameters of UpdateHookEnvironmentLink. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateHookEnvironmentLinkOptions struct {
 }

@@ -34,12 +34,14 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 			}
 
 			resource := getResourceName(op)
+			operation, err := g.parseOperation(path, method, op, doc, resource)
+			if err != nil {
+				return err
+			}
 			if resource == "" {
 				// No x-resource: add to standalone operations
-				operation := g.parseOperation(path, method, op, doc, "")
 				standaloneOps = append(standaloneOps, operation)
 			} else {
-				operation := g.parseOperation(path, method, op, doc, resource)
 				resourceOps[resource] = append(resourceOps[resource], operation)
 			}
 		}
@@ -68,29 +70,11 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 			return ops[i].Name < ops[j].Name
 		})
 
-		// Collect all unique filter keys across operations in this resource
-		filterKeyMap := make(map[string]FilterKey)
-		for _, op := range ops {
-			for _, fk := range op.FilterKeys {
-				filterKeyMap[fk.Name] = fk
-			}
-		}
-
-		// Convert map to sorted slice
-		var allFilterKeys []FilterKey
-		for _, fk := range filterKeyMap {
-			allFilterKeys = append(allFilterKeys, fk)
-		}
-		sort.Slice(allFilterKeys, func(i, j int) bool {
-			return allFilterKeys[i].Name < allFilterKeys[j].Name
-		})
-
 		data := ResourceClientData{
 			PackageName:  strcase.ToSnake(resource),
 			ResourceName: resource,
 			ImportPath:   g.importPath,
 			Operations:   ops,
-			FilterKeys:   allFilterKeys,
 		}
 
 		var buf bytes.Buffer
@@ -117,29 +101,11 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 			return standaloneOps[i].Name < standaloneOps[j].Name
 		})
 
-		// Collect all unique filter keys across standalone operations
-		filterKeyMap := make(map[string]FilterKey)
-		for _, op := range standaloneOps {
-			for _, fk := range op.FilterKeys {
-				filterKeyMap[fk.Name] = fk
-			}
-		}
-
-		// Convert map to sorted slice
-		var allFilterKeys []FilterKey
-		for _, fk := range filterKeyMap {
-			allFilterKeys = append(allFilterKeys, fk)
-		}
-		sort.Slice(allFilterKeys, func(i, j int) bool {
-			return allFilterKeys[i].Name < allFilterKeys[j].Name
-		})
-
 		data := ResourceClientData{
 			PackageName:  "misc",
 			ResourceName: "Misc",
 			ImportPath:   g.importPath,
 			Operations:   standaloneOps,
-			FilterKeys:   allFilterKeys,
 		}
 
 		var buf bytes.Buffer
@@ -161,7 +127,6 @@ type ResourceClientData struct {
 	ResourceName string
 	ImportPath   string // Import path of the generated root package
 	Operations   []Operation
-	FilterKeys   []FilterKey
 }
 
 // Operation represents an API operation
@@ -171,27 +136,21 @@ type Operation struct {
 	Path                 string
 	Description          string
 	PathParameters       []Parameter
-	QueryParams          []QueryParam
-	FilterKeys           []FilterKey // Available filter keys for this operation
-	Returns              string      // Return type
-	RequestType          string      // Request body type (schemas.WorkspaceRequest, schemas.TagRelationshipFieldsetsListingDocument, etc.)
-	IsRelationshipOp     bool        // Is this a relationship operation (needs special handling)
-	IsList               bool        // Is this a listing operation
-	HasBody              bool        // Has request body
-	ReturnsData          bool        // Returns data (vs void)
-	ReturnsText          bool        // Returns plain text (not JSON)
-	ReturnsRelationships bool        // Whether the return type has relationships field
-	UsesPlainJSON        bool        // True if request body is plain JSON (not JSON:API)
-	Paginated            bool        // List operation with page[number] and page[size]: generated as an iterator plus a Page method
-	ItemType             string      // Element type of a list operation, e.g. schemas.Workspace
-	RawName              string      // Name of the method returning the undecoded response (unexported for paginated lists)
-}
-
-// FilterKey represents an available filter key for an operation
-type FilterKey struct {
-	Name        string // Constant name (e.g., FilterAccount)
-	Key         string // Filter key (e.g., "account")
-	Description string
+	QueryParams          []QueryParam  // Options fields, except filters
+	Filters              []FilterField // filter[...] parameters, generated as the fields of FilterType
+	FilterType           string        // Name of the filter struct, e.g. ListWorkspacesFilter
+	Returns              string        // Return type
+	RequestType          string        // Request body type (schemas.WorkspaceRequest, schemas.TagRelationshipFieldsetsListingDocument, etc.)
+	IsRelationshipOp     bool          // Is this a relationship operation (needs special handling)
+	IsList               bool          // Is this a listing operation
+	HasBody              bool          // Has request body
+	ReturnsData          bool          // Returns data (vs void)
+	ReturnsText          bool          // Returns plain text (not JSON)
+	ReturnsRelationships bool          // Whether the return type has relationships field
+	UsesPlainJSON        bool          // True if request body is plain JSON (not JSON:API)
+	Paginated            bool          // List operation with page[number] and page[size]: generated as an iterator plus a Page method
+	ItemType             string        // Element type of a list operation, e.g. schemas.Workspace
+	RawName              string        // Name of the method returning the undecoded response (unexported for paginated lists)
 }
 
 // Parameter represents an operation path parameter
@@ -201,26 +160,13 @@ type Parameter struct {
 	Type   string
 }
 
-// QueryParam represents a query parameter
-type QueryParam struct {
-	Name         string
-	GoName       string
-	Type         string
-	Description  string
-	IsFilter     bool
-	IsSort       bool
-	IsInclude    bool
-	IsPagination bool
-	IsFields     bool
-}
-
 // parseOperation parses an OpenAPI operation
 func (g *Generator) parseOperation(
 	path, method string,
 	op *openapi3.Operation,
 	doc *openapi3.T,
 	resourceName string,
-) Operation {
+) (Operation, error) {
 	operation := Operation{
 		Name:        strcase.ToCamel(op.OperationID),
 		Method:      strings.ToUpper(method),
@@ -234,45 +180,25 @@ func (g *Generator) parseOperation(
 			continue
 		}
 		param := paramRef.Value
-
-		switch param.In {
-		case "path":
-			paramName := sanitizeGoName(param.Name)
-			operation.PathParameters = append(operation.PathParameters, Parameter{
-				GoName: paramName,
-				Name:   param.Name,
-				Type:   "string",
-			})
-		case "query":
-			qp := g.parseQueryParam(param)
-			operation.QueryParams = append(operation.QueryParams, qp)
-
-			// Extract filters
-			if qp.IsFilter && strings.HasPrefix(param.Name, "filter[") {
-				fullParamName := param.Name
-
-				// filter[account] → FilterAccount
-				// filter[run][status] → FilterRunStatus
-				// filter[vcs-repo][identifier] → FilterVcsRepoIdentifier
-				constNameBase := strings.TrimPrefix(fullParamName, "filter[")
-				constNameBase = strings.TrimSuffix(constNameBase, "]")
-				constNameBase = strings.ReplaceAll(constNameBase, "][", "-")
-				constName := "Filter" + strcase.ToCamel(constNameBase)
-
-				filterKey := FilterKey{
-					Name:        constName,
-					Key:         fullParamName,
-					Description: cleanDescription(param.Description),
-				}
-				operation.FilterKeys = append(operation.FilterKeys, filterKey)
-			}
+		if param.In != openapi3.ParameterInPath {
+			continue
 		}
+		operation.PathParameters = append(operation.PathParameters, Parameter{
+			GoName: sanitizeGoName(param.Name),
+			Name:   param.Name,
+			Type:   "string",
+		})
 	}
 
-	// Sort filter keys for consistent output
-	sort.Slice(operation.FilterKeys, func(i, j int) bool {
-		return operation.FilterKeys[i].Name < operation.FilterKeys[j].Name
-	})
+	qps, filters, err := parseQueryParams(operation.Name, op.Parameters)
+	if err != nil {
+		return Operation{}, err
+	}
+	operation.QueryParams = qps
+	operation.Filters = filters
+	if len(filters) > 0 {
+		operation.FilterType = operation.Name + "Filter"
+	}
 
 	// Check if has request body and extract request type
 	if op.RequestBody != nil && op.RequestBody.Value != nil {
@@ -317,7 +243,7 @@ func (g *Generator) parseOperation(
 		operation.RawName = lowerFirst(operation.Name) + "Raw"
 	}
 
-	return operation
+	return operation, nil
 }
 
 // hasQueryParam reports whether params contains a parameter with the given name.
@@ -336,52 +262,6 @@ func lowerFirst(s string) string {
 		return s
 	}
 	return strings.ToLower(s[:1]) + s[1:]
-}
-
-// parseQueryParam parses a query parameter
-func (g *Generator) parseQueryParam(param *openapi3.Parameter) QueryParam {
-	qp := QueryParam{
-		Name:        param.Name,
-		GoName:      strcase.ToCamel(sanitizeGoName(param.Name)),
-		Description: cleanDescription(param.Description),
-	}
-
-	// Detect special parameter types
-	switch {
-	case strings.HasPrefix(param.Name, "filter["):
-		qp.IsFilter = true
-		qp.Type = "string"
-	case param.Name == "fields":
-		qp.IsFields = true
-		qp.GoName = "Fields"
-		qp.Type = "map[string]string"
-	case param.Name == "sort":
-		qp.IsSort = true
-		qp.Type = "[]string"
-	case param.Name == "include":
-		qp.IsInclude = true
-		qp.Type = "[]string"
-	case param.Name == "page[number]":
-		qp.IsPagination = true
-		qp.GoName = "PageNumber"
-		qp.Type = "int"
-	case param.Name == "page[size]":
-		qp.IsPagination = true
-		qp.GoName = "PageSize"
-		qp.Type = "int"
-	case strings.HasPrefix(param.Name, "page["):
-		qp.IsPagination = true
-		qp.Type = "int"
-	default:
-		// Infer type from schema
-		if param.Schema != nil && param.Schema.Value != nil {
-			qp.Type = g.schemaToGoType(param.Schema.Value)
-		} else {
-			qp.Type = "string"
-		}
-	}
-
-	return qp
 }
 
 // getResponseType extracts the return type from a response

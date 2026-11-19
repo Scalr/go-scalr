@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,16 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for Hook operations
-const (
-	FilterHook        = "filter[hook]"         // The ID(s) of the Hook(s).
-	FilterName        = "filter[name]"         // The Hook name filter.
-	FilterStatus      = "filter[status]"       // The status of the Hook. Possible values: 'pending', 'active', 'errored'.
-	FilterVcsProvider = "filter[vcs-provider]" // The ID of the VCS provider
-)
-
 // Creates a Hook from a VCS repository. The repository is cloned asynchronously, and the specified folder is archived and uploaded to the Blob storage.
-func (c *Client) CreateHookRaw(ctx context.Context, req *schemas.HookRequest) (*client.Response, error) {
+func (c *Client) CreateHookRaw(ctx context.Context, req *schemas.HookRequest, opts *CreateHookOptions) (*client.Response, error) {
 	path := "/hooks"
 
 	// Wrap request in JSON:API envelope
@@ -46,8 +39,8 @@ func (c *Client) CreateHookRaw(ctx context.Context, req *schemas.HookRequest) (*
 }
 
 // Creates a Hook from a VCS repository. The repository is cloned asynchronously, and the specified folder is archived and uploaded to the Blob storage.
-func (c *Client) CreateHook(ctx context.Context, req *schemas.HookRequest) (*schemas.Hook, error) {
-	resp, err := c.CreateHookRaw(ctx, req)
+func (c *Client) CreateHook(ctx context.Context, req *schemas.HookRequest, opts *CreateHookOptions) (*schemas.Hook, error) {
+	resp, err := c.CreateHookRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -68,8 +61,13 @@ func (c *Client) CreateHook(ctx context.Context, req *schemas.HookRequest) (*sch
 	return &result.Data, nil
 }
 
+// CreateHookOptions holds the optional parameters of CreateHook. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateHookOptions struct {
+}
+
 // Deletes a specific hook by its ID.
-func (c *Client) DeleteHookRaw(ctx context.Context, hook string) (*client.Response, error) {
+func (c *Client) DeleteHookRaw(ctx context.Context, hook string, opts *DeleteHookOptions) (*client.Response, error) {
 	path := "/hooks/{hook}"
 	if hook == "" {
 		return nil, fmt.Errorf("hook must not be empty")
@@ -84,14 +82,19 @@ func (c *Client) DeleteHookRaw(ctx context.Context, hook string) (*client.Respon
 }
 
 // Deletes a specific hook by its ID.
-func (c *Client) DeleteHook(ctx context.Context, hook string) error {
-	resp, err := c.DeleteHookRaw(ctx, hook)
+func (c *Client) DeleteHook(ctx context.Context, hook string, opts *DeleteHookOptions) error {
+	resp, err := c.DeleteHookRaw(ctx, hook, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteHookOptions holds the optional parameters of DeleteHook. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteHookOptions struct {
 }
 
 // Retrieves details of a specific hook by its ID.
@@ -105,15 +108,10 @@ func (c *Client) GetHookRaw(ctx context.Context, hook string, opts *GetHookOptio
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -150,16 +148,25 @@ func (c *Client) GetHook(ctx context.Context, hook string, opts *GetHookOptions)
 	return &result.Data, nil
 }
 
-// GetHookOptions holds optional parameters for GetHook
+// GetHookOptions holds the optional parameters of GetHook. A nil value is valid.
 type GetHookOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetHookInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
+
+// GetHookInclude is a value of the include parameter of GetHook.
+type GetHookInclude string
+
+// Values of GetHookInclude.
+const (
+	GetHookIncludeAccount     GetHookInclude = "account"
+	GetHookIncludeReadme      GetHookInclude = "readme"
+	GetHookIncludeUpdatedBy   GetHookInclude = "updated-by"
+	GetHookIncludeVcsProvider GetHookInclude = "vcs-provider"
+	GetHookIncludeVcsRevision GetHookInclude = "vcs-revision"
+)
 
 // listHooksRaw fetches one page of ListHooks without decoding it.
 func (c *Client) listHooksRaw(ctx context.Context, opts *ListHooksOptions) (*client.Response, error) {
@@ -168,28 +175,34 @@ func (c *Client) listHooksRaw(ctx context.Context, opts *ListHooksOptions) (*cli
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Hook != "" {
+			params.Set("filter[hook]", opts.Filter.Hook)
+		}
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
+		}
+		if opts.Filter.VcsProvider != "" {
+			params.Set("filter[vcs-provider]", opts.Filter.VcsProvider)
 		}
 	}
 	if len(params) > 0 {
@@ -264,7 +277,7 @@ func (c *Client) ListHooksPage(ctx context.Context, opts *ListHooksOptions) (*cl
 	return page, nil
 }
 
-// ListHooksOptions holds optional parameters for ListHooks
+// ListHooksOptions holds the optional parameters of ListHooks. A nil value is valid.
 type ListHooksOptions struct {
 	// Page number
 	PageNumber int
@@ -273,18 +286,52 @@ type ListHooksOptions struct {
 	// The search string. Supports search by name/id of the Hook.
 	Query string
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListHooksSort
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListHooksInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListHooksFilter
 }
 
+// ListHooksFilter holds the filters of ListHooks.
+type ListHooksFilter struct {
+	// Hook sets filter[hook]. The ID(s) of the Hook(s).
+	Hook string
+	// Name sets filter[name]. The Hook name filter.
+	Name string
+	// Status sets filter[status]. The status of the Hook. Possible values: 'pending', 'active', 'errored'.
+	Status string
+	// VcsProvider sets filter[vcs-provider]. The ID of the VCS provider
+	VcsProvider string
+}
+
+// ListHooksSort is a value of the sort parameter of ListHooks.
+// Use client.Desc for descending order.
+type ListHooksSort string
+
+// Values of ListHooksSort.
+const (
+	ListHooksSortName      ListHooksSort = "name"
+	ListHooksSortUpdatedAt ListHooksSort = "updated-at"
+	ListHooksSortUpdatedBy ListHooksSort = "updated-by"
+)
+
+// ListHooksInclude is a value of the include parameter of ListHooks.
+type ListHooksInclude string
+
+// Values of ListHooksInclude.
+const (
+	ListHooksIncludeAccount     ListHooksInclude = "account"
+	ListHooksIncludeReadme      ListHooksInclude = "readme"
+	ListHooksIncludeUpdatedBy   ListHooksInclude = "updated-by"
+	ListHooksIncludeVcsProvider ListHooksInclude = "vcs-provider"
+	ListHooksIncludeVcsRevision ListHooksInclude = "vcs-revision"
+)
+
 // Triggers a resync of the Hook.
-func (c *Client) ResyncHookRaw(ctx context.Context, hook string) (*client.Response, error) {
+func (c *Client) ResyncHookRaw(ctx context.Context, hook string, opts *ResyncHookOptions) (*client.Response, error) {
 	path := "/hooks/{hook}/actions/resync"
 	if hook == "" {
 		return nil, fmt.Errorf("hook must not be empty")
@@ -299,8 +346,8 @@ func (c *Client) ResyncHookRaw(ctx context.Context, hook string) (*client.Respon
 }
 
 // Triggers a resync of the Hook.
-func (c *Client) ResyncHook(ctx context.Context, hook string) error {
-	resp, err := c.ResyncHookRaw(ctx, hook)
+func (c *Client) ResyncHook(ctx context.Context, hook string, opts *ResyncHookOptions) error {
+	resp, err := c.ResyncHookRaw(ctx, hook, opts)
 	if err != nil {
 		return err
 	}
@@ -309,8 +356,13 @@ func (c *Client) ResyncHook(ctx context.Context, hook string) error {
 	return nil
 }
 
+// ResyncHookOptions holds the optional parameters of ResyncHook. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ResyncHookOptions struct {
+}
+
 // Updates a specific hook by its ID.
-func (c *Client) UpdateHookRaw(ctx context.Context, hook string, req *schemas.HookRequest) (*client.Response, error) {
+func (c *Client) UpdateHookRaw(ctx context.Context, hook string, req *schemas.HookRequest, opts *UpdateHookOptions) (*client.Response, error) {
 	path := "/hooks/{hook}"
 	if hook == "" {
 		return nil, fmt.Errorf("hook must not be empty")
@@ -327,8 +379,8 @@ func (c *Client) UpdateHookRaw(ctx context.Context, hook string, req *schemas.Ho
 }
 
 // Updates a specific hook by its ID.
-func (c *Client) UpdateHook(ctx context.Context, hook string, req *schemas.HookRequest) (*schemas.Hook, error) {
-	resp, err := c.UpdateHookRaw(ctx, hook, req)
+func (c *Client) UpdateHook(ctx context.Context, hook string, req *schemas.HookRequest, opts *UpdateHookOptions) (*schemas.Hook, error) {
+	resp, err := c.UpdateHookRaw(ctx, hook, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -347,4 +399,9 @@ func (c *Client) UpdateHook(ctx context.Context, hook string, req *schemas.HookR
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateHookOptions holds the optional parameters of UpdateHook. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateHookOptions struct {
 }

@@ -9,6 +9,7 @@ import (
 	"io"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -25,22 +26,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for ProviderConfiguration operations
-const (
-	FilterAccount               = "filter[account]"                   // The provider configuration account filter.
-	FilterEnvironment           = "filter[environment]"               // The provider configuration environment filter.
-	FilterIsAllowedInModuleTest = "filter[is-allowed-in-module-test]" // Filter provider configurations allowed for use in module tests.
-	FilterIsUsedInModuleTest    = "filter[is-used-in-module-test]"    // Filter provider configurations used in module tests.
-	FilterName                  = "filter[name]"                      // The provider configuration name filter.
-	FilterProviderConfiguration = "filter[provider-configuration]"    // The ID(s) of provider configuration(s).
-	FilterProviderName          = "filter[provider-name]"             // The provider configuration type filter.
-	FilterStatus                = "filter[status]"                    // The provider configuration status filter.
-	FilterTag                   = "filter[tag]"                       // Filter provider configurations by tags
-	FilterWorkspaceName         = "filter[workspace][name]"           // Filter provider configuration usage by workspace name.
-)
-
 // This endpoint assigns the list of [tags](/docs/tags-1) to the provider configuration.
-func (c *Client) AddProviderConfigurationTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag) (*client.Response, error) {
+func (c *Client) AddProviderConfigurationTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *AddProviderConfigurationTagsOptions) (*client.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/relationships/tags"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -64,8 +51,8 @@ func (c *Client) AddProviderConfigurationTagsRaw(ctx context.Context, providerCo
 }
 
 // This endpoint assigns the list of [tags](/docs/tags-1) to the provider configuration.
-func (c *Client) AddProviderConfigurationTags(ctx context.Context, providerConfiguration string, req []schemas.Tag) error {
-	resp, err := c.AddProviderConfigurationTagsRaw(ctx, providerConfiguration, req)
+func (c *Client) AddProviderConfigurationTags(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *AddProviderConfigurationTagsOptions) error {
+	resp, err := c.AddProviderConfigurationTagsRaw(ctx, providerConfiguration, req, opts)
 	if err != nil {
 		return err
 	}
@@ -74,8 +61,13 @@ func (c *Client) AddProviderConfigurationTags(ctx context.Context, providerConfi
 	return nil
 }
 
+// AddProviderConfigurationTagsOptions holds the optional parameters of AddProviderConfigurationTags. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AddProviderConfigurationTagsOptions struct {
+}
+
 // Create a new Provider configuration.
-func (c *Client) CreateProviderConfigurationRaw(ctx context.Context, req *schemas.ProviderConfigurationRequest) (*client.Response, error) {
+func (c *Client) CreateProviderConfigurationRaw(ctx context.Context, req *schemas.ProviderConfigurationRequest, opts *CreateProviderConfigurationOptions) (*client.Response, error) {
 	path := "/provider-configurations"
 
 	// Wrap request in JSON:API envelope
@@ -88,8 +80,8 @@ func (c *Client) CreateProviderConfigurationRaw(ctx context.Context, req *schema
 }
 
 // Create a new Provider configuration.
-func (c *Client) CreateProviderConfiguration(ctx context.Context, req *schemas.ProviderConfigurationRequest) (*schemas.ProviderConfiguration, error) {
-	resp, err := c.CreateProviderConfigurationRaw(ctx, req)
+func (c *Client) CreateProviderConfiguration(ctx context.Context, req *schemas.ProviderConfigurationRequest, opts *CreateProviderConfigurationOptions) (*schemas.ProviderConfiguration, error) {
+	resp, err := c.CreateProviderConfigurationRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -110,8 +102,13 @@ func (c *Client) CreateProviderConfiguration(ctx context.Context, req *schemas.P
 	return &result.Data, nil
 }
 
+// CreateProviderConfigurationOptions holds the optional parameters of CreateProviderConfiguration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateProviderConfigurationOptions struct {
+}
+
 // The endpoint deletes a Provider configuration by ID.
-func (c *Client) DeleteProviderConfigurationRaw(ctx context.Context, providerConfiguration string) (*client.Response, error) {
+func (c *Client) DeleteProviderConfigurationRaw(ctx context.Context, providerConfiguration string, opts *DeleteProviderConfigurationOptions) (*client.Response, error) {
 	path := "/provider-configurations/{provider_configuration}"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -126,8 +123,8 @@ func (c *Client) DeleteProviderConfigurationRaw(ctx context.Context, providerCon
 }
 
 // The endpoint deletes a Provider configuration by ID.
-func (c *Client) DeleteProviderConfiguration(ctx context.Context, providerConfiguration string) error {
-	resp, err := c.DeleteProviderConfigurationRaw(ctx, providerConfiguration)
+func (c *Client) DeleteProviderConfiguration(ctx context.Context, providerConfiguration string, opts *DeleteProviderConfigurationOptions) error {
+	resp, err := c.DeleteProviderConfigurationRaw(ctx, providerConfiguration, opts)
 	if err != nil {
 		return err
 	}
@@ -136,8 +133,13 @@ func (c *Client) DeleteProviderConfiguration(ctx context.Context, providerConfig
 	return nil
 }
 
+// DeleteProviderConfigurationOptions holds the optional parameters of DeleteProviderConfiguration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteProviderConfigurationOptions struct {
+}
+
 // This endpoint removes given [tags](/docs/tags-1) from the provider configuration.
-func (c *Client) DeleteProviderConfigurationTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag) (*client.Response, error) {
+func (c *Client) DeleteProviderConfigurationTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *DeleteProviderConfigurationTagsOptions) (*client.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/relationships/tags"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -161,14 +163,19 @@ func (c *Client) DeleteProviderConfigurationTagsRaw(ctx context.Context, provide
 }
 
 // This endpoint removes given [tags](/docs/tags-1) from the provider configuration.
-func (c *Client) DeleteProviderConfigurationTags(ctx context.Context, providerConfiguration string, req []schemas.Tag) error {
-	resp, err := c.DeleteProviderConfigurationTagsRaw(ctx, providerConfiguration, req)
+func (c *Client) DeleteProviderConfigurationTags(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *DeleteProviderConfigurationTagsOptions) error {
+	resp, err := c.DeleteProviderConfigurationTagsRaw(ctx, providerConfiguration, req, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteProviderConfigurationTagsOptions holds the optional parameters of DeleteProviderConfigurationTags. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteProviderConfigurationTagsOptions struct {
 }
 
 // Show details of a specific Provider configuration.
@@ -182,15 +189,7 @@ func (c *Client) GetProviderConfigurationRaw(ctx context.Context, providerConfig
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -227,16 +226,21 @@ func (c *Client) GetProviderConfiguration(ctx context.Context, providerConfigura
 	return &result.Data, nil
 }
 
-// GetProviderConfigurationOptions holds optional parameters for GetProviderConfiguration
+// GetProviderConfigurationOptions holds the optional parameters of GetProviderConfiguration. A nil value is valid.
 type GetProviderConfigurationOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetProviderConfigurationInclude
 }
+
+// GetProviderConfigurationInclude is a value of the include parameter of GetProviderConfiguration.
+type GetProviderConfigurationInclude string
+
+// Values of GetProviderConfigurationInclude.
+const (
+	GetProviderConfigurationIncludeEnvironments GetProviderConfigurationInclude = "environments"
+	GetProviderConfigurationIncludeParameters   GetProviderConfigurationInclude = "parameters"
+	GetProviderConfigurationIncludeTags         GetProviderConfigurationInclude = "tags"
+)
 
 // Returns a list of workspaces that use the given provider configuration.
 func (c *Client) GetProviderConfigurationWorkspaceUsageRaw(ctx context.Context, providerConfiguration string, opts *GetProviderConfigurationWorkspaceUsageOptions) (*client.Response, error) {
@@ -249,21 +253,19 @@ func (c *Client) GetProviderConfigurationWorkspaceUsageRaw(ctx context.Context, 
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.WorkspaceName != "" {
+			params.Set("filter[workspace][name]", opts.Filter.WorkspaceName)
 		}
 	}
 	if len(params) > 0 {
@@ -292,20 +294,35 @@ func (c *Client) GetProviderConfigurationWorkspaceUsage(ctx context.Context, pro
 	return string(bodyBytes), nil
 }
 
-// GetProviderConfigurationWorkspaceUsageOptions holds optional parameters for GetProviderConfigurationWorkspaceUsage
+// GetProviderConfigurationWorkspaceUsageOptions holds the optional parameters of GetProviderConfigurationWorkspaceUsage. A nil value is valid.
 type GetProviderConfigurationWorkspaceUsageOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []GetProviderConfigurationWorkspaceUsageSort
+	// Filter narrows the results. Unset fields are not sent.
+	Filter GetProviderConfigurationWorkspaceUsageFilter
 }
+
+// GetProviderConfigurationWorkspaceUsageFilter holds the filters of GetProviderConfigurationWorkspaceUsage.
+type GetProviderConfigurationWorkspaceUsageFilter struct {
+	// Environment sets filter[environment]. Filter provider configuration usage by environment.
+	Environment string
+	// WorkspaceName sets filter[workspace][name]. Filter provider configuration usage by workspace name.
+	WorkspaceName string
+}
+
+// GetProviderConfigurationWorkspaceUsageSort is a value of the sort parameter of GetProviderConfigurationWorkspaceUsage.
+// Use client.Desc for descending order.
+type GetProviderConfigurationWorkspaceUsageSort string
+
+// Values of GetProviderConfigurationWorkspaceUsageSort.
+const (
+	GetProviderConfigurationWorkspaceUsageSortEnvironmentName GetProviderConfigurationWorkspaceUsageSort = "environment-name"
+	GetProviderConfigurationWorkspaceUsageSortWorkspaceName   GetProviderConfigurationWorkspaceUsageSort = "workspace-name"
+)
 
 // listProviderConfigurationTagsRaw fetches one page of ListProviderConfigurationTags without decoding it.
 func (c *Client) listProviderConfigurationTagsRaw(ctx context.Context, providerConfiguration string, opts *ListProviderConfigurationTagsOptions) (*client.Response, error) {
@@ -318,18 +335,10 @@ func (c *Client) listProviderConfigurationTagsRaw(ctx context.Context, providerC
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 	}
 	if len(params) > 0 {
@@ -400,17 +409,12 @@ func (c *Client) ListProviderConfigurationTagsPage(ctx context.Context, provider
 	return page, nil
 }
 
-// ListProviderConfigurationTagsOptions holds optional parameters for ListProviderConfigurationTags
+// ListProviderConfigurationTagsOptions holds the optional parameters of ListProviderConfigurationTags. A nil value is valid.
 type ListProviderConfigurationTagsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }
 
 // listProviderConfigurationsRaw fetches one page of ListProviderConfigurations without decoding it.
@@ -420,24 +424,46 @@ func (c *Client) listProviderConfigurationsRaw(ctx context.Context, opts *ListPr
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
+		}
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.IsAllowedInModuleTest != "" {
+			params.Set("filter[is-allowed-in-module-test]", opts.Filter.IsAllowedInModuleTest)
+		}
+		if opts.Filter.IsUsedInModuleTest != "" {
+			params.Set("filter[is-used-in-module-test]", opts.Filter.IsUsedInModuleTest)
+		}
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.ProviderConfiguration != "" {
+			params.Set("filter[provider-configuration]", opts.Filter.ProviderConfiguration)
+		}
+		if opts.Filter.ProviderName != "" {
+			params.Set("filter[provider-name]", opts.Filter.ProviderName)
+		}
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
+		}
+		if opts.Filter.Tag != "" {
+			params.Set("filter[tag]", opts.Filter.Tag)
 		}
 	}
 	if len(params) > 0 {
@@ -512,25 +538,65 @@ func (c *Client) ListProviderConfigurationsPage(ctx context.Context, opts *ListP
 	return page, nil
 }
 
-// ListProviderConfigurationsOptions holds optional parameters for ListProviderConfigurations
+// ListProviderConfigurationsOptions holds the optional parameters of ListProviderConfigurations. A nil value is valid.
 type ListProviderConfigurationsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListProviderConfigurationsSort
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListProviderConfigurationsInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListProviderConfigurationsFilter
 }
 
+// ListProviderConfigurationsFilter holds the filters of ListProviderConfigurations.
+type ListProviderConfigurationsFilter struct {
+	// Account sets filter[account]. The provider configuration account filter.
+	Account string
+	// Environment sets filter[environment]. The provider configuration environment filter.
+	Environment string
+	// IsAllowedInModuleTest sets filter[is-allowed-in-module-test]. Filter provider configurations allowed for use in module tests.
+	IsAllowedInModuleTest string
+	// IsUsedInModuleTest sets filter[is-used-in-module-test]. Filter provider configurations used in module tests.
+	IsUsedInModuleTest string
+	// Name sets filter[name]. The provider configuration name filter.
+	Name string
+	// ProviderConfiguration sets filter[provider-configuration]. The ID(s) of provider configuration(s).
+	ProviderConfiguration string
+	// ProviderName sets filter[provider-name]. The provider configuration type filter.
+	ProviderName string
+	// Status sets filter[status]. The provider configuration status filter.
+	Status string
+	// Tag sets filter[tag]. Filter provider configurations by tags
+	Tag string
+}
+
+// ListProviderConfigurationsSort is a value of the sort parameter of ListProviderConfigurations.
+// Use client.Desc for descending order.
+type ListProviderConfigurationsSort string
+
+// Values of ListProviderConfigurationsSort.
+const (
+	ListProviderConfigurationsSortName ListProviderConfigurationsSort = "name"
+)
+
+// ListProviderConfigurationsInclude is a value of the include parameter of ListProviderConfigurations.
+type ListProviderConfigurationsInclude string
+
+// Values of ListProviderConfigurationsInclude.
+const (
+	ListProviderConfigurationsIncludeEnvironments ListProviderConfigurationsInclude = "environments"
+	ListProviderConfigurationsIncludeParameters   ListProviderConfigurationsInclude = "parameters"
+	ListProviderConfigurationsIncludeTags         ListProviderConfigurationsInclude = "tags"
+)
+
 // This endpoint completely replaces provider configuration's tags with provided list.
-func (c *Client) ReplaceProviderConfigurationTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag) (*client.Response, error) {
+func (c *Client) ReplaceProviderConfigurationTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *ReplaceProviderConfigurationTagsOptions) (*client.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/relationships/tags"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -554,8 +620,8 @@ func (c *Client) ReplaceProviderConfigurationTagsRaw(ctx context.Context, provid
 }
 
 // This endpoint completely replaces provider configuration's tags with provided list.
-func (c *Client) ReplaceProviderConfigurationTags(ctx context.Context, providerConfiguration string, req []schemas.Tag) error {
-	resp, err := c.ReplaceProviderConfigurationTagsRaw(ctx, providerConfiguration, req)
+func (c *Client) ReplaceProviderConfigurationTags(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *ReplaceProviderConfigurationTagsOptions) error {
+	resp, err := c.ReplaceProviderConfigurationTagsRaw(ctx, providerConfiguration, req, opts)
 	if err != nil {
 		return err
 	}
@@ -564,8 +630,13 @@ func (c *Client) ReplaceProviderConfigurationTags(ctx context.Context, providerC
 	return nil
 }
 
+// ReplaceProviderConfigurationTagsOptions holds the optional parameters of ReplaceProviderConfigurationTags. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ReplaceProviderConfigurationTagsOptions struct {
+}
+
 // This endpoint updates attributes of an existing Provider configuration.
-func (c *Client) UpdateProviderConfigurationRaw(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationRequest) (*client.Response, error) {
+func (c *Client) UpdateProviderConfigurationRaw(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationRequest, opts *UpdateProviderConfigurationOptions) (*client.Response, error) {
 	path := "/provider-configurations/{provider_configuration}"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
@@ -582,8 +653,8 @@ func (c *Client) UpdateProviderConfigurationRaw(ctx context.Context, providerCon
 }
 
 // This endpoint updates attributes of an existing Provider configuration.
-func (c *Client) UpdateProviderConfiguration(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationRequest) (*schemas.ProviderConfiguration, error) {
-	resp, err := c.UpdateProviderConfigurationRaw(ctx, providerConfiguration, req)
+func (c *Client) UpdateProviderConfiguration(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationRequest, opts *UpdateProviderConfigurationOptions) (*schemas.ProviderConfiguration, error) {
+	resp, err := c.UpdateProviderConfigurationRaw(ctx, providerConfiguration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -602,4 +673,9 @@ func (c *Client) UpdateProviderConfiguration(ctx context.Context, providerConfig
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateProviderConfigurationOptions holds the optional parameters of UpdateProviderConfiguration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateProviderConfigurationOptions struct {
 }

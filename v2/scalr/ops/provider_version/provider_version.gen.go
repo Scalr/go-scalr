@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,14 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for ProviderVersion operations
-const (
-	FilterGpgKey   = "filter[gpg-key]"  // Filter provider versions by GPG key.
-	FilterProvider = "filter[provider]" // Filter provider versions by provider.
-)
-
 // Create a new registry provider version.
-func (c *Client) CreateProviderVersionRaw(ctx context.Context, req *schemas.ProviderVersionRequest) (*client.Response, error) {
+func (c *Client) CreateProviderVersionRaw(ctx context.Context, req *schemas.ProviderVersionRequest, opts *CreateProviderVersionOptions) (*client.Response, error) {
 	path := "/provider-versions"
 
 	// Wrap request in JSON:API envelope
@@ -44,8 +39,8 @@ func (c *Client) CreateProviderVersionRaw(ctx context.Context, req *schemas.Prov
 }
 
 // Create a new registry provider version.
-func (c *Client) CreateProviderVersion(ctx context.Context, req *schemas.ProviderVersionRequest) (*schemas.ProviderVersion, error) {
-	resp, err := c.CreateProviderVersionRaw(ctx, req)
+func (c *Client) CreateProviderVersion(ctx context.Context, req *schemas.ProviderVersionRequest, opts *CreateProviderVersionOptions) (*schemas.ProviderVersion, error) {
+	resp, err := c.CreateProviderVersionRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -66,8 +61,13 @@ func (c *Client) CreateProviderVersion(ctx context.Context, req *schemas.Provide
 	return &result.Data, nil
 }
 
+// CreateProviderVersionOptions holds the optional parameters of CreateProviderVersion. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateProviderVersionOptions struct {
+}
+
 // The endpoint deletes a registry provider version by ID.
-func (c *Client) DeleteProviderVersionRaw(ctx context.Context, providerVersion string) (*client.Response, error) {
+func (c *Client) DeleteProviderVersionRaw(ctx context.Context, providerVersion string, opts *DeleteProviderVersionOptions) (*client.Response, error) {
 	path := "/provider-versions/{provider_version}"
 	if providerVersion == "" {
 		return nil, fmt.Errorf("providerVersion must not be empty")
@@ -82,14 +82,19 @@ func (c *Client) DeleteProviderVersionRaw(ctx context.Context, providerVersion s
 }
 
 // The endpoint deletes a registry provider version by ID.
-func (c *Client) DeleteProviderVersion(ctx context.Context, providerVersion string) error {
-	resp, err := c.DeleteProviderVersionRaw(ctx, providerVersion)
+func (c *Client) DeleteProviderVersion(ctx context.Context, providerVersion string, opts *DeleteProviderVersionOptions) error {
+	resp, err := c.DeleteProviderVersionRaw(ctx, providerVersion, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteProviderVersionOptions holds the optional parameters of DeleteProviderVersion. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteProviderVersionOptions struct {
 }
 
 // Show details of a specific registry provider version.
@@ -103,15 +108,10 @@ func (c *Client) GetProviderVersionRaw(ctx context.Context, providerVersion stri
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -148,16 +148,22 @@ func (c *Client) GetProviderVersion(ctx context.Context, providerVersion string,
 	return &result.Data, nil
 }
 
-// GetProviderVersionOptions holds optional parameters for GetProviderVersion
+// GetProviderVersionOptions holds the optional parameters of GetProviderVersion. A nil value is valid.
 type GetProviderVersionOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetProviderVersionInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
+
+// GetProviderVersionInclude is a value of the include parameter of GetProviderVersion.
+type GetProviderVersionInclude string
+
+// Values of GetProviderVersionInclude.
+const (
+	GetProviderVersionIncludeProvider GetProviderVersionInclude = "provider"
+	GetProviderVersionIncludeReadme   GetProviderVersionInclude = "readme"
+)
 
 // listProviderVersionsRaw fetches one page of ListProviderVersions without decoding it.
 func (c *Client) listProviderVersionsRaw(ctx context.Context, opts *ListProviderVersionsOptions) (*client.Response, error) {
@@ -165,29 +171,29 @@ func (c *Client) listProviderVersionsRaw(ctx context.Context, opts *ListProvider
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.GpgKey != "" {
+			params.Set("filter[gpg-key]", opts.Filter.GpgKey)
+		}
+		if opts.Filter.Provider != "" {
+			params.Set("filter[provider]", opts.Filter.Provider)
 		}
 	}
 	if len(params) > 0 {
@@ -262,7 +268,7 @@ func (c *Client) ListProviderVersionsPage(ctx context.Context, opts *ListProvide
 	return page, nil
 }
 
-// ListProviderVersionsOptions holds optional parameters for ListProviderVersions
+// ListProviderVersionsOptions holds the optional parameters of ListProviderVersions. A nil value is valid.
 type ListProviderVersionsOptions struct {
 	// The search string. Supports searching by semantic version.
 	Query string
@@ -271,12 +277,39 @@ type ListProviderVersionsOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListProviderVersionsSort
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListProviderVersionsInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListProviderVersionsFilter
 }
+
+// ListProviderVersionsFilter holds the filters of ListProviderVersions.
+type ListProviderVersionsFilter struct {
+	// GpgKey sets filter[gpg-key]. Filter provider versions by GPG key.
+	GpgKey string
+	// Provider sets filter[provider]. Filter provider versions by provider.
+	Provider string
+}
+
+// ListProviderVersionsSort is a value of the sort parameter of ListProviderVersions.
+// Use client.Desc for descending order.
+type ListProviderVersionsSort string
+
+// Values of ListProviderVersionsSort.
+const (
+	ListProviderVersionsSortCreatedByEmail ListProviderVersionsSort = "created-by-email"
+	ListProviderVersionsSortReleasedAt     ListProviderVersionsSort = "released-at"
+	ListProviderVersionsSortVersion        ListProviderVersionsSort = "version"
+)
+
+// ListProviderVersionsInclude is a value of the include parameter of ListProviderVersions.
+type ListProviderVersionsInclude string
+
+// Values of ListProviderVersionsInclude.
+const (
+	ListProviderVersionsIncludeProvider ListProviderVersionsInclude = "provider"
+	ListProviderVersionsIncludeReadme   ListProviderVersionsInclude = "readme"
+)

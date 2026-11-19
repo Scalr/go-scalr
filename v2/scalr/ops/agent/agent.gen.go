@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,18 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for Agent operations
-const (
-	FilterAgent                        = "filter[agent]"                            // The agent identifier.
-	FilterAgentPool                    = "filter[agent-pool]"                       // The agent pool identifier.
-	FilterMtlsCertificateFingerprint   = "filter[mtls-certificate-fingerprint]"     // Partial SHA-256 fingerprint of the agent's mTLS certificate (case-insensitive, colons stripped).
-	FilterMtlsCertificateNotValidAfter = "filter[mtls-certificate-not-valid-after]" // The mTLS certificate expiration time.
-	FilterMtlsCertificateStatus        = "filter[mtls-certificate-status]"          // The mTLS certificate status. Accepts a single value or the ``in:`` operator with a comma-separated list (e.g. ``in:active,expired``).
-	FilterName                         = "filter[name]"                             // The agent name.
-)
-
 // This endpoint deletes an agent by ID. Only `offline` or `errored` agents can be removed from the pool. Offline or errored agents will be removed automatically after 4 hours of inactivity.
-func (c *Client) DeleteAgentRaw(ctx context.Context, agent string) (*client.Response, error) {
+func (c *Client) DeleteAgentRaw(ctx context.Context, agent string, opts *DeleteAgentOptions) (*client.Response, error) {
 	path := "/agents/{agent}"
 	if agent == "" {
 		return nil, fmt.Errorf("agent must not be empty")
@@ -50,14 +41,19 @@ func (c *Client) DeleteAgentRaw(ctx context.Context, agent string) (*client.Resp
 }
 
 // This endpoint deletes an agent by ID. Only `offline` or `errored` agents can be removed from the pool. Offline or errored agents will be removed automatically after 4 hours of inactivity.
-func (c *Client) DeleteAgent(ctx context.Context, agent string) error {
-	resp, err := c.DeleteAgentRaw(ctx, agent)
+func (c *Client) DeleteAgent(ctx context.Context, agent string, opts *DeleteAgentOptions) error {
+	resp, err := c.DeleteAgentRaw(ctx, agent, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteAgentOptions holds the optional parameters of DeleteAgent. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteAgentOptions struct {
 }
 
 // Show details of a specific agent.
@@ -71,15 +67,7 @@ func (c *Client) GetAgentRaw(ctx context.Context, agent string, opts *GetAgentOp
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -116,16 +104,19 @@ func (c *Client) GetAgent(ctx context.Context, agent string, opts *GetAgentOptio
 	return &result.Data, nil
 }
 
-// GetAgentOptions holds optional parameters for GetAgent
+// GetAgentOptions holds the optional parameters of GetAgent. A nil value is valid.
 type GetAgentOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetAgentInclude
 }
+
+// GetAgentInclude is a value of the include parameter of GetAgent.
+type GetAgentInclude string
+
+// Values of GetAgentInclude.
+const (
+	GetAgentIncludePool GetAgentInclude = "pool"
+)
 
 // getAgentsRaw fetches one page of GetAgents without decoding it.
 func (c *Client) getAgentsRaw(ctx context.Context, opts *GetAgentsOptions) (*client.Response, error) {
@@ -134,24 +125,34 @@ func (c *Client) getAgentsRaw(ctx context.Context, opts *GetAgentsOptions) (*cli
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Agent != "" {
+			params.Set("filter[agent]", opts.Filter.Agent)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.AgentPool != "" {
+			params.Set("filter[agent-pool]", opts.Filter.AgentPool)
+		}
+		if opts.Filter.MtlsCertificateFingerprint != "" {
+			params.Set("filter[mtls-certificate-fingerprint]", opts.Filter.MtlsCertificateFingerprint)
+		}
+		if opts.Filter.MtlsCertificateNotValidAfter != "" {
+			params.Set("filter[mtls-certificate-not-valid-after]", opts.Filter.MtlsCertificateNotValidAfter)
+		}
+		if opts.Filter.MtlsCertificateStatus != "" {
+			params.Set("filter[mtls-certificate-status]", opts.Filter.MtlsCertificateStatus)
+		}
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
 		}
 	}
 	if len(params) > 0 {
@@ -226,19 +227,54 @@ func (c *Client) GetAgentsPage(ctx context.Context, opts *GetAgentsOptions) (*cl
 	return page, nil
 }
 
-// GetAgentsOptions holds optional parameters for GetAgents
+// GetAgentsOptions holds the optional parameters of GetAgents. A nil value is valid.
 type GetAgentsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []GetAgentsInclude
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []GetAgentsSort
+	// Filter narrows the results. Unset fields are not sent.
+	Filter GetAgentsFilter
 }
+
+// GetAgentsFilter holds the filters of GetAgents.
+type GetAgentsFilter struct {
+	// Agent sets filter[agent]. The agent identifier.
+	Agent string
+	// AgentPool sets filter[agent-pool]. The agent pool identifier.
+	AgentPool string
+	// MtlsCertificateFingerprint sets filter[mtls-certificate-fingerprint]. Partial SHA-256 fingerprint of the agent's mTLS certificate (case-insensitive, colons stripped).
+	MtlsCertificateFingerprint string
+	// MtlsCertificateNotValidAfter sets filter[mtls-certificate-not-valid-after]. The mTLS certificate expiration time.
+	MtlsCertificateNotValidAfter string
+	// MtlsCertificateStatus sets filter[mtls-certificate-status]. The mTLS certificate status. Accepts a single value or the ``in:`` operator with a comma-separated list (e.g. ``in:active,expired``).
+	MtlsCertificateStatus string
+	// Name sets filter[name]. The agent name.
+	Name string
+}
+
+// GetAgentsInclude is a value of the include parameter of GetAgents.
+type GetAgentsInclude string
+
+// Values of GetAgentsInclude.
+const (
+	GetAgentsIncludePool GetAgentsInclude = "pool"
+)
+
+// GetAgentsSort is a value of the sort parameter of GetAgents.
+// Use client.Desc for descending order.
+type GetAgentsSort string
+
+// Values of GetAgentsSort.
+const (
+	GetAgentsSortLastSeenAt GetAgentsSort = "last-seen-at"
+	GetAgentsSortName       GetAgentsSort = "name"
+	GetAgentsSortOs         GetAgentsSort = "os"
+	GetAgentsSortPool       GetAgentsSort = "pool"
+	GetAgentsSortStatus     GetAgentsSort = "status"
+	GetAgentsSortVersion    GetAgentsSort = "version"
+)

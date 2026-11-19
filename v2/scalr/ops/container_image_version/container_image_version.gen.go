@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,12 +25,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for ContainerImageVersion operations
-const (
-	FilterContainerImage = "filter[container-image]" // Filter container image versions by container image.
-	FilterVersion        = "filter[version]"         // Filter container image versions by version. Use like:<value> for partial match.
-)
-
 // Get a container image version available to the current account.
 func (c *Client) GetContainerImageVersionRaw(ctx context.Context, containerImageVersion string, opts *GetContainerImageVersionOptions) (*client.Response, error) {
 	path := "/container-image-versions/{container_image_version}"
@@ -41,15 +36,10 @@ func (c *Client) GetContainerImageVersionRaw(ctx context.Context, containerImage
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -86,42 +76,51 @@ func (c *Client) GetContainerImageVersion(ctx context.Context, containerImageVer
 	return &result.Data, nil
 }
 
-// GetContainerImageVersionOptions holds optional parameters for GetContainerImageVersion
+// GetContainerImageVersionOptions holds the optional parameters of GetContainerImageVersion. A nil value is valid.
 type GetContainerImageVersionOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetContainerImageVersionInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
+
+// GetContainerImageVersionInclude is a value of the include parameter of GetContainerImageVersion.
+type GetContainerImageVersionInclude string
+
+// Values of GetContainerImageVersionInclude.
+const (
+	GetContainerImageVersionIncludeContainerImage GetContainerImageVersionInclude = "container-image"
+)
 
 // listContainerImageVersionsRaw fetches one page of ListContainerImageVersions without decoding it.
 func (c *Client) listContainerImageVersionsRaw(ctx context.Context, opts *ListContainerImageVersionsOptions) (*client.Response, error) {
 	path := "/container-image-versions"
 
+	if opts == nil || opts.Filter.ContainerImage == "" {
+		return nil, fmt.Errorf("query parameter filter[container-image] is required")
+	}
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.ContainerImage != "" {
+			params.Set("filter[container-image]", opts.Filter.ContainerImage)
+		}
+		if opts.Filter.Version != "" {
+			params.Set("filter[version]", opts.Filter.Version)
 		}
 	}
 	if len(params) > 0 {
@@ -196,19 +195,44 @@ func (c *Client) ListContainerImageVersionsPage(ctx context.Context, opts *ListC
 	return page, nil
 }
 
-// ListContainerImageVersionsOptions holds optional parameters for ListContainerImageVersions
+// ListContainerImageVersionsOptions holds the optional parameters of ListContainerImageVersions. A nil value is valid.
 type ListContainerImageVersionsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListContainerImageVersionsSort
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListContainerImageVersionsInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListContainerImageVersionsFilter
 }
+
+// ListContainerImageVersionsFilter holds the filters of ListContainerImageVersions.
+type ListContainerImageVersionsFilter struct {
+	// ContainerImage sets filter[container-image]. Filter container image versions by container image. Required.
+	ContainerImage string
+	// Version sets filter[version]. Filter container image versions by version. Use like:<value> for partial match.
+	Version string
+}
+
+// ListContainerImageVersionsSort is a value of the sort parameter of ListContainerImageVersions.
+// Use client.Desc for descending order.
+type ListContainerImageVersionsSort string
+
+// Values of ListContainerImageVersionsSort.
+const (
+	ListContainerImageVersionsSortCreatedAt ListContainerImageVersionsSort = "created-at"
+	ListContainerImageVersionsSortVersion   ListContainerImageVersionsSort = "version"
+)
+
+// ListContainerImageVersionsInclude is a value of the include parameter of ListContainerImageVersions.
+type ListContainerImageVersionsInclude string
+
+// Values of ListContainerImageVersionsInclude.
+const (
+	ListContainerImageVersionsIncludeContainerImage ListContainerImageVersionsInclude = "container-image"
+)

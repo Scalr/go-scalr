@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,16 +25,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for PolicyCheckResult operations
-const (
-	FilterDate           = "filter[date]"            // The date range filter. Example: `filter[date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z`
-	FilterEnvironment    = "filter[environment]"     // The environment ID to list policy check results for. Example: `filter[environment]=env-123456`
-	FilterPolicy         = "filter[policy]"          // The policy name filter. Example: `filter[policy]=workspace_name`
-	FilterResult         = "filter[result]"          // The result of the policy check filter. Example: `filter[result]=hard-failed`
-	FilterTerragruntUnit = "filter[terragrunt-unit]" // The unit path filter. Example: `filter[unit_path]=vpc`
-	FilterWorkspace      = "filter[workspace]"       // The workspace ID to list policy check results for. Example: `filter[workspace]=ws-123456`
-)
-
 // getPolicyGroupCheckResultsRaw fetches one page of GetPolicyGroupCheckResults without decoding it.
 func (c *Client) getPolicyGroupCheckResultsRaw(ctx context.Context, policyGroupCheck string, opts *GetPolicyGroupCheckResultsOptions) (*client.Response, error) {
 	path := "/policy-group-checks/{policy_group_check}/policy-check-results"
@@ -44,33 +35,44 @@ func (c *Client) getPolicyGroupCheckResultsRaw(ctx context.Context, policyGroupC
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Handle parameter: Format (string)
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
+		}
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Date != "" {
+			params.Set("filter[date]", opts.Filter.Date)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.Policy != "" {
+			params.Set("filter[policy]", opts.Filter.Policy)
+		}
+		if opts.Filter.Result != "" {
+			params.Set("filter[result]", opts.Filter.Result)
+		}
+		if opts.Filter.TerragruntUnit != "" {
+			params.Set("filter[terragrunt-unit]", opts.Filter.TerragruntUnit)
+		}
+		if opts.Filter.Workspace != "" {
+			params.Set("filter[workspace]", opts.Filter.Workspace)
 		}
 	}
 	if len(params) > 0 {
@@ -145,23 +147,56 @@ func (c *Client) GetPolicyGroupCheckResultsPage(ctx context.Context, policyGroup
 	return page, nil
 }
 
-// GetPolicyGroupCheckResultsOptions holds optional parameters for GetPolicyGroupCheckResults
+// GetPolicyGroupCheckResultsOptions holds the optional parameters of GetPolicyGroupCheckResults. A nil value is valid.
 type GetPolicyGroupCheckResultsOptions struct {
 	// The query string to search for.
 	Query string
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []GetPolicyGroupCheckResultsInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []GetPolicyGroupCheckResultsSort
+	// Filter narrows the results. Unset fields are not sent.
+	Filter GetPolicyGroupCheckResultsFilter
 }
+
+// GetPolicyGroupCheckResultsFilter holds the filters of GetPolicyGroupCheckResults.
+type GetPolicyGroupCheckResultsFilter struct {
+	// Date sets filter[date]. The date range filter. Example: `filter[date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z`
+	Date string
+	// Environment sets filter[environment]. The environment ID to list policy check results for. Example: `filter[environment]=env-123456`
+	Environment string
+	// Policy sets filter[policy]. The policy name filter. Example: `filter[policy]=workspace_name`
+	Policy string
+	// Result sets filter[result]. The result of the policy check filter. Example: `filter[result]=hard-failed`
+	Result string
+	// TerragruntUnit sets filter[terragrunt-unit]. The unit path filter. Example: `filter[unit_path]=vpc`
+	TerragruntUnit string
+	// Workspace sets filter[workspace]. The workspace ID to list policy check results for. Example: `filter[workspace]=ws-123456`
+	Workspace string
+}
+
+// GetPolicyGroupCheckResultsInclude is a value of the include parameter of GetPolicyGroupCheckResults.
+type GetPolicyGroupCheckResultsInclude string
+
+// Values of GetPolicyGroupCheckResultsInclude.
+const (
+	GetPolicyGroupCheckResultsIncludeEnvironment GetPolicyGroupCheckResultsInclude = "environment"
+	GetPolicyGroupCheckResultsIncludeWorkspace   GetPolicyGroupCheckResultsInclude = "workspace"
+)
+
+// GetPolicyGroupCheckResultsSort is a value of the sort parameter of GetPolicyGroupCheckResults.
+// Use client.Desc for descending order.
+type GetPolicyGroupCheckResultsSort string
+
+// Values of GetPolicyGroupCheckResultsSort.
+const (
+	GetPolicyGroupCheckResultsSortName GetPolicyGroupCheckResultsSort = "name"
+)

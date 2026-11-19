@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
-	"strings"
+	"strconv"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
@@ -24,44 +24,38 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for BillingUsage operations
-const (
-	FilterAccount = "filter[account]" // Restrict the report to specific accounts within the Control Tower parent's billing group. Honored only for a parent account; each ID must belong to the parent's billing group. Example: `filter[account]=in:acc-xxx,acc-yyy`.
-	FilterDate    = "filter[date]"    // The date filter. Example: `filter[date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z`
-)
-
 // listBillingUsageRaw fetches one page of ListBillingUsage without decoding it.
 func (c *Client) listBillingUsageRaw(ctx context.Context, opts *ListBillingUsageOptions) (*client.Response, error) {
 	path := "/reports/billing"
 
+	if opts == nil || opts.Filter.Date == "" {
+		return nil, fmt.Errorf("query parameter filter[date] is required")
+	}
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Format (string)
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
 		}
-		// Handle parameter: BreakdownBy ([]string)
-		// Complex type []string - skip for now
-		// Handle parameter: Query (string)
+		for _, v := range opts.BreakdownBy {
+			params.Add("breakdown-by", v)
+		}
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Date != "" {
+			params.Set("filter[date]", opts.Filter.Date)
 		}
 	}
 	if len(params) > 0 {
@@ -132,7 +126,7 @@ func (c *Client) ListBillingUsagePage(ctx context.Context, opts *ListBillingUsag
 	return page, nil
 }
 
-// ListBillingUsageOptions holds optional parameters for ListBillingUsage
+// ListBillingUsageOptions holds the optional parameters of ListBillingUsage. A nil value is valid.
 type ListBillingUsageOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
@@ -145,10 +139,29 @@ type ListBillingUsageOptions struct {
 	// Page size.
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []ListBillingUsageSort
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListBillingUsageFilter
 }
+
+// ListBillingUsageFilter holds the filters of ListBillingUsage.
+type ListBillingUsageFilter struct {
+	// Account sets filter[account]. Restrict the report to specific accounts within the Control Tower parent's billing group. Honored only for a parent account; each ID must belong to the parent's billing group. Example: `filter[account]=in:acc-xxx,acc-yyy`.
+	Account string
+	// Date sets filter[date]. The date filter. Example: `filter[date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z` Required.
+	Date string
+}
+
+// ListBillingUsageSort is a value of the sort parameter of ListBillingUsage.
+// Use client.Desc for descending order.
+type ListBillingUsageSort string
+
+// Values of ListBillingUsageSort.
+const (
+	ListBillingUsageSortAccountName     ListBillingUsageSort = "account-name"
+	ListBillingUsageSortEnvironmentName ListBillingUsageSort = "environment-name"
+	ListBillingUsageSortPlanApplyRuns   ListBillingUsageSort = "plan-apply-runs"
+	ListBillingUsageSortPlanOnlyRuns    ListBillingUsageSort = "plan-only-runs"
+	ListBillingUsageSortTotalRuns       ListBillingUsageSort = "total-runs"
+	ListBillingUsageSortWorkspaceName   ListBillingUsageSort = "workspace-name"
+)

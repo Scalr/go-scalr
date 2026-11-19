@@ -9,6 +9,7 @@ import (
 	"io"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -25,14 +26,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for TerraformModuleUsage operations
-const (
-	FilterEnvironment       = "filter[environment]"         // The environment ID to list modules usage for.
-	FilterSource            = "filter[source]"              // Filter modules by source.
-	FilterTfModuleNamespace = "filter[tf-module-namespace]" // The namespace ID to list modules for.
-	FilterWorkspace         = "filter[workspace]"           // The workspace ID to list modules usage for.
-)
-
 // This endpoint returns instance of module usage.
 func (c *Client) GetModuleUsageRaw(ctx context.Context, moduleUsage string, opts *GetModuleUsageOptions) (*client.Response, error) {
 	path := "/reports/modules/{module_usage}"
@@ -44,15 +37,10 @@ func (c *Client) GetModuleUsageRaw(ctx context.Context, moduleUsage string, opts
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -89,16 +77,21 @@ func (c *Client) GetModuleUsage(ctx context.Context, moduleUsage string, opts *G
 	return &result.Data, nil
 }
 
-// GetModuleUsageOptions holds optional parameters for GetModuleUsage
+// GetModuleUsageOptions holds the optional parameters of GetModuleUsage. A nil value is valid.
 type GetModuleUsageOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetModuleUsageInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
+
+// GetModuleUsageInclude is a value of the include parameter of GetModuleUsage.
+type GetModuleUsageInclude string
+
+// Values of GetModuleUsageInclude.
+const (
+	GetModuleUsageIncludeNamespace GetModuleUsageInclude = "namespace"
+)
 
 // This endpoint lists unique terraform module sources.
 func (c *Client) ListTerraformModuleSourcesRaw(ctx context.Context, opts *ListTerraformModuleSourcesOptions) (*client.Response, error) {
@@ -106,23 +99,14 @@ func (c *Client) ListTerraformModuleSourcesRaw(ctx context.Context, opts *ListTe
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 	}
 	if len(params) > 0 {
@@ -151,7 +135,7 @@ func (c *Client) ListTerraformModuleSources(ctx context.Context, opts *ListTerra
 	return string(bodyBytes), nil
 }
 
-// ListTerraformModuleSourcesOptions holds optional parameters for ListTerraformModuleSources
+// ListTerraformModuleSourcesOptions holds the optional parameters of ListTerraformModuleSources. A nil value is valid.
 type ListTerraformModuleSourcesOptions struct {
 	// The search string. Supports search by module source.
 	Query string
@@ -159,11 +143,6 @@ type ListTerraformModuleSourcesOptions struct {
 	PageNumber int
 	// Page size.
 	PageSize int
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }
 
 // listTerraformModuleUsagesRaw fetches one page of ListTerraformModuleUsages without decoding it.
@@ -172,33 +151,38 @@ func (c *Client) listTerraformModuleUsagesRaw(ctx context.Context, opts *ListTer
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Format (string)
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
+		}
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Source != "" {
+			params.Set("filter[source]", opts.Filter.Source)
+		}
+		if opts.Filter.TfModuleNamespace != "" {
+			params.Set("filter[tf-module-namespace]", opts.Filter.TfModuleNamespace)
+		}
+		if opts.Filter.Workspace != "" {
+			params.Set("filter[workspace]", opts.Filter.Workspace)
 		}
 	}
 	if len(params) > 0 {
@@ -273,7 +257,7 @@ func (c *Client) ListTerraformModuleUsagesPage(ctx context.Context, opts *ListTe
 	return page, nil
 }
 
-// ListTerraformModuleUsagesOptions holds optional parameters for ListTerraformModuleUsages
+// ListTerraformModuleUsagesOptions holds the optional parameters of ListTerraformModuleUsages. A nil value is valid.
 type ListTerraformModuleUsagesOptions struct {
 	// The search string. Supports search by module name or parent module name.
 	Query string
@@ -284,12 +268,45 @@ type ListTerraformModuleUsagesOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListTerraformModuleUsagesSort
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListTerraformModuleUsagesInclude
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListTerraformModuleUsagesFilter
 }
+
+// ListTerraformModuleUsagesFilter holds the filters of ListTerraformModuleUsages.
+type ListTerraformModuleUsagesFilter struct {
+	// Environment sets filter[environment]. The environment ID to list modules usage for.
+	Environment string
+	// Source sets filter[source]. Filter modules by source.
+	Source string
+	// TfModuleNamespace sets filter[tf-module-namespace]. The namespace ID to list modules for.
+	TfModuleNamespace string
+	// Workspace sets filter[workspace]. The workspace ID to list modules usage for.
+	Workspace string
+}
+
+// ListTerraformModuleUsagesSort is a value of the sort parameter of ListTerraformModuleUsages.
+// Use client.Desc for descending order.
+type ListTerraformModuleUsagesSort string
+
+// Values of ListTerraformModuleUsagesSort.
+const (
+	ListTerraformModuleUsagesSortModule            ListTerraformModuleUsagesSort = "module"
+	ListTerraformModuleUsagesSortNamespace         ListTerraformModuleUsagesSort = "namespace"
+	ListTerraformModuleUsagesSortParentModule      ListTerraformModuleUsagesSort = "parent-module"
+	ListTerraformModuleUsagesSortSource            ListTerraformModuleUsagesSort = "source"
+	ListTerraformModuleUsagesSortVersionsUsedCount ListTerraformModuleUsagesSort = "versions-used-count"
+	ListTerraformModuleUsagesSortWorkspacesCount   ListTerraformModuleUsagesSort = "workspaces-count"
+)
+
+// ListTerraformModuleUsagesInclude is a value of the include parameter of ListTerraformModuleUsages.
+type ListTerraformModuleUsagesInclude string
+
+// Values of ListTerraformModuleUsagesInclude.
+const (
+	ListTerraformModuleUsagesIncludeNamespace ListTerraformModuleUsagesInclude = "namespace"
+)

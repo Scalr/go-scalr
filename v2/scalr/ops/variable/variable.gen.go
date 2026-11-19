@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,33 +25,17 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for Variable operations
-const (
-	FilterCategory    = "filter[category]"    // The variable category.
-	FilterEnvironment = "filter[environment]" // The ID of the environment to list variables for.
-	FilterKey         = "filter[key]"         // The variable key.
-	FilterVar         = "filter[var]"         // The ID(s) of variable(s).
-	FilterWorkspace   = "filter[workspace]"   // The ID of the workspace to list variables for.
-)
-
 // Create a new terraform or ENV variable.
 func (c *Client) CreateVariableRaw(ctx context.Context, req *schemas.VariableRequest, opts *CreateVariableOptions) (*client.Response, error) {
 	path := "/vars"
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Force (bool)
-		params.Set("force", fmt.Sprintf("%t", opts.Force))
+		if opts.Force != nil {
+			params.Set("force", strconv.FormatBool(*opts.Force))
+		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -89,20 +74,23 @@ func (c *Client) CreateVariable(ctx context.Context, req *schemas.VariableReques
 	return &result.Data, nil
 }
 
-// CreateVariableOptions holds optional parameters for CreateVariable
+// CreateVariableOptions holds the optional parameters of CreateVariable. A nil value is valid.
 type CreateVariableOptions struct {
 	// Enables the final variable to override variables from a lower scope.
-	Force bool
+	Force *bool
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateVariableInclude
 }
 
-func (c *Client) DeleteVariableRaw(ctx context.Context, var_ string) (*client.Response, error) {
+// CreateVariableInclude is a value of the include parameter of CreateVariable.
+type CreateVariableInclude string
+
+// Values of CreateVariableInclude.
+const (
+	CreateVariableIncludeUpdatedBy CreateVariableInclude = "updated-by"
+)
+
+func (c *Client) DeleteVariableRaw(ctx context.Context, var_ string, opts *DeleteVariableOptions) (*client.Response, error) {
 	path := "/vars/{var}"
 	if var_ == "" {
 		return nil, fmt.Errorf("var_ must not be empty")
@@ -116,14 +104,19 @@ func (c *Client) DeleteVariableRaw(ctx context.Context, var_ string) (*client.Re
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteVariable(ctx context.Context, var_ string) error {
-	resp, err := c.DeleteVariableRaw(ctx, var_)
+func (c *Client) DeleteVariable(ctx context.Context, var_ string, opts *DeleteVariableOptions) error {
+	resp, err := c.DeleteVariableRaw(ctx, var_, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteVariableOptions holds the optional parameters of DeleteVariable. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteVariableOptions struct {
 }
 
 // Show details of a specific variable. For `sensitive: true` variables, their actual `value` is not exposed, and `null` returned instead.
@@ -137,15 +130,10 @@ func (c *Client) GetVariableRaw(ctx context.Context, var_ string, opts *GetVaria
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -182,16 +170,21 @@ func (c *Client) GetVariable(ctx context.Context, var_ string, opts *GetVariable
 	return &result.Data, nil
 }
 
-// GetVariableOptions holds optional parameters for GetVariable
+// GetVariableOptions holds the optional parameters of GetVariable. A nil value is valid.
 type GetVariableOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetVariableInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
+
+// GetVariableInclude is a value of the include parameter of GetVariable.
+type GetVariableInclude string
+
+// Values of GetVariableInclude.
+const (
+	GetVariableIncludeUpdatedBy GetVariableInclude = "updated-by"
+)
 
 // getVariablesRaw fetches one page of GetVariables without decoding it.
 func (c *Client) getVariablesRaw(ctx context.Context, opts *GetVariablesOptions) (*client.Response, error) {
@@ -200,24 +193,31 @@ func (c *Client) getVariablesRaw(ctx context.Context, opts *GetVariablesOptions)
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Category != "" {
+			params.Set("filter[category]", opts.Filter.Category)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.Key != "" {
+			params.Set("filter[key]", opts.Filter.Key)
+		}
+		if opts.Filter.Var != "" {
+			params.Set("filter[var]", opts.Filter.Var)
+		}
+		if opts.Filter.Workspace != "" {
+			params.Set("filter[workspace]", opts.Filter.Workspace)
 		}
 	}
 	if len(params) > 0 {
@@ -292,22 +292,52 @@ func (c *Client) GetVariablesPage(ctx context.Context, opts *GetVariablesOptions
 	return page, nil
 }
 
-// GetVariablesOptions holds optional parameters for GetVariables
+// GetVariablesOptions holds the optional parameters of GetVariables. A nil value is valid.
 type GetVariablesOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []GetVariablesInclude
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []GetVariablesSort
+	// Filter narrows the results. Unset fields are not sent.
+	Filter GetVariablesFilter
 }
+
+// GetVariablesFilter holds the filters of GetVariables.
+type GetVariablesFilter struct {
+	// Category sets filter[category]. The variable category.
+	Category string
+	// Environment sets filter[environment]. The ID of the environment to list variables for.
+	Environment string
+	// Key sets filter[key]. The variable key.
+	Key string
+	// Var sets filter[var]. The ID(s) of variable(s).
+	Var string
+	// Workspace sets filter[workspace]. The ID of the workspace to list variables for.
+	Workspace string
+}
+
+// GetVariablesInclude is a value of the include parameter of GetVariables.
+type GetVariablesInclude string
+
+// Values of GetVariablesInclude.
+const (
+	GetVariablesIncludeUpdatedBy GetVariablesInclude = "updated-by"
+)
+
+// GetVariablesSort is a value of the sort parameter of GetVariables.
+// Use client.Desc for descending order.
+type GetVariablesSort string
+
+// Values of GetVariablesSort.
+const (
+	GetVariablesSortCategory  GetVariablesSort = "category"
+	GetVariablesSortKey       GetVariablesSort = "key"
+	GetVariablesSortUpdatedAt GetVariablesSort = "updated-at"
+)
 
 func (c *Client) UpdateVariableRaw(ctx context.Context, var_ string, req *schemas.VariableRequest, opts *UpdateVariableOptions) (*client.Response, error) {
 	path := "/vars/{var}"
@@ -318,18 +348,11 @@ func (c *Client) UpdateVariableRaw(ctx context.Context, var_ string, req *schema
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Force (bool)
-		params.Set("force", fmt.Sprintf("%t", opts.Force))
+		if opts.Force != nil {
+			params.Set("force", strconv.FormatBool(*opts.Force))
+		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -367,15 +390,18 @@ func (c *Client) UpdateVariable(ctx context.Context, var_ string, req *schemas.V
 	return &result.Data, nil
 }
 
-// UpdateVariableOptions holds optional parameters for UpdateVariable
+// UpdateVariableOptions holds the optional parameters of UpdateVariable. A nil value is valid.
 type UpdateVariableOptions struct {
 	// Enables the final variable to override variables from a lower scope
-	Force bool
+	Force *bool
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []UpdateVariableInclude
 }
+
+// UpdateVariableInclude is a value of the include parameter of UpdateVariable.
+type UpdateVariableInclude string
+
+// Values of UpdateVariableInclude.
+const (
+	UpdateVariableIncludeUpdatedBy UpdateVariableInclude = "updated-by"
+)

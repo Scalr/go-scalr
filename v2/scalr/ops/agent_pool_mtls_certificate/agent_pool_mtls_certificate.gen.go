@@ -9,6 +9,7 @@ import (
 	"io"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -25,14 +26,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for AgentPoolMTLSCertificate operations
-const (
-	FilterCreatedBy = "filter[created-by]" // Filter certificates by creator user ID.
-	FilterStatus    = "filter[status]"     // Filter certificates by status: active, expired, or revoked. Accepts a single value or the ``in:`` operator with a comma-separated list (e.g. ``in:active,expired``).
-)
-
 // Disables mTLS client certificate enforcement for the specified agent pool. Once disabled, agent sessions are no longer required to present a client certificate.
-func (c *Client) DisableMtlsEnforcementRaw(ctx context.Context, agentPool string) (*client.Response, error) {
+func (c *Client) DisableMtlsEnforcementRaw(ctx context.Context, agentPool string, opts *DisableMtlsEnforcementOptions) (*client.Response, error) {
 	path := "/agent-pools/{agent_pool}/actions/disable-mtls-enforcement"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -47,8 +42,8 @@ func (c *Client) DisableMtlsEnforcementRaw(ctx context.Context, agentPool string
 }
 
 // Disables mTLS client certificate enforcement for the specified agent pool. Once disabled, agent sessions are no longer required to present a client certificate.
-func (c *Client) DisableMtlsEnforcement(ctx context.Context, agentPool string) error {
-	resp, err := c.DisableMtlsEnforcementRaw(ctx, agentPool)
+func (c *Client) DisableMtlsEnforcement(ctx context.Context, agentPool string, opts *DisableMtlsEnforcementOptions) error {
+	resp, err := c.DisableMtlsEnforcementRaw(ctx, agentPool, opts)
 	if err != nil {
 		return err
 	}
@@ -57,8 +52,13 @@ func (c *Client) DisableMtlsEnforcement(ctx context.Context, agentPool string) e
 	return nil
 }
 
+// DisableMtlsEnforcementOptions holds the optional parameters of DisableMtlsEnforcement. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DisableMtlsEnforcementOptions struct {
+}
+
 // Once enabled, all agent sessions connecting to this pool must present a valid mTLS client certificate signed by the Scalr platform. Sessions without a verified certificate are rejected with “401 Unauthorized“.
-func (c *Client) EnableMtlsEnforcementRaw(ctx context.Context, agentPool string) (*client.Response, error) {
+func (c *Client) EnableMtlsEnforcementRaw(ctx context.Context, agentPool string, opts *EnableMtlsEnforcementOptions) (*client.Response, error) {
 	path := "/agent-pools/{agent_pool}/actions/enable-mtls-enforcement"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -73,14 +73,19 @@ func (c *Client) EnableMtlsEnforcementRaw(ctx context.Context, agentPool string)
 }
 
 // Once enabled, all agent sessions connecting to this pool must present a valid mTLS client certificate signed by the Scalr platform. Sessions without a verified certificate are rejected with “401 Unauthorized“.
-func (c *Client) EnableMtlsEnforcement(ctx context.Context, agentPool string) error {
-	resp, err := c.EnableMtlsEnforcementRaw(ctx, agentPool)
+func (c *Client) EnableMtlsEnforcement(ctx context.Context, agentPool string, opts *EnableMtlsEnforcementOptions) error {
+	resp, err := c.EnableMtlsEnforcementRaw(ctx, agentPool, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// EnableMtlsEnforcementOptions holds the optional parameters of EnableMtlsEnforcement. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type EnableMtlsEnforcementOptions struct {
 }
 
 // listMtlsCertificatesRaw fetches one page of ListMtlsCertificates without decoding it.
@@ -93,26 +98,23 @@ func (c *Client) listMtlsCertificatesRaw(ctx context.Context, agentPool string, 
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.CreatedBy != "" {
+			params.Set("filter[created-by]", opts.Filter.CreatedBy)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
 		}
 	}
 	if len(params) > 0 {
@@ -187,7 +189,7 @@ func (c *Client) ListMtlsCertificatesPage(ctx context.Context, agentPool string,
 	return page, nil
 }
 
-// ListMtlsCertificatesOptions holds optional parameters for ListMtlsCertificates
+// ListMtlsCertificatesOptions holds the optional parameters of ListMtlsCertificates. A nil value is valid.
 type ListMtlsCertificatesOptions struct {
 	// Search certificates by partial SHA-256 fingerprint.
 	Query string
@@ -196,16 +198,32 @@ type ListMtlsCertificatesOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []ListMtlsCertificatesSort
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListMtlsCertificatesFilter
 }
 
+// ListMtlsCertificatesFilter holds the filters of ListMtlsCertificates.
+type ListMtlsCertificatesFilter struct {
+	// CreatedBy sets filter[created-by]. Filter certificates by creator user ID.
+	CreatedBy string
+	// Status sets filter[status]. Filter certificates by status: active, expired, or revoked. Accepts a single value or the ``in:`` operator with a comma-separated list (e.g. ``in:active,expired``).
+	Status string
+}
+
+// ListMtlsCertificatesSort is a value of the sort parameter of ListMtlsCertificates.
+// Use client.Desc for descending order.
+type ListMtlsCertificatesSort string
+
+// Values of ListMtlsCertificatesSort.
+const (
+	ListMtlsCertificatesSortCreatedAt     ListMtlsCertificatesSort = "created-at"
+	ListMtlsCertificatesSortNotValidAfter ListMtlsCertificatesSort = "not-valid-after"
+	ListMtlsCertificatesSortStatus        ListMtlsCertificatesSort = "status"
+)
+
 // Revokes an mTLS certificate by deactivating it. Agents presenting this certificate will no longer be accepted when mTLS enforcement is enabled on the pool.
-func (c *Client) RevokeMtlsCertificateRaw(ctx context.Context, agentPool string, certificateId string) (*client.Response, error) {
+func (c *Client) RevokeMtlsCertificateRaw(ctx context.Context, agentPool string, certificateId string, opts *RevokeMtlsCertificateOptions) (*client.Response, error) {
 	path := "/agent-pools/{agent_pool}/mtls-certificates/{certificate_id}/actions/revoke"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -224,8 +242,8 @@ func (c *Client) RevokeMtlsCertificateRaw(ctx context.Context, agentPool string,
 }
 
 // Revokes an mTLS certificate by deactivating it. Agents presenting this certificate will no longer be accepted when mTLS enforcement is enabled on the pool.
-func (c *Client) RevokeMtlsCertificate(ctx context.Context, agentPool string, certificateId string) error {
-	resp, err := c.RevokeMtlsCertificateRaw(ctx, agentPool, certificateId)
+func (c *Client) RevokeMtlsCertificate(ctx context.Context, agentPool string, certificateId string, opts *RevokeMtlsCertificateOptions) error {
+	resp, err := c.RevokeMtlsCertificateRaw(ctx, agentPool, certificateId, opts)
 	if err != nil {
 		return err
 	}
@@ -234,8 +252,13 @@ func (c *Client) RevokeMtlsCertificate(ctx context.Context, agentPool string, ce
 	return nil
 }
 
+// RevokeMtlsCertificateOptions holds the optional parameters of RevokeMtlsCertificate. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type RevokeMtlsCertificateOptions struct {
+}
+
 // This endpoint signs a CSR for an agent pool certificate to use it for agent mTLS connection. Example CSR generation with OpenSSL (EC P-256):: openssl ecparam -genkey -name prime256v1 -noout -out scalr-agent.key openssl req -new -key scalr-agent.key -out scalr-agent.csr -subj "/CN=agent-pool"
-func (c *Client) SignCsrRaw(ctx context.Context, agentPool string, req *schemas.CertificateSigningRequest) (*client.Response, error) {
+func (c *Client) SignCsrRaw(ctx context.Context, agentPool string, req *schemas.CertificateSigningRequest, opts *SignCsrOptions) (*client.Response, error) {
 	path := "/agent-pools/{agent_pool}/actions/sign-csr"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -252,8 +275,8 @@ func (c *Client) SignCsrRaw(ctx context.Context, agentPool string, req *schemas.
 }
 
 // This endpoint signs a CSR for an agent pool certificate to use it for agent mTLS connection. Example CSR generation with OpenSSL (EC P-256):: openssl ecparam -genkey -name prime256v1 -noout -out scalr-agent.key openssl req -new -key scalr-agent.key -out scalr-agent.csr -subj "/CN=agent-pool"
-func (c *Client) SignCsr(ctx context.Context, agentPool string, req *schemas.CertificateSigningRequest) (string, error) {
-	resp, err := c.SignCsrRaw(ctx, agentPool, req)
+func (c *Client) SignCsr(ctx context.Context, agentPool string, req *schemas.CertificateSigningRequest, opts *SignCsrOptions) (string, error) {
+	resp, err := c.SignCsrRaw(ctx, agentPool, req, opts)
 	if err != nil {
 		return "", err
 	}
@@ -264,4 +287,9 @@ func (c *Client) SignCsr(ctx context.Context, agentPool string, req *schemas.Cer
 		return "", fmt.Errorf("failed to read response body: %w", err)
 	}
 	return string(bodyBytes), nil
+}
+
+// SignCsrOptions holds the optional parameters of SignCsr. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type SignCsrOptions struct {
 }

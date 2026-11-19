@@ -24,12 +24,25 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Get a tag.
-func (c *Client) GetTagRaw(ctx context.Context, tag string) (*client.Response, error) {
+func (c *Client) GetTagRaw(ctx context.Context, tag string, opts *GetTagOptions) (*client.Response, error) {
 	path := "/tags/{tag}"
 	if tag == "" {
 		return nil, fmt.Errorf("tag must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{tag}", url.PathEscape(tag))
+
+	if opts == nil || opts.Filter.Account == "" {
+		return nil, fmt.Errorf("query parameter filter[account] is required")
+	}
+	params := url.Values{}
+	if opts != nil {
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
 
 	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
@@ -39,8 +52,8 @@ func (c *Client) GetTagRaw(ctx context.Context, tag string) (*client.Response, e
 }
 
 // Get a tag.
-func (c *Client) GetTag(ctx context.Context, tag string) (*schemas.Tag, error) {
-	resp, err := c.GetTagRaw(ctx, tag)
+func (c *Client) GetTag(ctx context.Context, tag string, opts *GetTagOptions) (*schemas.Tag, error) {
+	resp, err := c.GetTagRaw(ctx, tag, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -55,4 +68,16 @@ func (c *Client) GetTag(ctx context.Context, tag string) (*schemas.Tag, error) {
 	}
 
 	return &result.Data, nil
+}
+
+// GetTagOptions holds the optional parameters of GetTag. A nil value is valid.
+type GetTagOptions struct {
+	// Filter narrows the results. Unset fields are not sent.
+	Filter GetTagFilter
+}
+
+// GetTagFilter holds the filters of GetTag.
+type GetTagFilter struct {
+	// Account sets filter[account]. Required filter. Required.
+	Account string
 }

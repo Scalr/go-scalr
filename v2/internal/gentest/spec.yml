@@ -43,14 +43,42 @@ paths:
             type: boolean
         - name: sort
           in: query
+          explode: false
           schema:
-            type: string
-            enum: [name, -name, priority, -priority]
+            type: array
+            items:
+              type: string
+              enum: [name, priority, created-at]
         - name: include
           in: query
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [account, tags, account.owner]
+        - name: tag
+          in: query
+          description: Repeated parameter (explode).
+          schema:
+            type: array
+            items:
+              type: string
+        - name: min-priority
+          in: query
+          description: Integer parameter.
+          schema:
+            type: integer
+        - name: filter[archived]
+          in: query
+          description: Boolean filter.
+          schema:
+            type: boolean
+        - name: filter[environment][name]
+          in: query
+          description: Nested filter key.
           schema:
             type: string
-            enum: [account, tags]
         - name: fields
           in: query
           style: deepObject
@@ -272,6 +300,12 @@ paths:
         - name: tag
           in: path
           required: true
+          schema:
+            type: string
+        - name: filter[account]
+          in: query
+          required: true
+          description: Required filter.
           schema:
             type: string
       responses:

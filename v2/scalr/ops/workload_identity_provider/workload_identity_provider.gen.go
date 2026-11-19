@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,15 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for WorkloadIdentityProvider operations
-const (
-	FilterName                     = "filter[name]"                       // The workload identity provider name filter.
-	FilterUrl                      = "filter[url]"                        // The workload identity provider url filter.
-	FilterWorkloadIdentityProvider = "filter[workload-identity-provider]" // The ID(s) of workload identity provider(s).
-)
-
 // Create a new Workload Identity Provider.
-func (c *Client) CreateWorkloadIdentityProviderRaw(ctx context.Context, req *schemas.WorkloadIdentityProviderRequest) (*client.Response, error) {
+func (c *Client) CreateWorkloadIdentityProviderRaw(ctx context.Context, req *schemas.WorkloadIdentityProviderRequest, opts *CreateWorkloadIdentityProviderOptions) (*client.Response, error) {
 	path := "/workload-identity-providers"
 
 	// Wrap request in JSON:API envelope
@@ -45,8 +39,8 @@ func (c *Client) CreateWorkloadIdentityProviderRaw(ctx context.Context, req *sch
 }
 
 // Create a new Workload Identity Provider.
-func (c *Client) CreateWorkloadIdentityProvider(ctx context.Context, req *schemas.WorkloadIdentityProviderRequest) (*schemas.WorkloadIdentityProvider, error) {
-	resp, err := c.CreateWorkloadIdentityProviderRaw(ctx, req)
+func (c *Client) CreateWorkloadIdentityProvider(ctx context.Context, req *schemas.WorkloadIdentityProviderRequest, opts *CreateWorkloadIdentityProviderOptions) (*schemas.WorkloadIdentityProvider, error) {
+	resp, err := c.CreateWorkloadIdentityProviderRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -67,8 +61,13 @@ func (c *Client) CreateWorkloadIdentityProvider(ctx context.Context, req *schema
 	return &result.Data, nil
 }
 
+// CreateWorkloadIdentityProviderOptions holds the optional parameters of CreateWorkloadIdentityProvider. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateWorkloadIdentityProviderOptions struct {
+}
+
 // The endpoint deletes a Workload identity provider by ID.
-func (c *Client) DeleteWorkloadIdentityProviderRaw(ctx context.Context, workloadIdentityProvider string) (*client.Response, error) {
+func (c *Client) DeleteWorkloadIdentityProviderRaw(ctx context.Context, workloadIdentityProvider string, opts *DeleteWorkloadIdentityProviderOptions) (*client.Response, error) {
 	path := "/workload-identity-providers/{workload_identity_provider}"
 	if workloadIdentityProvider == "" {
 		return nil, fmt.Errorf("workloadIdentityProvider must not be empty")
@@ -83,8 +82,8 @@ func (c *Client) DeleteWorkloadIdentityProviderRaw(ctx context.Context, workload
 }
 
 // The endpoint deletes a Workload identity provider by ID.
-func (c *Client) DeleteWorkloadIdentityProvider(ctx context.Context, workloadIdentityProvider string) error {
-	resp, err := c.DeleteWorkloadIdentityProviderRaw(ctx, workloadIdentityProvider)
+func (c *Client) DeleteWorkloadIdentityProvider(ctx context.Context, workloadIdentityProvider string, opts *DeleteWorkloadIdentityProviderOptions) error {
+	resp, err := c.DeleteWorkloadIdentityProviderRaw(ctx, workloadIdentityProvider, opts)
 	if err != nil {
 		return err
 	}
@@ -93,8 +92,13 @@ func (c *Client) DeleteWorkloadIdentityProvider(ctx context.Context, workloadIde
 	return nil
 }
 
+// DeleteWorkloadIdentityProviderOptions holds the optional parameters of DeleteWorkloadIdentityProvider. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteWorkloadIdentityProviderOptions struct {
+}
+
 // Get Workload Identity Provider.
-func (c *Client) GetWorkloadIdentityProviderRaw(ctx context.Context, workloadIdentityProvider string) (*client.Response, error) {
+func (c *Client) GetWorkloadIdentityProviderRaw(ctx context.Context, workloadIdentityProvider string, opts *GetWorkloadIdentityProviderOptions) (*client.Response, error) {
 	path := "/workload-identity-providers/{workload_identity_provider}"
 	if workloadIdentityProvider == "" {
 		return nil, fmt.Errorf("workloadIdentityProvider must not be empty")
@@ -109,8 +113,8 @@ func (c *Client) GetWorkloadIdentityProviderRaw(ctx context.Context, workloadIde
 }
 
 // Get Workload Identity Provider.
-func (c *Client) GetWorkloadIdentityProvider(ctx context.Context, workloadIdentityProvider string) (*schemas.WorkloadIdentityProvider, error) {
-	resp, err := c.GetWorkloadIdentityProviderRaw(ctx, workloadIdentityProvider)
+func (c *Client) GetWorkloadIdentityProvider(ctx context.Context, workloadIdentityProvider string, opts *GetWorkloadIdentityProviderOptions) (*schemas.WorkloadIdentityProvider, error) {
+	resp, err := c.GetWorkloadIdentityProviderRaw(ctx, workloadIdentityProvider, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -131,6 +135,11 @@ func (c *Client) GetWorkloadIdentityProvider(ctx context.Context, workloadIdenti
 	return &result.Data, nil
 }
 
+// GetWorkloadIdentityProviderOptions holds the optional parameters of GetWorkloadIdentityProvider. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetWorkloadIdentityProviderOptions struct {
+}
+
 // listWorkloadIdentityProvidersRaw fetches one page of ListWorkloadIdentityProviders without decoding it.
 func (c *Client) listWorkloadIdentityProvidersRaw(ctx context.Context, opts *ListWorkloadIdentityProvidersOptions) (*client.Response, error) {
 	path := "/workload-identity-providers"
@@ -138,25 +147,25 @@ func (c *Client) listWorkloadIdentityProvidersRaw(ctx context.Context, opts *Lis
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Url != "" {
+			params.Set("filter[url]", opts.Filter.Url)
+		}
+		if opts.Filter.WorkloadIdentityProvider != "" {
+			params.Set("filter[workload-identity-provider]", opts.Filter.WorkloadIdentityProvider)
 		}
 	}
 	if len(params) > 0 {
@@ -231,25 +240,42 @@ func (c *Client) ListWorkloadIdentityProvidersPage(ctx context.Context, opts *Li
 	return page, nil
 }
 
-// ListWorkloadIdentityProvidersOptions holds optional parameters for ListWorkloadIdentityProviders
+// ListWorkloadIdentityProvidersOptions holds the optional parameters of ListWorkloadIdentityProviders. A nil value is valid.
 type ListWorkloadIdentityProvidersOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListWorkloadIdentityProvidersSort
 	// Query string
 	Query string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListWorkloadIdentityProvidersFilter
 }
 
+// ListWorkloadIdentityProvidersFilter holds the filters of ListWorkloadIdentityProviders.
+type ListWorkloadIdentityProvidersFilter struct {
+	// Name sets filter[name]. The workload identity provider name filter.
+	Name string
+	// Url sets filter[url]. The workload identity provider url filter.
+	Url string
+	// WorkloadIdentityProvider sets filter[workload-identity-provider]. The ID(s) of workload identity provider(s).
+	WorkloadIdentityProvider string
+}
+
+// ListWorkloadIdentityProvidersSort is a value of the sort parameter of ListWorkloadIdentityProviders.
+// Use client.Desc for descending order.
+type ListWorkloadIdentityProvidersSort string
+
+// Values of ListWorkloadIdentityProvidersSort.
+const (
+	ListWorkloadIdentityProvidersSortName ListWorkloadIdentityProvidersSort = "name"
+	ListWorkloadIdentityProvidersSortUrl  ListWorkloadIdentityProvidersSort = "url"
+)
+
 // This endpoint updates attributes of an existing Workload Identity Provider.
-func (c *Client) UpdateWorkloadIdentityProviderRaw(ctx context.Context, workloadIdentityProvider string, req *schemas.WorkloadIdentityProviderRequest) (*client.Response, error) {
+func (c *Client) UpdateWorkloadIdentityProviderRaw(ctx context.Context, workloadIdentityProvider string, req *schemas.WorkloadIdentityProviderRequest, opts *UpdateWorkloadIdentityProviderOptions) (*client.Response, error) {
 	path := "/workload-identity-providers/{workload_identity_provider}"
 	if workloadIdentityProvider == "" {
 		return nil, fmt.Errorf("workloadIdentityProvider must not be empty")
@@ -266,8 +292,8 @@ func (c *Client) UpdateWorkloadIdentityProviderRaw(ctx context.Context, workload
 }
 
 // This endpoint updates attributes of an existing Workload Identity Provider.
-func (c *Client) UpdateWorkloadIdentityProvider(ctx context.Context, workloadIdentityProvider string, req *schemas.WorkloadIdentityProviderRequest) (*schemas.WorkloadIdentityProvider, error) {
-	resp, err := c.UpdateWorkloadIdentityProviderRaw(ctx, workloadIdentityProvider, req)
+func (c *Client) UpdateWorkloadIdentityProvider(ctx context.Context, workloadIdentityProvider string, req *schemas.WorkloadIdentityProviderRequest, opts *UpdateWorkloadIdentityProviderOptions) (*schemas.WorkloadIdentityProvider, error) {
+	resp, err := c.UpdateWorkloadIdentityProviderRaw(ctx, workloadIdentityProvider, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -286,4 +312,9 @@ func (c *Client) UpdateWorkloadIdentityProvider(ctx context.Context, workloadIde
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateWorkloadIdentityProviderOptions holds the optional parameters of UpdateWorkloadIdentityProvider. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateWorkloadIdentityProviderOptions struct {
 }

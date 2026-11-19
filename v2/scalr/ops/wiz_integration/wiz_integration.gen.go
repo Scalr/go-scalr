@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -31,15 +32,7 @@ func (c *Client) CreateWizIntegrationRaw(ctx context.Context, req *schemas.WizIn
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -78,18 +71,21 @@ func (c *Client) CreateWizIntegration(ctx context.Context, req *schemas.WizInteg
 	return &result.Data, nil
 }
 
-// CreateWizIntegrationOptions holds optional parameters for CreateWizIntegration
+// CreateWizIntegrationOptions holds the optional parameters of CreateWizIntegration. A nil value is valid.
 type CreateWizIntegrationOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateWizIntegrationInclude
 }
 
-func (c *Client) DeleteWizIntegrationRaw(ctx context.Context, wizIntegration string) (*client.Response, error) {
+// CreateWizIntegrationInclude is a value of the include parameter of CreateWizIntegration.
+type CreateWizIntegrationInclude string
+
+// Values of CreateWizIntegrationInclude.
+const (
+	CreateWizIntegrationIncludeEnvironments CreateWizIntegrationInclude = "environments"
+)
+
+func (c *Client) DeleteWizIntegrationRaw(ctx context.Context, wizIntegration string, opts *DeleteWizIntegrationOptions) (*client.Response, error) {
 	path := "/integrations/wiz/{wiz_integration}"
 	if wizIntegration == "" {
 		return nil, fmt.Errorf("wizIntegration must not be empty")
@@ -103,14 +99,19 @@ func (c *Client) DeleteWizIntegrationRaw(ctx context.Context, wizIntegration str
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteWizIntegration(ctx context.Context, wizIntegration string) error {
-	resp, err := c.DeleteWizIntegrationRaw(ctx, wizIntegration)
+func (c *Client) DeleteWizIntegration(ctx context.Context, wizIntegration string, opts *DeleteWizIntegrationOptions) error {
+	resp, err := c.DeleteWizIntegrationRaw(ctx, wizIntegration, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteWizIntegrationOptions holds the optional parameters of DeleteWizIntegration. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteWizIntegrationOptions struct {
 }
 
 // Show details of a specific Wiz integration.
@@ -124,15 +125,7 @@ func (c *Client) GetWizIntegrationRaw(ctx context.Context, wizIntegration string
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -169,16 +162,19 @@ func (c *Client) GetWizIntegration(ctx context.Context, wizIntegration string, o
 	return &result.Data, nil
 }
 
-// GetWizIntegrationOptions holds optional parameters for GetWizIntegration
+// GetWizIntegrationOptions holds the optional parameters of GetWizIntegration. A nil value is valid.
 type GetWizIntegrationOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetWizIntegrationInclude
 }
+
+// GetWizIntegrationInclude is a value of the include parameter of GetWizIntegration.
+type GetWizIntegrationInclude string
+
+// Values of GetWizIntegrationInclude.
+const (
+	GetWizIntegrationIncludeEnvironments GetWizIntegrationInclude = "environments"
+)
 
 // listWizIntegrationsRaw fetches one page of ListWizIntegrations without decoding it.
 func (c *Client) listWizIntegrationsRaw(ctx context.Context, opts *ListWizIntegrationsOptions) (*client.Response, error) {
@@ -187,24 +183,16 @@ func (c *Client) listWizIntegrationsRaw(ctx context.Context, opts *ListWizIntegr
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 	}
 	if len(params) > 0 {
@@ -279,22 +267,34 @@ func (c *Client) ListWizIntegrationsPage(ctx context.Context, opts *ListWizInteg
 	return page, nil
 }
 
-// ListWizIntegrationsOptions holds optional parameters for ListWizIntegrations
+// ListWizIntegrationsOptions holds the optional parameters of ListWizIntegrations. A nil value is valid.
 type ListWizIntegrationsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListWizIntegrationsInclude
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []ListWizIntegrationsSort
 }
+
+// ListWizIntegrationsInclude is a value of the include parameter of ListWizIntegrations.
+type ListWizIntegrationsInclude string
+
+// Values of ListWizIntegrationsInclude.
+const (
+	ListWizIntegrationsIncludeEnvironments ListWizIntegrationsInclude = "environments"
+)
+
+// ListWizIntegrationsSort is a value of the sort parameter of ListWizIntegrations.
+// Use client.Desc for descending order.
+type ListWizIntegrationsSort string
+
+// Values of ListWizIntegrationsSort.
+const (
+	ListWizIntegrationsSortName ListWizIntegrationsSort = "name"
+)
 
 // This endpoint updates a Wiz integration.
 func (c *Client) UpdateWizIntegrationRaw(ctx context.Context, wizIntegration string, req *schemas.WizIntegrationRequest, opts *UpdateWizIntegrationOptions) (*client.Response, error) {
@@ -307,15 +307,7 @@ func (c *Client) UpdateWizIntegrationRaw(ctx context.Context, wizIntegration str
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -354,13 +346,16 @@ func (c *Client) UpdateWizIntegration(ctx context.Context, wizIntegration string
 	return &result.Data, nil
 }
 
-// UpdateWizIntegrationOptions holds optional parameters for UpdateWizIntegration
+// UpdateWizIntegrationOptions holds the optional parameters of UpdateWizIntegration. A nil value is valid.
 type UpdateWizIntegrationOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []UpdateWizIntegrationInclude
 }
+
+// UpdateWizIntegrationInclude is a value of the include parameter of UpdateWizIntegration.
+type UpdateWizIntegrationInclude string
+
+// Values of UpdateWizIntegrationInclude.
+const (
+	UpdateWizIntegrationIncludeEnvironments UpdateWizIntegrationInclude = "environments"
+)

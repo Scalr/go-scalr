@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,14 +25,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for VariableSet operations
-const (
-	FilterEnvironment = "filter[environment]" // Filter by environment — returns sets accessible to that environment.
-	FilterName        = "filter[name]"        // Filter by variable set name.
-	FilterVarSet      = "filter[var-set]"     // Filter by variable set ID(s).
-	FilterWorkspace   = "filter[workspace]"   // The ID of the workspace to list variable sets for.
-)
-
 // Creates a new variable set.
 func (c *Client) CreateVarSetRaw(ctx context.Context, req *schemas.VariableSetRequest, opts *CreateVarSetOptions) (*client.Response, error) {
 	path := "/var-sets"
@@ -39,15 +32,10 @@ func (c *Client) CreateVarSetRaw(ctx context.Context, req *schemas.VariableSetRe
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -86,19 +74,26 @@ func (c *Client) CreateVarSet(ctx context.Context, req *schemas.VariableSetReque
 	return &result.Data, nil
 }
 
-// CreateVarSetOptions holds optional parameters for CreateVarSet
+// CreateVarSetOptions holds the optional parameters of CreateVarSet. A nil value is valid.
 type CreateVarSetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateVarSetInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
 
+// CreateVarSetInclude is a value of the include parameter of CreateVarSet.
+type CreateVarSetInclude string
+
+// Values of CreateVarSetInclude.
+const (
+	CreateVarSetIncludeAccount      CreateVarSetInclude = "account"
+	CreateVarSetIncludeEnvironments CreateVarSetInclude = "environments"
+	CreateVarSetIncludeOwners       CreateVarSetInclude = "owners"
+)
+
 // Deletes a variable set and all its contained variables, environment links, and workspace applications.
-func (c *Client) DeleteVarSetRaw(ctx context.Context, varSet string) (*client.Response, error) {
+func (c *Client) DeleteVarSetRaw(ctx context.Context, varSet string, opts *DeleteVarSetOptions) (*client.Response, error) {
 	path := "/var-sets/{var_set}"
 	if varSet == "" {
 		return nil, fmt.Errorf("varSet must not be empty")
@@ -113,14 +108,19 @@ func (c *Client) DeleteVarSetRaw(ctx context.Context, varSet string) (*client.Re
 }
 
 // Deletes a variable set and all its contained variables, environment links, and workspace applications.
-func (c *Client) DeleteVarSet(ctx context.Context, varSet string) error {
-	resp, err := c.DeleteVarSetRaw(ctx, varSet)
+func (c *Client) DeleteVarSet(ctx context.Context, varSet string, opts *DeleteVarSetOptions) error {
+	resp, err := c.DeleteVarSetRaw(ctx, varSet, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteVarSetOptions holds the optional parameters of DeleteVarSet. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteVarSetOptions struct {
 }
 
 // Returns details of a specific variable set.
@@ -134,15 +134,10 @@ func (c *Client) GetVarSetRaw(ctx context.Context, varSet string, opts *GetVarSe
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -179,16 +174,23 @@ func (c *Client) GetVarSet(ctx context.Context, varSet string, opts *GetVarSetOp
 	return &result.Data, nil
 }
 
-// GetVarSetOptions holds optional parameters for GetVarSet
+// GetVarSetOptions holds the optional parameters of GetVarSet. A nil value is valid.
 type GetVarSetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetVarSetInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
+
+// GetVarSetInclude is a value of the include parameter of GetVarSet.
+type GetVarSetInclude string
+
+// Values of GetVarSetInclude.
+const (
+	GetVarSetIncludeAccount      GetVarSetInclude = "account"
+	GetVarSetIncludeEnvironments GetVarSetInclude = "environments"
+	GetVarSetIncludeOwners       GetVarSetInclude = "owners"
+)
 
 // listVarSetsRaw fetches one page of ListVarSets without decoding it.
 func (c *Client) listVarSetsRaw(ctx context.Context, opts *ListVarSetsOptions) (*client.Response, error) {
@@ -197,28 +199,34 @@ func (c *Client) listVarSetsRaw(ctx context.Context, opts *ListVarSetsOptions) (
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.VarSet != "" {
+			params.Set("filter[var-set]", opts.Filter.VarSet)
+		}
+		if opts.Filter.Workspace != "" {
+			params.Set("filter[workspace]", opts.Filter.Workspace)
 		}
 	}
 	if len(params) > 0 {
@@ -293,24 +301,55 @@ func (c *Client) ListVarSetsPage(ctx context.Context, opts *ListVarSetsOptions) 
 	return page, nil
 }
 
-// ListVarSetsOptions holds optional parameters for ListVarSets
+// ListVarSetsOptions holds the optional parameters of ListVarSets. A nil value is valid.
 type ListVarSetsOptions struct {
 	// Page number.
 	PageNumber int
 	// Page size.
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListVarSetsSort
 	// Query string
 	Query string
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListVarSetsInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListVarSetsFilter
 }
+
+// ListVarSetsFilter holds the filters of ListVarSets.
+type ListVarSetsFilter struct {
+	// Environment sets filter[environment]. Filter by environment — returns sets accessible to that environment.
+	Environment string
+	// Name sets filter[name]. Filter by variable set name.
+	Name string
+	// VarSet sets filter[var-set]. Filter by variable set ID(s).
+	VarSet string
+	// Workspace sets filter[workspace]. The ID of the workspace to list variable sets for.
+	Workspace string
+}
+
+// ListVarSetsSort is a value of the sort parameter of ListVarSets.
+// Use client.Desc for descending order.
+type ListVarSetsSort string
+
+// Values of ListVarSetsSort.
+const (
+	ListVarSetsSortName      ListVarSetsSort = "name"
+	ListVarSetsSortUpdatedAt ListVarSetsSort = "updated-at"
+)
+
+// ListVarSetsInclude is a value of the include parameter of ListVarSets.
+type ListVarSetsInclude string
+
+// Values of ListVarSetsInclude.
+const (
+	ListVarSetsIncludeAccount      ListVarSetsInclude = "account"
+	ListVarSetsIncludeEnvironments ListVarSetsInclude = "environments"
+	ListVarSetsIncludeOwners       ListVarSetsInclude = "owners"
+)
 
 // Updates attributes of an existing variable set.
 func (c *Client) UpdateVarSetRaw(ctx context.Context, varSet string, req *schemas.VariableSetRequest, opts *UpdateVarSetOptions) (*client.Response, error) {
@@ -323,15 +362,10 @@ func (c *Client) UpdateVarSetRaw(ctx context.Context, varSet string, req *schema
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -370,13 +404,20 @@ func (c *Client) UpdateVarSet(ctx context.Context, varSet string, req *schemas.V
 	return &result.Data, nil
 }
 
-// UpdateVarSetOptions holds optional parameters for UpdateVarSet
+// UpdateVarSetOptions holds the optional parameters of UpdateVarSet. A nil value is valid.
 type UpdateVarSetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []UpdateVarSetInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
+
+// UpdateVarSetInclude is a value of the include parameter of UpdateVarSet.
+type UpdateVarSetInclude string
+
+// Values of UpdateVarSetInclude.
+const (
+	UpdateVarSetIncludeAccount      UpdateVarSetInclude = "account"
+	UpdateVarSetIncludeEnvironments UpdateVarSetInclude = "environments"
+	UpdateVarSetIncludeOwners       UpdateVarSetInclude = "owners"
+)

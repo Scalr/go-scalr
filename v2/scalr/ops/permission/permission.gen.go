@@ -24,7 +24,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Show details of a specific Scalr IAM Permission.
-func (c *Client) GetPermissionRaw(ctx context.Context, permission string) (*client.Response, error) {
+func (c *Client) GetPermissionRaw(ctx context.Context, permission string, opts *GetPermissionOptions) (*client.Response, error) {
 	path := "/permissions/{permission}"
 	if permission == "" {
 		return nil, fmt.Errorf("permission must not be empty")
@@ -39,8 +39,8 @@ func (c *Client) GetPermissionRaw(ctx context.Context, permission string) (*clie
 }
 
 // Show details of a specific Scalr IAM Permission.
-func (c *Client) GetPermission(ctx context.Context, permission string) (*schemas.Permission, error) {
-	resp, err := c.GetPermissionRaw(ctx, permission)
+func (c *Client) GetPermission(ctx context.Context, permission string, opts *GetPermissionOptions) (*schemas.Permission, error) {
+	resp, err := c.GetPermissionRaw(ctx, permission, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -57,8 +57,13 @@ func (c *Client) GetPermission(ctx context.Context, permission string) (*schemas
 	return &result.Data, nil
 }
 
+// GetPermissionOptions holds the optional parameters of GetPermission. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetPermissionOptions struct {
+}
+
 // This endpoint returns a list of all Scalr [IAM](/docs/identity-and-access-management) permissions, available to use in a [Role](/docs/identity-and-access-management#roles) resource.
-func (c *Client) GetPermissionsRaw(ctx context.Context) (*client.Response, error) {
+func (c *Client) GetPermissionsRaw(ctx context.Context, opts *GetPermissionsOptions) (*client.Response, error) {
 	path := "/permissions"
 
 	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
@@ -69,8 +74,8 @@ func (c *Client) GetPermissionsRaw(ctx context.Context) (*client.Response, error
 }
 
 // This endpoint returns a list of all Scalr [IAM](/docs/identity-and-access-management) permissions, available to use in a [Role](/docs/identity-and-access-management#roles) resource.
-func (c *Client) GetPermissions(ctx context.Context) ([]*schemas.Permission, error) {
-	resp, err := c.GetPermissionsRaw(ctx)
+func (c *Client) GetPermissions(ctx context.Context, opts *GetPermissionsOptions) ([]*schemas.Permission, error) {
+	resp, err := c.GetPermissionsRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -92,4 +97,9 @@ func (c *Client) GetPermissions(ctx context.Context) ([]*schemas.Permission, err
 		resources[i] = &result.Data[i]
 	}
 	return resources, nil
+}
+
+// GetPermissionsOptions holds the optional parameters of GetPermissions. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetPermissionsOptions struct {
 }

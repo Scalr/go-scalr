@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,15 +25,7 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for Misc operations
-const (
-	FilterIsDrifted   = "filter[is-drifted]"    // Filter by whether the workspace has detected resource drift.
-	FilterLastCheckAt = "filter[last-check-at]" // Filter by last drift check date range. Example: `filter[last-check-at]=between:2026-01-01T00:00:00Z,2026-02-01T00:00:00Z`.
-	FilterStatus      = "filter[status]"        // Filter by drift report status.
-	FilterTag         = "filter[tag]"           // Filter by workspace tags.
-)
-
-func (c *Client) CreateVcsTaskRaw(ctx context.Context, req *schemas.VcsTaskRequest) (*client.Response, error) {
+func (c *Client) CreateVcsTaskRaw(ctx context.Context, req *schemas.VcsTaskRequest, opts *CreateVcsTaskOptions) (*client.Response, error) {
 	path := "/vcs-tasks"
 
 	// Plain JSON request (not JSON:API)
@@ -44,8 +37,8 @@ func (c *Client) CreateVcsTaskRaw(ctx context.Context, req *schemas.VcsTaskReque
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) CreateVcsTask(ctx context.Context, req *schemas.VcsTaskRequest) error {
-	resp, err := c.CreateVcsTaskRaw(ctx, req)
+func (c *Client) CreateVcsTask(ctx context.Context, req *schemas.VcsTaskRequest, opts *CreateVcsTaskOptions) error {
+	resp, err := c.CreateVcsTaskRaw(ctx, req, opts)
 	if err != nil {
 		return err
 	}
@@ -54,8 +47,13 @@ func (c *Client) CreateVcsTask(ctx context.Context, req *schemas.VcsTaskRequest)
 	return nil
 }
 
+// CreateVcsTaskOptions holds the optional parameters of CreateVcsTask. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateVcsTaskOptions struct {
+}
+
 // Creates a link between a workspace and an SSH key.
-func (c *Client) CreateWorkspaceSshKeyLinkRaw(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest) (*client.Response, error) {
+func (c *Client) CreateWorkspaceSshKeyLinkRaw(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateWorkspaceSshKeyLinkOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/ssh-key-links"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -72,8 +70,8 @@ func (c *Client) CreateWorkspaceSshKeyLinkRaw(ctx context.Context, workspace str
 }
 
 // Creates a link between a workspace and an SSH key.
-func (c *Client) CreateWorkspaceSshKeyLink(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest) (*schemas.Workspace, error) {
-	resp, err := c.CreateWorkspaceSshKeyLinkRaw(ctx, workspace, req)
+func (c *Client) CreateWorkspaceSshKeyLink(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateWorkspaceSshKeyLinkOptions) (*schemas.Workspace, error) {
+	resp, err := c.CreateWorkspaceSshKeyLinkRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -94,8 +92,13 @@ func (c *Client) CreateWorkspaceSshKeyLink(ctx context.Context, workspace string
 	return &result.Data, nil
 }
 
+// CreateWorkspaceSshKeyLinkOptions holds the optional parameters of CreateWorkspaceSshKeyLink. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateWorkspaceSshKeyLinkOptions struct {
+}
+
 // Deletes a link between a workspace and an SSH key.
-func (c *Client) DeleteWorkspaceSshKeyLinkRaw(ctx context.Context, workspace string) (*client.Response, error) {
+func (c *Client) DeleteWorkspaceSshKeyLinkRaw(ctx context.Context, workspace string, opts *DeleteWorkspaceSshKeyLinkOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/ssh-key-links"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -110,8 +113,8 @@ func (c *Client) DeleteWorkspaceSshKeyLinkRaw(ctx context.Context, workspace str
 }
 
 // Deletes a link between a workspace and an SSH key.
-func (c *Client) DeleteWorkspaceSshKeyLink(ctx context.Context, workspace string) error {
-	resp, err := c.DeleteWorkspaceSshKeyLinkRaw(ctx, workspace)
+func (c *Client) DeleteWorkspaceSshKeyLink(ctx context.Context, workspace string, opts *DeleteWorkspaceSshKeyLinkOptions) error {
+	resp, err := c.DeleteWorkspaceSshKeyLinkRaw(ctx, workspace, opts)
 	if err != nil {
 		return err
 	}
@@ -120,7 +123,12 @@ func (c *Client) DeleteWorkspaceSshKeyLink(ctx context.Context, workspace string
 	return nil
 }
 
-func (c *Client) GetOpenMetricsRaw(ctx context.Context) (*client.Response, error) {
+// DeleteWorkspaceSshKeyLinkOptions holds the optional parameters of DeleteWorkspaceSshKeyLink. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteWorkspaceSshKeyLinkOptions struct {
+}
+
+func (c *Client) GetOpenMetricsRaw(ctx context.Context, opts *GetOpenMetricsOptions) (*client.Response, error) {
 	path := "/metrics"
 
 	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
@@ -130,8 +138,8 @@ func (c *Client) GetOpenMetricsRaw(ctx context.Context) (*client.Response, error
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) GetOpenMetrics(ctx context.Context) (string, error) {
-	resp, err := c.GetOpenMetricsRaw(ctx)
+func (c *Client) GetOpenMetrics(ctx context.Context, opts *GetOpenMetricsOptions) (string, error) {
+	resp, err := c.GetOpenMetricsRaw(ctx, opts)
 	if err != nil {
 		return "", err
 	}
@@ -144,6 +152,11 @@ func (c *Client) GetOpenMetrics(ctx context.Context) (string, error) {
 	return string(bodyBytes), nil
 }
 
+// GetOpenMetricsOptions holds the optional parameters of GetOpenMetrics. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetOpenMetricsOptions struct {
+}
+
 // This endpoint lists drifted workspaces.
 func (c *Client) ListDriftedWorkspacesForEnvironmentRaw(ctx context.Context, environment string, opts *ListDriftedWorkspacesForEnvironmentOptions) (*client.Response, error) {
 	path := "/reports/environments/{environment}/drifted-workspaces"
@@ -154,30 +167,32 @@ func (c *Client) ListDriftedWorkspacesForEnvironmentRaw(ctx context.Context, env
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Handle parameter: Format (string)
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.IsDrifted != nil {
+			params.Set("filter[is-drifted]", strconv.FormatBool(*opts.Filter.IsDrifted))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.LastCheckAt != "" {
+			params.Set("filter[last-check-at]", opts.Filter.LastCheckAt)
+		}
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
+		}
+		if opts.Filter.Tag != "" {
+			params.Set("filter[tag]", opts.Filter.Tag)
 		}
 	}
 	if len(params) > 0 {
@@ -206,7 +221,7 @@ func (c *Client) ListDriftedWorkspacesForEnvironment(ctx context.Context, enviro
 	return string(bodyBytes), nil
 }
 
-// ListDriftedWorkspacesForEnvironmentOptions holds optional parameters for ListDriftedWorkspacesForEnvironment
+// ListDriftedWorkspacesForEnvironmentOptions holds the optional parameters of ListDriftedWorkspacesForEnvironment. A nil value is valid.
 type ListDriftedWorkspacesForEnvironmentOptions struct {
 	// The search string. Supports search by workspace id or workspace name.
 	Query string
@@ -215,18 +230,38 @@ type ListDriftedWorkspacesForEnvironmentOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes. `status` sorts by priority: `awaiting_manual_action` and `errored` first, `no_drift_detected` last. Ties are ordered by workspace name.
-	Sort []string
+	Sort []ListDriftedWorkspacesForEnvironmentSort
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListDriftedWorkspacesForEnvironmentFilter
 }
 
+// ListDriftedWorkspacesForEnvironmentFilter holds the filters of ListDriftedWorkspacesForEnvironment.
+type ListDriftedWorkspacesForEnvironmentFilter struct {
+	// IsDrifted sets filter[is-drifted]. Filter by whether the workspace has detected resource drift.
+	IsDrifted *bool
+	// LastCheckAt sets filter[last-check-at]. Filter by last drift check date range. Example: `filter[last-check-at]=between:2026-01-01T00:00:00Z,2026-02-01T00:00:00Z`.
+	LastCheckAt string
+	// Status sets filter[status]. Filter by drift report status.
+	Status string
+	// Tag sets filter[tag]. Filter by workspace tags.
+	Tag string
+}
+
+// ListDriftedWorkspacesForEnvironmentSort is a value of the sort parameter of ListDriftedWorkspacesForEnvironment.
+// Use client.Desc for descending order.
+type ListDriftedWorkspacesForEnvironmentSort string
+
+// Values of ListDriftedWorkspacesForEnvironmentSort.
+const (
+	ListDriftedWorkspacesForEnvironmentSortDriftedResourcesCount ListDriftedWorkspacesForEnvironmentSort = "drifted-resources-count"
+	ListDriftedWorkspacesForEnvironmentSortStatus                ListDriftedWorkspacesForEnvironmentSort = "status"
+	ListDriftedWorkspacesForEnvironmentSortWorkspaceName         ListDriftedWorkspacesForEnvironmentSort = "workspace-name"
+)
+
 // Destroys user's session. In case of the SAML additionally performs SAML logout action.
-func (c *Client) LogoutRaw(ctx context.Context) (*client.Response, error) {
+func (c *Client) LogoutRaw(ctx context.Context, opts *LogoutOptions) (*client.Response, error) {
 	path := "/logout"
 
 	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
@@ -237,14 +272,19 @@ func (c *Client) LogoutRaw(ctx context.Context) (*client.Response, error) {
 }
 
 // Destroys user's session. In case of the SAML additionally performs SAML logout action.
-func (c *Client) Logout(ctx context.Context) error {
-	resp, err := c.LogoutRaw(ctx)
+func (c *Client) Logout(ctx context.Context, opts *LogoutOptions) error {
+	resp, err := c.LogoutRaw(ctx, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// LogoutOptions holds the optional parameters of Logout. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type LogoutOptions struct {
 }
 
 func (c *Client) OauthSigninRaw(ctx context.Context, provider string, opts *OauthSigninOptions) (*client.Response, error) {
@@ -256,25 +296,14 @@ func (c *Client) OauthSigninRaw(ctx context.Context, provider string, opts *Oaut
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: PostAuthAction (string)
 		if opts.PostAuthAction != "" {
 			params.Set("post_auth_action", opts.PostAuthAction)
 		}
-		// Handle parameter: PostAuthState (string)
 		if opts.PostAuthState != "" {
 			params.Set("post_auth_state", opts.PostAuthState)
 		}
-		// Handle parameter: PostAuthToken (string)
 		if opts.PostAuthToken != "" {
 			params.Set("post_auth_token", opts.PostAuthToken)
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
 		}
 	}
 	if len(params) > 0 {
@@ -298,19 +327,14 @@ func (c *Client) OauthSignin(ctx context.Context, provider string, opts *OauthSi
 	return nil
 }
 
-// OauthSigninOptions holds optional parameters for OauthSignin
+// OauthSigninOptions holds the optional parameters of OauthSignin. A nil value is valid.
 type OauthSigninOptions struct {
 	PostAuthAction string
 	PostAuthState  string
 	PostAuthToken  string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }
 
-func (c *Client) OauthSignupRaw(ctx context.Context, provider string) (*client.Response, error) {
+func (c *Client) OauthSignupRaw(ctx context.Context, provider string, opts *OauthSignupOptions) (*client.Response, error) {
 	path := "/iam/signup/{provider}"
 	if provider == "" {
 		return nil, fmt.Errorf("provider must not be empty")
@@ -324,8 +348,8 @@ func (c *Client) OauthSignupRaw(ctx context.Context, provider string) (*client.R
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) OauthSignup(ctx context.Context, provider string) error {
-	resp, err := c.OauthSignupRaw(ctx, provider)
+func (c *Client) OauthSignup(ctx context.Context, provider string, opts *OauthSignupOptions) error {
+	resp, err := c.OauthSignupRaw(ctx, provider, opts)
 	if err != nil {
 		return err
 	}
@@ -334,8 +358,13 @@ func (c *Client) OauthSignup(ctx context.Context, provider string) error {
 	return nil
 }
 
+// OauthSignupOptions holds the optional parameters of OauthSignup. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type OauthSignupOptions struct {
+}
+
 // Checks the connection to the API server
-func (c *Client) PingRaw(ctx context.Context) (*client.Response, error) {
+func (c *Client) PingRaw(ctx context.Context, opts *PingOptions) (*client.Response, error) {
 	path := "/ping"
 
 	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
@@ -346,8 +375,8 @@ func (c *Client) PingRaw(ctx context.Context) (*client.Response, error) {
 }
 
 // Checks the connection to the API server
-func (c *Client) Ping(ctx context.Context) (string, error) {
-	resp, err := c.PingRaw(ctx)
+func (c *Client) Ping(ctx context.Context, opts *PingOptions) (string, error) {
+	resp, err := c.PingRaw(ctx, opts)
 	if err != nil {
 		return "", err
 	}
@@ -358,4 +387,9 @@ func (c *Client) Ping(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("failed to read response body: %w", err)
 	}
 	return string(bodyBytes), nil
+}
+
+// PingOptions holds the optional parameters of Ping. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type PingOptions struct {
 }

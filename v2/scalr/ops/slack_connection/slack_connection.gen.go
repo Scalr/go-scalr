@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -25,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Remove Slack App connection for the account.
-func (c *Client) DeleteSlackConnectionRaw(ctx context.Context, account string) (*client.Response, error) {
+func (c *Client) DeleteSlackConnectionRaw(ctx context.Context, account string, opts *DeleteSlackConnectionOptions) (*client.Response, error) {
 	path := "/integrations/slack/{account}/connection"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -40,8 +41,8 @@ func (c *Client) DeleteSlackConnectionRaw(ctx context.Context, account string) (
 }
 
 // Remove Slack App connection for the account.
-func (c *Client) DeleteSlackConnection(ctx context.Context, account string) error {
-	resp, err := c.DeleteSlackConnectionRaw(ctx, account)
+func (c *Client) DeleteSlackConnection(ctx context.Context, account string, opts *DeleteSlackConnectionOptions) error {
+	resp, err := c.DeleteSlackConnectionRaw(ctx, account, opts)
 	if err != nil {
 		return err
 	}
@@ -50,8 +51,13 @@ func (c *Client) DeleteSlackConnection(ctx context.Context, account string) erro
 	return nil
 }
 
+// DeleteSlackConnectionOptions holds the optional parameters of DeleteSlackConnection. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteSlackConnectionOptions struct {
+}
+
 // Get a specific Slack channel by ID.
-func (c *Client) GetSlackChannelRaw(ctx context.Context, account string, channelId string) (*client.Response, error) {
+func (c *Client) GetSlackChannelRaw(ctx context.Context, account string, channelId string, opts *GetSlackChannelOptions) (*client.Response, error) {
 	path := "/integrations/slack/{account}/connection/channels/{channel_id}"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -70,8 +76,8 @@ func (c *Client) GetSlackChannelRaw(ctx context.Context, account string, channel
 }
 
 // Get a specific Slack channel by ID.
-func (c *Client) GetSlackChannel(ctx context.Context, account string, channelId string) (string, error) {
-	resp, err := c.GetSlackChannelRaw(ctx, account, channelId)
+func (c *Client) GetSlackChannel(ctx context.Context, account string, channelId string, opts *GetSlackChannelOptions) (string, error) {
+	resp, err := c.GetSlackChannelRaw(ctx, account, channelId, opts)
 	if err != nil {
 		return "", err
 	}
@@ -84,8 +90,13 @@ func (c *Client) GetSlackChannel(ctx context.Context, account string, channelId 
 	return string(bodyBytes), nil
 }
 
+// GetSlackChannelOptions holds the optional parameters of GetSlackChannel. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetSlackChannelOptions struct {
+}
+
 // Show details of account's Slack App connection.
-func (c *Client) GetSlackConnectionRaw(ctx context.Context, account string) (*client.Response, error) {
+func (c *Client) GetSlackConnectionRaw(ctx context.Context, account string, opts *GetSlackConnectionOptions) (*client.Response, error) {
 	path := "/integrations/slack/{account}/connection"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -100,8 +111,8 @@ func (c *Client) GetSlackConnectionRaw(ctx context.Context, account string) (*cl
 }
 
 // Show details of account's Slack App connection.
-func (c *Client) GetSlackConnection(ctx context.Context, account string) (*schemas.SlackConnection, error) {
-	resp, err := c.GetSlackConnectionRaw(ctx, account)
+func (c *Client) GetSlackConnection(ctx context.Context, account string, opts *GetSlackConnectionOptions) (*schemas.SlackConnection, error) {
+	resp, err := c.GetSlackConnectionRaw(ctx, account, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -122,6 +133,11 @@ func (c *Client) GetSlackConnection(ctx context.Context, account string) (*schem
 	return &result.Data, nil
 }
 
+// GetSlackConnectionOptions holds the optional parameters of GetSlackConnection. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetSlackConnectionOptions struct {
+}
+
 // Get a list of channels from associated Slack workspace.
 func (c *Client) ListSlackChannelsRaw(ctx context.Context, account string, opts *ListSlackChannelsOptions) (*client.Response, error) {
 	path := "/integrations/slack/{account}/connection/channels"
@@ -132,27 +148,17 @@ func (c *Client) ListSlackChannelsRaw(ctx context.Context, account string, opts 
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Handle parameter: IgnoreCache (string)
 		if opts.IgnoreCache != "" {
 			params.Set("ignore_cache", opts.IgnoreCache)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 	}
 	if len(params) > 0 {
@@ -181,7 +187,7 @@ func (c *Client) ListSlackChannels(ctx context.Context, account string, opts *Li
 	return string(bodyBytes), nil
 }
 
-// ListSlackChannelsOptions holds optional parameters for ListSlackChannels
+// ListSlackChannelsOptions holds the optional parameters of ListSlackChannels. A nil value is valid.
 type ListSlackChannelsOptions struct {
 	// The search string. Supports search by channel name.
 	Query string
@@ -191,9 +197,4 @@ type ListSlackChannelsOptions struct {
 	PageNumber int
 	// Page size
 	PageSize int
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }

@@ -9,6 +9,7 @@ import (
 	"io"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -25,25 +26,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for Module operations
-const (
-	FilterAccount                    = "filter[account]"                         // Filter modules by account
-	FilterEnvironment                = "filter[environment]"                     // Filter modules by environment
-	FilterModule                     = "filter[module]"                          // The ID(s) of the Module.
-	FilterModuleNamespace            = "filter[module-namespace]"                // Filter modules by namespace
-	FilterModuleVersionsIsRootModule = "filter[module-versions][is-root-module]" // Filter modules by module-version is-root-module
-	FilterModuleVersionsStatus       = "filter[module-versions][status]"         // Filter modules by module-version status
-	FilterName                       = "filter[name]"                            // Filter modules by name
-	FilterNamespaceEnvironments      = "filter[namespace][environments]"         // Filter modules by namespace environments
-	FilterProvider                   = "filter[provider]"                        // Filter modules by provider
-	FilterSource                     = "filter[source]"                          // Filter modules by source
-	FilterSourceType                 = "filter[source-type]"                     // Filter modules by source type
-	FilterStatus                     = "filter[status]"                          // Filter modules by status
-	FilterVcsProvider                = "filter[vcs-provider]"                    // The ID of the VCS provider
-)
-
 // This endpoint creates a Module from a VCS repository. The module's source code directory should follow the [standard module structure](https://www.terraform.io/docs/language/modules/develop/structure.html). Scalr extracts various meta information from the module's source: * It's important to provide each `variable` and `output` blocks with a meaningful descriptions, as they will be displayed in a Module and Workspace Variables pages for your internal users. * README or README.md file will be displayed on a Module page. * Nested modules from `modules/` directory will be searchable and available though the Registry just like top-level modules. Modules can be published on both `account` and `environment` scopes. If neither scope is specified in the request body, the module will be published in the same scope that the related `vcs-provider` is published.
-func (c *Client) CreateModuleRaw(ctx context.Context, req *schemas.ModuleRequest) (*client.Response, error) {
+func (c *Client) CreateModuleRaw(ctx context.Context, req *schemas.ModuleRequest, opts *CreateModuleOptions) (*client.Response, error) {
 	path := "/modules"
 
 	// Wrap request in JSON:API envelope
@@ -56,8 +40,8 @@ func (c *Client) CreateModuleRaw(ctx context.Context, req *schemas.ModuleRequest
 }
 
 // This endpoint creates a Module from a VCS repository. The module's source code directory should follow the [standard module structure](https://www.terraform.io/docs/language/modules/develop/structure.html). Scalr extracts various meta information from the module's source: * It's important to provide each `variable` and `output` blocks with a meaningful descriptions, as they will be displayed in a Module and Workspace Variables pages for your internal users. * README or README.md file will be displayed on a Module page. * Nested modules from `modules/` directory will be searchable and available though the Registry just like top-level modules. Modules can be published on both `account` and `environment` scopes. If neither scope is specified in the request body, the module will be published in the same scope that the related `vcs-provider` is published.
-func (c *Client) CreateModule(ctx context.Context, req *schemas.ModuleRequest) (*schemas.Module, error) {
-	resp, err := c.CreateModuleRaw(ctx, req)
+func (c *Client) CreateModule(ctx context.Context, req *schemas.ModuleRequest, opts *CreateModuleOptions) (*schemas.Module, error) {
+	resp, err := c.CreateModuleRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -78,8 +62,13 @@ func (c *Client) CreateModule(ctx context.Context, req *schemas.ModuleRequest) (
 	return &result.Data, nil
 }
 
+// CreateModuleOptions holds the optional parameters of CreateModule. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateModuleOptions struct {
+}
+
 // This endpoint removes the module from the registry.
-func (c *Client) DeleteModuleRaw(ctx context.Context, module string) (*client.Response, error) {
+func (c *Client) DeleteModuleRaw(ctx context.Context, module string, opts *DeleteModuleOptions) (*client.Response, error) {
 	path := "/modules/{module}"
 	if module == "" {
 		return nil, fmt.Errorf("module must not be empty")
@@ -94,14 +83,19 @@ func (c *Client) DeleteModuleRaw(ctx context.Context, module string) (*client.Re
 }
 
 // This endpoint removes the module from the registry.
-func (c *Client) DeleteModule(ctx context.Context, module string) error {
-	resp, err := c.DeleteModuleRaw(ctx, module)
+func (c *Client) DeleteModule(ctx context.Context, module string, opts *DeleteModuleOptions) error {
+	resp, err := c.DeleteModuleRaw(ctx, module, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteModuleOptions holds the optional parameters of DeleteModule. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteModuleOptions struct {
 }
 
 // Show details of a specific terraform module.
@@ -115,15 +109,7 @@ func (c *Client) GetModuleRaw(ctx context.Context, module string, opts *GetModul
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -160,19 +146,28 @@ func (c *Client) GetModule(ctx context.Context, module string, opts *GetModuleOp
 	return &result.Data, nil
 }
 
-// GetModuleOptions holds optional parameters for GetModule
+// GetModuleOptions holds the optional parameters of GetModule. A nil value is valid.
 type GetModuleOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetModuleInclude
 }
 
+// GetModuleInclude is a value of the include parameter of GetModule.
+type GetModuleInclude string
+
+// Values of GetModuleInclude.
+const (
+	GetModuleIncludeCreatedBy           GetModuleInclude = "created-by"
+	GetModuleIncludeDockerIntegration   GetModuleInclude = "docker-integration"
+	GetModuleIncludeEnvironment         GetModuleInclude = "environment"
+	GetModuleIncludeLatestModuleVersion GetModuleInclude = "latest-module-version"
+	GetModuleIncludeModuleVersions      GetModuleInclude = "module-versions"
+	GetModuleIncludeNamespace           GetModuleInclude = "namespace"
+	GetModuleIncludeVcsProvider         GetModuleInclude = "vcs-provider"
+)
+
 // Returns the changelog content for the module.
-func (c *Client) GetModuleChangelogRaw(ctx context.Context, module string) (*client.Response, error) {
+func (c *Client) GetModuleChangelogRaw(ctx context.Context, module string, opts *GetModuleChangelogOptions) (*client.Response, error) {
 	path := "/modules/{module}/changelog"
 	if module == "" {
 		return nil, fmt.Errorf("module must not be empty")
@@ -187,8 +182,8 @@ func (c *Client) GetModuleChangelogRaw(ctx context.Context, module string) (*cli
 }
 
 // Returns the changelog content for the module.
-func (c *Client) GetModuleChangelog(ctx context.Context, module string) (string, error) {
-	resp, err := c.GetModuleChangelogRaw(ctx, module)
+func (c *Client) GetModuleChangelog(ctx context.Context, module string, opts *GetModuleChangelogOptions) (string, error) {
+	resp, err := c.GetModuleChangelogRaw(ctx, module, opts)
 	if err != nil {
 		return "", err
 	}
@@ -201,6 +196,11 @@ func (c *Client) GetModuleChangelog(ctx context.Context, module string) (string,
 	return string(bodyBytes), nil
 }
 
+// GetModuleChangelogOptions holds the optional parameters of GetModuleChangelog. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetModuleChangelogOptions struct {
+}
+
 // listModulesRaw fetches one page of ListModules without decoding it.
 func (c *Client) listModulesRaw(ctx context.Context, opts *ListModulesOptions) (*client.Response, error) {
 	path := "/modules"
@@ -208,28 +208,61 @@ func (c *Client) listModulesRaw(ctx context.Context, opts *ListModulesOptions) (
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
+		}
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.Module != "" {
+			params.Set("filter[module]", opts.Filter.Module)
+		}
+		if opts.Filter.ModuleNamespace != "" {
+			params.Set("filter[module-namespace]", opts.Filter.ModuleNamespace)
+		}
+		if opts.Filter.ModuleVersionsIsRootModule != "" {
+			params.Set("filter[module-versions][is-root-module]", opts.Filter.ModuleVersionsIsRootModule)
+		}
+		if opts.Filter.ModuleVersionsStatus != "" {
+			params.Set("filter[module-versions][status]", opts.Filter.ModuleVersionsStatus)
+		}
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.NamespaceEnvironments != "" {
+			params.Set("filter[namespace][environments]", opts.Filter.NamespaceEnvironments)
+		}
+		if opts.Filter.Provider != "" {
+			params.Set("filter[provider]", opts.Filter.Provider)
+		}
+		if opts.Filter.Source != "" {
+			params.Set("filter[source]", opts.Filter.Source)
+		}
+		if opts.Filter.SourceType != "" {
+			params.Set("filter[source-type]", opts.Filter.SourceType)
+		}
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
+		}
+		if opts.Filter.VcsProvider != "" {
+			params.Set("filter[vcs-provider]", opts.Filter.VcsProvider)
 		}
 	}
 	if len(params) > 0 {
@@ -304,7 +337,7 @@ func (c *Client) ListModulesPage(ctx context.Context, opts *ListModulesOptions) 
 	return page, nil
 }
 
-// ListModulesOptions holds optional parameters for ListModules
+// ListModulesOptions holds the optional parameters of ListModules. A nil value is valid.
 type ListModulesOptions struct {
 	// Page number
 	PageNumber int
@@ -313,18 +346,73 @@ type ListModulesOptions struct {
 	// Query string, search by id, name, provider, namespace name, and submodules recursively
 	Query string
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListModulesInclude
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []ListModulesSort
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListModulesFilter
 }
 
+// ListModulesFilter holds the filters of ListModules.
+type ListModulesFilter struct {
+	// Account sets filter[account]. Filter modules by account
+	Account string
+	// Environment sets filter[environment]. Filter modules by environment
+	Environment string
+	// Module sets filter[module]. The ID(s) of the Module.
+	Module string
+	// ModuleNamespace sets filter[module-namespace]. Filter modules by namespace
+	ModuleNamespace string
+	// ModuleVersionsIsRootModule sets filter[module-versions][is-root-module]. Filter modules by module-version is-root-module
+	ModuleVersionsIsRootModule string
+	// ModuleVersionsStatus sets filter[module-versions][status]. Filter modules by module-version status
+	ModuleVersionsStatus string
+	// Name sets filter[name]. Filter modules by name
+	Name string
+	// NamespaceEnvironments sets filter[namespace][environments]. Filter modules by namespace environments
+	NamespaceEnvironments string
+	// Provider sets filter[provider]. Filter modules by provider
+	Provider string
+	// Source sets filter[source]. Filter modules by source
+	Source string
+	// SourceType sets filter[source-type]. Filter modules by source type
+	SourceType string
+	// Status sets filter[status]. Filter modules by status
+	Status string
+	// VcsProvider sets filter[vcs-provider]. The ID of the VCS provider
+	VcsProvider string
+}
+
+// ListModulesInclude is a value of the include parameter of ListModules.
+type ListModulesInclude string
+
+// Values of ListModulesInclude.
+const (
+	ListModulesIncludeCreatedBy           ListModulesInclude = "created-by"
+	ListModulesIncludeDockerIntegration   ListModulesInclude = "docker-integration"
+	ListModulesIncludeEnvironment         ListModulesInclude = "environment"
+	ListModulesIncludeLatestModuleVersion ListModulesInclude = "latest-module-version"
+	ListModulesIncludeModuleVersions      ListModulesInclude = "module-versions"
+	ListModulesIncludeNamespace           ListModulesInclude = "namespace"
+	ListModulesIncludeVcsProvider         ListModulesInclude = "vcs-provider"
+)
+
+// ListModulesSort is a value of the sort parameter of ListModules.
+// Use client.Desc for descending order.
+type ListModulesSort string
+
+// Values of ListModulesSort.
+const (
+	ListModulesSortCreatedAt   ListModulesSort = "created-at"
+	ListModulesSortEnvironment ListModulesSort = "environment"
+	ListModulesSortName        ListModulesSort = "name"
+	ListModulesSortSourceType  ListModulesSort = "source-type"
+)
+
 // Trigger resync of the Module associated with the VCS repository.
-func (c *Client) ResyncModuleRaw(ctx context.Context, module string, req *schemas.ModuleResyncRequest) (*client.Response, error) {
+func (c *Client) ResyncModuleRaw(ctx context.Context, module string, req *schemas.ModuleResyncRequest, opts *ResyncModuleOptions) (*client.Response, error) {
 	path := "/modules/{module}/actions/resync"
 	if module == "" {
 		return nil, fmt.Errorf("module must not be empty")
@@ -341,12 +429,17 @@ func (c *Client) ResyncModuleRaw(ctx context.Context, module string, req *schema
 }
 
 // Trigger resync of the Module associated with the VCS repository.
-func (c *Client) ResyncModule(ctx context.Context, module string, req *schemas.ModuleResyncRequest) error {
-	resp, err := c.ResyncModuleRaw(ctx, module, req)
+func (c *Client) ResyncModule(ctx context.Context, module string, req *schemas.ModuleResyncRequest, opts *ResyncModuleOptions) error {
+	resp, err := c.ResyncModuleRaw(ctx, module, req, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// ResyncModuleOptions holds the optional parameters of ResyncModule. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ResyncModuleOptions struct {
 }

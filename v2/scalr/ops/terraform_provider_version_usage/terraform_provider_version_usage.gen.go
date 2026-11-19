@@ -9,6 +9,7 @@ import (
 	"io"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -25,46 +26,44 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for TerraformProviderVersionUsage operations
-const (
-	FilterEnvironment     = "filter[environment]"       // The environment ID to list providers usage for.
-	FilterTfProviderUsage = "filter[tf-provider-usage]" // Filter by terraform provider usage.
-	FilterVersion         = "filter[version]"           // Filter providers usage by version.
-)
-
 // listTerraformProviderUsageRaw fetches one page of ListTerraformProviderUsage without decoding it.
 func (c *Client) listTerraformProviderUsageRaw(ctx context.Context, opts *ListTerraformProviderUsageOptions) (*client.Response, error) {
 	path := "/reports/provider-usage"
 
+	if opts == nil || opts.Filter.TfProviderUsage == "" {
+		return nil, fmt.Errorf("query parameter filter[tf-provider-usage] is required")
+	}
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Format (string)
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
+		}
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.TfProviderUsage != "" {
+			params.Set("filter[tf-provider-usage]", opts.Filter.TfProviderUsage)
+		}
+		if opts.Filter.Version != "" {
+			params.Set("filter[version]", opts.Filter.Version)
 		}
 	}
 	if len(params) > 0 {
@@ -139,7 +138,7 @@ func (c *Client) ListTerraformProviderUsagePage(ctx context.Context, opts *ListT
 	return page, nil
 }
 
-// ListTerraformProviderUsageOptions holds optional parameters for ListTerraformProviderUsage
+// ListTerraformProviderUsageOptions holds the optional parameters of ListTerraformProviderUsage. A nil value is valid.
 type ListTerraformProviderUsageOptions struct {
 	// The search string. Supports search by workspace name.
 	Query string
@@ -150,33 +149,60 @@ type ListTerraformProviderUsageOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListTerraformProviderUsageSort
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListTerraformProviderUsageInclude
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListTerraformProviderUsageFilter
 }
+
+// ListTerraformProviderUsageFilter holds the filters of ListTerraformProviderUsage.
+type ListTerraformProviderUsageFilter struct {
+	// Environment sets filter[environment]. The environment ID to list providers usage for.
+	Environment string
+	// TfProviderUsage sets filter[tf-provider-usage]. Filter by terraform provider usage. Required.
+	TfProviderUsage string
+	// Version sets filter[version]. Filter providers usage by version.
+	Version string
+}
+
+// ListTerraformProviderUsageSort is a value of the sort parameter of ListTerraformProviderUsage.
+// Use client.Desc for descending order.
+type ListTerraformProviderUsageSort string
+
+// Values of ListTerraformProviderUsageSort.
+const (
+	ListTerraformProviderUsageSortCreatedAt   ListTerraformProviderUsageSort = "created-at"
+	ListTerraformProviderUsageSortEnvironment ListTerraformProviderUsageSort = "environment"
+	ListTerraformProviderUsageSortVersion     ListTerraformProviderUsageSort = "version"
+	ListTerraformProviderUsageSortWorkspace   ListTerraformProviderUsageSort = "workspace"
+)
+
+// ListTerraformProviderUsageInclude is a value of the include parameter of ListTerraformProviderUsage.
+type ListTerraformProviderUsageInclude string
+
+// Values of ListTerraformProviderUsageInclude.
+const (
+	ListTerraformProviderUsageIncludeEnvironment ListTerraformProviderUsageInclude = "environment"
+	ListTerraformProviderUsageIncludeWorkspace   ListTerraformProviderUsageInclude = "workspace"
+)
 
 // This endpoint lists unique terraform provider versions.
 func (c *Client) ListTerraformProviderVersionsUsageRaw(ctx context.Context, opts *ListTerraformProviderVersionsUsageOptions) (*client.Response, error) {
 	path := "/reports/provider-versions-usage"
 
+	if opts == nil || opts.Filter.TfProviderUsage == "" {
+		return nil, fmt.Errorf("query parameter filter[tf-provider-usage] is required")
+	}
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.TfProviderUsage != "" {
+			params.Set("filter[tf-provider-usage]", opts.Filter.TfProviderUsage)
 		}
 	}
 	if len(params) > 0 {
@@ -205,13 +231,16 @@ func (c *Client) ListTerraformProviderVersionsUsage(ctx context.Context, opts *L
 	return string(bodyBytes), nil
 }
 
-// ListTerraformProviderVersionsUsageOptions holds optional parameters for ListTerraformProviderVersionsUsage
+// ListTerraformProviderVersionsUsageOptions holds the optional parameters of ListTerraformProviderVersionsUsage. A nil value is valid.
 type ListTerraformProviderVersionsUsageOptions struct {
 	// Query string
 	Query string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListTerraformProviderVersionsUsageFilter
+}
+
+// ListTerraformProviderVersionsUsageFilter holds the filters of ListTerraformProviderVersionsUsage.
+type ListTerraformProviderVersionsUsageFilter struct {
+	// TfProviderUsage sets filter[tf-provider-usage]. Filter by terraform provider usage. Required.
+	TfProviderUsage string
 }

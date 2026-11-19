@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -35,15 +36,10 @@ func (c *Client) GetAiUsageRaw(ctx context.Context, aiUsage string, opts *GetAiU
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -80,16 +76,21 @@ func (c *Client) GetAiUsage(ctx context.Context, aiUsage string, opts *GetAiUsag
 	return &result.Data, nil
 }
 
-// GetAiUsageOptions holds optional parameters for GetAiUsage
+// GetAiUsageOptions holds the optional parameters of GetAiUsage. A nil value is valid.
 type GetAiUsageOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetAiUsageInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
+
+// GetAiUsageInclude is a value of the include parameter of GetAiUsage.
+type GetAiUsageInclude string
+
+// Values of GetAiUsageInclude.
+const (
+	GetAiUsageIncludeRun GetAiUsageInclude = "run"
+)
 
 // listAiUsageRaw fetches one page of ListAiUsage without decoding it.
 func (c *Client) listAiUsageRaw(ctx context.Context, opts *ListAiUsageOptions) (*client.Response, error) {
@@ -98,28 +99,22 @@ func (c *Client) listAiUsageRaw(ctx context.Context, opts *ListAiUsageOptions) (
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
+		}
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -194,7 +189,7 @@ func (c *Client) ListAiUsagePage(ctx context.Context, opts *ListAiUsageOptions) 
 	return page, nil
 }
 
-// ListAiUsageOptions holds optional parameters for ListAiUsage
+// ListAiUsageOptions holds the optional parameters of ListAiUsage. A nil value is valid.
 type ListAiUsageOptions struct {
 	// Page number.
 	PageNumber int
@@ -203,12 +198,27 @@ type ListAiUsageOptions struct {
 	// Query by run id.
 	Query string
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListAiUsageSort
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListAiUsageInclude
 }
+
+// ListAiUsageSort is a value of the sort parameter of ListAiUsage.
+// Use client.Desc for descending order.
+type ListAiUsageSort string
+
+// Values of ListAiUsageSort.
+const (
+	ListAiUsageSortRequestedAt      ListAiUsageSort = "requested-at"
+	ListAiUsageSortRequestedByEmail ListAiUsageSort = "requested-by-email"
+)
+
+// ListAiUsageInclude is a value of the include parameter of ListAiUsage.
+type ListAiUsageInclude string
+
+// Values of ListAiUsageInclude.
+const (
+	ListAiUsageIncludeRun ListAiUsageInclude = "run"
+)

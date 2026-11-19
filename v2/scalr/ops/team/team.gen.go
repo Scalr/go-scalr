@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,14 +25,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for Team operations
-const (
-	FilterIdentityProvider = "filter[identity-provider]" // The identity provider filter.
-	FilterName             = "filter[name]"              // The team name filter.
-	FilterTeam             = "filter[team]"              // The team filter.
-	FilterUser             = "filter[user]"              // The user filter.
-)
-
 // The endpoint creates an [IAM](https://docs.scalr.io/docs/identity-and-access-management) team. If an external IdP used, the team name must exist in that IdP.
 func (c *Client) CreateTeamRaw(ctx context.Context, req *schemas.TeamRequest, opts *CreateTeamOptions) (*client.Response, error) {
 	path := "/teams"
@@ -39,15 +32,7 @@ func (c *Client) CreateTeamRaw(ctx context.Context, req *schemas.TeamRequest, op
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -86,19 +71,24 @@ func (c *Client) CreateTeam(ctx context.Context, req *schemas.TeamRequest, opts 
 	return &result.Data, nil
 }
 
-// CreateTeamOptions holds optional parameters for CreateTeam
+// CreateTeamOptions holds the optional parameters of CreateTeam. A nil value is valid.
 type CreateTeamOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []CreateTeamInclude
 }
 
+// CreateTeamInclude is a value of the include parameter of CreateTeam.
+type CreateTeamInclude string
+
+// Values of CreateTeamInclude.
+const (
+	CreateTeamIncludeAccount          CreateTeamInclude = "account"
+	CreateTeamIncludeIdentityProvider CreateTeamInclude = "identity-provider"
+	CreateTeamIncludeUsers            CreateTeamInclude = "users"
+)
+
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) team by ID.
-func (c *Client) DeleteTeamRaw(ctx context.Context, team string) (*client.Response, error) {
+func (c *Client) DeleteTeamRaw(ctx context.Context, team string, opts *DeleteTeamOptions) (*client.Response, error) {
 	path := "/teams/{team}"
 	if team == "" {
 		return nil, fmt.Errorf("team must not be empty")
@@ -113,14 +103,19 @@ func (c *Client) DeleteTeamRaw(ctx context.Context, team string) (*client.Respon
 }
 
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) team by ID.
-func (c *Client) DeleteTeam(ctx context.Context, team string) error {
-	resp, err := c.DeleteTeamRaw(ctx, team)
+func (c *Client) DeleteTeam(ctx context.Context, team string, opts *DeleteTeamOptions) error {
+	resp, err := c.DeleteTeamRaw(ctx, team, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// DeleteTeamOptions holds the optional parameters of DeleteTeam. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteTeamOptions struct {
 }
 
 // This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) team by ID.
@@ -134,15 +129,7 @@ func (c *Client) GetTeamRaw(ctx context.Context, team string, opts *GetTeamOptio
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -179,16 +166,21 @@ func (c *Client) GetTeam(ctx context.Context, team string, opts *GetTeamOptions)
 	return &result.Data, nil
 }
 
-// GetTeamOptions holds optional parameters for GetTeam
+// GetTeamOptions holds the optional parameters of GetTeam. A nil value is valid.
 type GetTeamOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []GetTeamInclude
 }
+
+// GetTeamInclude is a value of the include parameter of GetTeam.
+type GetTeamInclude string
+
+// Values of GetTeamInclude.
+const (
+	GetTeamIncludeAccount          GetTeamInclude = "account"
+	GetTeamIncludeIdentityProvider GetTeamInclude = "identity-provider"
+	GetTeamIncludeUsers            GetTeamInclude = "users"
+)
 
 // getTeamsRaw fetches one page of GetTeams without decoding it.
 func (c *Client) getTeamsRaw(ctx context.Context, opts *GetTeamsOptions) (*client.Response, error) {
@@ -197,28 +189,31 @@ func (c *Client) getTeamsRaw(ctx context.Context, opts *GetTeamsOptions) (*clien
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.IdentityProvider != "" {
+			params.Set("filter[identity-provider]", opts.Filter.IdentityProvider)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.Team != "" {
+			params.Set("filter[team]", opts.Filter.Team)
+		}
+		if opts.Filter.User != "" {
+			params.Set("filter[user]", opts.Filter.User)
 		}
 	}
 	if len(params) > 0 {
@@ -293,24 +288,53 @@ func (c *Client) GetTeamsPage(ctx context.Context, opts *GetTeamsOptions) (*clie
 	return page, nil
 }
 
-// GetTeamsOptions holds optional parameters for GetTeams
+// GetTeamsOptions holds the optional parameters of GetTeams. A nil value is valid.
 type GetTeamsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []GetTeamsInclude
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []GetTeamsSort
 	// Query string
 	Query string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter GetTeamsFilter
 }
+
+// GetTeamsFilter holds the filters of GetTeams.
+type GetTeamsFilter struct {
+	// IdentityProvider sets filter[identity-provider]. The identity provider filter.
+	IdentityProvider string
+	// Name sets filter[name]. The team name filter.
+	Name string
+	// Team sets filter[team]. The team filter.
+	Team string
+	// User sets filter[user]. The user filter.
+	User string
+}
+
+// GetTeamsInclude is a value of the include parameter of GetTeams.
+type GetTeamsInclude string
+
+// Values of GetTeamsInclude.
+const (
+	GetTeamsIncludeAccount          GetTeamsInclude = "account"
+	GetTeamsIncludeIdentityProvider GetTeamsInclude = "identity-provider"
+	GetTeamsIncludeUsers            GetTeamsInclude = "users"
+)
+
+// GetTeamsSort is a value of the sort parameter of GetTeams.
+// Use client.Desc for descending order.
+type GetTeamsSort string
+
+// Values of GetTeamsSort.
+const (
+	GetTeamsSortIdentityProvider GetTeamsSort = "identity-provider"
+	GetTeamsSortName             GetTeamsSort = "name"
+)
 
 // Update a team's attributes or users. The endpoint can be used to add or remove users from a team. If the account uses an external identity provider without SCIM provisioning, team membership cannot be managed via this endpoint - the “users“ relationship will be ignored. Use SCIM or manage team membership directly in the identity provider.
 func (c *Client) UpdateTeamRaw(ctx context.Context, team string, req *schemas.TeamRequest, opts *UpdateTeamOptions) (*client.Response, error) {
@@ -323,15 +347,7 @@ func (c *Client) UpdateTeamRaw(ctx context.Context, team string, req *schemas.Te
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
@@ -370,13 +386,18 @@ func (c *Client) UpdateTeam(ctx context.Context, team string, req *schemas.TeamR
 	return &result.Data, nil
 }
 
-// UpdateTeamOptions holds optional parameters for UpdateTeam
+// UpdateTeamOptions holds the optional parameters of UpdateTeam. A nil value is valid.
 type UpdateTeamOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []UpdateTeamInclude
 }
+
+// UpdateTeamInclude is a value of the include parameter of UpdateTeam.
+type UpdateTeamInclude string
+
+// Values of UpdateTeamInclude.
+const (
+	UpdateTeamIncludeAccount          UpdateTeamInclude = "account"
+	UpdateTeamIncludeIdentityProvider UpdateTeamInclude = "identity-provider"
+	UpdateTeamIncludeUsers            UpdateTeamInclude = "users"
+)

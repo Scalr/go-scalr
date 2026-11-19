@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,18 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for SoftwareVersion operations
-const (
-	FilterDeprecated      = "filter[deprecated]"       // Filter software versions by deprecation flag.
-	FilterLatest          = "filter[latest]"           // Filter software versions by latest.
-	FilterSoftwareType    = "filter[software-type]"    // Filter software versions by software type.
-	FilterSoftwareVersion = "filter[software-version]" // Filter software versions by id.
-	FilterStatus          = "filter[status]"           // Filter software versions by status.
-	FilterVersion         = "filter[version]"          // Filter software versions by semversion.
-)
-
 // Show details of a specific software version.
-func (c *Client) GetSoftwareVersionRaw(ctx context.Context, softwareVersion string) (*client.Response, error) {
+func (c *Client) GetSoftwareVersionRaw(ctx context.Context, softwareVersion string, opts *GetSoftwareVersionOptions) (*client.Response, error) {
 	path := "/software-versions/{software_version}"
 	if softwareVersion == "" {
 		return nil, fmt.Errorf("softwareVersion must not be empty")
@@ -50,8 +41,8 @@ func (c *Client) GetSoftwareVersionRaw(ctx context.Context, softwareVersion stri
 }
 
 // Show details of a specific software version.
-func (c *Client) GetSoftwareVersion(ctx context.Context, softwareVersion string) (*schemas.SoftwareVersion, error) {
-	resp, err := c.GetSoftwareVersionRaw(ctx, softwareVersion)
+func (c *Client) GetSoftwareVersion(ctx context.Context, softwareVersion string, opts *GetSoftwareVersionOptions) (*schemas.SoftwareVersion, error) {
+	resp, err := c.GetSoftwareVersionRaw(ctx, softwareVersion, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -68,32 +59,49 @@ func (c *Client) GetSoftwareVersion(ctx context.Context, softwareVersion string)
 	return &result.Data, nil
 }
 
+// GetSoftwareVersionOptions holds the optional parameters of GetSoftwareVersion. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetSoftwareVersionOptions struct {
+}
+
 // listSoftwareVersionsRaw fetches one page of ListSoftwareVersions without decoding it.
 func (c *Client) listSoftwareVersionsRaw(ctx context.Context, opts *ListSoftwareVersionsOptions) (*client.Response, error) {
 	path := "/software-versions"
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Deprecated != "" {
+			params.Set("filter[deprecated]", opts.Filter.Deprecated)
+		}
+		if opts.Filter.Latest != "" {
+			params.Set("filter[latest]", opts.Filter.Latest)
+		}
+		if opts.Filter.SoftwareType != "" {
+			params.Set("filter[software-type]", opts.Filter.SoftwareType)
+		}
+		if opts.Filter.SoftwareVersion != "" {
+			params.Set("filter[software-version]", opts.Filter.SoftwareVersion)
+		}
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
+		}
+		if opts.Filter.Version != "" {
+			params.Set("filter[version]", opts.Filter.Version)
 		}
 	}
 	if len(params) > 0 {
@@ -164,7 +172,7 @@ func (c *Client) ListSoftwareVersionsPage(ctx context.Context, opts *ListSoftwar
 	return page, nil
 }
 
-// ListSoftwareVersionsOptions holds optional parameters for ListSoftwareVersions
+// ListSoftwareVersionsOptions holds the optional parameters of ListSoftwareVersions. A nil value is valid.
 type ListSoftwareVersionsOptions struct {
 	// The search string. Supports search by version or image of software version.
 	Query string
@@ -173,10 +181,35 @@ type ListSoftwareVersionsOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []ListSoftwareVersionsSort
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListSoftwareVersionsFilter
 }
+
+// ListSoftwareVersionsFilter holds the filters of ListSoftwareVersions.
+type ListSoftwareVersionsFilter struct {
+	// Deprecated sets filter[deprecated]. Filter software versions by deprecation flag.
+	Deprecated string
+	// Latest sets filter[latest]. Filter software versions by latest.
+	Latest string
+	// SoftwareType sets filter[software-type]. Filter software versions by software type.
+	SoftwareType string
+	// SoftwareVersion sets filter[software-version]. Filter software versions by id.
+	SoftwareVersion string
+	// Status sets filter[status]. Filter software versions by status.
+	Status string
+	// Version sets filter[version]. Filter software versions by semversion.
+	Version string
+}
+
+// ListSoftwareVersionsSort is a value of the sort parameter of ListSoftwareVersions.
+// Use client.Desc for descending order.
+type ListSoftwareVersionsSort string
+
+// Values of ListSoftwareVersionsSort.
+const (
+	ListSoftwareVersionsSortStatus  ListSoftwareVersionsSort = "status"
+	ListSoftwareVersionsSortVersion ListSoftwareVersionsSort = "version"
+)

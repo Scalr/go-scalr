@@ -9,6 +9,7 @@ import (
 	"io"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -25,11 +26,6 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for TerraformResourceUsage operations
-const (
-	FilterProviderType = "filter[provider-type]" // Filter resources by provider type.
-)
-
 // This endpoint returns instance of resource usage.
 func (c *Client) GetResourceUsageRaw(ctx context.Context, resourceUsage string, opts *GetResourceUsageOptions) (*client.Response, error) {
 	path := "/reports/resources/{resource_usage}"
@@ -40,13 +36,8 @@ func (c *Client) GetResourceUsageRaw(ctx context.Context, resourceUsage string, 
 
 	params := url.Values{}
 	if opts != nil {
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -83,13 +74,10 @@ func (c *Client) GetResourceUsage(ctx context.Context, resourceUsage string, opt
 	return &result.Data, nil
 }
 
-// GetResourceUsageOptions holds optional parameters for GetResourceUsage
+// GetResourceUsageOptions holds the optional parameters of GetResourceUsage. A nil value is valid.
 type GetResourceUsageOptions struct {
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
 
 // This endpoint lists unique terraform resource provider types.
@@ -98,17 +86,8 @@ func (c *Client) ListTerraformResourceProvidersRaw(ctx context.Context, opts *Li
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
 		}
 	}
 	if len(params) > 0 {
@@ -137,15 +116,10 @@ func (c *Client) ListTerraformResourceProviders(ctx context.Context, opts *ListT
 	return string(bodyBytes), nil
 }
 
-// ListTerraformResourceProvidersOptions holds optional parameters for ListTerraformResourceProviders
+// ListTerraformResourceProvidersOptions holds the optional parameters of ListTerraformResourceProviders. A nil value is valid.
 type ListTerraformResourceProvidersOptions struct {
 	// Query string
 	Query string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }
 
 // listTerraformResourceUsagesRaw fetches one page of ListTerraformResourceUsages without decoding it.
@@ -154,30 +128,26 @@ func (c *Client) listTerraformResourceUsagesRaw(ctx context.Context, opts *ListT
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Format (string)
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.ProviderType != "" {
+			params.Set("filter[provider-type]", opts.Filter.ProviderType)
 		}
 	}
 	if len(params) > 0 {
@@ -252,7 +222,7 @@ func (c *Client) ListTerraformResourceUsagesPage(ctx context.Context, opts *List
 	return page, nil
 }
 
-// ListTerraformResourceUsagesOptions holds optional parameters for ListTerraformResourceUsages
+// ListTerraformResourceUsagesOptions holds the optional parameters of ListTerraformResourceUsages. A nil value is valid.
 type ListTerraformResourceUsagesOptions struct {
 	// The search string. Supports search by resource name.
 	Query string
@@ -263,10 +233,24 @@ type ListTerraformResourceUsagesOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// The comma-separated list of attributes.
-	Sort []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Sort []ListTerraformResourceUsagesSort
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListTerraformResourceUsagesFilter
 }
+
+// ListTerraformResourceUsagesFilter holds the filters of ListTerraformResourceUsages.
+type ListTerraformResourceUsagesFilter struct {
+	// ProviderType sets filter[provider-type]. Filter resources by provider type.
+	ProviderType string
+}
+
+// ListTerraformResourceUsagesSort is a value of the sort parameter of ListTerraformResourceUsages.
+// Use client.Desc for descending order.
+type ListTerraformResourceUsagesSort string
+
+// Values of ListTerraformResourceUsagesSort.
+const (
+	ListTerraformResourceUsagesSortName ListTerraformResourceUsagesSort = "name"
+)

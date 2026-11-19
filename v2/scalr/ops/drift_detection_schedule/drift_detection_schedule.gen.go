@@ -29,13 +29,8 @@ func (c *Client) CreateDriftDetectionScheduleRaw(ctx context.Context, req *schem
 
 	params := url.Values{}
 	if opts != nil {
-		// Sparse fieldsets
 		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -74,16 +69,13 @@ func (c *Client) CreateDriftDetectionSchedule(ctx context.Context, req *schemas.
 	return &result.Data, nil
 }
 
-// CreateDriftDetectionScheduleOptions holds optional parameters for CreateDriftDetectionSchedule
+// CreateDriftDetectionScheduleOptions holds the optional parameters of CreateDriftDetectionSchedule. A nil value is valid.
 type CreateDriftDetectionScheduleOptions struct {
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
 
-func (c *Client) DeleteDriftDetectionScheduleRaw(ctx context.Context, driftDetectionSchedule string) (*client.Response, error) {
+func (c *Client) DeleteDriftDetectionScheduleRaw(ctx context.Context, driftDetectionSchedule string, opts *DeleteDriftDetectionScheduleOptions) (*client.Response, error) {
 	path := "/drift-detection-schedules/{drift_detection_schedule}"
 	if driftDetectionSchedule == "" {
 		return nil, fmt.Errorf("driftDetectionSchedule must not be empty")
@@ -97,8 +89,8 @@ func (c *Client) DeleteDriftDetectionScheduleRaw(ctx context.Context, driftDetec
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteDriftDetectionSchedule(ctx context.Context, driftDetectionSchedule string) error {
-	resp, err := c.DeleteDriftDetectionScheduleRaw(ctx, driftDetectionSchedule)
+func (c *Client) DeleteDriftDetectionSchedule(ctx context.Context, driftDetectionSchedule string, opts *DeleteDriftDetectionScheduleOptions) error {
+	resp, err := c.DeleteDriftDetectionScheduleRaw(ctx, driftDetectionSchedule, opts)
 	if err != nil {
 		return err
 	}
@@ -107,7 +99,12 @@ func (c *Client) DeleteDriftDetectionSchedule(ctx context.Context, driftDetectio
 	return nil
 }
 
-func (c *Client) GetDriftDetectionScheduleRaw(ctx context.Context, driftDetectionSchedule string) (*client.Response, error) {
+// DeleteDriftDetectionScheduleOptions holds the optional parameters of DeleteDriftDetectionSchedule. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteDriftDetectionScheduleOptions struct {
+}
+
+func (c *Client) GetDriftDetectionScheduleRaw(ctx context.Context, driftDetectionSchedule string, opts *GetDriftDetectionScheduleOptions) (*client.Response, error) {
 	path := "/drift-detection-schedules/{drift_detection_schedule}"
 	if driftDetectionSchedule == "" {
 		return nil, fmt.Errorf("driftDetectionSchedule must not be empty")
@@ -121,8 +118,8 @@ func (c *Client) GetDriftDetectionScheduleRaw(ctx context.Context, driftDetectio
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) GetDriftDetectionSchedule(ctx context.Context, driftDetectionSchedule string) (*schemas.DriftDetectionSchedule, error) {
-	resp, err := c.GetDriftDetectionScheduleRaw(ctx, driftDetectionSchedule)
+func (c *Client) GetDriftDetectionSchedule(ctx context.Context, driftDetectionSchedule string, opts *GetDriftDetectionScheduleOptions) (*schemas.DriftDetectionSchedule, error) {
+	resp, err := c.GetDriftDetectionScheduleRaw(ctx, driftDetectionSchedule, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +140,12 @@ func (c *Client) GetDriftDetectionSchedule(ctx context.Context, driftDetectionSc
 	return &result.Data, nil
 }
 
-func (c *Client) UpdateDriftDetectionScheduleRaw(ctx context.Context, driftDetectionSchedule string, req *schemas.DriftDetectionScheduleRequest) (*client.Response, error) {
+// GetDriftDetectionScheduleOptions holds the optional parameters of GetDriftDetectionSchedule. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetDriftDetectionScheduleOptions struct {
+}
+
+func (c *Client) UpdateDriftDetectionScheduleRaw(ctx context.Context, driftDetectionSchedule string, req *schemas.DriftDetectionScheduleRequest, opts *UpdateDriftDetectionScheduleOptions) (*client.Response, error) {
 	path := "/drift-detection-schedules/{drift_detection_schedule}"
 	if driftDetectionSchedule == "" {
 		return nil, fmt.Errorf("driftDetectionSchedule must not be empty")
@@ -159,8 +161,8 @@ func (c *Client) UpdateDriftDetectionScheduleRaw(ctx context.Context, driftDetec
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) UpdateDriftDetectionSchedule(ctx context.Context, driftDetectionSchedule string, req *schemas.DriftDetectionScheduleRequest) (*schemas.DriftDetectionSchedule, error) {
-	resp, err := c.UpdateDriftDetectionScheduleRaw(ctx, driftDetectionSchedule, req)
+func (c *Client) UpdateDriftDetectionSchedule(ctx context.Context, driftDetectionSchedule string, req *schemas.DriftDetectionScheduleRequest, opts *UpdateDriftDetectionScheduleOptions) (*schemas.DriftDetectionSchedule, error) {
+	resp, err := c.UpdateDriftDetectionScheduleRaw(ctx, driftDetectionSchedule, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -179,4 +181,9 @@ func (c *Client) UpdateDriftDetectionSchedule(ctx context.Context, driftDetectio
 		result.Data.Relationships.PopulateIncludes(result.Included)
 	}
 	return &result.Data, nil
+}
+
+// UpdateDriftDetectionScheduleOptions holds the optional parameters of UpdateDriftDetectionSchedule. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateDriftDetectionScheduleOptions struct {
 }

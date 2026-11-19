@@ -9,6 +9,7 @@ import (
 	"io"
 	"iter"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -25,48 +26,50 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Filter key constants for TerraformVersionUsage operations
-const (
-	FilterAccount     = "filter[account]"      // The account ID to list terraform versions usage for.
-	FilterEnvironment = "filter[environment]"  // The environment ID to list terraform versions usage for.
-	FilterIacPlatform = "filter[iac-platform]" // Filter terraform versions usage by IaC platform.
-	FilterIsAuto      = "filter[is-auto]"      // Filter terraform versions usage by auto versions.
-	FilterVersion     = "filter[version]"      // Filter terraform versions usage by version.
-)
-
 // listTerraformVersionsUsageRaw fetches one page of ListTerraformVersionsUsage without decoding it.
 func (c *Client) listTerraformVersionsUsageRaw(ctx context.Context, opts *ListTerraformVersionsUsageOptions) (*client.Response, error) {
 	path := "/reports/tf-versions-usage"
 
+	if opts == nil || opts.Filter.Account == "" {
+		return nil, fmt.Errorf("query parameter filter[account] is required")
+	}
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Format (string)
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
+		}
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.IacPlatform != "" {
+			params.Set("filter[iac-platform]", opts.Filter.IacPlatform)
+		}
+		if opts.Filter.IsAuto != "" {
+			params.Set("filter[is-auto]", opts.Filter.IsAuto)
+		}
+		if opts.Filter.Version != "" {
+			params.Set("filter[version]", opts.Filter.Version)
 		}
 	}
 	if len(params) > 0 {
@@ -141,7 +144,7 @@ func (c *Client) ListTerraformVersionsUsagePage(ctx context.Context, opts *ListT
 	return page, nil
 }
 
-// ListTerraformVersionsUsageOptions holds optional parameters for ListTerraformVersionsUsage
+// ListTerraformVersionsUsageOptions holds the optional parameters of ListTerraformVersionsUsage. A nil value is valid.
 type ListTerraformVersionsUsageOptions struct {
 	// The search string. Supports search by workspace name of terraform version usage.
 	Query string
@@ -152,15 +155,51 @@ type ListTerraformVersionsUsageOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListTerraformVersionsUsageSort
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 	// The comma-separated list of relationship paths.
-	Include []string
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
+	Include []ListTerraformVersionsUsageInclude
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListTerraformVersionsUsageFilter
 }
+
+// ListTerraformVersionsUsageFilter holds the filters of ListTerraformVersionsUsage.
+type ListTerraformVersionsUsageFilter struct {
+	// Account sets filter[account]. The account ID to list terraform versions usage for. Required.
+	Account string
+	// Environment sets filter[environment]. The environment ID to list terraform versions usage for.
+	Environment string
+	// IacPlatform sets filter[iac-platform]. Filter terraform versions usage by IaC platform.
+	IacPlatform string
+	// IsAuto sets filter[is-auto]. Filter terraform versions usage by auto versions.
+	IsAuto string
+	// Version sets filter[version]. Filter terraform versions usage by version.
+	Version string
+}
+
+// ListTerraformVersionsUsageSort is a value of the sort parameter of ListTerraformVersionsUsage.
+// Use client.Desc for descending order.
+type ListTerraformVersionsUsageSort string
+
+// Values of ListTerraformVersionsUsageSort.
+const (
+	ListTerraformVersionsUsageSortCreatedAt   ListTerraformVersionsUsageSort = "created-at"
+	ListTerraformVersionsUsageSortEnvironment ListTerraformVersionsUsageSort = "environment"
+	ListTerraformVersionsUsageSortIacPlatform ListTerraformVersionsUsageSort = "iac-platform"
+	ListTerraformVersionsUsageSortVersion     ListTerraformVersionsUsageSort = "version"
+	ListTerraformVersionsUsageSortWorkspace   ListTerraformVersionsUsageSort = "workspace"
+)
+
+// ListTerraformVersionsUsageInclude is a value of the include parameter of ListTerraformVersionsUsage.
+type ListTerraformVersionsUsageInclude string
+
+// Values of ListTerraformVersionsUsageInclude.
+const (
+	ListTerraformVersionsUsageIncludeAccount     ListTerraformVersionsUsageInclude = "account"
+	ListTerraformVersionsUsageIncludeEnvironment ListTerraformVersionsUsageInclude = "environment"
+	ListTerraformVersionsUsageIncludeWorkspace   ListTerraformVersionsUsageInclude = "workspace"
+)
 
 // This endpoint lists unique terraform versions in use.
 func (c *Client) ListTerraformVersionsUsageVersionsRaw(ctx context.Context, opts *ListTerraformVersionsUsageVersionsOptions) (*client.Response, error) {
@@ -168,23 +207,14 @@ func (c *Client) ListTerraformVersionsUsageVersionsRaw(ctx context.Context, opts
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
-		}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
-		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 	}
 	if len(params) > 0 {
@@ -213,7 +243,7 @@ func (c *Client) ListTerraformVersionsUsageVersions(ctx context.Context, opts *L
 	return string(bodyBytes), nil
 }
 
-// ListTerraformVersionsUsageVersionsOptions holds optional parameters for ListTerraformVersionsUsageVersions
+// ListTerraformVersionsUsageVersionsOptions holds the optional parameters of ListTerraformVersionsUsageVersions. A nil value is valid.
 type ListTerraformVersionsUsageVersionsOptions struct {
 	// Query string.
 	Query string
@@ -221,9 +251,4 @@ type ListTerraformVersionsUsageVersionsOptions struct {
 	PageNumber int
 	// Page size
 	PageSize int
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }

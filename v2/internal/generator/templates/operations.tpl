@@ -10,6 +10,7 @@ import (
 	"iter"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	
 	"{{ .ImportPath }}/client"
@@ -26,23 +27,13 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-{{if .FilterKeys -}}
-// Filter key constants for {{ .ResourceName }} operations
-const (
-{{- range .FilterKeys}}
-	{{.Name}} = "{{.Key}}"{{if .Description}}  // {{.Description}}{{end}}
-{{- end}}
-)
-
-{{end -}}
-
 {{range .Operations -}}
 {{if .Paginated -}}
 // {{ .RawName }} fetches one page of {{ .Name }} without decoding it.
 {{else if .Description -}}
 // {{ .Description }}
 {{end -}}
-func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}{{if .QueryParams}}, opts *{{ .Name }}Options{{end}}) (*client.Response, error) {
+func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}, opts *{{ .Name }}Options) (*client.Response, error) {
 	path := "{{ .Path }}"
 	{{range .PathParameters -}}
 	if {{.GoName}} == "" {
@@ -51,45 +42,72 @@ func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{
 	path = strings.ReplaceAll(path, "{{`{`}}{{.Name}}{{`}`}}", url.PathEscape({{.GoName}}))
 	{{end}}
 	
-	{{if .QueryParams -}}
+	{{range .QueryParams -}}
+	{{if .Required -}}
+	if opts == nil || {{ .ZeroCheck }} {
+		return nil, fmt.Errorf("query parameter {{ .Name }} is required")
+	}
+	{{end -}}
+	{{end -}}
+	{{range .Filters -}}
+	{{if .Required -}}
+	if opts == nil || {{ .ZeroCheck }} {
+		return nil, fmt.Errorf("query parameter {{ .Key }} is required")
+	}
+	{{end -}}
+	{{end -}}
+
+	{{if or .QueryParams .Filters -}}
 	params := url.Values{}
 	if opts != nil {
 		{{range .QueryParams -}}
-		{{if .IsFilter -}}
-		{{else if .IsFields -}}
-		{{else if .IsInclude -}}
-		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		{{else if .IsSort -}}
-		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
-		}
-		{{else if .IsPagination -}}
-		if opts.{{.GoName}} > 0 {
-			params.Set("{{.Name}}", fmt.Sprintf("%d", opts.{{.GoName}}))
-		}
-		{{else -}}
-		// Handle parameter: {{.GoName}} ({{.Type}})
-		{{if eq .Type "string" -}}
+		{{if eq .Kind "string" -}}
 		if opts.{{.GoName}} != "" {
 			params.Set("{{.Name}}", opts.{{.GoName}})
 		}
-		{{else if eq .Type "bool" -}}
-		params.Set("{{.Name}}", fmt.Sprintf("%t", opts.{{.GoName}}))
+		{{else if eq .Kind "bool" -}}
+		if opts.{{.GoName}} != nil {
+			params.Set("{{.Name}}", strconv.FormatBool(*opts.{{.GoName}}))
+		}
+		{{else if eq .Kind "int" -}}
+		if opts.{{.GoName}} != nil {
+			params.Set("{{.Name}}", strconv.Itoa(*opts.{{.GoName}}))
+		}
+		{{else if eq .Kind "page" -}}
+		if opts.{{.GoName}} > 0 {
+			params.Set("{{.Name}}", strconv.Itoa(opts.{{.GoName}}))
+		}
+		{{else if eq .Kind "strings" -}}
+		{{if .Explode -}}
+		for _, v := range opts.{{.GoName}} {
+			params.Add("{{.Name}}", v)
+		}
 		{{else -}}
-		// Complex type {{.Type}} - skip for now
-		{{end -}}
-		{{end -}}
-		{{end -}}
-		// Sparse fieldsets
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", fields)
+		if len(opts.{{.GoName}}) > 0 {
+			params.Set("{{.Name}}", strings.Join(opts.{{.GoName}}, ","))
 		}
-		// Add filters (keys should be full parameter names like "filter[account]")
-		for k, v := range opts.Filters {
-			params.Set(k, v)
+		{{end -}}
+		{{else if eq .Kind "enums" -}}
+		if len(opts.{{.GoName}}) > 0 {
+			params.Set("{{.Name}}", client.JoinValues(opts.{{.GoName}}))
 		}
+		{{else if eq .Kind "fields" -}}
+		for resourceType, fields := range opts.{{.GoName}} {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
+		}
+		{{end -}}
+		{{end -}}
+		{{range .Filters -}}
+		{{if eq .Kind "bool" -}}
+		if opts.Filter.{{.GoName}} != nil {
+			params.Set("{{.Key}}", strconv.FormatBool(*opts.Filter.{{.GoName}}))
+		}
+		{{else -}}
+		if opts.Filter.{{.GoName}} != "" {
+			params.Set("{{.Key}}", opts.Filter.{{.GoName}})
+		}
+		{{end -}}
+		{{end -}}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
@@ -129,8 +147,8 @@ func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{
 {{if not .Paginated -}}
 {{if .Description}}// {{ .Description }}
 {{end -}}
-func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}{{if .QueryParams}}, opts *{{ .Name }}Options{{end}}) ({{if .ReturnsData}}{{.Returns}}, {{end}}error) {
-	resp, err := c.{{ .RawName }}(ctx{{range .PathParameters}}, {{.GoName}}{{end}}{{if .HasBody}}, req{{end}}{{if .QueryParams}}, opts{{end}})
+func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}, opts *{{ .Name }}Options) ({{if .ReturnsData}}{{.Returns}}, {{end}}error) {
+	resp, err := c.{{ .RawName }}(ctx{{range .PathParameters}}, {{.GoName}}{{end}}{{if .HasBody}}, req{{end}}, opts)
 	if err != nil {
 		return {{if .ReturnsData}}{{if .ReturnsText}}"", {{else}}nil, {{end}}{{end}}err
 	}
@@ -258,22 +276,51 @@ func (c *Client) {{ .Name }}Page(ctx context.Context{{range .PathParameters}}, {
 }
 {{end -}}
 
-{{if .QueryParams -}}
-// {{ .Name }}Options holds optional parameters for {{ .Name }}
+{{$op := . -}}
+// {{ .Name }}Options holds the optional parameters of {{ .Name }}. A nil value is valid.
+{{- if not (or .QueryParams .Filters)}}
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+{{- end}}
 type {{ .Name }}Options struct {
 	{{range .QueryParams -}}
-	{{if not (or .IsFilter .IsFields) -}}
-	{{if .Description}}// {{ .Description }}
+	{{if .Description}}// {{ .Description }}{{if .Required}} Required.{{end}}
+	{{else if .Required}}// Required.
 	{{end -}}
 	{{.GoName}} {{.Type}}
 	{{end -}}
+	{{if .Filters -}}
+	// Filter narrows the results. Unset fields are not sent.
+	Filter {{ .FilterType }}
 	{{end -}}
-	// Fields specifies which attributes to return for each resource type.
-	Fields map[string]string
-	// Filters maps filter keys to their values.
-	// Use the Filter* constants defined in this package.
-	Filters map[string]string
 }
-{{end}}
+
+{{if .Filters -}}
+// {{ .FilterType }} holds the filters of {{ .Name }}.
+type {{ .FilterType }} struct {
+	{{range .Filters -}}
+	// {{ .GoName }} sets {{ .Key }}.{{if .Description}} {{ .Description }}{{end}}{{if .Required}} Required.{{end}}
+	{{ .GoName }} {{ .Type }}
+	{{end -}}
+}
+
+{{end -}}
+{{range .QueryParams -}}
+{{if .EnumType -}}
+{{$enum := .EnumType -}}
+// {{ .EnumType }} is a value of the {{ .Name }} parameter of {{ $op.Name }}.
+{{- if eq .Name "sort"}}
+// Use client.Desc for descending order.
+{{- end}}
+type {{ .EnumType }} string
+
+// Values of {{ .EnumType }}.
+const (
+	{{range .EnumValues -}}
+	{{ .Name }} {{ $enum }} = "{{ .Value }}"
+	{{end -}}
+)
+
+{{end -}}
+{{end -}}
 
 {{end -}}
