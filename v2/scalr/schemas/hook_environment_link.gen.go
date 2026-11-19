@@ -57,9 +57,9 @@ type HookEnvironmentLinkRelationships struct {
 	// The hook associated with this link.
 	Hook *Hook `json:"hook"`
 	// The VCS provider associated with the hook.
-	VcsProvider *VcsProvider `json:"vcs-provider"`
+	VCSProvider *VCSProvider `json:"vcs-provider"`
 	// The Git commit information when the hook was fetched from VCS.
-	VcsRevision *VcsRevision `json:"vcs-revision"`
+	VCSRevision *VCSRevision `json:"vcs-revision"`
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
@@ -118,7 +118,7 @@ func (r *HookEnvironmentLinkRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsProvider = &VcsProvider{
+			r.VCSProvider = &VCSProvider{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -136,7 +136,7 @@ func (r *HookEnvironmentLinkRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsRevision = &VcsRevision{
+			r.VCSRevision = &VCSRevision{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -186,27 +186,27 @@ func (r *HookEnvironmentLinkRelationships) PopulateIncludes(included []map[strin
 			}
 		}
 	}
-	// Populate to-one relationship: VcsProvider
-	if r.VcsProvider != nil && r.VcsProvider.ID != "" {
-		key := r.VcsProvider.Type + ":" + r.VcsProvider.ID
+	// Populate to-one relationship: VCSProvider
+	if r.VCSProvider != nil && r.VCSProvider.ID != "" {
+		key := r.VCSProvider.Type + ":" + r.VCSProvider.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
-			var full VcsProvider
+			var full VCSProvider
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsProvider = &full
+				r.VCSProvider = &full
 			}
 		}
 	}
-	// Populate to-one relationship: VcsRevision
-	if r.VcsRevision != nil && r.VcsRevision.ID != "" {
-		key := r.VcsRevision.Type + ":" + r.VcsRevision.ID
+	// Populate to-one relationship: VCSRevision
+	if r.VCSRevision != nil && r.VCSRevision.ID != "" {
+		key := r.VCSRevision.Type + ":" + r.VCSRevision.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
-			var full VcsRevision
+			var full VCSRevision
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsRevision = &full
+				r.VCSRevision = &full
 			}
 		}
 	}

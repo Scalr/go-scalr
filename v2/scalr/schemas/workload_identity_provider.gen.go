@@ -58,7 +58,7 @@ type WorkloadIdentityProviderAttributes struct {
 	// The status of the workload identity provider.
 	Status WorkloadIdentityProviderStatus `json:"status"`
 	// The publicly available URL of the IdP (must start with "https://", not include a port number and not end with a trailing slash).
-	Url string `json:"url"`
+	URL string `json:"url"`
 }
 
 // WorkloadIdentityProviderRelationships holds the relationships for WorkloadIdentityProvider (response)
@@ -168,7 +168,7 @@ type WorkloadIdentityProviderAttributesRequest struct {
 	// The name of the workload identity provider.
 	Name *value.Value[string] `json:"name,omitzero"`
 	// The publicly available URL of the IdP (must start with "https://", not include a port number and not end with a trailing slash).
-	Url *value.Value[string] `json:"url,omitzero"`
+	URL *value.Value[string] `json:"url,omitzero"`
 }
 
 // WorkloadIdentityProviderRelationshipsRequest holds the relationships for WorkloadIdentityProvider (request)

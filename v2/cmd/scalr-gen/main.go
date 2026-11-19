@@ -28,6 +28,7 @@ func main() {
 			"",
 			"Import path of the output directory. Default: "+modulePath+"/<package>",
 		)
+		namingPath = flag.String("naming", "naming.toml", "Path to the naming configuration")
 	)
 	flag.Parse()
 
@@ -65,7 +66,12 @@ func main() {
 
 	log.Printf("- Generating API client...")
 
-	gen := generator.New(clientRoot, clientImportPath)
+	naming, err := generator.LoadNamingConfig(*namingPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	gen := generator.New(clientRoot, clientImportPath, naming)
 	if err := gen.Generate(*specPath); err != nil {
 		log.Fatalf("Generation failed: %v", err)
 	}

@@ -36,7 +36,7 @@ type TerraformResourceInstanceUsageAttributes struct {
 	// Resource instance address. Combines module, name and index of the resource.
 	Address string `json:"address"`
 	// External ID of the resource instance.
-	ExternalId string `json:"external-id"`
+	ExternalID string `json:"external-id"`
 	// Indicates if the resource instance is active.
 	IsActive bool `json:"is-active"`
 	// Indicates if the resource is a duplicate
@@ -278,7 +278,7 @@ type TerraformResourceInstanceUsageAttributesRequest struct {
 	// Resource instance address. Combines module, name and index of the resource.
 	Address *value.Value[string] `json:"address,omitzero"`
 	// External ID of the resource instance.
-	ExternalId *value.Value[string] `json:"external-id,omitzero"`
+	ExternalID *value.Value[string] `json:"external-id,omitzero"`
 	// Indicates if the resource instance is active.
 	IsActive *value.Value[bool] `json:"is-active,omitzero"`
 	// Indicates if the resource is a duplicate

@@ -68,7 +68,7 @@ func (r SlackIntegration) GetResourceType() string {
 // SlackIntegrationAttributes holds the attributes for SlackIntegration (response)
 type SlackIntegrationAttributes struct {
 	// A Slack channel ID to which to send messages.
-	ChannelId string `json:"channel-id"`
+	ChannelID string `json:"channel-id"`
 	// Message from service that points to nature of a problem
 	ErrMessage *string `json:"err-message"`
 	// Events for which to get notifications.
@@ -295,7 +295,7 @@ func (r SlackIntegrationRequest) GetResourceType() string {
 // SlackIntegrationAttributesRequest holds the attributes for SlackIntegration (request)
 type SlackIntegrationAttributesRequest struct {
 	// A Slack channel ID to which to send messages.
-	ChannelId *value.Value[string] `json:"channel-id,omitzero"`
+	ChannelID *value.Value[string] `json:"channel-id,omitzero"`
 	// Events for which to get notifications.
 	Events *value.Value[[]SlackIntegrationEventsItem] `json:"events,omitzero"`
 	// Whether to notify about success or failure from the apply step only

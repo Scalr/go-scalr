@@ -71,7 +71,7 @@ type PolicyGroupAttributes struct {
 	OpaVersion string `json:"opa-version"`
 	// Policy group current status. * `fetching` - waiting for policies to be synchronized with VCS. * `active` - synchronization completed, policy group is ready. * `errored` - synchronization has failed. Attribute `error-message` contains the details.
 	Status  PolicyGroupStatus  `json:"status"`
-	VcsRepo PolicyGroupVcsRepo `json:"vcs-repo"`
+	VCSRepo PolicyGroupVCSRepo `json:"vcs-repo"`
 }
 
 // PolicyGroupRelationships holds the relationships for PolicyGroup (response)
@@ -83,9 +83,9 @@ type PolicyGroupRelationships struct {
 	// List of OPA policies this group contains.
 	Policies []*Policy `json:"policies"`
 	// The policy group's VCS provider.
-	VcsProvider *VcsProvider `json:"vcs-provider"`
+	VCSProvider *VCSProvider `json:"vcs-provider"`
 	// The Git commit information when the policy group was fetched from VCS.
-	VcsRevision *VcsRevision `json:"vcs-revision"`
+	VCSRevision *VCSRevision `json:"vcs-revision"`
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
@@ -168,7 +168,7 @@ func (r *PolicyGroupRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsProvider = &VcsProvider{
+			r.VCSProvider = &VCSProvider{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -186,7 +186,7 @@ func (r *PolicyGroupRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsRevision = &VcsRevision{
+			r.VCSRevision = &VCSRevision{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -256,27 +256,27 @@ func (r *PolicyGroupRelationships) PopulateIncludes(included []map[string]interf
 			}
 		}
 	}
-	// Populate to-one relationship: VcsProvider
-	if r.VcsProvider != nil && r.VcsProvider.ID != "" {
-		key := r.VcsProvider.Type + ":" + r.VcsProvider.ID
+	// Populate to-one relationship: VCSProvider
+	if r.VCSProvider != nil && r.VCSProvider.ID != "" {
+		key := r.VCSProvider.Type + ":" + r.VCSProvider.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
-			var full VcsProvider
+			var full VCSProvider
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsProvider = &full
+				r.VCSProvider = &full
 			}
 		}
 	}
-	// Populate to-one relationship: VcsRevision
-	if r.VcsRevision != nil && r.VcsRevision.ID != "" {
-		key := r.VcsRevision.Type + ":" + r.VcsRevision.ID
+	// Populate to-one relationship: VCSRevision
+	if r.VCSRevision != nil && r.VCSRevision.ID != "" {
+		key := r.VCSRevision.Type + ":" + r.VCSRevision.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
-			var full VcsRevision
+			var full VCSRevision
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsRevision = &full
+				r.VCSRevision = &full
 			}
 		}
 	}
@@ -327,7 +327,7 @@ type PolicyGroupAttributesRequest struct {
 	Name *value.Value[string] `json:"name,omitzero"`
 	// The version of Open Policy Agent to use for the policy evaluation. If omitted, the system default version is assigned.
 	OpaVersion *value.Value[string]                    `json:"opa-version,omitzero"`
-	VcsRepo    *value.Value[PolicyGroupVcsRepoRequest] `json:"vcs-repo,omitzero"`
+	VCSRepo    *value.Value[PolicyGroupVCSRepoRequest] `json:"vcs-repo,omitzero"`
 }
 
 // PolicyGroupRelationshipsRequest holds the relationships for PolicyGroup (request)
@@ -335,10 +335,10 @@ type PolicyGroupRelationshipsRequest struct {
 	// The account this policy group belongs to.
 	Account *value.Value[Account] `json:"account,omitzero"`
 	// The policy group's VCS provider.
-	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitzero"`
+	VCSProvider *value.Value[VCSProvider] `json:"vcs-provider,omitzero"`
 }
 
-type PolicyGroupVcsRepo struct {
+type PolicyGroupVCSRepo struct {
 	// Branch of a repository the policy group is associated with. Every push to this branch updates the policies. If omitted, the repository default branch will be used. Empty while the policy group is pinned to a `tag`. This option conflicts with `tag`.
 	Branch *string `json:"branch"`
 	// A reference to your VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. For Azure DevOps Services the format is `<org>/<project>/<repo>`.
@@ -349,7 +349,7 @@ type PolicyGroupVcsRepo struct {
 	Tag *string `json:"tag"`
 }
 
-type PolicyGroupVcsRepoRequest struct {
+type PolicyGroupVCSRepoRequest struct {
 	// Branch of a repository the policy group is associated with. Every push to this branch updates the policies. If omitted, the repository default branch will be used. Empty while the policy group is pinned to a `tag`. This option conflicts with `tag`.
 	Branch *value.Value[string] `json:"branch,omitzero"`
 	// A reference to your VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. For Azure DevOps Services the format is `<org>/<project>/<repo>`.

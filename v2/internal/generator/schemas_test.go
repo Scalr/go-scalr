@@ -109,7 +109,7 @@ func TestFieldOrderingWithoutTypeAndId(t *testing.T) {
 
 // TestParseRelationship tests relationship parsing
 func TestParseRelationship(t *testing.T) {
-	g := New("", "test")
+	g := New("", "test", testNaming(t))
 
 	// Setup type to schema mapping
 	g.typeToSchemaMap = map[string]string{
@@ -189,7 +189,7 @@ func TestParseRelationship(t *testing.T) {
 
 // TestParseAttribute tests attribute parsing
 func TestParseAttribute(t *testing.T) {
-	g := New("", "test")
+	g := New("", "test", testNaming(t))
 
 	tests := []struct {
 		name                string
@@ -340,7 +340,7 @@ func TestReadOnlyFiltering(t *testing.T) {
 
 // TestNestedObjectHandling tests nested object attribute handling
 func TestNestedObjectHandling(t *testing.T) {
-	g := New("", "test")
+	g := New("", "test", testNaming(t))
 
 	schema := &openapi3.Schema{
 		Type: &openapi3.Types{"object"},

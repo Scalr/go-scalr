@@ -14,8 +14,8 @@ import (
 type Client struct {
 	httpClient *client.HTTPClient
 
-	Tag    *tag.Client
-	Widget *widget.Client
+	Tags    *tag.Client
+	Widgets *widget.Client
 }
 
 // Close releases idle connections held by the client's HTTP transport.
@@ -33,7 +33,7 @@ func NewClient(hostname string, token string, opts ...client.HTTPClientOption) *
 	httpClient = httpClient.WithHeader("Prefer", "profile=preview")
 	return &Client{
 		httpClient: httpClient,
-		Tag:        tag.New(httpClient),
-		Widget:     widget.New(httpClient),
+		Tags:       tag.New(httpClient),
+		Widgets:    widget.New(httpClient),
 	}
 }

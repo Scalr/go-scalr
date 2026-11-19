@@ -98,11 +98,11 @@ func (c *Client) CreateRunRaw(ctx context.Context, req *schemas.RunRequest, opts
 
 	params := url.Values{}
 	if opts != nil {
-		if opts.VcsUserId != nil {
-			params.Set("vcs-user-id", strconv.Itoa(*opts.VcsUserId))
+		if opts.VCSUserID != nil {
+			params.Set("vcs-user-id", strconv.Itoa(*opts.VCSUserID))
 		}
-		if opts.VcsTaskId != "" {
-			params.Set("vcs-task-id", opts.VcsTaskId)
+		if opts.VCSTaskID != "" {
+			params.Set("vcs-task-id", opts.VCSTaskID)
 		}
 	}
 	if len(params) > 0 {
@@ -144,9 +144,9 @@ func (c *Client) CreateRun(ctx context.Context, req *schemas.RunRequest, opts *C
 // CreateRunOptions holds the optional parameters of CreateRun. A nil value is valid.
 type CreateRunOptions struct {
 	// The ID of VCS user who triggered the run. It is for the internal use only.
-	VcsUserId *int
+	VCSUserID *int
 	// The ID of a VCS task which triggered the run. Internal use only.
-	VcsTaskId string
+	VCSTaskID string
 }
 
 // Skip any remaining work on runs that are paused waiting for confirmation or priority. This includes runs in the `pending`, `planned`, `policy_checked` and `policy_override` states.
@@ -335,7 +335,7 @@ const (
 	GetRunIncludePolicyChecks         GetRunInclude = "policy-checks"
 	GetRunIncludeStatusTransitions    GetRunInclude = "status-transitions"
 	GetRunIncludeTags                 GetRunInclude = "tags"
-	GetRunIncludeVcsRevision          GetRunInclude = "vcs-revision"
+	GetRunIncludeVCSRevision          GetRunInclude = "vcs-revision"
 	GetRunIncludeWorkspace            GetRunInclude = "workspace"
 )
 
@@ -402,8 +402,8 @@ func (c *Client) getRunsRaw(ctx context.Context, opts *GetRunsOptions) (*client.
 		if opts.Filter.Tag != "" {
 			params.Set("filter[tag]", opts.Filter.Tag)
 		}
-		if opts.Filter.VcsRevision != "" {
-			params.Set("filter[vcs-revision]", opts.Filter.VcsRevision)
+		if opts.Filter.VCSRevision != "" {
+			params.Set("filter[vcs-revision]", opts.Filter.VCSRevision)
 		}
 		if opts.Filter.Workspace != "" {
 			params.Set("filter[workspace]", opts.Filter.Workspace)
@@ -527,8 +527,8 @@ type GetRunsFilter struct {
 	Status string
 	// Tag sets filter[tag]. Filter runs by tags.
 	Tag string
-	// VcsRevision sets filter[vcs-revision]. Commit sha that affected runs
-	VcsRevision string
+	// VCSRevision sets filter[vcs-revision]. Commit sha that affected runs
+	VCSRevision string
 	// Workspace sets filter[workspace]. The workspace ID to list runs for.
 	Workspace string
 }
@@ -548,7 +548,7 @@ const (
 	GetRunsIncludePolicyChecks         GetRunsInclude = "policy-checks"
 	GetRunsIncludeStatusTransitions    GetRunsInclude = "status-transitions"
 	GetRunsIncludeTags                 GetRunsInclude = "tags"
-	GetRunsIncludeVcsRevision          GetRunsInclude = "vcs-revision"
+	GetRunsIncludeVCSRevision          GetRunsInclude = "vcs-revision"
 	GetRunsIncludeWorkspace            GetRunsInclude = "workspace"
 )
 
@@ -615,8 +615,8 @@ func (c *Client) getRunsQueueRaw(ctx context.Context, opts *GetRunsQueueOptions)
 		if opts.Filter.Tag != "" {
 			params.Set("filter[tag]", opts.Filter.Tag)
 		}
-		if opts.Filter.VcsRevision != "" {
-			params.Set("filter[vcs-revision]", opts.Filter.VcsRevision)
+		if opts.Filter.VCSRevision != "" {
+			params.Set("filter[vcs-revision]", opts.Filter.VCSRevision)
 		}
 		if opts.Filter.Workspace != "" {
 			params.Set("filter[workspace]", opts.Filter.Workspace)
@@ -740,8 +740,8 @@ type GetRunsQueueFilter struct {
 	Status string
 	// Tag sets filter[tag]. Filter runs by tags.
 	Tag string
-	// VcsRevision sets filter[vcs-revision]. Commit sha that affected runs
-	VcsRevision string
+	// VCSRevision sets filter[vcs-revision]. Commit sha that affected runs
+	VCSRevision string
 	// Workspace sets filter[workspace]. The workspace ID to list runs for.
 	Workspace string
 }
@@ -761,6 +761,6 @@ const (
 	GetRunsQueueIncludePolicyChecks         GetRunsQueueInclude = "policy-checks"
 	GetRunsQueueIncludeStatusTransitions    GetRunsQueueInclude = "status-transitions"
 	GetRunsQueueIncludeTags                 GetRunsQueueInclude = "tags"
-	GetRunsQueueIncludeVcsRevision          GetRunsQueueInclude = "vcs-revision"
+	GetRunsQueueIncludeVCSRevision          GetRunsQueueInclude = "vcs-revision"
 	GetRunsQueueIncludeWorkspace            GetRunsQueueInclude = "workspace"
 )

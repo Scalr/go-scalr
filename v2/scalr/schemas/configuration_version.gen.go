@@ -68,7 +68,7 @@ type ConfigurationVersionAttributes struct {
 // ConfigurationVersionRelationships holds the relationships for ConfigurationVersion (response)
 type ConfigurationVersionRelationships struct {
 	// When configuration version was uploaded from a VCS, this relation points to the Git commit information
-	VcsRevision *VcsRevision `json:"vcs-revision"`
+	VCSRevision *VCSRevision `json:"vcs-revision"`
 	// The workspace the configuration version belongs to.
 	Workspace *Workspace `json:"workspace"`
 }
@@ -93,7 +93,7 @@ func (r *ConfigurationVersionRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsRevision = &VcsRevision{
+			r.VCSRevision = &VCSRevision{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -137,15 +137,15 @@ func (r *ConfigurationVersionRelationships) PopulateIncludes(included []map[stri
 		}
 	}
 
-	// Populate to-one relationship: VcsRevision
-	if r.VcsRevision != nil && r.VcsRevision.ID != "" {
-		key := r.VcsRevision.Type + ":" + r.VcsRevision.ID
+	// Populate to-one relationship: VCSRevision
+	if r.VCSRevision != nil && r.VCSRevision.ID != "" {
+		key := r.VCSRevision.Type + ":" + r.VCSRevision.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
-			var full VcsRevision
+			var full VCSRevision
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsRevision = &full
+				r.VCSRevision = &full
 			}
 		}
 	}

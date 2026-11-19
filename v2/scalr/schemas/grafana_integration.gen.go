@@ -79,7 +79,7 @@ type GrafanaIntegrationAttributes struct {
 	// Status of the integration.
 	Status GrafanaIntegrationStatus `json:"status"`
 	// Loki tenant ID, for multi-tenant Loki only.
-	TenantId *string `json:"tenant-id"`
+	TenantID *string `json:"tenant-id"`
 	// Basic auth username. On Grafana Cloud, the numeric instance ID.
 	Username *string `json:"username"`
 }
@@ -198,7 +198,7 @@ type GrafanaIntegrationAttributesRequest struct {
 	// Status of the integration.
 	Status *value.Value[GrafanaIntegrationStatus] `json:"status,omitzero"`
 	// Loki tenant ID, for multi-tenant Loki only.
-	TenantId *value.Value[string] `json:"tenant-id,omitzero"`
+	TenantID *value.Value[string] `json:"tenant-id,omitzero"`
 	// Basic auth username. On Grafana Cloud, the numeric instance ID.
 	Username *value.Value[string] `json:"username,omitzero"`
 }

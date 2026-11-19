@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Download JSON formatted execution plan.
-func (c *Client) GetJsonOutputRaw(ctx context.Context, plan string, opts *GetJsonOutputOptions) (*client.Response, error) {
+func (c *Client) GetJSONOutputRaw(ctx context.Context, plan string, opts *GetJSONOutputOptions) (*client.Response, error) {
 	path := "/plans/{plan}/json-output"
 	if plan == "" {
 		return nil, fmt.Errorf("plan must not be empty")
@@ -51,8 +51,8 @@ func (c *Client) GetJsonOutputRaw(ctx context.Context, plan string, opts *GetJso
 }
 
 // Download JSON formatted execution plan.
-func (c *Client) GetJsonOutput(ctx context.Context, plan string, opts *GetJsonOutputOptions) (string, error) {
-	resp, err := c.GetJsonOutputRaw(ctx, plan, opts)
+func (c *Client) GetJSONOutput(ctx context.Context, plan string, opts *GetJSONOutputOptions) (string, error) {
+	resp, err := c.GetJSONOutputRaw(ctx, plan, opts)
 	if err != nil {
 		return "", err
 	}
@@ -65,8 +65,8 @@ func (c *Client) GetJsonOutput(ctx context.Context, plan string, opts *GetJsonOu
 	return string(bodyBytes), nil
 }
 
-// GetJsonOutputOptions holds the optional parameters of GetJsonOutput. A nil value is valid.
-type GetJsonOutputOptions struct {
+// GetJSONOutputOptions holds the optional parameters of GetJSONOutput. A nil value is valid.
+type GetJSONOutputOptions struct {
 	// Format of the response.
 	Format string
 }
@@ -162,7 +162,7 @@ type GetPlanLogOptions struct {
 }
 
 // Download plan file in machine-readable format with sanitized sensitive values.
-func (c *Client) GetSanitizedJsonOutputRaw(ctx context.Context, plan string, opts *GetSanitizedJsonOutputOptions) (*client.Response, error) {
+func (c *Client) GetSanitizedJSONOutputRaw(ctx context.Context, plan string, opts *GetSanitizedJSONOutputOptions) (*client.Response, error) {
 	path := "/plans/{plan}/sanitized-json-output"
 	if plan == "" {
 		return nil, fmt.Errorf("plan must not be empty")
@@ -187,8 +187,8 @@ func (c *Client) GetSanitizedJsonOutputRaw(ctx context.Context, plan string, opt
 }
 
 // Download plan file in machine-readable format with sanitized sensitive values.
-func (c *Client) GetSanitizedJsonOutput(ctx context.Context, plan string, opts *GetSanitizedJsonOutputOptions) (string, error) {
-	resp, err := c.GetSanitizedJsonOutputRaw(ctx, plan, opts)
+func (c *Client) GetSanitizedJSONOutput(ctx context.Context, plan string, opts *GetSanitizedJSONOutputOptions) (string, error) {
+	resp, err := c.GetSanitizedJSONOutputRaw(ctx, plan, opts)
 	if err != nil {
 		return "", err
 	}
@@ -201,8 +201,8 @@ func (c *Client) GetSanitizedJsonOutput(ctx context.Context, plan string, opts *
 	return string(bodyBytes), nil
 }
 
-// GetSanitizedJsonOutputOptions holds the optional parameters of GetSanitizedJsonOutput. A nil value is valid.
-type GetSanitizedJsonOutputOptions struct {
+// GetSanitizedJSONOutputOptions holds the optional parameters of GetSanitizedJSONOutput. A nil value is valid.
+type GetSanitizedJSONOutputOptions struct {
 	// Format of the response.
 	Format string
 }

@@ -5,12 +5,12 @@ package schemas
 // Represents tags' relationship.
 type TagRelationship struct {
 	Type string `json:"type,omitempty"`
-	Id   string `json:"id,omitempty"`
+	ID   string `json:"id,omitempty"`
 }
 
 // GetID returns the resource ID (implements client.ResourceLike)
 func (r TagRelationship) GetID() string {
-	return r.Id
+	return r.ID
 }
 
 // GetResourceType returns the JSON:API resource type (implements client.ResourceLike)

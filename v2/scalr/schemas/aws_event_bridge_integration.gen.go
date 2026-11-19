@@ -46,7 +46,7 @@ func (r AWSEventBridgeIntegration) GetResourceType() string {
 // AWSEventBridgeIntegrationAttributes holds the attributes for AWSEventBridgeIntegration (response)
 type AWSEventBridgeIntegrationAttributes struct {
 	// The AWS account ID, 12 digits.
-	AwsAccountId string `json:"aws-account-id"`
+	AWSAccountID string `json:"aws-account-id"`
 	// Message from service that points to nature of a problem
 	ErrMessage *string `json:"err-message"`
 	// The name of the partner event source.
@@ -163,7 +163,7 @@ func (r AWSEventBridgeIntegrationRequest) GetResourceType() string {
 // AWSEventBridgeIntegrationAttributesRequest holds the attributes for AWSEventBridgeIntegration (request)
 type AWSEventBridgeIntegrationAttributesRequest struct {
 	// The AWS account ID, 12 digits.
-	AwsAccountId *value.Value[string] `json:"aws-account-id,omitzero"`
+	AWSAccountID *value.Value[string] `json:"aws-account-id,omitzero"`
 	// Connection name
 	Name *value.Value[string] `json:"name,omitzero"`
 	// The AWS region name.

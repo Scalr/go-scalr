@@ -25,7 +25,7 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-func (c *Client) CreateVcsTaskRaw(ctx context.Context, req *schemas.VcsTaskRequest, opts *CreateVcsTaskOptions) (*client.Response, error) {
+func (c *Client) CreateVCSTaskRaw(ctx context.Context, req *schemas.VCSTaskRequest, opts *CreateVCSTaskOptions) (*client.Response, error) {
 	path := "/vcs-tasks"
 
 	// Plain JSON request (not JSON:API)
@@ -37,8 +37,8 @@ func (c *Client) CreateVcsTaskRaw(ctx context.Context, req *schemas.VcsTaskReque
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) CreateVcsTask(ctx context.Context, req *schemas.VcsTaskRequest, opts *CreateVcsTaskOptions) error {
-	resp, err := c.CreateVcsTaskRaw(ctx, req, opts)
+func (c *Client) CreateVCSTask(ctx context.Context, req *schemas.VCSTaskRequest, opts *CreateVCSTaskOptions) error {
+	resp, err := c.CreateVCSTaskRaw(ctx, req, opts)
 	if err != nil {
 		return err
 	}
@@ -47,13 +47,13 @@ func (c *Client) CreateVcsTask(ctx context.Context, req *schemas.VcsTaskRequest,
 	return nil
 }
 
-// CreateVcsTaskOptions holds the optional parameters of CreateVcsTask. A nil value is valid.
+// CreateVCSTaskOptions holds the optional parameters of CreateVCSTask. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateVcsTaskOptions struct {
+type CreateVCSTaskOptions struct {
 }
 
 // Creates a link between a workspace and an SSH key.
-func (c *Client) CreateWorkspaceSshKeyLinkRaw(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateWorkspaceSshKeyLinkOptions) (*client.Response, error) {
+func (c *Client) CreateWorkspaceSSHKeyLinkRaw(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateWorkspaceSSHKeyLinkOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/ssh-key-links"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -70,8 +70,8 @@ func (c *Client) CreateWorkspaceSshKeyLinkRaw(ctx context.Context, workspace str
 }
 
 // Creates a link between a workspace and an SSH key.
-func (c *Client) CreateWorkspaceSshKeyLink(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateWorkspaceSshKeyLinkOptions) (*schemas.Workspace, error) {
-	resp, err := c.CreateWorkspaceSshKeyLinkRaw(ctx, workspace, req, opts)
+func (c *Client) CreateWorkspaceSSHKeyLink(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateWorkspaceSSHKeyLinkOptions) (*schemas.Workspace, error) {
+	resp, err := c.CreateWorkspaceSSHKeyLinkRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -92,13 +92,13 @@ func (c *Client) CreateWorkspaceSshKeyLink(ctx context.Context, workspace string
 	return &result.Data, nil
 }
 
-// CreateWorkspaceSshKeyLinkOptions holds the optional parameters of CreateWorkspaceSshKeyLink. A nil value is valid.
+// CreateWorkspaceSSHKeyLinkOptions holds the optional parameters of CreateWorkspaceSSHKeyLink. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateWorkspaceSshKeyLinkOptions struct {
+type CreateWorkspaceSSHKeyLinkOptions struct {
 }
 
 // Deletes a link between a workspace and an SSH key.
-func (c *Client) DeleteWorkspaceSshKeyLinkRaw(ctx context.Context, workspace string, opts *DeleteWorkspaceSshKeyLinkOptions) (*client.Response, error) {
+func (c *Client) DeleteWorkspaceSSHKeyLinkRaw(ctx context.Context, workspace string, opts *DeleteWorkspaceSSHKeyLinkOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/ssh-key-links"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -113,8 +113,8 @@ func (c *Client) DeleteWorkspaceSshKeyLinkRaw(ctx context.Context, workspace str
 }
 
 // Deletes a link between a workspace and an SSH key.
-func (c *Client) DeleteWorkspaceSshKeyLink(ctx context.Context, workspace string, opts *DeleteWorkspaceSshKeyLinkOptions) error {
-	resp, err := c.DeleteWorkspaceSshKeyLinkRaw(ctx, workspace, opts)
+func (c *Client) DeleteWorkspaceSSHKeyLink(ctx context.Context, workspace string, opts *DeleteWorkspaceSSHKeyLinkOptions) error {
+	resp, err := c.DeleteWorkspaceSSHKeyLinkRaw(ctx, workspace, opts)
 	if err != nil {
 		return err
 	}
@@ -123,9 +123,9 @@ func (c *Client) DeleteWorkspaceSshKeyLink(ctx context.Context, workspace string
 	return nil
 }
 
-// DeleteWorkspaceSshKeyLinkOptions holds the optional parameters of DeleteWorkspaceSshKeyLink. A nil value is valid.
+// DeleteWorkspaceSSHKeyLinkOptions holds the optional parameters of DeleteWorkspaceSSHKeyLink. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteWorkspaceSshKeyLinkOptions struct {
+type DeleteWorkspaceSSHKeyLinkOptions struct {
 }
 
 func (c *Client) GetOpenMetricsRaw(ctx context.Context, opts *GetOpenMetricsOptions) (*client.Response, error) {
@@ -287,7 +287,7 @@ func (c *Client) Logout(ctx context.Context, opts *LogoutOptions) error {
 type LogoutOptions struct {
 }
 
-func (c *Client) OauthSigninRaw(ctx context.Context, provider string, opts *OauthSigninOptions) (*client.Response, error) {
+func (c *Client) OAuthSigninRaw(ctx context.Context, provider string, opts *OAuthSigninOptions) (*client.Response, error) {
 	path := "/iam/signin/{provider}"
 	if provider == "" {
 		return nil, fmt.Errorf("provider must not be empty")
@@ -317,8 +317,8 @@ func (c *Client) OauthSigninRaw(ctx context.Context, provider string, opts *Oaut
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) OauthSignin(ctx context.Context, provider string, opts *OauthSigninOptions) error {
-	resp, err := c.OauthSigninRaw(ctx, provider, opts)
+func (c *Client) OAuthSignin(ctx context.Context, provider string, opts *OAuthSigninOptions) error {
+	resp, err := c.OAuthSigninRaw(ctx, provider, opts)
 	if err != nil {
 		return err
 	}
@@ -327,14 +327,14 @@ func (c *Client) OauthSignin(ctx context.Context, provider string, opts *OauthSi
 	return nil
 }
 
-// OauthSigninOptions holds the optional parameters of OauthSignin. A nil value is valid.
-type OauthSigninOptions struct {
+// OAuthSigninOptions holds the optional parameters of OAuthSignin. A nil value is valid.
+type OAuthSigninOptions struct {
 	PostAuthAction string
 	PostAuthState  string
 	PostAuthToken  string
 }
 
-func (c *Client) OauthSignupRaw(ctx context.Context, provider string, opts *OauthSignupOptions) (*client.Response, error) {
+func (c *Client) OAuthSignupRaw(ctx context.Context, provider string, opts *OAuthSignupOptions) (*client.Response, error) {
 	path := "/iam/signup/{provider}"
 	if provider == "" {
 		return nil, fmt.Errorf("provider must not be empty")
@@ -348,8 +348,8 @@ func (c *Client) OauthSignupRaw(ctx context.Context, provider string, opts *Oaut
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) OauthSignup(ctx context.Context, provider string, opts *OauthSignupOptions) error {
-	resp, err := c.OauthSignupRaw(ctx, provider, opts)
+func (c *Client) OAuthSignup(ctx context.Context, provider string, opts *OAuthSignupOptions) error {
+	resp, err := c.OAuthSignupRaw(ctx, provider, opts)
 	if err != nil {
 		return err
 	}
@@ -358,9 +358,9 @@ func (c *Client) OauthSignup(ctx context.Context, provider string, opts *OauthSi
 	return nil
 }
 
-// OauthSignupOptions holds the optional parameters of OauthSignup. A nil value is valid.
+// OAuthSignupOptions holds the optional parameters of OAuthSignup. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type OauthSignupOptions struct {
+type OAuthSignupOptions struct {
 }
 
 // Checks the connection to the API server

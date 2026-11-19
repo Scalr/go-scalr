@@ -3,8 +3,8 @@
 package schemas
 
 // Represents a request for creating a VCS task.
-type VcsTaskRequest struct {
+type VCSTaskRequest struct {
 	Branch       string `json:"branch,omitempty"`
-	CommitSha    string `json:"commit-sha,omitempty"`
-	RepositoryId string `json:"repository-id,omitempty"`
+	CommitSHA    string `json:"commit-sha,omitempty"`
+	RepositoryID string `json:"repository-id,omitempty"`
 }

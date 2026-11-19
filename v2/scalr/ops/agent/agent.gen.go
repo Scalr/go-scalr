@@ -142,14 +142,14 @@ func (c *Client) getAgentsRaw(ctx context.Context, opts *GetAgentsOptions) (*cli
 		if opts.Filter.AgentPool != "" {
 			params.Set("filter[agent-pool]", opts.Filter.AgentPool)
 		}
-		if opts.Filter.MtlsCertificateFingerprint != "" {
-			params.Set("filter[mtls-certificate-fingerprint]", opts.Filter.MtlsCertificateFingerprint)
+		if opts.Filter.MTLSCertificateFingerprint != "" {
+			params.Set("filter[mtls-certificate-fingerprint]", opts.Filter.MTLSCertificateFingerprint)
 		}
-		if opts.Filter.MtlsCertificateNotValidAfter != "" {
-			params.Set("filter[mtls-certificate-not-valid-after]", opts.Filter.MtlsCertificateNotValidAfter)
+		if opts.Filter.MTLSCertificateNotValidAfter != "" {
+			params.Set("filter[mtls-certificate-not-valid-after]", opts.Filter.MTLSCertificateNotValidAfter)
 		}
-		if opts.Filter.MtlsCertificateStatus != "" {
-			params.Set("filter[mtls-certificate-status]", opts.Filter.MtlsCertificateStatus)
+		if opts.Filter.MTLSCertificateStatus != "" {
+			params.Set("filter[mtls-certificate-status]", opts.Filter.MTLSCertificateStatus)
 		}
 		if opts.Filter.Name != "" {
 			params.Set("filter[name]", opts.Filter.Name)
@@ -247,12 +247,12 @@ type GetAgentsFilter struct {
 	Agent string
 	// AgentPool sets filter[agent-pool]. The agent pool identifier.
 	AgentPool string
-	// MtlsCertificateFingerprint sets filter[mtls-certificate-fingerprint]. Partial SHA-256 fingerprint of the agent's mTLS certificate (case-insensitive, colons stripped).
-	MtlsCertificateFingerprint string
-	// MtlsCertificateNotValidAfter sets filter[mtls-certificate-not-valid-after]. The mTLS certificate expiration time.
-	MtlsCertificateNotValidAfter string
-	// MtlsCertificateStatus sets filter[mtls-certificate-status]. The mTLS certificate status. Accepts a single value or the ``in:`` operator with a comma-separated list (e.g. ``in:active,expired``).
-	MtlsCertificateStatus string
+	// MTLSCertificateFingerprint sets filter[mtls-certificate-fingerprint]. Partial SHA-256 fingerprint of the agent's mTLS certificate (case-insensitive, colons stripped).
+	MTLSCertificateFingerprint string
+	// MTLSCertificateNotValidAfter sets filter[mtls-certificate-not-valid-after]. The mTLS certificate expiration time.
+	MTLSCertificateNotValidAfter string
+	// MTLSCertificateStatus sets filter[mtls-certificate-status]. The mTLS certificate status. Accepts a single value or the ``in:`` operator with a comma-separated list (e.g. ``in:active,expired``).
+	MTLSCertificateStatus string
 	// Name sets filter[name]. The agent name.
 	Name string
 }

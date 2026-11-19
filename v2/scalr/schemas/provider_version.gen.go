@@ -62,7 +62,7 @@ type ProviderVersionAttributes struct {
 // ProviderVersionRelationships holds the relationships for ProviderVersion (response)
 type ProviderVersionRelationships struct {
 	// The GPG key used to verify the signature of the provider version.
-	GpgKey *GPGKey `json:"gpg-key"`
+	GPGKey *GPGKey `json:"gpg-key"`
 	// The provider that the provider version belongs to.
 	Provider *Provider `json:"provider"`
 	// The README of the provider version.
@@ -89,7 +89,7 @@ func (r *ProviderVersionRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.GpgKey = &GPGKey{
+			r.GPGKey = &GPGKey{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -151,15 +151,15 @@ func (r *ProviderVersionRelationships) PopulateIncludes(included []map[string]in
 		}
 	}
 
-	// Populate to-one relationship: GpgKey
-	if r.GpgKey != nil && r.GpgKey.ID != "" {
-		key := r.GpgKey.Type + ":" + r.GpgKey.ID
+	// Populate to-one relationship: GPGKey
+	if r.GPGKey != nil && r.GPGKey.ID != "" {
+		key := r.GPGKey.Type + ":" + r.GPGKey.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
 			var full GPGKey
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.GpgKey = &full
+				r.GPGKey = &full
 			}
 		}
 	}
@@ -233,7 +233,7 @@ type ProviderVersionAttributesRequest struct {
 // ProviderVersionRelationshipsRequest holds the relationships for ProviderVersion (request)
 type ProviderVersionRelationshipsRequest struct {
 	// The GPG key used to verify the signature of the provider version.
-	GpgKey *value.Value[GPGKey] `json:"gpg-key,omitzero"`
+	GPGKey *value.Value[GPGKey] `json:"gpg-key,omitzero"`
 	// The provider that the provider version belongs to.
 	Provider *value.Value[Provider] `json:"provider,omitzero"`
 }

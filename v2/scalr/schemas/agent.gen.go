@@ -9,14 +9,14 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// AgentCpuPlatform represents the type for AgentCpuPlatform
+// AgentCPUPlatform represents the type for AgentCPUPlatform
 // The agent's CPU platform. The default value is `linux_amd64`.
-type AgentCpuPlatform string
+type AgentCPUPlatform string
 
-// AgentCpuPlatform constants
+// AgentCPUPlatform constants
 const (
-	AgentCpuPlatformLinuxAmd64 AgentCpuPlatform = "linux_amd64"
-	AgentCpuPlatformLinuxArm64 AgentCpuPlatform = "linux_arm64"
+	AgentCPUPlatformLinuxAmd64 AgentCPUPlatform = "linux_amd64"
+	AgentCPUPlatformLinuxArm64 AgentCPUPlatform = "linux_arm64"
 )
 
 // AgentDriver represents the type for AgentDriver
@@ -53,7 +53,7 @@ const (
 	AgentRuntimeFargate    AgentRuntime = "fargate"
 	AgentRuntimeKubernetes AgentRuntime = "kubernetes"
 	AgentRuntimeUnknown    AgentRuntime = "unknown"
-	AgentRuntimeVm         AgentRuntime = "vm"
+	AgentRuntimeVM         AgentRuntime = "vm"
 )
 
 // AgentStatus represents the type for AgentStatus
@@ -106,7 +106,7 @@ func (r Agent) GetResourceType() string {
 // AgentAttributes holds the attributes for Agent (response)
 type AgentAttributes struct {
 	// The agent's CPU platform. The default value is `linux_amd64`.
-	CpuPlatform AgentCpuPlatform `json:"cpu-platform"`
+	CPUPlatform AgentCPUPlatform `json:"cpu-platform"`
 	// The resource creation timestamp.
 	CreatedAt time.Time `json:"created-at"`
 	// The agent's driver: docker, kubernetes or local.
@@ -235,7 +235,7 @@ func (r AgentRequest) GetResourceType() string {
 // AgentAttributesRequest holds the attributes for Agent (request)
 type AgentAttributesRequest struct {
 	// The agent's CPU platform. The default value is `linux_amd64`.
-	CpuPlatform *value.Value[AgentCpuPlatform] `json:"cpu-platform,omitzero"`
+	CPUPlatform *value.Value[AgentCPUPlatform] `json:"cpu-platform,omitzero"`
 	// The agent's driver: docker, kubernetes or local.
 	Driver *value.Value[AgentDriver] `json:"driver,omitzero"`
 	// The Kubernetes driver mode (default, controller, or worker). Defines the agent's role within the Kubernetes execution model.

@@ -16,7 +16,7 @@ type ModuleSourceType string
 // ModuleSourceType constants
 const (
 	ModuleSourceTypeDocker ModuleSourceType = "docker"
-	ModuleSourceTypeVcs    ModuleSourceType = "vcs"
+	ModuleSourceTypeVCS    ModuleSourceType = "vcs"
 )
 
 // ModuleStatus represents the type for ModuleStatus
@@ -74,7 +74,7 @@ type ModuleAttributes struct {
 	SourceType ModuleSourceType `json:"source-type"`
 	// The Module's current status. Initial status: * `pending` - The initial status of a module once it has been created. Now Scalr will download the code from the VCS, and create a `module-version` resource for each matching Git tag. Ending statuses: * `no_version_tags` - a Module has been created, however the Module source repository has no tags. * `setup_complete` - a Module has been created, and at least one ModuleVersion has been successfully uploaded. Scalr assigns this status while some module-versions upload might be still in-progress. If you want to ensure a specific version was uploaded, you can poll [List Module Versions](module-versions.html#list-module-versions) for the `ok` status. * `errored` - Module has been created, however its synchronization has failed. Attribute `error-message` contains the details.
 	Status  ModuleStatus   `json:"status"`
-	VcsRepo *ModuleVcsRepo `json:"vcs-repo"`
+	VCSRepo *ModuleVCSRepo `json:"vcs-repo"`
 }
 
 // ModuleRelationships holds the relationships for Module (response)
@@ -96,7 +96,7 @@ type ModuleRelationships struct {
 	// The module namespace this module belongs to.
 	Namespace *ModuleNamespace `json:"namespace"`
 	// The module's VCS provider.
-	VcsProvider *VcsProvider `json:"vcs-provider"`
+	VCSProvider *VCSProvider `json:"vcs-provider"`
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
@@ -266,7 +266,7 @@ func (r *ModuleRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsProvider = &VcsProvider{
+			r.VCSProvider = &VCSProvider{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -392,15 +392,15 @@ func (r *ModuleRelationships) PopulateIncludes(included []map[string]interface{}
 			}
 		}
 	}
-	// Populate to-one relationship: VcsProvider
-	if r.VcsProvider != nil && r.VcsProvider.ID != "" {
-		key := r.VcsProvider.Type + ":" + r.VcsProvider.ID
+	// Populate to-one relationship: VCSProvider
+	if r.VCSProvider != nil && r.VCSProvider.ID != "" {
+		key := r.VCSProvider.Type + ":" + r.VCSProvider.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
-			var full VcsProvider
+			var full VCSProvider
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsProvider = &full
+				r.VCSProvider = &full
 			}
 		}
 	}
@@ -449,7 +449,7 @@ type ModuleAttributesRequest struct {
 	Provider *value.Value[string] `json:"provider,omitzero"`
 	// The upstream source type for the module.
 	SourceType *value.Value[ModuleSourceType]     `json:"source-type,omitzero"`
-	VcsRepo    *value.Value[ModuleVcsRepoRequest] `json:"vcs-repo,omitzero"`
+	VCSRepo    *value.Value[ModuleVCSRepoRequest] `json:"vcs-repo,omitzero"`
 }
 
 // ModuleRelationshipsRequest holds the relationships for Module (request)
@@ -461,10 +461,10 @@ type ModuleRelationshipsRequest struct {
 	// The module namespace this module belongs to.
 	Namespace *value.Value[ModuleNamespace] `json:"namespace,omitzero"`
 	// The module's VCS provider.
-	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitzero"`
+	VCSProvider *value.Value[VCSProvider] `json:"vcs-provider,omitzero"`
 }
 
-type ModuleVcsRepo struct {
+type ModuleVCSRepo struct {
 	// A reference to the module's VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. Azure DevOps Services has the format `<org>/<project>/<repo>`.
 	Identifier string `json:"identifier"`
 	// The repository sub-directory where the module source is located. If omitted or submitted as an empty string, this defaults to the repository's root.
@@ -473,7 +473,7 @@ type ModuleVcsRepo struct {
 	TagPrefix string `json:"tag-prefix"`
 }
 
-type ModuleVcsRepoRequest struct {
+type ModuleVCSRepoRequest struct {
 	// A reference to the module's VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. Azure DevOps Services has the format `<org>/<project>/<repo>`.
 	Identifier *value.Value[string] `json:"identifier,omitzero"`
 	// The repository sub-directory where the module source is located. If omitted or submitted as an empty string, this defaults to the repository's root.

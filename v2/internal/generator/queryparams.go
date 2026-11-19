@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"github.com/iancoleman/strcase"
 )
 
 // Query parameter kinds; each one is declared and encoded differently by the template.
@@ -53,7 +52,7 @@ type EnumConst struct {
 
 // parseQueryParams turns the query parameters of an operation into options fields and
 // filter fields. Parameters it cannot represent fail generation instead of being skipped.
-func parseQueryParams(opName string, params openapi3.Parameters) ([]QueryParam, []FilterField, error) {
+func (g *Generator) parseQueryParams(opName string, params openapi3.Parameters) ([]QueryParam, []FilterField, error) {
 	qps := make([]QueryParam, 0, len(params))
 	var filters []FilterField
 	goNames := map[string]string{"Filter": "the filter struct"}
@@ -66,7 +65,7 @@ func parseQueryParams(opName string, params openapi3.Parameters) ([]QueryParam, 
 		p := ref.Value
 
 		if strings.HasPrefix(p.Name, "filter[") {
-			f, err := parseFilter(p)
+			f, err := g.parseFilter(p)
 			if err != nil {
 				return nil, nil, fmt.Errorf("%s: %w", opName, err)
 			}
@@ -84,7 +83,7 @@ func parseQueryParams(opName string, params openapi3.Parameters) ([]QueryParam, 
 			continue
 		}
 
-		qp, err := parseQueryParam(opName, p)
+		qp, err := g.parseQueryParam(opName, p)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", opName, err)
 		}
@@ -107,11 +106,11 @@ func parseQueryParams(opName string, params openapi3.Parameters) ([]QueryParam, 
 
 // parseFilter maps a filter[...] parameter to a filter struct field.
 // filter[environment][name] becomes EnvironmentName.
-func parseFilter(p *openapi3.Parameter) (FilterField, error) {
+func (g *Generator) parseFilter(p *openapi3.Parameter) (FilterField, error) {
 	base := strings.TrimSuffix(strings.TrimPrefix(p.Name, "filter["), "]")
 	f := FilterField{
 		Key:         p.Name,
-		GoName:      strcase.ToCamel(strings.ReplaceAll(base, "][", "-")),
+		GoName:      g.names.goName(strings.ReplaceAll(base, "][", "-")),
 		Description: cleanDescription(p.Description),
 		Required:    p.Required,
 	}
@@ -129,10 +128,10 @@ func parseFilter(p *openapi3.Parameter) (FilterField, error) {
 }
 
 // parseQueryParam maps a non-filter query parameter to an options field.
-func parseQueryParam(opName string, p *openapi3.Parameter) (QueryParam, error) {
+func (g *Generator) parseQueryParam(opName string, p *openapi3.Parameter) (QueryParam, error) {
 	qp := QueryParam{
 		Name:        p.Name,
-		GoName:      strcase.ToCamel(sanitizeGoName(p.Name)),
+		GoName:      g.names.goName(g.sanitizeGoName(p.Name)),
 		Description: cleanDescription(p.Description),
 		Required:    p.Required,
 	}
@@ -156,9 +155,9 @@ func parseQueryParam(opName string, p *openapi3.Parameter) (QueryParam, error) {
 			break
 		}
 		qp.Kind = kindEnums
-		qp.EnumType = opName + strcase.ToCamel(p.Name)
+		qp.EnumType = opName + g.names.goName(p.Name)
 		qp.Type = "[]" + qp.EnumType
-		consts, err := enumConsts(qp.EnumType, values)
+		consts, err := g.enumConsts(qp.EnumType, values)
 		if err != nil {
 			return QueryParam{}, fmt.Errorf("parameter %s: %w", p.Name, err)
 		}
@@ -224,12 +223,12 @@ func enumValues(ref *openapi3.SchemaRef) []string {
 
 // enumConsts names the constants of an enum type: TypeName + CamelCase(value), with a
 // leading "-" (descending sort) named as a "Desc" suffix.
-func enumConsts(typeName string, values []string) ([]EnumConst, error) {
+func (g *Generator) enumConsts(typeName string, values []string) ([]EnumConst, error) {
 	consts := make([]EnumConst, 0, len(values))
 	seen := map[string]string{}
 	for _, v := range values {
 		base, desc := strings.CutPrefix(v, "-")
-		name := typeName + strcase.ToCamel(strings.NewReplacer(".", "-", "/", "-").Replace(base))
+		name := typeName + g.names.goName(strings.NewReplacer(".", "-", "/", "-").Replace(base))
 		if desc {
 			name += "Desc"
 		}

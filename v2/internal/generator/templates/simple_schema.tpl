@@ -13,7 +13,7 @@ type {{ .Name }} struct {
 
 // GetID returns the resource ID (implements client.ResourceLike)
 func (r {{ .Name }}) GetID() string {
-	return r.Id
+	return r.ID
 }
 
 // GetResourceType returns the JSON:API resource type (implements client.ResourceLike)

@@ -54,7 +54,7 @@ type DockerIntegrationAttributes struct {
 	// Docker registry password or personal access token used for authentication.
 	Password *string `json:"password"`
 	// Docker registry URL. Use the registry endpoint used by the runtime. Its normalized host[:port] is used as the auth server address.
-	RegistryUrl string `json:"registry-url"`
+	RegistryURL string `json:"registry-url"`
 	// Integration status after the latest connection test.
 	Status DockerIntegrationStatus `json:"status"`
 	// Docker registry username used for authentication.
@@ -169,7 +169,7 @@ type DockerIntegrationAttributesRequest struct {
 	// Docker registry password or personal access token used for authentication.
 	Password *value.Value[string] `json:"password,omitzero"`
 	// Docker registry URL. Use the registry endpoint used by the runtime. Its normalized host[:port] is used as the auth server address.
-	RegistryUrl *value.Value[string] `json:"registry-url,omitzero"`
+	RegistryURL *value.Value[string] `json:"registry-url,omitzero"`
 	// Integration status after the latest connection test.
 	Status *value.Value[DockerIntegrationStatus] `json:"status,omitzero"`
 	// Docker registry username used for authentication.

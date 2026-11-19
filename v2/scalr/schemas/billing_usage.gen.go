@@ -32,11 +32,11 @@ func (r BillingUsage) GetResourceType() string {
 // BillingUsageAttributes holds the attributes for BillingUsage (response)
 type BillingUsageAttributes struct {
 	// The ID of the account.
-	AccountId *string `json:"account-id"`
+	AccountID *string `json:"account-id"`
 	// The name of the account.
 	AccountName *string `json:"account-name"`
 	// The environment ID.
-	EnvironmentId *string `json:"environment-id"`
+	EnvironmentID *string `json:"environment-id"`
 	// The environment name.
 	EnvironmentName *string `json:"environment-name"`
 	// The number of plan & apply runs.
@@ -46,7 +46,7 @@ type BillingUsageAttributes struct {
 	// The total number of runs.
 	TotalRuns int `json:"total-runs"`
 	// The workspace ID.
-	WorkspaceId *string `json:"workspace-id"`
+	WorkspaceID *string `json:"workspace-id"`
 	// The workspace name.
 	WorkspaceName *string `json:"workspace-name"`
 }
@@ -81,11 +81,11 @@ func (r BillingUsageRequest) GetResourceType() string {
 // BillingUsageAttributesRequest holds the attributes for BillingUsage (request)
 type BillingUsageAttributesRequest struct {
 	// The ID of the account.
-	AccountId *value.Value[string] `json:"account-id,omitzero"`
+	AccountID *value.Value[string] `json:"account-id,omitzero"`
 	// The name of the account.
 	AccountName *value.Value[string] `json:"account-name,omitzero"`
 	// The environment ID.
-	EnvironmentId *value.Value[string] `json:"environment-id,omitzero"`
+	EnvironmentID *value.Value[string] `json:"environment-id,omitzero"`
 	// The environment name.
 	EnvironmentName *value.Value[string] `json:"environment-name,omitzero"`
 	// The number of plan & apply runs.
@@ -95,7 +95,7 @@ type BillingUsageAttributesRequest struct {
 	// The total number of runs.
 	TotalRuns *value.Value[int] `json:"total-runs,omitzero"`
 	// The workspace ID.
-	WorkspaceId *value.Value[string] `json:"workspace-id,omitzero"`
+	WorkspaceID *value.Value[string] `json:"workspace-id,omitzero"`
 	// The workspace name.
 	WorkspaceName *value.Value[string] `json:"workspace-name,omitzero"`
 }

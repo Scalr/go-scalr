@@ -4,84 +4,84 @@ package scalr
 
 import (
 	"github.com/scalr/go-scalr/v2/scalr/client"
-	"github.com/scalr/go-scalr/v2/scalr/ops/access_policy"
-	"github.com/scalr/go-scalr/v2/scalr/ops/access_token"
-	"github.com/scalr/go-scalr/v2/scalr/ops/access_token_usage"
+	"github.com/scalr/go-scalr/v2/scalr/ops/accesspolicy"
+	"github.com/scalr/go-scalr/v2/scalr/ops/accesstoken"
+	"github.com/scalr/go-scalr/v2/scalr/ops/accesstokenusage"
 	"github.com/scalr/go-scalr/v2/scalr/ops/account"
 	"github.com/scalr/go-scalr/v2/scalr/ops/agent"
-	"github.com/scalr/go-scalr/v2/scalr/ops/agent_pool"
-	"github.com/scalr/go-scalr/v2/scalr/ops/agent_pool_mtls_certificate"
-	"github.com/scalr/go-scalr/v2/scalr/ops/ai_usage"
+	"github.com/scalr/go-scalr/v2/scalr/ops/agentpool"
+	"github.com/scalr/go-scalr/v2/scalr/ops/agentpoolmtlscertificate"
+	"github.com/scalr/go-scalr/v2/scalr/ops/aiusage"
 	"github.com/scalr/go-scalr/v2/scalr/ops/apply"
-	"github.com/scalr/go-scalr/v2/scalr/ops/aws_event_bridge_integration"
-	"github.com/scalr/go-scalr/v2/scalr/ops/billing_usage"
-	"github.com/scalr/go-scalr/v2/scalr/ops/checkov_integration"
-	"github.com/scalr/go-scalr/v2/scalr/ops/configuration_version"
-	"github.com/scalr/go-scalr/v2/scalr/ops/container_image"
-	"github.com/scalr/go-scalr/v2/scalr/ops/container_image_version"
-	"github.com/scalr/go-scalr/v2/scalr/ops/cost_estimate"
-	"github.com/scalr/go-scalr/v2/scalr/ops/datadog_integration"
-	"github.com/scalr/go-scalr/v2/scalr/ops/docker_integration"
-	"github.com/scalr/go-scalr/v2/scalr/ops/drift_detection_schedule"
+	"github.com/scalr/go-scalr/v2/scalr/ops/awseventbridgeintegration"
+	"github.com/scalr/go-scalr/v2/scalr/ops/billingusage"
+	"github.com/scalr/go-scalr/v2/scalr/ops/checkovintegration"
+	"github.com/scalr/go-scalr/v2/scalr/ops/configurationversion"
+	"github.com/scalr/go-scalr/v2/scalr/ops/containerimage"
+	"github.com/scalr/go-scalr/v2/scalr/ops/containerimageversion"
+	"github.com/scalr/go-scalr/v2/scalr/ops/costestimate"
+	"github.com/scalr/go-scalr/v2/scalr/ops/datadogintegration"
+	"github.com/scalr/go-scalr/v2/scalr/ops/dockerintegration"
+	"github.com/scalr/go-scalr/v2/scalr/ops/driftdetectionschedule"
 	"github.com/scalr/go-scalr/v2/scalr/ops/environment"
-	"github.com/scalr/go-scalr/v2/scalr/ops/event_definition"
-	"github.com/scalr/go-scalr/v2/scalr/ops/gpg_key"
-	"github.com/scalr/go-scalr/v2/scalr/ops/grafana_integration"
+	"github.com/scalr/go-scalr/v2/scalr/ops/eventdefinition"
+	"github.com/scalr/go-scalr/v2/scalr/ops/gpgkey"
+	"github.com/scalr/go-scalr/v2/scalr/ops/grafanaintegration"
 	"github.com/scalr/go-scalr/v2/scalr/ops/hook"
-	"github.com/scalr/go-scalr/v2/scalr/ops/hook_environment_link"
-	"github.com/scalr/go-scalr/v2/scalr/ops/infracost_integration"
-	"github.com/scalr/go-scalr/v2/scalr/ops/mcp_connection"
+	"github.com/scalr/go-scalr/v2/scalr/ops/hookenvironmentlink"
+	"github.com/scalr/go-scalr/v2/scalr/ops/infracostintegration"
+	"github.com/scalr/go-scalr/v2/scalr/ops/mcpconnection"
 	"github.com/scalr/go-scalr/v2/scalr/ops/misc"
 	"github.com/scalr/go-scalr/v2/scalr/ops/module"
-	"github.com/scalr/go-scalr/v2/scalr/ops/module_namespace"
-	"github.com/scalr/go-scalr/v2/scalr/ops/module_test_provider_configuration_link"
-	"github.com/scalr/go-scalr/v2/scalr/ops/module_usage_namespace"
-	"github.com/scalr/go-scalr/v2/scalr/ops/module_version"
+	"github.com/scalr/go-scalr/v2/scalr/ops/modulenamespace"
+	"github.com/scalr/go-scalr/v2/scalr/ops/moduletestproviderconfigurationlink"
+	"github.com/scalr/go-scalr/v2/scalr/ops/moduleusagenamespace"
+	"github.com/scalr/go-scalr/v2/scalr/ops/moduleversion"
 	"github.com/scalr/go-scalr/v2/scalr/ops/permission"
 	"github.com/scalr/go-scalr/v2/scalr/ops/plan"
 	"github.com/scalr/go-scalr/v2/scalr/ops/policy"
-	"github.com/scalr/go-scalr/v2/scalr/ops/policy_check"
-	"github.com/scalr/go-scalr/v2/scalr/ops/policy_check_result"
-	"github.com/scalr/go-scalr/v2/scalr/ops/policy_group"
+	"github.com/scalr/go-scalr/v2/scalr/ops/policycheck"
+	"github.com/scalr/go-scalr/v2/scalr/ops/policycheckresult"
+	"github.com/scalr/go-scalr/v2/scalr/ops/policygroup"
 	"github.com/scalr/go-scalr/v2/scalr/ops/provider"
-	"github.com/scalr/go-scalr/v2/scalr/ops/provider_configuration"
-	"github.com/scalr/go-scalr/v2/scalr/ops/provider_configuration_link"
-	"github.com/scalr/go-scalr/v2/scalr/ops/provider_configuration_parameter"
-	"github.com/scalr/go-scalr/v2/scalr/ops/provider_version"
+	"github.com/scalr/go-scalr/v2/scalr/ops/providerconfiguration"
+	"github.com/scalr/go-scalr/v2/scalr/ops/providerconfigurationlink"
+	"github.com/scalr/go-scalr/v2/scalr/ops/providerconfigurationparameter"
+	"github.com/scalr/go-scalr/v2/scalr/ops/providerversion"
 	"github.com/scalr/go-scalr/v2/scalr/ops/role"
 	"github.com/scalr/go-scalr/v2/scalr/ops/run"
-	"github.com/scalr/go-scalr/v2/scalr/ops/run_schedule_rule"
-	"github.com/scalr/go-scalr/v2/scalr/ops/run_trigger"
-	"github.com/scalr/go-scalr/v2/scalr/ops/saml_integration"
-	"github.com/scalr/go-scalr/v2/scalr/ops/security_rules"
-	"github.com/scalr/go-scalr/v2/scalr/ops/service_account"
-	"github.com/scalr/go-scalr/v2/scalr/ops/slack_connection"
-	"github.com/scalr/go-scalr/v2/scalr/ops/slack_integration"
-	"github.com/scalr/go-scalr/v2/scalr/ops/software_version"
-	"github.com/scalr/go-scalr/v2/scalr/ops/splunk_integration"
-	"github.com/scalr/go-scalr/v2/scalr/ops/ssh_key"
-	"github.com/scalr/go-scalr/v2/scalr/ops/state_version"
-	"github.com/scalr/go-scalr/v2/scalr/ops/storage_profile"
+	"github.com/scalr/go-scalr/v2/scalr/ops/runschedulerule"
+	"github.com/scalr/go-scalr/v2/scalr/ops/runtrigger"
+	"github.com/scalr/go-scalr/v2/scalr/ops/samlintegration"
+	"github.com/scalr/go-scalr/v2/scalr/ops/securityrules"
+	"github.com/scalr/go-scalr/v2/scalr/ops/serviceaccount"
+	"github.com/scalr/go-scalr/v2/scalr/ops/slackconnection"
+	"github.com/scalr/go-scalr/v2/scalr/ops/slackintegration"
+	"github.com/scalr/go-scalr/v2/scalr/ops/softwareversion"
+	"github.com/scalr/go-scalr/v2/scalr/ops/splunkintegration"
+	"github.com/scalr/go-scalr/v2/scalr/ops/sshkey"
+	"github.com/scalr/go-scalr/v2/scalr/ops/stateversion"
+	"github.com/scalr/go-scalr/v2/scalr/ops/storageprofile"
 	"github.com/scalr/go-scalr/v2/scalr/ops/tag"
 	"github.com/scalr/go-scalr/v2/scalr/ops/team"
-	"github.com/scalr/go-scalr/v2/scalr/ops/terraform_module_usage"
-	"github.com/scalr/go-scalr/v2/scalr/ops/terraform_module_version_usage"
-	"github.com/scalr/go-scalr/v2/scalr/ops/terraform_provider_usage"
-	"github.com/scalr/go-scalr/v2/scalr/ops/terraform_provider_version_usage"
-	"github.com/scalr/go-scalr/v2/scalr/ops/terraform_resource_instance_usage"
-	"github.com/scalr/go-scalr/v2/scalr/ops/terraform_resource_usage"
-	"github.com/scalr/go-scalr/v2/scalr/ops/terraform_version_usage"
-	"github.com/scalr/go-scalr/v2/scalr/ops/test_configuration"
-	"github.com/scalr/go-scalr/v2/scalr/ops/usage_statistic"
+	"github.com/scalr/go-scalr/v2/scalr/ops/terraformmoduleusage"
+	"github.com/scalr/go-scalr/v2/scalr/ops/terraformmoduleversionusage"
+	"github.com/scalr/go-scalr/v2/scalr/ops/terraformproviderusage"
+	"github.com/scalr/go-scalr/v2/scalr/ops/terraformproviderversionusage"
+	"github.com/scalr/go-scalr/v2/scalr/ops/terraformresourceinstanceusage"
+	"github.com/scalr/go-scalr/v2/scalr/ops/terraformresourceusage"
+	"github.com/scalr/go-scalr/v2/scalr/ops/terraformversionusage"
+	"github.com/scalr/go-scalr/v2/scalr/ops/testconfiguration"
+	"github.com/scalr/go-scalr/v2/scalr/ops/usagestatistic"
 	"github.com/scalr/go-scalr/v2/scalr/ops/user"
 	"github.com/scalr/go-scalr/v2/scalr/ops/variable"
-	"github.com/scalr/go-scalr/v2/scalr/ops/variable_set"
-	"github.com/scalr/go-scalr/v2/scalr/ops/variable_set_variable"
-	"github.com/scalr/go-scalr/v2/scalr/ops/vcs_provider"
-	"github.com/scalr/go-scalr/v2/scalr/ops/webhook_integration"
-	"github.com/scalr/go-scalr/v2/scalr/ops/webhook_integration_delivery"
-	"github.com/scalr/go-scalr/v2/scalr/ops/wiz_integration"
-	"github.com/scalr/go-scalr/v2/scalr/ops/workload_identity_provider"
+	"github.com/scalr/go-scalr/v2/scalr/ops/variableset"
+	"github.com/scalr/go-scalr/v2/scalr/ops/variablesetvariable"
+	"github.com/scalr/go-scalr/v2/scalr/ops/vcsprovider"
+	"github.com/scalr/go-scalr/v2/scalr/ops/webhookintegration"
+	"github.com/scalr/go-scalr/v2/scalr/ops/webhookintegrationdelivery"
+	"github.com/scalr/go-scalr/v2/scalr/ops/wizintegration"
+	"github.com/scalr/go-scalr/v2/scalr/ops/workloadidentityprovider"
 	"github.com/scalr/go-scalr/v2/scalr/ops/workspace"
 )
 
@@ -91,85 +91,85 @@ import (
 type Client struct {
 	httpClient *client.HTTPClient
 
-	AWSEventBridgeIntegration           *aws_event_bridge_integration.Client
-	AccessPolicy                        *access_policy.Client
-	AccessToken                         *access_token.Client
-	AccessTokenUsage                    *access_token_usage.Client
-	Account                             *account.Client
-	Agent                               *agent.Client
-	AgentPool                           *agent_pool.Client
-	AgentPoolMTLSCertificate            *agent_pool_mtls_certificate.Client
-	AiUsage                             *ai_usage.Client
-	Apply                               *apply.Client
-	BillingUsage                        *billing_usage.Client
-	CheckovIntegration                  *checkov_integration.Client
-	ConfigurationVersion                *configuration_version.Client
-	ContainerImage                      *container_image.Client
-	ContainerImageVersion               *container_image_version.Client
-	CostEstimate                        *cost_estimate.Client
-	DatadogIntegration                  *datadog_integration.Client
-	DockerIntegration                   *docker_integration.Client
-	DriftDetectionSchedule              *drift_detection_schedule.Client
-	Environment                         *environment.Client
-	EventDefinition                     *event_definition.Client
-	GPGKey                              *gpg_key.Client
-	GrafanaIntegration                  *grafana_integration.Client
-	Hook                                *hook.Client
-	HookEnvironmentLink                 *hook_environment_link.Client
-	InfracostIntegration                *infracost_integration.Client
-	McpConnection                       *mcp_connection.Client
-	Module                              *module.Client
-	ModuleNamespace                     *module_namespace.Client
-	ModuleTestProviderConfigurationLink *module_test_provider_configuration_link.Client
-	ModuleUsageNamespace                *module_usage_namespace.Client
-	ModuleVersion                       *module_version.Client
-	Permission                          *permission.Client
-	Plan                                *plan.Client
-	Policy                              *policy.Client
-	PolicyCheck                         *policy_check.Client
-	PolicyCheckResult                   *policy_check_result.Client
-	PolicyGroup                         *policy_group.Client
-	Provider                            *provider.Client
-	ProviderConfiguration               *provider_configuration.Client
-	ProviderConfigurationLink           *provider_configuration_link.Client
-	ProviderConfigurationParameter      *provider_configuration_parameter.Client
-	ProviderVersion                     *provider_version.Client
-	Role                                *role.Client
-	Run                                 *run.Client
-	RunScheduleRule                     *run_schedule_rule.Client
-	RunTrigger                          *run_trigger.Client
-	SSHKey                              *ssh_key.Client
-	SamlIntegration                     *saml_integration.Client
-	SecurityRules                       *security_rules.Client
-	ServiceAccount                      *service_account.Client
-	SlackConnection                     *slack_connection.Client
-	SlackIntegration                    *slack_integration.Client
-	SoftwareVersion                     *software_version.Client
-	SplunkIntegration                   *splunk_integration.Client
-	StateVersion                        *state_version.Client
-	StorageProfile                      *storage_profile.Client
-	Tag                                 *tag.Client
-	Team                                *team.Client
-	TerraformModuleUsage                *terraform_module_usage.Client
-	TerraformModuleVersionUsage         *terraform_module_version_usage.Client
-	TerraformProviderUsage              *terraform_provider_usage.Client
-	TerraformProviderVersionUsage       *terraform_provider_version_usage.Client
-	TerraformResourceInstanceUsage      *terraform_resource_instance_usage.Client
-	TerraformResourceUsage              *terraform_resource_usage.Client
-	TerraformVersionUsage               *terraform_version_usage.Client
-	TestConfiguration                   *test_configuration.Client
-	UsageStatistic                      *usage_statistic.Client
-	User                                *user.Client
-	Variable                            *variable.Client
-	VariableSet                         *variable_set.Client
-	VariableSetVariable                 *variable_set_variable.Client
-	VcsProvider                         *vcs_provider.Client
-	WebhookIntegration                  *webhook_integration.Client
-	WebhookIntegrationDelivery          *webhook_integration_delivery.Client
-	WizIntegration                      *wiz_integration.Client
-	WorkloadIdentityProvider            *workload_identity_provider.Client
-	Workspace                           *workspace.Client
-	Misc                                *misc.Client
+	AIUsages                             *aiusage.Client
+	AWSEventBridgeIntegrations           *awseventbridgeintegration.Client
+	AccessPolicies                       *accesspolicy.Client
+	AccessTokens                         *accesstoken.Client
+	AccessTokenUsages                    *accesstokenusage.Client
+	Accounts                             *account.Client
+	Agents                               *agent.Client
+	AgentPools                           *agentpool.Client
+	AgentPoolMTLSCertificates            *agentpoolmtlscertificate.Client
+	Applies                              *apply.Client
+	BillingUsages                        *billingusage.Client
+	CheckovIntegrations                  *checkovintegration.Client
+	ConfigurationVersions                *configurationversion.Client
+	ContainerImages                      *containerimage.Client
+	ContainerImageVersions               *containerimageversion.Client
+	CostEstimates                        *costestimate.Client
+	DatadogIntegrations                  *datadogintegration.Client
+	DockerIntegrations                   *dockerintegration.Client
+	DriftDetectionSchedules              *driftdetectionschedule.Client
+	Environments                         *environment.Client
+	EventDefinitions                     *eventdefinition.Client
+	GPGKeys                              *gpgkey.Client
+	GrafanaIntegrations                  *grafanaintegration.Client
+	Hooks                                *hook.Client
+	HookEnvironmentLinks                 *hookenvironmentlink.Client
+	InfracostIntegrations                *infracostintegration.Client
+	MCPConnections                       *mcpconnection.Client
+	Modules                              *module.Client
+	ModuleNamespaces                     *modulenamespace.Client
+	ModuleTestProviderConfigurationLinks *moduletestproviderconfigurationlink.Client
+	ModuleUsageNamespaces                *moduleusagenamespace.Client
+	ModuleVersions                       *moduleversion.Client
+	Permissions                          *permission.Client
+	Plans                                *plan.Client
+	Policies                             *policy.Client
+	PolicyChecks                         *policycheck.Client
+	PolicyCheckResults                   *policycheckresult.Client
+	PolicyGroups                         *policygroup.Client
+	Providers                            *provider.Client
+	ProviderConfigurations               *providerconfiguration.Client
+	ProviderConfigurationLinks           *providerconfigurationlink.Client
+	ProviderConfigurationParameters      *providerconfigurationparameter.Client
+	ProviderVersions                     *providerversion.Client
+	Roles                                *role.Client
+	Runs                                 *run.Client
+	RunScheduleRules                     *runschedulerule.Client
+	RunTriggers                          *runtrigger.Client
+	SAMLIntegrations                     *samlintegration.Client
+	SSHKeys                              *sshkey.Client
+	SecurityRuleses                      *securityrules.Client
+	ServiceAccounts                      *serviceaccount.Client
+	SlackConnections                     *slackconnection.Client
+	SlackIntegrations                    *slackintegration.Client
+	SoftwareVersions                     *softwareversion.Client
+	SplunkIntegrations                   *splunkintegration.Client
+	StateVersions                        *stateversion.Client
+	StorageProfiles                      *storageprofile.Client
+	Tags                                 *tag.Client
+	Teams                                *team.Client
+	TerraformModuleUsages                *terraformmoduleusage.Client
+	TerraformModuleVersionUsages         *terraformmoduleversionusage.Client
+	TerraformProviderUsages              *terraformproviderusage.Client
+	TerraformProviderVersionUsages       *terraformproviderversionusage.Client
+	TerraformResourceInstanceUsages      *terraformresourceinstanceusage.Client
+	TerraformResourceUsages              *terraformresourceusage.Client
+	TerraformVersionUsages               *terraformversionusage.Client
+	TestConfigurations                   *testconfiguration.Client
+	UsageStatistics                      *usagestatistic.Client
+	Users                                *user.Client
+	VCSProviders                         *vcsprovider.Client
+	Variables                            *variable.Client
+	VariableSets                         *variableset.Client
+	VariableSetVariables                 *variablesetvariable.Client
+	WebhookIntegrations                  *webhookintegration.Client
+	WebhookIntegrationDeliveries         *webhookintegrationdelivery.Client
+	WizIntegrations                      *wizintegration.Client
+	WorkloadIdentityProviders            *workloadidentityprovider.Client
+	Workspaces                           *workspace.Client
+	Misc                                 *misc.Client
 }
 
 // Close releases idle connections held by the client's HTTP transport.
@@ -184,85 +184,85 @@ func NewClient(domain string, token string, opts ...client.HTTPClientOption) *Cl
 	httpClient := client.NewHTTPClient(baseURL, token, opts...)
 
 	return &Client{
-		httpClient:                          httpClient,
-		AWSEventBridgeIntegration:           aws_event_bridge_integration.New(httpClient),
-		AccessPolicy:                        access_policy.New(httpClient),
-		AccessToken:                         access_token.New(httpClient),
-		AccessTokenUsage:                    access_token_usage.New(httpClient),
-		Account:                             account.New(httpClient),
-		Agent:                               agent.New(httpClient),
-		AgentPool:                           agent_pool.New(httpClient),
-		AgentPoolMTLSCertificate:            agent_pool_mtls_certificate.New(httpClient),
-		AiUsage:                             ai_usage.New(httpClient),
-		Apply:                               apply.New(httpClient),
-		BillingUsage:                        billing_usage.New(httpClient),
-		CheckovIntegration:                  checkov_integration.New(httpClient),
-		ConfigurationVersion:                configuration_version.New(httpClient),
-		ContainerImage:                      container_image.New(httpClient),
-		ContainerImageVersion:               container_image_version.New(httpClient),
-		CostEstimate:                        cost_estimate.New(httpClient),
-		DatadogIntegration:                  datadog_integration.New(httpClient),
-		DockerIntegration:                   docker_integration.New(httpClient),
-		DriftDetectionSchedule:              drift_detection_schedule.New(httpClient),
-		Environment:                         environment.New(httpClient),
-		EventDefinition:                     event_definition.New(httpClient),
-		GPGKey:                              gpg_key.New(httpClient),
-		GrafanaIntegration:                  grafana_integration.New(httpClient),
-		Hook:                                hook.New(httpClient),
-		HookEnvironmentLink:                 hook_environment_link.New(httpClient),
-		InfracostIntegration:                infracost_integration.New(httpClient),
-		McpConnection:                       mcp_connection.New(httpClient),
-		Module:                              module.New(httpClient),
-		ModuleNamespace:                     module_namespace.New(httpClient),
-		ModuleTestProviderConfigurationLink: module_test_provider_configuration_link.New(httpClient),
-		ModuleUsageNamespace:                module_usage_namespace.New(httpClient),
-		ModuleVersion:                       module_version.New(httpClient),
-		Permission:                          permission.New(httpClient),
-		Plan:                                plan.New(httpClient),
-		Policy:                              policy.New(httpClient),
-		PolicyCheck:                         policy_check.New(httpClient),
-		PolicyCheckResult:                   policy_check_result.New(httpClient),
-		PolicyGroup:                         policy_group.New(httpClient),
-		Provider:                            provider.New(httpClient),
-		ProviderConfiguration:               provider_configuration.New(httpClient),
-		ProviderConfigurationLink:           provider_configuration_link.New(httpClient),
-		ProviderConfigurationParameter:      provider_configuration_parameter.New(httpClient),
-		ProviderVersion:                     provider_version.New(httpClient),
-		Role:                                role.New(httpClient),
-		Run:                                 run.New(httpClient),
-		RunScheduleRule:                     run_schedule_rule.New(httpClient),
-		RunTrigger:                          run_trigger.New(httpClient),
-		SSHKey:                              ssh_key.New(httpClient),
-		SamlIntegration:                     saml_integration.New(httpClient),
-		SecurityRules:                       security_rules.New(httpClient),
-		ServiceAccount:                      service_account.New(httpClient),
-		SlackConnection:                     slack_connection.New(httpClient),
-		SlackIntegration:                    slack_integration.New(httpClient),
-		SoftwareVersion:                     software_version.New(httpClient),
-		SplunkIntegration:                   splunk_integration.New(httpClient),
-		StateVersion:                        state_version.New(httpClient),
-		StorageProfile:                      storage_profile.New(httpClient),
-		Tag:                                 tag.New(httpClient),
-		Team:                                team.New(httpClient),
-		TerraformModuleUsage:                terraform_module_usage.New(httpClient),
-		TerraformModuleVersionUsage:         terraform_module_version_usage.New(httpClient),
-		TerraformProviderUsage:              terraform_provider_usage.New(httpClient),
-		TerraformProviderVersionUsage:       terraform_provider_version_usage.New(httpClient),
-		TerraformResourceInstanceUsage:      terraform_resource_instance_usage.New(httpClient),
-		TerraformResourceUsage:              terraform_resource_usage.New(httpClient),
-		TerraformVersionUsage:               terraform_version_usage.New(httpClient),
-		TestConfiguration:                   test_configuration.New(httpClient),
-		UsageStatistic:                      usage_statistic.New(httpClient),
-		User:                                user.New(httpClient),
-		Variable:                            variable.New(httpClient),
-		VariableSet:                         variable_set.New(httpClient),
-		VariableSetVariable:                 variable_set_variable.New(httpClient),
-		VcsProvider:                         vcs_provider.New(httpClient),
-		WebhookIntegration:                  webhook_integration.New(httpClient),
-		WebhookIntegrationDelivery:          webhook_integration_delivery.New(httpClient),
-		WizIntegration:                      wiz_integration.New(httpClient),
-		WorkloadIdentityProvider:            workload_identity_provider.New(httpClient),
-		Workspace:                           workspace.New(httpClient),
-		Misc:                                misc.New(httpClient),
+		httpClient:                           httpClient,
+		AIUsages:                             aiusage.New(httpClient),
+		AWSEventBridgeIntegrations:           awseventbridgeintegration.New(httpClient),
+		AccessPolicies:                       accesspolicy.New(httpClient),
+		AccessTokens:                         accesstoken.New(httpClient),
+		AccessTokenUsages:                    accesstokenusage.New(httpClient),
+		Accounts:                             account.New(httpClient),
+		Agents:                               agent.New(httpClient),
+		AgentPools:                           agentpool.New(httpClient),
+		AgentPoolMTLSCertificates:            agentpoolmtlscertificate.New(httpClient),
+		Applies:                              apply.New(httpClient),
+		BillingUsages:                        billingusage.New(httpClient),
+		CheckovIntegrations:                  checkovintegration.New(httpClient),
+		ConfigurationVersions:                configurationversion.New(httpClient),
+		ContainerImages:                      containerimage.New(httpClient),
+		ContainerImageVersions:               containerimageversion.New(httpClient),
+		CostEstimates:                        costestimate.New(httpClient),
+		DatadogIntegrations:                  datadogintegration.New(httpClient),
+		DockerIntegrations:                   dockerintegration.New(httpClient),
+		DriftDetectionSchedules:              driftdetectionschedule.New(httpClient),
+		Environments:                         environment.New(httpClient),
+		EventDefinitions:                     eventdefinition.New(httpClient),
+		GPGKeys:                              gpgkey.New(httpClient),
+		GrafanaIntegrations:                  grafanaintegration.New(httpClient),
+		Hooks:                                hook.New(httpClient),
+		HookEnvironmentLinks:                 hookenvironmentlink.New(httpClient),
+		InfracostIntegrations:                infracostintegration.New(httpClient),
+		MCPConnections:                       mcpconnection.New(httpClient),
+		Modules:                              module.New(httpClient),
+		ModuleNamespaces:                     modulenamespace.New(httpClient),
+		ModuleTestProviderConfigurationLinks: moduletestproviderconfigurationlink.New(httpClient),
+		ModuleUsageNamespaces:                moduleusagenamespace.New(httpClient),
+		ModuleVersions:                       moduleversion.New(httpClient),
+		Permissions:                          permission.New(httpClient),
+		Plans:                                plan.New(httpClient),
+		Policies:                             policy.New(httpClient),
+		PolicyChecks:                         policycheck.New(httpClient),
+		PolicyCheckResults:                   policycheckresult.New(httpClient),
+		PolicyGroups:                         policygroup.New(httpClient),
+		Providers:                            provider.New(httpClient),
+		ProviderConfigurations:               providerconfiguration.New(httpClient),
+		ProviderConfigurationLinks:           providerconfigurationlink.New(httpClient),
+		ProviderConfigurationParameters:      providerconfigurationparameter.New(httpClient),
+		ProviderVersions:                     providerversion.New(httpClient),
+		Roles:                                role.New(httpClient),
+		Runs:                                 run.New(httpClient),
+		RunScheduleRules:                     runschedulerule.New(httpClient),
+		RunTriggers:                          runtrigger.New(httpClient),
+		SAMLIntegrations:                     samlintegration.New(httpClient),
+		SSHKeys:                              sshkey.New(httpClient),
+		SecurityRuleses:                      securityrules.New(httpClient),
+		ServiceAccounts:                      serviceaccount.New(httpClient),
+		SlackConnections:                     slackconnection.New(httpClient),
+		SlackIntegrations:                    slackintegration.New(httpClient),
+		SoftwareVersions:                     softwareversion.New(httpClient),
+		SplunkIntegrations:                   splunkintegration.New(httpClient),
+		StateVersions:                        stateversion.New(httpClient),
+		StorageProfiles:                      storageprofile.New(httpClient),
+		Tags:                                 tag.New(httpClient),
+		Teams:                                team.New(httpClient),
+		TerraformModuleUsages:                terraformmoduleusage.New(httpClient),
+		TerraformModuleVersionUsages:         terraformmoduleversionusage.New(httpClient),
+		TerraformProviderUsages:              terraformproviderusage.New(httpClient),
+		TerraformProviderVersionUsages:       terraformproviderversionusage.New(httpClient),
+		TerraformResourceInstanceUsages:      terraformresourceinstanceusage.New(httpClient),
+		TerraformResourceUsages:              terraformresourceusage.New(httpClient),
+		TerraformVersionUsages:               terraformversionusage.New(httpClient),
+		TestConfigurations:                   testconfiguration.New(httpClient),
+		UsageStatistics:                      usagestatistic.New(httpClient),
+		Users:                                user.New(httpClient),
+		VCSProviders:                         vcsprovider.New(httpClient),
+		Variables:                            variable.New(httpClient),
+		VariableSets:                         variableset.New(httpClient),
+		VariableSetVariables:                 variablesetvariable.New(httpClient),
+		WebhookIntegrations:                  webhookintegration.New(httpClient),
+		WebhookIntegrationDeliveries:         webhookintegrationdelivery.New(httpClient),
+		WizIntegrations:                      wizintegration.New(httpClient),
+		WorkloadIdentityProviders:            workloadidentityprovider.New(httpClient),
+		Workspaces:                           workspace.New(httpClient),
+		Misc:                                 misc.New(httpClient),
 	}
 }

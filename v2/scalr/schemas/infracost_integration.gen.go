@@ -45,7 +45,7 @@ func (r InfracostIntegration) GetResourceType() string {
 // InfracostIntegrationAttributes holds the attributes for InfracostIntegration (response)
 type InfracostIntegrationAttributes struct {
 	// The API key.
-	ApiKey *string `json:"api-key"`
+	APIKey *string `json:"api-key"`
 	// Message from service that points to the nature of a problem
 	ErrMessage *string `json:"err-message"`
 	// Indicates whether the integration is available in any environment of the account without directly linking it.
@@ -165,7 +165,7 @@ func (r InfracostIntegrationRequest) GetResourceType() string {
 // InfracostIntegrationAttributesRequest holds the attributes for InfracostIntegration (request)
 type InfracostIntegrationAttributesRequest struct {
 	// The API key.
-	ApiKey *value.Value[string] `json:"api-key,omitzero"`
+	APIKey *value.Value[string] `json:"api-key,omitzero"`
 	// Indicates whether the integration is available in any environment of the account without directly linking it.
 	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// Name of the Infracost integration

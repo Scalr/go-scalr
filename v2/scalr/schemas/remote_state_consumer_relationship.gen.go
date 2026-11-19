@@ -5,12 +5,12 @@ package schemas
 // Represents remote state consumers' relationship.
 type RemoteStateConsumerRelationship struct {
 	Type string `json:"type,omitempty"`
-	Id   string `json:"id,omitempty"`
+	ID   string `json:"id,omitempty"`
 }
 
 // GetID returns the resource ID (implements client.ResourceLike)
 func (r RemoteStateConsumerRelationship) GetID() string {
-	return r.Id
+	return r.ID
 }
 
 // GetResourceType returns the JSON:API resource type (implements client.ResourceLike)

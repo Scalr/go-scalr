@@ -3,5 +3,5 @@
 package schemas
 
 type WorkspaceSSHKeyLinkRequest struct {
-	SshKey string `json:"ssh-key,omitempty"`
+	SSHKey string `json:"ssh-key,omitempty"`
 }

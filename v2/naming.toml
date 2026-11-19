@@ -1,0 +1,18 @@
+# Naming configuration for the generated client (read by scalr-gen, see `make generate`).
+#
+# The OpenAPI spec decides what the API offers; this file decides how it is spelled in Go.
+
+# Words written as initialisms in Go identifiers, in their Go spelling.
+# Matching is per word and case-insensitive: with "ID" listed, "account-id" becomes AccountID,
+# "provider-ids" becomes ProviderIDs, and "identity" stays Identity.
+# See https://go.dev/wiki/CodeReviewComments#initialisms
+initialisms = [
+    # Common Go initialisms
+    "ACL", "API", "ASCII", "CPU", "CSS", "DNS", "EOF", "GUID", "HTML", "HTTP", "HTTPS", "ID",
+    "IP", "JSON", "QPS", "RAM", "RPC", "SLA", "SMTP", "SQL", "SSH", "TCP", "TLS", "TTL",
+    "UDP", "UI", "UID", "UUID", "URI", "URL", "UTF", "VM", "XML", "XSRF", "XSS", "YAML",
+
+    # Scalr API
+    "AI", "AWS", "CA", "CSR", "GPG", "IAM", "MCP", "MTLS", "OAuth", "OIDC", "PR", "SAML",
+    "SHA", "SSO", "TF", "VCS",
+]

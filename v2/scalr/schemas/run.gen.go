@@ -15,7 +15,7 @@ type RunActor string
 
 // RunActor constants
 const (
-	RunActorAiAgent        RunActor = "ai-agent"
+	RunActorAIAgent        RunActor = "ai-agent"
 	RunActorScalrSystem    RunActor = "scalr-system"
 	RunActorServiceAccount RunActor = "service-account"
 	RunActorUnknown        RunActor = "unknown"
@@ -162,7 +162,7 @@ type RunRelationships struct {
 	StatusTransitions []*StatusTransition `json:"status-transitions"`
 	Tags              []*Tag              `json:"tags"`
 	// Relation to the Git commit information, when the run's `configuration-version` source is `vcs`
-	VcsRevision *VcsRevision `json:"vcs-revision"`
+	VCSRevision *VCSRevision `json:"vcs-revision"`
 	// The workspace this Run belongs to.
 	Workspace *Workspace `json:"workspace"`
 }
@@ -397,7 +397,7 @@ func (r *RunRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsRevision = &VcsRevision{
+			r.VCSRevision = &VCSRevision{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -589,15 +589,15 @@ func (r *RunRelationships) PopulateIncludes(included []map[string]interface{}) {
 			}
 		}
 	}
-	// Populate to-one relationship: VcsRevision
-	if r.VcsRevision != nil && r.VcsRevision.ID != "" {
-		key := r.VcsRevision.Type + ":" + r.VcsRevision.ID
+	// Populate to-one relationship: VCSRevision
+	if r.VCSRevision != nil && r.VCSRevision.ID != "" {
+		key := r.VCSRevision.Type + ":" + r.VCSRevision.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
-			var full VcsRevision
+			var full VCSRevision
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsRevision = &full
+				r.VCSRevision = &full
 			}
 		}
 	}

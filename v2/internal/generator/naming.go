@@ -1,0 +1,232 @@
+package generator
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+	"unicode"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/iancoleman/strcase"
+)
+
+// namer turns spec names into Go identifiers, spelling configured words as initialisms.
+type namer struct {
+	initialisms map[string]string // lowercase word -> Go spelling, e.g. "oauth" -> "OAuth"
+}
+
+func newNamer(cfg NamingConfig) namer {
+	n := namer{initialisms: make(map[string]string, len(cfg.Initialisms))}
+	for _, w := range cfg.Initialisms {
+		n.initialisms[strings.ToLower(w)] = w
+	}
+	return n
+}
+
+// goName converts a spec name (snake_case, kebab-case, camelCase, …) to an exported Go
+// identifier with Go-style initialisms: "vcs-provider-id" becomes "VCSProviderID".
+func (n namer) goName(s string) string {
+	return n.fixInitialisms(strcase.ToCamel(s))
+}
+
+// lowerGoName is goName for unexported identifiers: "account-id" becomes "accountID",
+// "url-path" becomes "urlPath".
+func (n namer) lowerGoName(s string) string {
+	words := splitWords(n.goName(s))
+	if len(words) == 0 {
+		return ""
+	}
+	words[0] = strings.ToLower(words[0])
+	return strings.Join(words, "")
+}
+
+// fixInitialisms rewrites the words of a CamelCase identifier that are initialisms:
+// "AccountId" becomes "AccountID", "AwsEventBridge" becomes "AWSEventBridge",
+// "ProviderIds" becomes "ProviderIDs".
+func (n namer) fixInitialisms(s string) string {
+	words := splitWords(s)
+	for i, w := range words {
+		lw := strings.ToLower(w)
+		if r, ok := n.initialisms[lw]; ok {
+			words[i] = r
+		} else if base, ok := strings.CutSuffix(lw, "s"); ok && len(base) > 1 {
+			if r, ok := n.initialisms[base]; ok {
+				words[i] = r + "s"
+			}
+		}
+	}
+	return strings.Join(words, "")
+}
+
+// splitWords splits a CamelCase identifier into words. A run of capitals is one word
+// ("AWSEvent" is AWS, Event), and digits form their own word ("Sha256" is Sha, 256).
+func splitWords(s string) []string {
+	r := []rune(s)
+	var words []string
+	start := 0
+	for i := 1; i < len(r); i++ {
+		prev, cur := r[i-1], r[i]
+		var next rune
+		if i+1 < len(r) {
+			next = r[i+1]
+		}
+		boundary := (unicode.IsLower(prev) && unicode.IsUpper(cur)) ||
+			(unicode.IsUpper(prev) && unicode.IsUpper(cur) && unicode.IsLower(next)) ||
+			(unicode.IsDigit(prev) != unicode.IsDigit(cur))
+		if boundary {
+			words = append(words, string(r[start:i]))
+			start = i
+		}
+	}
+	if start < len(r) {
+		words = append(words, string(r[start:]))
+	}
+	return words
+}
+
+// packageName is the Go package name of a resource: lowercase, without separators,
+// e.g. "AWSEventBridgeIntegration" becomes "awseventbridgeintegration".
+func packageName(resource string) string {
+	return strings.ToLower(resource)
+}
+
+// plural is the English plural of the last word of a CamelCase name, used for the
+// resource fields of the root client: Workspace → Workspaces, AccessPolicy → AccessPolicies.
+func plural(name string) string {
+	lower := strings.ToLower(name)
+	switch {
+	case strings.HasSuffix(lower, "y") && !strings.HasSuffix(lower, "ay") &&
+		!strings.HasSuffix(lower, "ey") && !strings.HasSuffix(lower, "oy"):
+		return name[:len(name)-1] + "ies"
+	case strings.HasSuffix(lower, "s"), strings.HasSuffix(lower, "x"),
+		strings.HasSuffix(lower, "sh"), strings.HasSuffix(lower, "ch"):
+		return name + "es"
+	default:
+		return name + "s"
+	}
+}
+
+const schemaRefPrefix = "#/components/schemas/"
+
+// normalizeSchemaNames renames the component schemas of doc to Go-style names (initialisms
+// fixed) and rewrites every reference to them, so the rest of the generator only sees the
+// final type names.
+func (n namer) normalizeSchemaNames(doc *openapi3.T) error {
+	if doc.Components == nil {
+		return nil
+	}
+
+	renames := make(map[string]string, len(doc.Components.Schemas))
+	byNewName := make(map[string]string, len(doc.Components.Schemas))
+	keys := make([]string, 0, len(doc.Components.Schemas))
+	for name := range doc.Components.Schemas {
+		keys = append(keys, name)
+	}
+	sort.Strings(keys)
+	for _, name := range keys {
+		newName := n.fixInitialisms(name)
+		if other, dup := byNewName[newName]; dup {
+			return fmt.Errorf("schemas %s and %s both map to the Go name %s", other, name, newName)
+		}
+		byNewName[newName] = name
+		renames[name] = newName
+	}
+
+	schemas := make(openapi3.Schemas, len(doc.Components.Schemas))
+	for name, ref := range doc.Components.Schemas {
+		schemas[renames[name]] = ref
+	}
+	doc.Components.Schemas = schemas
+
+	w := refRewriter{renames: renames, seen: map[*openapi3.Schema]bool{}}
+	for _, ref := range doc.Components.Schemas {
+		w.schema(ref)
+	}
+	for _, p := range doc.Components.Parameters {
+		w.parameter(p)
+	}
+	for _, rb := range doc.Components.RequestBodies {
+		w.requestBody(rb)
+	}
+	for _, r := range doc.Components.Responses {
+		w.response(r)
+	}
+	for _, item := range doc.Paths.Map() {
+		for _, p := range item.Parameters {
+			w.parameter(p)
+		}
+		for _, op := range item.Operations() {
+			for _, p := range op.Parameters {
+				w.parameter(p)
+			}
+			w.requestBody(op.RequestBody)
+			if op.Responses != nil {
+				for _, r := range op.Responses.Map() {
+					w.response(r)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// refRewriter rewrites schema references according to renames, visiting each schema once.
+type refRewriter struct {
+	renames map[string]string
+	seen    map[*openapi3.Schema]bool
+}
+
+func (w refRewriter) schema(ref *openapi3.SchemaRef) {
+	if ref == nil {
+		return
+	}
+	if name, ok := strings.CutPrefix(ref.Ref, schemaRefPrefix); ok {
+		if newName, ok := w.renames[name]; ok {
+			ref.Ref = schemaRefPrefix + newName
+		}
+	}
+	s := ref.Value
+	if s == nil || w.seen[s] {
+		return
+	}
+	w.seen[s] = true
+	for _, p := range s.Properties {
+		w.schema(p)
+	}
+	w.schema(s.Items)
+	w.schema(s.Not)
+	w.schema(s.AdditionalProperties.Schema)
+	for _, group := range []openapi3.SchemaRefs{s.AllOf, s.AnyOf, s.OneOf} {
+		for _, sub := range group {
+			w.schema(sub)
+		}
+	}
+}
+
+func (w refRewriter) parameter(ref *openapi3.ParameterRef) {
+	if ref == nil || ref.Value == nil {
+		return
+	}
+	w.schema(ref.Value.Schema)
+	w.content(ref.Value.Content)
+}
+
+func (w refRewriter) requestBody(ref *openapi3.RequestBodyRef) {
+	if ref != nil && ref.Value != nil {
+		w.content(ref.Value.Content)
+	}
+}
+
+func (w refRewriter) response(ref *openapi3.ResponseRef) {
+	if ref != nil && ref.Value != nil {
+		w.content(ref.Value.Content)
+	}
+}
+
+func (w refRewriter) content(c openapi3.Content) {
+	for _, mt := range c {
+		if mt != nil {
+			w.schema(mt.Schema)
+		}
+	}
+}

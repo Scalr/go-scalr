@@ -8,56 +8,56 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// ProviderConfigurationAwsAccountType represents the type for ProviderConfigurationAwsAccountType
+// ProviderConfigurationAWSAccountType represents the type for ProviderConfigurationAWSAccountType
 // The type of AWS account, available options: `regular`, `gov-cloud`, `cn-cloud`.
-type ProviderConfigurationAwsAccountType string
+type ProviderConfigurationAWSAccountType string
 
-// ProviderConfigurationAwsAccountType constants
+// ProviderConfigurationAWSAccountType constants
 const (
-	ProviderConfigurationAwsAccountTypeCnCloud  ProviderConfigurationAwsAccountType = "cn-cloud"
-	ProviderConfigurationAwsAccountTypeGovCloud ProviderConfigurationAwsAccountType = "gov-cloud"
-	ProviderConfigurationAwsAccountTypeRegular  ProviderConfigurationAwsAccountType = "regular"
+	ProviderConfigurationAWSAccountTypeCnCloud  ProviderConfigurationAWSAccountType = "cn-cloud"
+	ProviderConfigurationAWSAccountTypeGovCloud ProviderConfigurationAWSAccountType = "gov-cloud"
+	ProviderConfigurationAWSAccountTypeRegular  ProviderConfigurationAWSAccountType = "regular"
 )
 
-// ProviderConfigurationAwsCredentialsSource represents the type for ProviderConfigurationAwsCredentialsSource
+// ProviderConfigurationAWSCredentialsSource represents the type for ProviderConfigurationAWSCredentialsSource
 // The credential source for the initial assume-role call. Applicable when the trusted entity type is `aws_service`. Available options: `Ec2InstanceMetadata`, `EcsContainer`. Defaults to `Ec2InstanceMetadata`.
-type ProviderConfigurationAwsCredentialsSource string
+type ProviderConfigurationAWSCredentialsSource string
 
-// ProviderConfigurationAwsCredentialsSource constants
+// ProviderConfigurationAWSCredentialsSource constants
 const (
-	ProviderConfigurationAwsCredentialsSourceEc2InstanceMetadata ProviderConfigurationAwsCredentialsSource = "Ec2InstanceMetadata"
-	ProviderConfigurationAwsCredentialsSourceEcsContainer        ProviderConfigurationAwsCredentialsSource = "EcsContainer"
+	ProviderConfigurationAWSCredentialsSourceEc2InstanceMetadata ProviderConfigurationAWSCredentialsSource = "Ec2InstanceMetadata"
+	ProviderConfigurationAWSCredentialsSourceEcsContainer        ProviderConfigurationAWSCredentialsSource = "EcsContainer"
 )
 
-// ProviderConfigurationAwsCredentialsType represents the type for ProviderConfigurationAwsCredentialsType
+// ProviderConfigurationAWSCredentialsType represents the type for ProviderConfigurationAWSCredentialsType
 // The type of AWS credential, available options: `access_keys`, `role_delegation`, `oidc`.
-type ProviderConfigurationAwsCredentialsType string
+type ProviderConfigurationAWSCredentialsType string
 
-// ProviderConfigurationAwsCredentialsType constants
+// ProviderConfigurationAWSCredentialsType constants
 const (
-	ProviderConfigurationAwsCredentialsTypeAccessKeys     ProviderConfigurationAwsCredentialsType = "access_keys"
-	ProviderConfigurationAwsCredentialsTypeOidc           ProviderConfigurationAwsCredentialsType = "oidc"
-	ProviderConfigurationAwsCredentialsTypeRoleDelegation ProviderConfigurationAwsCredentialsType = "role_delegation"
+	ProviderConfigurationAWSCredentialsTypeAccessKeys     ProviderConfigurationAWSCredentialsType = "access_keys"
+	ProviderConfigurationAWSCredentialsTypeOIDC           ProviderConfigurationAWSCredentialsType = "oidc"
+	ProviderConfigurationAWSCredentialsTypeRoleDelegation ProviderConfigurationAWSCredentialsType = "role_delegation"
 )
 
-// ProviderConfigurationAwsDefaultTagsStrategy represents the type for ProviderConfigurationAwsDefaultTagsStrategy
+// ProviderConfigurationAWSDefaultTagsStrategy represents the type for ProviderConfigurationAWSDefaultTagsStrategy
 // On duplicate key behaviour for default tags. Available options: - `skip`: the existing tags will not be changed - `update`: the existing tags will be replaced with the new one
-type ProviderConfigurationAwsDefaultTagsStrategy string
+type ProviderConfigurationAWSDefaultTagsStrategy string
 
-// ProviderConfigurationAwsDefaultTagsStrategy constants
+// ProviderConfigurationAWSDefaultTagsStrategy constants
 const (
-	ProviderConfigurationAwsDefaultTagsStrategySkip   ProviderConfigurationAwsDefaultTagsStrategy = "skip"
-	ProviderConfigurationAwsDefaultTagsStrategyUpdate ProviderConfigurationAwsDefaultTagsStrategy = "update"
+	ProviderConfigurationAWSDefaultTagsStrategySkip   ProviderConfigurationAWSDefaultTagsStrategy = "skip"
+	ProviderConfigurationAWSDefaultTagsStrategyUpdate ProviderConfigurationAWSDefaultTagsStrategy = "update"
 )
 
-// ProviderConfigurationAwsTrustedEntityType represents the type for ProviderConfigurationAwsTrustedEntityType
+// ProviderConfigurationAWSTrustedEntityType represents the type for ProviderConfigurationAWSTrustedEntityType
 // Trusted entity type, available options: `aws_account`, `aws_service`. This option is required with the `role_delegation` credential type.
-type ProviderConfigurationAwsTrustedEntityType string
+type ProviderConfigurationAWSTrustedEntityType string
 
-// ProviderConfigurationAwsTrustedEntityType constants
+// ProviderConfigurationAWSTrustedEntityType constants
 const (
-	ProviderConfigurationAwsTrustedEntityTypeAwsAccount ProviderConfigurationAwsTrustedEntityType = "aws_account"
-	ProviderConfigurationAwsTrustedEntityTypeAwsService ProviderConfigurationAwsTrustedEntityType = "aws_service"
+	ProviderConfigurationAWSTrustedEntityTypeAWSAccount ProviderConfigurationAWSTrustedEntityType = "aws_account"
+	ProviderConfigurationAWSTrustedEntityTypeAWSService ProviderConfigurationAWSTrustedEntityType = "aws_service"
 )
 
 // ProviderConfigurationAzurermAuthType represents the type for ProviderConfigurationAzurermAuthType
@@ -67,7 +67,7 @@ type ProviderConfigurationAzurermAuthType string
 // ProviderConfigurationAzurermAuthType constants
 const (
 	ProviderConfigurationAzurermAuthTypeClientSecrets ProviderConfigurationAzurermAuthType = "client-secrets"
-	ProviderConfigurationAzurermAuthTypeOidc          ProviderConfigurationAzurermAuthType = "oidc"
+	ProviderConfigurationAzurermAuthTypeOIDC          ProviderConfigurationAzurermAuthType = "oidc"
 )
 
 // ProviderConfigurationGoogleAuthType represents the type for ProviderConfigurationGoogleAuthType
@@ -76,7 +76,7 @@ type ProviderConfigurationGoogleAuthType string
 
 // ProviderConfigurationGoogleAuthType constants
 const (
-	ProviderConfigurationGoogleAuthTypeOidc              ProviderConfigurationGoogleAuthType = "oidc"
+	ProviderConfigurationGoogleAuthTypeOIDC              ProviderConfigurationGoogleAuthType = "oidc"
 	ProviderConfigurationGoogleAuthTypeServiceAccountKey ProviderConfigurationGoogleAuthType = "service-account-key"
 )
 
@@ -125,44 +125,44 @@ func (r ProviderConfiguration) GetResourceType() string {
 
 // ProviderConfigurationAttributes holds the attributes for ProviderConfiguration (response)
 type ProviderConfigurationAttributes struct {
+	// AWS access key. This option is required with the `access_keys` credential type.
+	AWSAccessKey *string `json:"aws-access-key"`
+	// The type of AWS account, available options: `regular`, `gov-cloud`, `cn-cloud`.
+	AWSAccountType *ProviderConfigurationAWSAccountType `json:"aws-account-type"`
+	// The value of the aud claim for the identity token.
+	AWSAudience *string `json:"aws-audience"`
+	// The credential source for the initial assume-role call. Applicable when the trusted entity type is `aws_service`. Available options: `Ec2InstanceMetadata`, `EcsContainer`. Defaults to `Ec2InstanceMetadata`.
+	AWSCredentialsSource *ProviderConfigurationAWSCredentialsSource `json:"aws-credentials-source"`
+	// The type of AWS credential, available options: `access_keys`, `role_delegation`, `oidc`.
+	AWSCredentialsType *ProviderConfigurationAWSCredentialsType `json:"aws-credentials-type"`
+	// Default tags to be applied to all resources created by this provider configuration.
+	AWSDefaultTags *map[string]interface{} `json:"aws-default-tags"`
+	// Fail the run when the `default_tags` block of the aws provider in the configuration cannot be evaluated to merge with `aws-default-tags`. When disabled, the run continues without the Scalr default tags and shows a warning.
+	AWSDefaultTagsFailOnMergeError *bool `json:"aws-default-tags-fail-on-merge-error"`
+	// On duplicate key behaviour for default tags. Available options: - `skip`: the existing tags will not be changed - `update`: the existing tags will be replaced with the new one
+	AWSDefaultTagsStrategy *ProviderConfigurationAWSDefaultTagsStrategy `json:"aws-default-tags-strategy"`
+	// External identifier to use when assuming the role. This option is required with the `role_delegation` credential type.
+	AWSExternalID *string `json:"aws-external-id"`
+	// Amazon Resource Name (ARN) of the IAM Role to assume. This option is required with the `role_delegation` and `oidc` credential type.
+	AWSRoleArn *string `json:"aws-role-arn"`
+	// AWS secret key. This option is required with the `access_keys` credential type.
+	AWSSecretKey *string `json:"aws-secret-key"`
+	// Trusted entity type, available options: `aws_account`, `aws_service`. This option is required with the `role_delegation` credential type.
+	AWSTrustedEntityType *ProviderConfigurationAWSTrustedEntityType `json:"aws-trusted-entity-type"`
 	// Use this provider configuration only for the apply phase. This option is available only for built in AWS providers.
 	ApplyOnly bool `json:"apply-only"`
-	// AWS access key. This option is required with the `access_keys` credential type.
-	AwsAccessKey *string `json:"aws-access-key"`
-	// The type of AWS account, available options: `regular`, `gov-cloud`, `cn-cloud`.
-	AwsAccountType *ProviderConfigurationAwsAccountType `json:"aws-account-type"`
-	// The value of the aud claim for the identity token.
-	AwsAudience *string `json:"aws-audience"`
-	// The credential source for the initial assume-role call. Applicable when the trusted entity type is `aws_service`. Available options: `Ec2InstanceMetadata`, `EcsContainer`. Defaults to `Ec2InstanceMetadata`.
-	AwsCredentialsSource *ProviderConfigurationAwsCredentialsSource `json:"aws-credentials-source"`
-	// The type of AWS credential, available options: `access_keys`, `role_delegation`, `oidc`.
-	AwsCredentialsType *ProviderConfigurationAwsCredentialsType `json:"aws-credentials-type"`
-	// Default tags to be applied to all resources created by this provider configuration.
-	AwsDefaultTags *map[string]interface{} `json:"aws-default-tags"`
-	// Fail the run when the `default_tags` block of the aws provider in the configuration cannot be evaluated to merge with `aws-default-tags`. When disabled, the run continues without the Scalr default tags and shows a warning.
-	AwsDefaultTagsFailOnMergeError *bool `json:"aws-default-tags-fail-on-merge-error"`
-	// On duplicate key behaviour for default tags. Available options: - `skip`: the existing tags will not be changed - `update`: the existing tags will be replaced with the new one
-	AwsDefaultTagsStrategy *ProviderConfigurationAwsDefaultTagsStrategy `json:"aws-default-tags-strategy"`
-	// External identifier to use when assuming the role. This option is required with the `role_delegation` credential type.
-	AwsExternalId *string `json:"aws-external-id"`
-	// Amazon Resource Name (ARN) of the IAM Role to assume. This option is required with the `role_delegation` and `oidc` credential type.
-	AwsRoleArn *string `json:"aws-role-arn"`
-	// AWS secret key. This option is required with the `access_keys` credential type.
-	AwsSecretKey *string `json:"aws-secret-key"`
-	// Trusted entity type, available options: `aws_account`, `aws_service`. This option is required with the `role_delegation` credential type.
-	AwsTrustedEntityType *ProviderConfigurationAwsTrustedEntityType `json:"aws-trusted-entity-type"`
 	// The value of the aud claim for the identity token.
 	AzurermAudience *string `json:"azurerm-audience"`
 	// The type of azurerm credentials, available options: `client-secrets`, `oidc`.
 	AzurermAuthType *ProviderConfigurationAzurermAuthType `json:"azurerm-auth-type"`
 	// The Client ID which should be used.
-	AzurermClientId *string `json:"azurerm-client-id"`
+	AzurermClientID *string `json:"azurerm-client-id"`
 	// The Client Secret which should be used.
 	AzurermClientSecret *string `json:"azurerm-client-secret"`
 	// The Subscription ID which should be used.
-	AzurermSubscriptionId *string `json:"azurerm-subscription-id"`
+	AzurermSubscriptionID *string `json:"azurerm-subscription-id"`
 	// The Tenant ID should be used.
-	AzurermTenantId *string `json:"azurerm-tenant-id"`
+	AzurermTenantID *string `json:"azurerm-tenant-id"`
 	// Contains the error message if the provider configuration is in an `errored` status.
 	ErrorMessage *string `json:"error-message"`
 	// Export provider variables into the run environment. This option is available only for built in providers.
@@ -463,44 +463,44 @@ func (r ProviderConfigurationRequest) GetResourceType() string {
 
 // ProviderConfigurationAttributesRequest holds the attributes for ProviderConfiguration (request)
 type ProviderConfigurationAttributesRequest struct {
+	// AWS access key. This option is required with the `access_keys` credential type.
+	AWSAccessKey *value.Value[string] `json:"aws-access-key,omitzero"`
+	// The type of AWS account, available options: `regular`, `gov-cloud`, `cn-cloud`.
+	AWSAccountType *value.Value[ProviderConfigurationAWSAccountType] `json:"aws-account-type,omitzero"`
+	// The value of the aud claim for the identity token.
+	AWSAudience *value.Value[string] `json:"aws-audience,omitzero"`
+	// The credential source for the initial assume-role call. Applicable when the trusted entity type is `aws_service`. Available options: `Ec2InstanceMetadata`, `EcsContainer`. Defaults to `Ec2InstanceMetadata`.
+	AWSCredentialsSource *value.Value[ProviderConfigurationAWSCredentialsSource] `json:"aws-credentials-source,omitzero"`
+	// The type of AWS credential, available options: `access_keys`, `role_delegation`, `oidc`.
+	AWSCredentialsType *value.Value[ProviderConfigurationAWSCredentialsType] `json:"aws-credentials-type,omitzero"`
+	// Default tags to be applied to all resources created by this provider configuration.
+	AWSDefaultTags *value.Value[map[string]interface{}] `json:"aws-default-tags,omitzero"`
+	// Fail the run when the `default_tags` block of the aws provider in the configuration cannot be evaluated to merge with `aws-default-tags`. When disabled, the run continues without the Scalr default tags and shows a warning.
+	AWSDefaultTagsFailOnMergeError *value.Value[bool] `json:"aws-default-tags-fail-on-merge-error,omitzero"`
+	// On duplicate key behaviour for default tags. Available options: - `skip`: the existing tags will not be changed - `update`: the existing tags will be replaced with the new one
+	AWSDefaultTagsStrategy *value.Value[ProviderConfigurationAWSDefaultTagsStrategy] `json:"aws-default-tags-strategy,omitzero"`
+	// External identifier to use when assuming the role. This option is required with the `role_delegation` credential type.
+	AWSExternalID *value.Value[string] `json:"aws-external-id,omitzero"`
+	// Amazon Resource Name (ARN) of the IAM Role to assume. This option is required with the `role_delegation` and `oidc` credential type.
+	AWSRoleArn *value.Value[string] `json:"aws-role-arn,omitzero"`
+	// AWS secret key. This option is required with the `access_keys` credential type.
+	AWSSecretKey *value.Value[string] `json:"aws-secret-key,omitzero"`
+	// Trusted entity type, available options: `aws_account`, `aws_service`. This option is required with the `role_delegation` credential type.
+	AWSTrustedEntityType *value.Value[ProviderConfigurationAWSTrustedEntityType] `json:"aws-trusted-entity-type,omitzero"`
 	// Use this provider configuration only for the apply phase. This option is available only for built in AWS providers.
 	ApplyOnly *value.Value[bool] `json:"apply-only,omitzero"`
-	// AWS access key. This option is required with the `access_keys` credential type.
-	AwsAccessKey *value.Value[string] `json:"aws-access-key,omitzero"`
-	// The type of AWS account, available options: `regular`, `gov-cloud`, `cn-cloud`.
-	AwsAccountType *value.Value[ProviderConfigurationAwsAccountType] `json:"aws-account-type,omitzero"`
-	// The value of the aud claim for the identity token.
-	AwsAudience *value.Value[string] `json:"aws-audience,omitzero"`
-	// The credential source for the initial assume-role call. Applicable when the trusted entity type is `aws_service`. Available options: `Ec2InstanceMetadata`, `EcsContainer`. Defaults to `Ec2InstanceMetadata`.
-	AwsCredentialsSource *value.Value[ProviderConfigurationAwsCredentialsSource] `json:"aws-credentials-source,omitzero"`
-	// The type of AWS credential, available options: `access_keys`, `role_delegation`, `oidc`.
-	AwsCredentialsType *value.Value[ProviderConfigurationAwsCredentialsType] `json:"aws-credentials-type,omitzero"`
-	// Default tags to be applied to all resources created by this provider configuration.
-	AwsDefaultTags *value.Value[map[string]interface{}] `json:"aws-default-tags,omitzero"`
-	// Fail the run when the `default_tags` block of the aws provider in the configuration cannot be evaluated to merge with `aws-default-tags`. When disabled, the run continues without the Scalr default tags and shows a warning.
-	AwsDefaultTagsFailOnMergeError *value.Value[bool] `json:"aws-default-tags-fail-on-merge-error,omitzero"`
-	// On duplicate key behaviour for default tags. Available options: - `skip`: the existing tags will not be changed - `update`: the existing tags will be replaced with the new one
-	AwsDefaultTagsStrategy *value.Value[ProviderConfigurationAwsDefaultTagsStrategy] `json:"aws-default-tags-strategy,omitzero"`
-	// External identifier to use when assuming the role. This option is required with the `role_delegation` credential type.
-	AwsExternalId *value.Value[string] `json:"aws-external-id,omitzero"`
-	// Amazon Resource Name (ARN) of the IAM Role to assume. This option is required with the `role_delegation` and `oidc` credential type.
-	AwsRoleArn *value.Value[string] `json:"aws-role-arn,omitzero"`
-	// AWS secret key. This option is required with the `access_keys` credential type.
-	AwsSecretKey *value.Value[string] `json:"aws-secret-key,omitzero"`
-	// Trusted entity type, available options: `aws_account`, `aws_service`. This option is required with the `role_delegation` credential type.
-	AwsTrustedEntityType *value.Value[ProviderConfigurationAwsTrustedEntityType] `json:"aws-trusted-entity-type,omitzero"`
 	// The value of the aud claim for the identity token.
 	AzurermAudience *value.Value[string] `json:"azurerm-audience,omitzero"`
 	// The type of azurerm credentials, available options: `client-secrets`, `oidc`.
 	AzurermAuthType *value.Value[ProviderConfigurationAzurermAuthType] `json:"azurerm-auth-type,omitzero"`
 	// The Client ID which should be used.
-	AzurermClientId *value.Value[string] `json:"azurerm-client-id,omitzero"`
+	AzurermClientID *value.Value[string] `json:"azurerm-client-id,omitzero"`
 	// The Client Secret which should be used.
 	AzurermClientSecret *value.Value[string] `json:"azurerm-client-secret,omitzero"`
 	// The Subscription ID which should be used.
-	AzurermSubscriptionId *value.Value[string] `json:"azurerm-subscription-id,omitzero"`
+	AzurermSubscriptionID *value.Value[string] `json:"azurerm-subscription-id,omitzero"`
 	// The Tenant ID should be used.
-	AzurermTenantId *value.Value[string] `json:"azurerm-tenant-id,omitzero"`
+	AzurermTenantID *value.Value[string] `json:"azurerm-tenant-id,omitzero"`
 	// Export provider variables into the run environment. This option is available only for built in providers.
 	ExportShellVariables *value.Value[bool] `json:"export-shell-variables,omitzero"`
 	// Authentication type to access GCP.

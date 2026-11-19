@@ -163,7 +163,7 @@ const (
 	GetModuleIncludeLatestModuleVersion GetModuleInclude = "latest-module-version"
 	GetModuleIncludeModuleVersions      GetModuleInclude = "module-versions"
 	GetModuleIncludeNamespace           GetModuleInclude = "namespace"
-	GetModuleIncludeVcsProvider         GetModuleInclude = "vcs-provider"
+	GetModuleIncludeVCSProvider         GetModuleInclude = "vcs-provider"
 )
 
 // Returns the changelog content for the module.
@@ -261,8 +261,8 @@ func (c *Client) listModulesRaw(ctx context.Context, opts *ListModulesOptions) (
 		if opts.Filter.Status != "" {
 			params.Set("filter[status]", opts.Filter.Status)
 		}
-		if opts.Filter.VcsProvider != "" {
-			params.Set("filter[vcs-provider]", opts.Filter.VcsProvider)
+		if opts.Filter.VCSProvider != "" {
+			params.Set("filter[vcs-provider]", opts.Filter.VCSProvider)
 		}
 	}
 	if len(params) > 0 {
@@ -381,8 +381,8 @@ type ListModulesFilter struct {
 	SourceType string
 	// Status sets filter[status]. Filter modules by status
 	Status string
-	// VcsProvider sets filter[vcs-provider]. The ID of the VCS provider
-	VcsProvider string
+	// VCSProvider sets filter[vcs-provider]. The ID of the VCS provider
+	VCSProvider string
 }
 
 // ListModulesInclude is a value of the include parameter of ListModules.
@@ -396,7 +396,7 @@ const (
 	ListModulesIncludeLatestModuleVersion ListModulesInclude = "latest-module-version"
 	ListModulesIncludeModuleVersions      ListModulesInclude = "module-versions"
 	ListModulesIncludeNamespace           ListModulesInclude = "namespace"
-	ListModulesIncludeVcsProvider         ListModulesInclude = "vcs-provider"
+	ListModulesIncludeVCSProvider         ListModulesInclude = "vcs-provider"
 )
 
 // ListModulesSort is a value of the sort parameter of ListModules.

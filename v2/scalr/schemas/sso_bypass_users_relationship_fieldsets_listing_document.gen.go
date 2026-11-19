@@ -3,8 +3,8 @@
 package schemas
 
 // Document Listing.
-type SsoBypassUsersRelationshipFieldsetsListingDocument struct {
-	Data     []SsoBypassUsersRelationship `json:"data,omitempty"`
+type SSOBypassUsersRelationshipFieldsetsListingDocument struct {
+	Data     []SSOBypassUsersRelationship `json:"data,omitempty"`
 	Included []map[string]interface{}     `json:"included,omitempty"`
 	Links    map[string]string            `json:"links,omitempty"`
 	Meta     map[string]interface{}       `json:"meta,omitempty"`

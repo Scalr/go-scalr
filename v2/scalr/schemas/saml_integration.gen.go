@@ -8,91 +8,91 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// SamlIntegrationSecurityDigestAlgorithm represents the type for SamlIntegrationSecurityDigestAlgorithm
+// SAMLIntegrationSecurityDigestAlgorithm represents the type for SAMLIntegrationSecurityDigestAlgorithm
 // Algorithm that Scalr will use on digest process.
-type SamlIntegrationSecurityDigestAlgorithm string
+type SAMLIntegrationSecurityDigestAlgorithm string
 
-// SamlIntegrationSecurityDigestAlgorithm constants
+// SAMLIntegrationSecurityDigestAlgorithm constants
 const (
-	SamlIntegrationSecurityDigestAlgorithmHttpwwwW3Org200104xmldsigMoresha384 SamlIntegrationSecurityDigestAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#sha384"
-	SamlIntegrationSecurityDigestAlgorithmHttpwwwW3Org200104xmlencsha256      SamlIntegrationSecurityDigestAlgorithm = "http://www.w3.org/2001/04/xmlenc#sha256"
-	SamlIntegrationSecurityDigestAlgorithmHttpwwwW3Org200104xmlencsha512      SamlIntegrationSecurityDigestAlgorithm = "http://www.w3.org/2001/04/xmlenc#sha512"
+	SAMLIntegrationSecurityDigestAlgorithmHttpwwwW3Org200104xmldsigMoresha384 SAMLIntegrationSecurityDigestAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#sha384"
+	SAMLIntegrationSecurityDigestAlgorithmHttpwwwW3Org200104xmlencsha256      SAMLIntegrationSecurityDigestAlgorithm = "http://www.w3.org/2001/04/xmlenc#sha256"
+	SAMLIntegrationSecurityDigestAlgorithmHttpwwwW3Org200104xmlencsha512      SAMLIntegrationSecurityDigestAlgorithm = "http://www.w3.org/2001/04/xmlenc#sha512"
 )
 
-// SamlIntegrationSecurityRequestedAuthnContextComparison represents the type for SamlIntegrationSecurityRequestedAuthnContextComparison
+// SAMLIntegrationSecurityRequestedAuthnContextComparison represents the type for SAMLIntegrationSecurityRequestedAuthnContextComparison
 // Allows the authn comparison parameter to be set.
-type SamlIntegrationSecurityRequestedAuthnContextComparison string
+type SAMLIntegrationSecurityRequestedAuthnContextComparison string
 
-// SamlIntegrationSecurityRequestedAuthnContextComparison constants
+// SAMLIntegrationSecurityRequestedAuthnContextComparison constants
 const (
-	SamlIntegrationSecurityRequestedAuthnContextComparisonBetter  SamlIntegrationSecurityRequestedAuthnContextComparison = "better"
-	SamlIntegrationSecurityRequestedAuthnContextComparisonExact   SamlIntegrationSecurityRequestedAuthnContextComparison = "exact"
-	SamlIntegrationSecurityRequestedAuthnContextComparisonMaximum SamlIntegrationSecurityRequestedAuthnContextComparison = "maximum"
-	SamlIntegrationSecurityRequestedAuthnContextComparisonMinimum SamlIntegrationSecurityRequestedAuthnContextComparison = "minimum"
+	SAMLIntegrationSecurityRequestedAuthnContextComparisonBetter  SAMLIntegrationSecurityRequestedAuthnContextComparison = "better"
+	SAMLIntegrationSecurityRequestedAuthnContextComparisonExact   SAMLIntegrationSecurityRequestedAuthnContextComparison = "exact"
+	SAMLIntegrationSecurityRequestedAuthnContextComparisonMaximum SAMLIntegrationSecurityRequestedAuthnContextComparison = "maximum"
+	SAMLIntegrationSecurityRequestedAuthnContextComparisonMinimum SAMLIntegrationSecurityRequestedAuthnContextComparison = "minimum"
 )
 
-// SamlIntegrationSecuritySignatureAlgorithm represents the type for SamlIntegrationSecuritySignatureAlgorithm
+// SAMLIntegrationSecuritySignatureAlgorithm represents the type for SAMLIntegrationSecuritySignatureAlgorithm
 // Algorithm that Scalr will use on signing process.
-type SamlIntegrationSecuritySignatureAlgorithm string
+type SAMLIntegrationSecuritySignatureAlgorithm string
 
-// SamlIntegrationSecuritySignatureAlgorithm constants
+// SAMLIntegrationSecuritySignatureAlgorithm constants
 const (
-	SamlIntegrationSecuritySignatureAlgorithmHttpwwwW3Org200104xmldsigMorersaSha256 SamlIntegrationSecuritySignatureAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"
-	SamlIntegrationSecuritySignatureAlgorithmHttpwwwW3Org200104xmldsigMorersaSha384 SamlIntegrationSecuritySignatureAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha384"
-	SamlIntegrationSecuritySignatureAlgorithmHttpwwwW3Org200104xmldsigMorersaSha512 SamlIntegrationSecuritySignatureAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha512"
+	SAMLIntegrationSecuritySignatureAlgorithmHttpwwwW3Org200104xmldsigMorersaSHA256 SAMLIntegrationSecuritySignatureAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"
+	SAMLIntegrationSecuritySignatureAlgorithmHttpwwwW3Org200104xmldsigMorersaSHA384 SAMLIntegrationSecuritySignatureAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha384"
+	SAMLIntegrationSecuritySignatureAlgorithmHttpwwwW3Org200104xmldsigMorersaSHA512 SAMLIntegrationSecuritySignatureAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha512"
 )
 
-// SamlIntegrationStatus represents the type for SamlIntegrationStatus
+// SAMLIntegrationStatus represents the type for SAMLIntegrationStatus
 // Status of SAML integration.
-type SamlIntegrationStatus string
+type SAMLIntegrationStatus string
 
-// SamlIntegrationStatus constants
+// SAMLIntegrationStatus constants
 const (
-	SamlIntegrationStatusActive   SamlIntegrationStatus = "active"
-	SamlIntegrationStatusDisabled SamlIntegrationStatus = "disabled"
-	SamlIntegrationStatusFailed   SamlIntegrationStatus = "failed"
+	SAMLIntegrationStatusActive   SAMLIntegrationStatus = "active"
+	SAMLIntegrationStatusDisabled SAMLIntegrationStatus = "disabled"
+	SAMLIntegrationStatusFailed   SAMLIntegrationStatus = "failed"
 )
 
-// SamlIntegrationVerificationStatus represents the type for SamlIntegrationVerificationStatus
+// SAMLIntegrationVerificationStatus represents the type for SAMLIntegrationVerificationStatus
 // Represents the verification status with the IdP SAML provider)
-type SamlIntegrationVerificationStatus string
+type SAMLIntegrationVerificationStatus string
 
-// SamlIntegrationVerificationStatus constants
+// SAMLIntegrationVerificationStatus constants
 const (
-	SamlIntegrationVerificationStatusPending SamlIntegrationVerificationStatus = "pending"
-	SamlIntegrationVerificationStatusRunning SamlIntegrationVerificationStatus = "running"
-	SamlIntegrationVerificationStatusSuccess SamlIntegrationVerificationStatus = "success"
+	SAMLIntegrationVerificationStatusPending SAMLIntegrationVerificationStatus = "pending"
+	SAMLIntegrationVerificationStatusRunning SAMLIntegrationVerificationStatus = "running"
+	SAMLIntegrationVerificationStatusSuccess SAMLIntegrationVerificationStatus = "success"
 )
 
 // Response version - used when unmarshalling from API responses
 
-type SamlIntegration struct {
+type SAMLIntegration struct {
 	ID            string                       `json:"id"`
 	Type          string                       `json:"type"`
-	Attributes    SamlIntegrationAttributes    `json:"attributes"`
-	Relationships SamlIntegrationRelationships `json:"relationships"`
-	Links         *SamlIntegrationLinks        `json:"links,omitempty"`
+	Attributes    SAMLIntegrationAttributes    `json:"attributes"`
+	Relationships SAMLIntegrationRelationships `json:"relationships"`
+	Links         *SAMLIntegrationLinks        `json:"links,omitempty"`
 }
 
 // GetID returns the resource ID (implements client.ResourceLike)
-func (r SamlIntegration) GetID() string {
+func (r SAMLIntegration) GetID() string {
 	return r.ID
 }
 
 // GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SamlIntegration) GetResourceType() string {
+func (r SAMLIntegration) GetResourceType() string {
 	if r.Type != "" {
 		return r.Type
 	}
 	return "saml-integration"
 }
 
-// SamlIntegrationAttributes holds the attributes for SamlIntegration (response)
-type SamlIntegrationAttributes struct {
+// SAMLIntegrationAttributes holds the attributes for SAMLIntegration (response)
+type SAMLIntegrationAttributes struct {
 	// If enabled, user will be redirected to IdP's login page.
 	AutoRedirect *bool `json:"auto-redirect"`
 	// Base URL to construct SAML endpoints from. It needs to be a URL with the protocol, server, port and context path.
-	BaseUrl *string `json:"base-url"`
+	BaseURL *string `json:"base-url"`
 	// Enables debug mode.
 	Debug bool `json:"debug"`
 	// A message from an IdP that indicates a nature of the problem
@@ -102,17 +102,17 @@ type SamlIntegrationAttributes struct {
 	// IDP cert fingerprint algorithm
 	IdpCertFingerprintAlgorithm string `json:"idp-cert-fingerprint-algorithm"`
 	// Identifier of the IdP entity (must be a URI).
-	IdpEntityId string `json:"idp-entity-id"`
+	IdpEntityID string `json:"idp-entity-id"`
 	// SAML protocol binding to be used when returning the response message (urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect).
 	IdpSingleLogoutServiceBinding *string `json:"idp-single-logout-service-binding"`
 	// URL location of IdP where SLO Response will be sent.
-	IdpSingleLogoutServiceResponseUrl *string `json:"idp-single-logout-service-response-url"`
+	IdpSingleLogoutServiceResponseURL *string `json:"idp-single-logout-service-response-url"`
 	// URL target of IdP where Scalr will send the SLO Request.
-	IdpSingleLogoutServiceUrl *string `json:"idp-single-logout-service-url"`
+	IdpSingleLogoutServiceURL *string `json:"idp-single-logout-service-url"`
 	// SAML protocol binding to be used when returning the response message (urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect).
 	IdpSingleSignOnServiceBinding *string `json:"idp-single-sign-on-service-binding"`
 	// URL target of IdP where Scalr will send the Authentication Request Message.
-	IdpSingleSignOnServiceUrl string `json:"idp-single-sign-on-service-url"`
+	IdpSingleSignOnServiceURL string `json:"idp-single-sign-on-service-url"`
 	// Public x509 certificate of the IdP.
 	IdpX509Cert *string `json:"idp-x509cert"`
 	// IDP x509cert multi encryption
@@ -124,13 +124,13 @@ type SamlIntegrationAttributes struct {
 	// Account type.
 	MappingAzureAadAccountType *string `json:"mapping-azure-aad-account-type"`
 	// Client ID.
-	MappingAzureAadClientId *string `json:"mapping-azure-aad-client-id"`
+	MappingAzureAadClientID *string `json:"mapping-azure-aad-client-id"`
 	// Use Azure Active Directory.
 	MappingAzureAadEnabled bool `json:"mapping-azure-aad-enabled"`
 	// Secret key.
 	MappingAzureAadSecretKey *string `json:"mapping-azure-aad-secret-key"`
 	// Tenant ID.
-	MappingAzureAadTenantId *string `json:"mapping-azure-aad-tenant-id"`
+	MappingAzureAadTenantID *string `json:"mapping-azure-aad-tenant-id"`
 	// Email attribute, in case usernames and emails are different.
 	MappingEmail *string `json:"mapping-email"`
 	// Display name attribute.
@@ -146,21 +146,21 @@ type SamlIntegrationAttributes struct {
 	// Indicates whether the <samlp:AuthnRequest> messages sent by Scalr will be signed.
 	SecurityAuthnRequestsSigned bool `json:"security-authn-requests-signed"`
 	// Algorithm that Scalr will use on digest process.
-	SecurityDigestAlgorithm *SamlIntegrationSecurityDigestAlgorithm `json:"security-digest-algorithm"`
+	SecurityDigestAlgorithm *SAMLIntegrationSecurityDigestAlgorithm `json:"security-digest-algorithm"`
 	// Indicates whether the <samlp:logoutRequest> messages sent by Scalr will be signed.
 	SecurityLogoutRequestSigned bool `json:"security-logout-request-signed"`
 	// Indicates whether the <samlp:logoutResponse> messages sent by Scalr will be signed.
 	SecurityLogoutResponseSigned bool `json:"security-logout-response-signed"`
 	// Indicates that the nameID of the <samlp:logoutRequest> sent by Scalr will be encrypted.
-	SecurityNameIdEncrypted bool `json:"security-name-id-encrypted"`
+	SecurityNameIDEncrypted bool `json:"security-name-id-encrypted"`
 	// Leave empty and no AuthContext will be sent in the AuthNRequest,Set an array with the possible auth context values: ["urn:oasis:names:tc:SAML:2.0:ac:classes:Password", "urn:oasis:names:tc:SAML:2.0:ac:classes:X509"]
 	SecurityRequestedAuthnContext string `json:"security-requested-authn-context"`
 	// Allows the authn comparison parameter to be set.
-	SecurityRequestedAuthnContextComparison SamlIntegrationSecurityRequestedAuthnContextComparison `json:"security-requested-authn-context-comparison"`
+	SecurityRequestedAuthnContextComparison SAMLIntegrationSecurityRequestedAuthnContextComparison `json:"security-requested-authn-context-comparison"`
 	// Sign the Metadata. If enabled SP certificate must be provided.
 	SecuritySignMetadata *bool `json:"security-sign-metadata"`
 	// Algorithm that Scalr will use on signing process.
-	SecuritySignatureAlgorithm SamlIntegrationSecuritySignatureAlgorithm `json:"security-signature-algorithm"`
+	SecuritySignatureAlgorithm SAMLIntegrationSecuritySignatureAlgorithm `json:"security-signature-algorithm"`
 	// Indicates a requirement for the <saml:Assertion> elements received by Scalr to be encrypted.
 	SecurityWantAssertionsEncrypted bool `json:"security-want-assertions-encrypted"`
 	// Indicates a requirement for the <saml:Assertion> elements received by Scalr to be signed.
@@ -168,16 +168,16 @@ type SamlIntegrationAttributes struct {
 	// Indicates a requirement for the <samlp:Response>, <samlp:LogoutRequest> and <samlp:LogoutResponse> elements received by Scalr to be signed.
 	SecurityWantMessagesSigned bool `json:"security-want-messages-signed"`
 	// Indicates a requirement for the NameID element on the SAMLResponse received by this SP to be present.
-	SecurityWantNameId bool `json:"security-want-name-id"`
+	SecurityWantNameID bool `json:"security-want-name-id"`
 	// Indicates a requirement for the NameID received by Scalr to be encrypted.
-	SecurityWantNameIdEncrypted bool `json:"security-want-name-id-encrypted"`
+	SecurityWantNameIDEncrypted bool `json:"security-want-name-id-encrypted"`
 	// SAML protocol binding to be used when returning the response message. It supports HTTP-POST binding only.
 	SpAssertionConsumerServiceBinding string `json:"sp-assertion-consumer-service-binding"`
-	SpDefaultEntityId                 string `json:"sp-default-entity-id"`
+	SpDefaultEntityID                 string `json:"sp-default-entity-id"`
 	// Service provider entity identifier
-	SpEntityId string `json:"sp-entity-id"`
+	SpEntityID string `json:"sp-entity-id"`
 	// SP name id format
-	SpNameIdFormat string `json:"sp-name-id-format"`
+	SpNameIDFormat string `json:"sp-name-id-format"`
 	// SP private key
 	SpPrivateKey *string `json:"sp-private-key"`
 	// SP single logout service binding
@@ -187,22 +187,22 @@ type SamlIntegrationAttributes struct {
 	// SP x509cert new
 	SpX509CertNew *string `json:"sp-x509cert-new"`
 	// Status of SAML integration.
-	Status SamlIntegrationStatus `json:"status"`
+	Status SAMLIntegrationStatus `json:"status"`
 	// If enabled, Scalr will reject unsigned or unencrypted messages when expects them to be signed or encrypted.
 	Strict              bool `json:"strict"`
-	UseIdentifierInUrls bool `json:"use-identifier-in-urls"`
+	UseIdentifierInURLs bool `json:"use-identifier-in-urls"`
 	// Represents the verification status with the IdP SAML provider)
-	VerificationStatus SamlIntegrationVerificationStatus `json:"verification-status"`
+	VerificationStatus SAMLIntegrationVerificationStatus `json:"verification-status"`
 }
 
-// SamlIntegrationRelationships holds the relationships for SamlIntegration (response)
-type SamlIntegrationRelationships struct {
+// SAMLIntegrationRelationships holds the relationships for SAMLIntegration (response)
+type SAMLIntegrationRelationships struct {
 	// The account this SAML integration belongs to.
 	Account *Account `json:"account"`
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
-func (r *SamlIntegrationRelationships) UnmarshalJSON(data []byte) error {
+func (r *SAMLIntegrationRelationships) UnmarshalJSON(data []byte) error {
 	// Parse into temporary structure that matches JSON:API format
 	var temp map[string]json.RawMessage
 	if err := json.Unmarshal(data, &temp); err != nil {
@@ -231,7 +231,7 @@ func (r *SamlIntegrationRelationships) UnmarshalJSON(data []byte) error {
 }
 
 // PopulateIncludes merges included resources into the relationships
-func (r *SamlIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
+func (r *SAMLIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
 	if r == nil || len(included) == 0 {
 		return
 	}
@@ -261,23 +261,23 @@ func (r *SamlIntegrationRelationships) PopulateIncludes(included []map[string]in
 	}
 }
 
-// SamlIntegrationLinks holds the resource links for SamlIntegration (response only).
-type SamlIntegrationLinks struct {
+// SAMLIntegrationLinks holds the resource links for SAMLIntegration (response only).
+type SAMLIntegrationLinks struct {
 	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
 
-type SamlIntegrationRequest struct {
+type SAMLIntegrationRequest struct {
 	ID            string                              `json:"id,omitempty"`
 	Type          string                              `json:"type,omitempty"`
-	Attributes    SamlIntegrationAttributesRequest    `json:"attributes,omitempty"`
-	Relationships SamlIntegrationRelationshipsRequest `json:"relationships,omitempty"`
+	Attributes    SAMLIntegrationAttributesRequest    `json:"attributes,omitempty"`
+	Relationships SAMLIntegrationRelationshipsRequest `json:"relationships,omitempty"`
 }
 
 // MarshalJSON automatically sets the Type field during marshalling
-func (r SamlIntegrationRequest) MarshalJSON() ([]byte, error) {
-	type Alias SamlIntegrationRequest
+func (r SAMLIntegrationRequest) MarshalJSON() ([]byte, error) {
+	type Alias SAMLIntegrationRequest
 	if r.Type == "" {
 		r.Type = "saml-integration"
 	}
@@ -285,21 +285,21 @@ func (r SamlIntegrationRequest) MarshalJSON() ([]byte, error) {
 }
 
 // GetID returns the resource ID (implements client.ResourceLike)
-func (r SamlIntegrationRequest) GetID() string {
+func (r SAMLIntegrationRequest) GetID() string {
 	return r.ID
 }
 
 // GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SamlIntegrationRequest) GetResourceType() string {
+func (r SAMLIntegrationRequest) GetResourceType() string {
 	return "saml-integration"
 }
 
-// SamlIntegrationAttributesRequest holds the attributes for SamlIntegration (request)
-type SamlIntegrationAttributesRequest struct {
+// SAMLIntegrationAttributesRequest holds the attributes for SAMLIntegration (request)
+type SAMLIntegrationAttributesRequest struct {
 	// If enabled, user will be redirected to IdP's login page.
 	AutoRedirect *value.Value[bool] `json:"auto-redirect,omitzero"`
 	// Base URL to construct SAML endpoints from. It needs to be a URL with the protocol, server, port and context path.
-	BaseUrl *value.Value[string] `json:"base-url,omitzero"`
+	BaseURL *value.Value[string] `json:"base-url,omitzero"`
 	// Enables debug mode.
 	Debug *value.Value[bool] `json:"debug,omitzero"`
 	// Instead of using the whole x509cert you can use a fingerprint in order to validate the SAMLResponse, but we don't recommend to use this method on production since is exploitable by collision attack.
@@ -307,17 +307,17 @@ type SamlIntegrationAttributesRequest struct {
 	// IDP cert fingerprint algorithm
 	IdpCertFingerprintAlgorithm *value.Value[string] `json:"idp-cert-fingerprint-algorithm,omitzero"`
 	// Identifier of the IdP entity (must be a URI).
-	IdpEntityId *value.Value[string] `json:"idp-entity-id,omitzero"`
+	IdpEntityID *value.Value[string] `json:"idp-entity-id,omitzero"`
 	// SAML protocol binding to be used when returning the response message (urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect).
 	IdpSingleLogoutServiceBinding *value.Value[string] `json:"idp-single-logout-service-binding,omitzero"`
 	// URL location of IdP where SLO Response will be sent.
-	IdpSingleLogoutServiceResponseUrl *value.Value[string] `json:"idp-single-logout-service-response-url,omitzero"`
+	IdpSingleLogoutServiceResponseURL *value.Value[string] `json:"idp-single-logout-service-response-url,omitzero"`
 	// URL target of IdP where Scalr will send the SLO Request.
-	IdpSingleLogoutServiceUrl *value.Value[string] `json:"idp-single-logout-service-url,omitzero"`
+	IdpSingleLogoutServiceURL *value.Value[string] `json:"idp-single-logout-service-url,omitzero"`
 	// SAML protocol binding to be used when returning the response message (urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect).
 	IdpSingleSignOnServiceBinding *value.Value[string] `json:"idp-single-sign-on-service-binding,omitzero"`
 	// URL target of IdP where Scalr will send the Authentication Request Message.
-	IdpSingleSignOnServiceUrl *value.Value[string] `json:"idp-single-sign-on-service-url,omitzero"`
+	IdpSingleSignOnServiceURL *value.Value[string] `json:"idp-single-sign-on-service-url,omitzero"`
 	// Public x509 certificate of the IdP.
 	IdpX509Cert *value.Value[string] `json:"idp-x509cert,omitzero"`
 	// IDP x509cert multi encryption
@@ -327,13 +327,13 @@ type SamlIntegrationAttributesRequest struct {
 	// Account type.
 	MappingAzureAadAccountType *value.Value[string] `json:"mapping-azure-aad-account-type,omitzero"`
 	// Client ID.
-	MappingAzureAadClientId *value.Value[string] `json:"mapping-azure-aad-client-id,omitzero"`
+	MappingAzureAadClientID *value.Value[string] `json:"mapping-azure-aad-client-id,omitzero"`
 	// Use Azure Active Directory.
 	MappingAzureAadEnabled *value.Value[bool] `json:"mapping-azure-aad-enabled,omitzero"`
 	// Secret key.
 	MappingAzureAadSecretKey *value.Value[string] `json:"mapping-azure-aad-secret-key,omitzero"`
 	// Tenant ID.
-	MappingAzureAadTenantId *value.Value[string] `json:"mapping-azure-aad-tenant-id,omitzero"`
+	MappingAzureAadTenantID *value.Value[string] `json:"mapping-azure-aad-tenant-id,omitzero"`
 	// Email attribute, in case usernames and emails are different.
 	MappingEmail *value.Value[string] `json:"mapping-email,omitzero"`
 	// Display name attribute.
@@ -349,21 +349,21 @@ type SamlIntegrationAttributesRequest struct {
 	// Indicates whether the <samlp:AuthnRequest> messages sent by Scalr will be signed.
 	SecurityAuthnRequestsSigned *value.Value[bool] `json:"security-authn-requests-signed,omitzero"`
 	// Algorithm that Scalr will use on digest process.
-	SecurityDigestAlgorithm *value.Value[SamlIntegrationSecurityDigestAlgorithm] `json:"security-digest-algorithm,omitzero"`
+	SecurityDigestAlgorithm *value.Value[SAMLIntegrationSecurityDigestAlgorithm] `json:"security-digest-algorithm,omitzero"`
 	// Indicates whether the <samlp:logoutRequest> messages sent by Scalr will be signed.
 	SecurityLogoutRequestSigned *value.Value[bool] `json:"security-logout-request-signed,omitzero"`
 	// Indicates whether the <samlp:logoutResponse> messages sent by Scalr will be signed.
 	SecurityLogoutResponseSigned *value.Value[bool] `json:"security-logout-response-signed,omitzero"`
 	// Indicates that the nameID of the <samlp:logoutRequest> sent by Scalr will be encrypted.
-	SecurityNameIdEncrypted *value.Value[bool] `json:"security-name-id-encrypted,omitzero"`
+	SecurityNameIDEncrypted *value.Value[bool] `json:"security-name-id-encrypted,omitzero"`
 	// Leave empty and no AuthContext will be sent in the AuthNRequest,Set an array with the possible auth context values: ["urn:oasis:names:tc:SAML:2.0:ac:classes:Password", "urn:oasis:names:tc:SAML:2.0:ac:classes:X509"]
 	SecurityRequestedAuthnContext *value.Value[string] `json:"security-requested-authn-context,omitzero"`
 	// Allows the authn comparison parameter to be set.
-	SecurityRequestedAuthnContextComparison *value.Value[SamlIntegrationSecurityRequestedAuthnContextComparison] `json:"security-requested-authn-context-comparison,omitzero"`
+	SecurityRequestedAuthnContextComparison *value.Value[SAMLIntegrationSecurityRequestedAuthnContextComparison] `json:"security-requested-authn-context-comparison,omitzero"`
 	// Sign the Metadata. If enabled SP certificate must be provided.
 	SecuritySignMetadata *value.Value[bool] `json:"security-sign-metadata,omitzero"`
 	// Algorithm that Scalr will use on signing process.
-	SecuritySignatureAlgorithm *value.Value[SamlIntegrationSecuritySignatureAlgorithm] `json:"security-signature-algorithm,omitzero"`
+	SecuritySignatureAlgorithm *value.Value[SAMLIntegrationSecuritySignatureAlgorithm] `json:"security-signature-algorithm,omitzero"`
 	// Indicates a requirement for the <saml:Assertion> elements received by Scalr to be encrypted.
 	SecurityWantAssertionsEncrypted *value.Value[bool] `json:"security-want-assertions-encrypted,omitzero"`
 	// Indicates a requirement for the <saml:Assertion> elements received by Scalr to be signed.
@@ -371,15 +371,15 @@ type SamlIntegrationAttributesRequest struct {
 	// Indicates a requirement for the <samlp:Response>, <samlp:LogoutRequest> and <samlp:LogoutResponse> elements received by Scalr to be signed.
 	SecurityWantMessagesSigned *value.Value[bool] `json:"security-want-messages-signed,omitzero"`
 	// Indicates a requirement for the NameID element on the SAMLResponse received by this SP to be present.
-	SecurityWantNameId *value.Value[bool] `json:"security-want-name-id,omitzero"`
+	SecurityWantNameID *value.Value[bool] `json:"security-want-name-id,omitzero"`
 	// Indicates a requirement for the NameID received by Scalr to be encrypted.
-	SecurityWantNameIdEncrypted *value.Value[bool] `json:"security-want-name-id-encrypted,omitzero"`
+	SecurityWantNameIDEncrypted *value.Value[bool] `json:"security-want-name-id-encrypted,omitzero"`
 	// SAML protocol binding to be used when returning the response message. It supports HTTP-POST binding only.
 	SpAssertionConsumerServiceBinding *value.Value[string] `json:"sp-assertion-consumer-service-binding,omitzero"`
 	// Service provider entity identifier
-	SpEntityId *value.Value[string] `json:"sp-entity-id,omitzero"`
+	SpEntityID *value.Value[string] `json:"sp-entity-id,omitzero"`
 	// SP name id format
-	SpNameIdFormat *value.Value[string] `json:"sp-name-id-format,omitzero"`
+	SpNameIDFormat *value.Value[string] `json:"sp-name-id-format,omitzero"`
 	// SP private key
 	SpPrivateKey *value.Value[string] `json:"sp-private-key,omitzero"`
 	// SP single logout service binding
@@ -389,12 +389,12 @@ type SamlIntegrationAttributesRequest struct {
 	// SP x509cert new
 	SpX509CertNew *value.Value[string] `json:"sp-x509cert-new,omitzero"`
 	// Status of SAML integration.
-	Status *value.Value[SamlIntegrationStatus] `json:"status,omitzero"`
+	Status *value.Value[SAMLIntegrationStatus] `json:"status,omitzero"`
 	// If enabled, Scalr will reject unsigned or unencrypted messages when expects them to be signed or encrypted.
 	Strict              *value.Value[bool] `json:"strict,omitzero"`
-	UseIdentifierInUrls *value.Value[bool] `json:"use-identifier-in-urls,omitzero"`
+	UseIdentifierInURLs *value.Value[bool] `json:"use-identifier-in-urls,omitzero"`
 }
 
-// SamlIntegrationRelationshipsRequest holds the relationships for SamlIntegration (request)
-type SamlIntegrationRelationshipsRequest struct {
+// SAMLIntegrationRelationshipsRequest holds the relationships for SAMLIntegration (request)
+type SAMLIntegrationRelationshipsRequest struct {
 }

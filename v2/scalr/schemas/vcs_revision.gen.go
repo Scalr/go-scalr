@@ -10,54 +10,54 @@ import (
 
 // Response version - used when unmarshalling from API responses
 // Resource represents a VCS revision attributes.
-type VcsRevision struct {
+type VCSRevision struct {
 	ID         string                `json:"id"`
 	Type       string                `json:"type"`
-	Attributes VcsRevisionAttributes `json:"attributes"`
+	Attributes VCSRevisionAttributes `json:"attributes"`
 
-	Links *VcsRevisionLinks `json:"links,omitempty"`
+	Links *VCSRevisionLinks `json:"links,omitempty"`
 }
 
 // GetID returns the resource ID (implements client.ResourceLike)
-func (r VcsRevision) GetID() string {
+func (r VCSRevision) GetID() string {
 	return r.ID
 }
 
 // GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r VcsRevision) GetResourceType() string {
+func (r VCSRevision) GetResourceType() string {
 	if r.Type != "" {
 		return r.Type
 	}
 	return "vcs-revisions"
 }
 
-// VcsRevisionAttributes holds the attributes for VcsRevision (response)
-type VcsRevisionAttributes struct {
+// VCSRevisionAttributes holds the attributes for VCSRevision (response)
+type VCSRevisionAttributes struct {
 	Branch         *string `json:"branch"`
-	CloneUrl       string  `json:"clone-url"`
+	CloneURL       string  `json:"clone-url"`
 	CommitMessage  *string `json:"commit-message"`
-	CommitSha      *string `json:"commit-sha"`
-	CommitUrl      *string `json:"commit-url"`
-	RepositoryId   string  `json:"repository-id"`
+	CommitSHA      *string `json:"commit-sha"`
+	CommitURL      *string `json:"commit-url"`
+	RepositoryID   string  `json:"repository-id"`
 	SenderUsername *string `json:"sender-username"`
 }
 
-// VcsRevisionLinks holds the resource links for VcsRevision (response only).
-type VcsRevisionLinks struct {
+// VCSRevisionLinks holds the resource links for VCSRevision (response only).
+type VCSRevisionLinks struct {
 	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
 // Resource represents a VCS revision attributes. (for requests)
-type VcsRevisionRequest struct {
+type VCSRevisionRequest struct {
 	ID         string                       `json:"id,omitempty"`
 	Type       string                       `json:"type,omitempty"`
-	Attributes VcsRevisionAttributesRequest `json:"attributes,omitempty"`
+	Attributes VCSRevisionAttributesRequest `json:"attributes,omitempty"`
 }
 
 // MarshalJSON automatically sets the Type field during marshalling
-func (r VcsRevisionRequest) MarshalJSON() ([]byte, error) {
-	type Alias VcsRevisionRequest
+func (r VCSRevisionRequest) MarshalJSON() ([]byte, error) {
+	type Alias VCSRevisionRequest
 	if r.Type == "" {
 		r.Type = "vcs-revisions"
 	}
@@ -65,22 +65,22 @@ func (r VcsRevisionRequest) MarshalJSON() ([]byte, error) {
 }
 
 // GetID returns the resource ID (implements client.ResourceLike)
-func (r VcsRevisionRequest) GetID() string {
+func (r VCSRevisionRequest) GetID() string {
 	return r.ID
 }
 
 // GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r VcsRevisionRequest) GetResourceType() string {
+func (r VCSRevisionRequest) GetResourceType() string {
 	return "vcs-revisions"
 }
 
-// VcsRevisionAttributesRequest holds the attributes for VcsRevision (request)
-type VcsRevisionAttributesRequest struct {
+// VCSRevisionAttributesRequest holds the attributes for VCSRevision (request)
+type VCSRevisionAttributesRequest struct {
 	Branch         *value.Value[string] `json:"branch,omitzero"`
-	CloneUrl       *value.Value[string] `json:"clone-url,omitzero"`
+	CloneURL       *value.Value[string] `json:"clone-url,omitzero"`
 	CommitMessage  *value.Value[string] `json:"commit-message,omitzero"`
-	CommitSha      *value.Value[string] `json:"commit-sha,omitzero"`
-	CommitUrl      *value.Value[string] `json:"commit-url,omitzero"`
-	RepositoryId   *value.Value[string] `json:"repository-id,omitzero"`
+	CommitSHA      *value.Value[string] `json:"commit-sha,omitzero"`
+	CommitURL      *value.Value[string] `json:"commit-url,omitzero"`
+	RepositoryID   *value.Value[string] `json:"repository-id,omitzero"`
 	SenderUsername *value.Value[string] `json:"sender-username,omitzero"`
 }

@@ -4,7 +4,7 @@ package schemas
 
 // An assume service account request.
 type AssumeServiceAccountRequest struct {
-	IdToken             string `json:"id-token,omitempty"`
+	IDToken             string `json:"id-token,omitempty"`
 	Lifetime            int    `json:"lifetime,omitempty"`
 	ServiceAccountEmail string `json:"service-account-email,omitempty"`
 }

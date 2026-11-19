@@ -27,7 +27,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint adds provided [users](users.html#the-user-resource) to those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) AddSsoBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *AddSsoBypassUsersOptions) (*client.Response, error) {
+func (c *Client) AddSSOBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *AddSSOBypassUsersOptions) (*client.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -51,8 +51,8 @@ func (c *Client) AddSsoBypassUsersRaw(ctx context.Context, account string, req [
 }
 
 // This endpoint adds provided [users](users.html#the-user-resource) to those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) AddSsoBypassUsers(ctx context.Context, account string, req []schemas.User, opts *AddSsoBypassUsersOptions) error {
-	resp, err := c.AddSsoBypassUsersRaw(ctx, account, req, opts)
+func (c *Client) AddSSOBypassUsers(ctx context.Context, account string, req []schemas.User, opts *AddSSOBypassUsersOptions) error {
+	resp, err := c.AddSSOBypassUsersRaw(ctx, account, req, opts)
 	if err != nil {
 		return err
 	}
@@ -61,13 +61,13 @@ func (c *Client) AddSsoBypassUsers(ctx context.Context, account string, req []sc
 	return nil
 }
 
-// AddSsoBypassUsersOptions holds the optional parameters of AddSsoBypassUsers. A nil value is valid.
+// AddSSOBypassUsersOptions holds the optional parameters of AddSSOBypassUsers. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddSsoBypassUsersOptions struct {
+type AddSSOBypassUsersOptions struct {
 }
 
 // This endpoint removes given [users](users.html#the-user-resource) from the list of those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) DeleteSsoBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *DeleteSsoBypassUsersOptions) (*client.Response, error) {
+func (c *Client) DeleteSSOBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *DeleteSSOBypassUsersOptions) (*client.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -91,8 +91,8 @@ func (c *Client) DeleteSsoBypassUsersRaw(ctx context.Context, account string, re
 }
 
 // This endpoint removes given [users](users.html#the-user-resource) from the list of those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) DeleteSsoBypassUsers(ctx context.Context, account string, req []schemas.User, opts *DeleteSsoBypassUsersOptions) error {
-	resp, err := c.DeleteSsoBypassUsersRaw(ctx, account, req, opts)
+func (c *Client) DeleteSSOBypassUsers(ctx context.Context, account string, req []schemas.User, opts *DeleteSSOBypassUsersOptions) error {
+	resp, err := c.DeleteSSOBypassUsersRaw(ctx, account, req, opts)
 	if err != nil {
 		return err
 	}
@@ -101,9 +101,9 @@ func (c *Client) DeleteSsoBypassUsers(ctx context.Context, account string, req [
 	return nil
 }
 
-// DeleteSsoBypassUsersOptions holds the optional parameters of DeleteSsoBypassUsers. A nil value is valid.
+// DeleteSSOBypassUsersOptions holds the optional parameters of DeleteSSOBypassUsers. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteSsoBypassUsersOptions struct {
+type DeleteSSOBypassUsersOptions struct {
 }
 
 // Show details of a specific account.
@@ -327,8 +327,8 @@ func (c *Client) GetMetrics(ctx context.Context, account string, opts *GetMetric
 type GetMetricsOptions struct {
 }
 
-// listSsoBypassUsersRaw fetches one page of ListSsoBypassUsers without decoding it.
-func (c *Client) listSsoBypassUsersRaw(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) (*client.Response, error) {
+// listSSOBypassUsersRaw fetches one page of ListSSOBypassUsers without decoding it.
+func (c *Client) listSSOBypassUsersRaw(ctx context.Context, account string, opts *ListSSOBypassUsersOptions) (*client.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -357,18 +357,18 @@ func (c *Client) listSsoBypassUsersRaw(ctx context.Context, account string, opts
 
 // This endpoint returns a list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced.
 //
-// ListSsoBypassUsers iterates over all results, fetching pages as needed. Stop early with break.
+// ListSSOBypassUsers iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListSsoBypassUsersPage to fetch a single page.
+// (default client.MaxPageSize). Use ListSSOBypassUsersPage to fetch a single page.
 //
-//	for item, err := range c.ListSsoBypassUsers(ctx, account, opts) {
+//	for item, err := range c.ListSSOBypassUsers(ctx, account, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListSsoBypassUsers(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) iter.Seq2[*schemas.User, error] {
-	var pageOpts ListSsoBypassUsersOptions
+func (c *Client) ListSSOBypassUsers(ctx context.Context, account string, opts *ListSSOBypassUsersOptions) iter.Seq2[*schemas.User, error] {
+	var pageOpts ListSSOBypassUsersOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -378,14 +378,14 @@ func (c *Client) ListSsoBypassUsers(ctx context.Context, account string, opts *L
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.User], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListSsoBypassUsersPage(ctx, account, &o)
+		return c.ListSSOBypassUsersPage(ctx, account, &o)
 	})
 }
 
-// ListSsoBypassUsersPage fetches a single page of results with its pagination metadata.
-// Use ListSsoBypassUsers to iterate over all results.
-func (c *Client) ListSsoBypassUsersPage(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) (*client.Page[schemas.User], error) {
-	resp, err := c.listSsoBypassUsersRaw(ctx, account, opts)
+// ListSSOBypassUsersPage fetches a single page of results with its pagination metadata.
+// Use ListSSOBypassUsers to iterate over all results.
+func (c *Client) ListSSOBypassUsersPage(ctx context.Context, account string, opts *ListSSOBypassUsersOptions) (*client.Page[schemas.User], error) {
+	resp, err := c.listSSOBypassUsersRaw(ctx, account, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -412,8 +412,8 @@ func (c *Client) ListSsoBypassUsersPage(ctx context.Context, account string, opt
 	return page, nil
 }
 
-// ListSsoBypassUsersOptions holds the optional parameters of ListSsoBypassUsers. A nil value is valid.
-type ListSsoBypassUsersOptions struct {
+// ListSSOBypassUsersOptions holds the optional parameters of ListSSOBypassUsers. A nil value is valid.
+type ListSSOBypassUsersOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
@@ -421,7 +421,7 @@ type ListSsoBypassUsersOptions struct {
 }
 
 // This endpoint completely replaces the list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced, with a provided list.
-func (c *Client) ReplaceSsoBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *ReplaceSsoBypassUsersOptions) (*client.Response, error) {
+func (c *Client) ReplaceSSOBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *ReplaceSSOBypassUsersOptions) (*client.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -445,8 +445,8 @@ func (c *Client) ReplaceSsoBypassUsersRaw(ctx context.Context, account string, r
 }
 
 // This endpoint completely replaces the list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced, with a provided list.
-func (c *Client) ReplaceSsoBypassUsers(ctx context.Context, account string, req []schemas.User, opts *ReplaceSsoBypassUsersOptions) error {
-	resp, err := c.ReplaceSsoBypassUsersRaw(ctx, account, req, opts)
+func (c *Client) ReplaceSSOBypassUsers(ctx context.Context, account string, req []schemas.User, opts *ReplaceSSOBypassUsersOptions) error {
+	resp, err := c.ReplaceSSOBypassUsersRaw(ctx, account, req, opts)
 	if err != nil {
 		return err
 	}
@@ -455,9 +455,9 @@ func (c *Client) ReplaceSsoBypassUsers(ctx context.Context, account string, req 
 	return nil
 }
 
-// ReplaceSsoBypassUsersOptions holds the optional parameters of ReplaceSsoBypassUsers. A nil value is valid.
+// ReplaceSSOBypassUsersOptions holds the optional parameters of ReplaceSSOBypassUsers. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ReplaceSsoBypassUsersOptions struct {
+type ReplaceSSOBypassUsersOptions struct {
 }
 
 func (c *Client) UpdateAccountRaw(ctx context.Context, account string, req *schemas.AccountRequest, opts *UpdateAccountOptions) (*client.Response, error) {

@@ -8,99 +8,99 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// VcsProviderAuthType represents the type for VcsProviderAuthType
+// VCSProviderAuthType represents the type for VCSProviderAuthType
 // Authentication type, the VCS API client is using to establish connection with the VCS. * `oauth2` - private OAuth App, user or organization creates in their VCS account. Setup through this method requires a user to complete a [web flow through a browser](/docs/github), where the user should authorize Scalr to connect to their OAuth App. * `personal_token` - a pre-generated authentication token. This method works better if you need to fully automate the VCS provider creation. How to generate access tokens for different VCS providers: * [GitHub and GitHub Enterprise](https://docs.github.com/en/github/authenticating-to-github/creating-a-personal-access-token) * [GitLab and GitLab Enterprise](https://docs.gitlab.com/ce/user/profile/personal_access_tokens.html#creating-a-personal-access-token) * [Azure DevOps](https://docs.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate?view=azure-devops-2019&tabs=preview-page) * [Bitbucket Data Center](https://confluence.atlassian.com/bitbucketserver/personal-access-tokens-939515499.html)
-type VcsProviderAuthType string
+type VCSProviderAuthType string
 
-// VcsProviderAuthType constants
+// VCSProviderAuthType constants
 const (
-	VcsProviderAuthTypeOauth2        VcsProviderAuthType = "oauth2"
-	VcsProviderAuthTypePersonalToken VcsProviderAuthType = "personal_token"
+	VCSProviderAuthTypeOAuth2        VCSProviderAuthType = "oauth2"
+	VCSProviderAuthTypePersonalToken VCSProviderAuthType = "personal_token"
 )
 
-// VcsProviderCompareStrategy represents the type for VcsProviderCompareStrategy
+// VCSProviderCompareStrategy represents the type for VCSProviderCompareStrategy
 // Designates which commit is compared with the head commit to produce diff changes.
-type VcsProviderCompareStrategy string
+type VCSProviderCompareStrategy string
 
-// VcsProviderCompareStrategy constants
+// VCSProviderCompareStrategy constants
 const (
-	VcsProviderCompareStrategyBaseCommit     VcsProviderCompareStrategy = "base-commit"
-	VcsProviderCompareStrategyPreviousCommit VcsProviderCompareStrategy = "previous-commit"
+	VCSProviderCompareStrategyBaseCommit     VCSProviderCompareStrategy = "base-commit"
+	VCSProviderCompareStrategyPreviousCommit VCSProviderCompareStrategy = "previous-commit"
 )
 
-// VcsProviderReportMethod represents the type for VcsProviderReportMethod
+// VCSProviderReportMethod represents the type for VCSProviderReportMethod
 // Designates where run results are reported in the VCS. `check` and `both` are available only for GitHub providers connected through the Scalr GitHub App.
-type VcsProviderReportMethod string
+type VCSProviderReportMethod string
 
-// VcsProviderReportMethod constants
+// VCSProviderReportMethod constants
 const (
-	VcsProviderReportMethodBoth         VcsProviderReportMethod = "both"
-	VcsProviderReportMethodCheck        VcsProviderReportMethod = "check"
-	VcsProviderReportMethodCommitStatus VcsProviderReportMethod = "commit-status"
+	VCSProviderReportMethodBoth         VCSProviderReportMethod = "both"
+	VCSProviderReportMethodCheck        VCSProviderReportMethod = "check"
+	VCSProviderReportMethodCommitStatus VCSProviderReportMethod = "commit-status"
 )
 
-// VcsProviderReportMode represents the type for VcsProviderReportMode
+// VCSProviderReportMode represents the type for VCSProviderReportMode
 // Designates how run results are grouped when reported.
-type VcsProviderReportMode string
+type VCSProviderReportMode string
 
-// VcsProviderReportMode constants
+// VCSProviderReportMode constants
 const (
-	VcsProviderReportModeCumulative   VcsProviderReportMode = "cumulative"
-	VcsProviderReportModePerWorkspace VcsProviderReportMode = "per-workspace"
+	VCSProviderReportModeCumulative   VCSProviderReportMode = "cumulative"
+	VCSProviderReportModePerWorkspace VCSProviderReportMode = "per-workspace"
 )
 
-// VcsProviderVcsType represents the type for VcsProviderVcsType
+// VCSProviderVCSType represents the type for VCSProviderVCSType
 // VCS provider type.
-type VcsProviderVcsType string
+type VCSProviderVCSType string
 
-// VcsProviderVcsType constants
+// VCSProviderVCSType constants
 const (
-	VcsProviderVcsTypeAzureDevOpsServices VcsProviderVcsType = "azure_dev_ops_services"
-	VcsProviderVcsTypeBitbucket           VcsProviderVcsType = "bitbucket"
-	VcsProviderVcsTypeBitbucketEnterprise VcsProviderVcsType = "bitbucket_enterprise"
-	VcsProviderVcsTypeGithub              VcsProviderVcsType = "github"
-	VcsProviderVcsTypeGithubEnterprise    VcsProviderVcsType = "github_enterprise"
-	VcsProviderVcsTypeGitlab              VcsProviderVcsType = "gitlab"
-	VcsProviderVcsTypeGitlabEnterprise    VcsProviderVcsType = "gitlab_enterprise"
+	VCSProviderVCSTypeAzureDevOpsServices VCSProviderVCSType = "azure_dev_ops_services"
+	VCSProviderVCSTypeBitbucket           VCSProviderVCSType = "bitbucket"
+	VCSProviderVCSTypeBitbucketEnterprise VCSProviderVCSType = "bitbucket_enterprise"
+	VCSProviderVCSTypeGithub              VCSProviderVCSType = "github"
+	VCSProviderVCSTypeGithubEnterprise    VCSProviderVCSType = "github_enterprise"
+	VCSProviderVCSTypeGitlab              VCSProviderVCSType = "gitlab"
+	VCSProviderVCSTypeGitlabEnterprise    VCSProviderVCSType = "gitlab_enterprise"
 )
 
 // Response version - used when unmarshalling from API responses
 // The VCS Provider resource represents a connection between a Scalr account and a VCS, such as GitHub, Gitlab, Bitbucket, and Azure DevOps.
-type VcsProvider struct {
+type VCSProvider struct {
 	ID            string                   `json:"id"`
 	Type          string                   `json:"type"`
-	Attributes    VcsProviderAttributes    `json:"attributes"`
-	Relationships VcsProviderRelationships `json:"relationships"`
-	Links         *VcsProviderLinks        `json:"links,omitempty"`
+	Attributes    VCSProviderAttributes    `json:"attributes"`
+	Relationships VCSProviderRelationships `json:"relationships"`
+	Links         *VCSProviderLinks        `json:"links,omitempty"`
 }
 
 // GetID returns the resource ID (implements client.ResourceLike)
-func (r VcsProvider) GetID() string {
+func (r VCSProvider) GetID() string {
 	return r.ID
 }
 
 // GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r VcsProvider) GetResourceType() string {
+func (r VCSProvider) GetResourceType() string {
 	if r.Type != "" {
 		return r.Type
 	}
 	return "vcs-providers"
 }
 
-// VcsProviderAttributes holds the attributes for VcsProvider (response)
-type VcsProviderAttributes struct {
+// VCSProviderAttributes holds the attributes for VCSProvider (response)
+type VCSProviderAttributes struct {
 	// Indicates whether triggering apply runs from a PR comment is enabled for this VCS provider.
 	AppliesEnabled bool `json:"applies-enabled"`
 	// Authentication type, the VCS API client is using to establish connection with the VCS. * `oauth2` - private OAuth App, user or organization creates in their VCS account. Setup through this method requires a user to complete a [web flow through a browser](/docs/github), where the user should authorize Scalr to connect to their OAuth App. * `personal_token` - a pre-generated authentication token. This method works better if you need to fully automate the VCS provider creation. How to generate access tokens for different VCS providers: * [GitHub and GitHub Enterprise](https://docs.github.com/en/github/authenticating-to-github/creating-a-personal-access-token) * [GitLab and GitLab Enterprise](https://docs.gitlab.com/ce/user/profile/personal_access_tokens.html#creating-a-personal-access-token) * [Azure DevOps](https://docs.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate?view=azure-devops-2019&tabs=preview-page) * [Bitbucket Data Center](https://confluence.atlassian.com/bitbucketserver/personal-access-tokens-939515499.html)
-	AuthType VcsProviderAuthType `json:"auth-type"`
+	AuthType VCSProviderAuthType `json:"auth-type"`
 	// Designates whether to automatically merge the base branch into the head before run execution.
 	AutoMerge bool `json:"auto-merge"`
 	// Indicates whether commenting on PRs is enabled for this VCS provider.
 	CommentsEnabled bool `json:"comments-enabled"`
 	// Designates which commit is compared with the head commit to produce diff changes.
-	CompareStrategy VcsProviderCompareStrategy `json:"compare-strategy"`
+	CompareStrategy VCSProviderCompareStrategy `json:"compare-strategy"`
 	// Indicates whether the draft pull-request runs are enabled for this VCS provider.
-	DraftPrRunsEnabled bool `json:"draft-pr-runs-enabled"`
+	DraftPRRunsEnabled bool `json:"draft-pr-runs-enabled"`
 	// Contains error message, if the connection to VCS provider is broken.
 	ErrorMessage *string `json:"error-message"`
 	// Repository IDs that returned 403 for this VCS provider.
@@ -109,26 +109,26 @@ type VcsProviderAttributes struct {
 	IsShared bool `json:"is-shared"`
 	// VCS provider name, which must be unique within the account.
 	Name string `json:"name"`
+	// Indicates whether comment should be posted on PR after merge with results of triggered runs.
+	PRMergeCommentsEnabled bool `json:"pr-merge-comments-enabled"`
 	// Indicates whether triggering dry runs from a PR comment is enabled for this VCS provider.
 	PlansEnabled bool `json:"plans-enabled"`
-	// Indicates whether comment should be posted on PR after merge with results of triggered runs.
-	PrMergeCommentsEnabled bool `json:"pr-merge-comments-enabled"`
 	// Designates where run results are reported in the VCS. `check` and `both` are available only for GitHub providers connected through the Scalr GitHub App.
-	ReportMethod VcsProviderReportMethod `json:"report-method"`
+	ReportMethod VCSProviderReportMethod `json:"report-method"`
 	// Designates how run results are grouped when reported.
-	ReportMode VcsProviderReportMode `json:"report-mode"`
+	ReportMode VCSProviderReportMode `json:"report-mode"`
 	// Access token for an API client for using to connect to the VCS Provider.
 	Token *string `json:"token"`
 	// The URL to the VCS provider installation. Required for GitHub Enterprise, GitLab Enterprise and Bitbucket Data Center. For GitHub it may be set to a GitHub Enterprise Cloud with data residency tenant URL (`https://<subdomain>.ghe.com`).
-	Url *string `json:"url"`
+	URL *string `json:"url"`
 	// Username for personal_token auth type. This field is required for bitbucket_enterprise provider.
 	Username *string `json:"username"`
 	// VCS provider type.
-	VcsType VcsProviderVcsType `json:"vcs-type"`
+	VCSType VCSProviderVCSType `json:"vcs-type"`
 }
 
-// VcsProviderRelationships holds the relationships for VcsProvider (response)
-type VcsProviderRelationships struct {
+// VCSProviderRelationships holds the relationships for VCSProvider (response)
+type VCSProviderRelationships struct {
 	// The account that owns this VCS integration.
 	Account *Account `json:"account"`
 	// The ID of the agent pool to communicate with on-prem VCS provider that not accessible directly.
@@ -138,7 +138,7 @@ type VcsProviderRelationships struct {
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
-func (r *VcsProviderRelationships) UnmarshalJSON(data []byte) error {
+func (r *VCSProviderRelationships) UnmarshalJSON(data []byte) error {
 	// Parse into temporary structure that matches JSON:API format
 	var temp map[string]json.RawMessage
 	if err := json.Unmarshal(data, &temp); err != nil {
@@ -206,7 +206,7 @@ func (r *VcsProviderRelationships) UnmarshalJSON(data []byte) error {
 }
 
 // PopulateIncludes merges included resources into the relationships
-func (r *VcsProviderRelationships) PopulateIncludes(included []map[string]interface{}) {
+func (r *VCSProviderRelationships) PopulateIncludes(included []map[string]interface{}) {
 	if r == nil || len(included) == 0 {
 		return
 	}
@@ -264,23 +264,23 @@ func (r *VcsProviderRelationships) PopulateIncludes(included []map[string]interf
 	}
 }
 
-// VcsProviderLinks holds the resource links for VcsProvider (response only).
-type VcsProviderLinks struct {
+// VCSProviderLinks holds the resource links for VCSProvider (response only).
+type VCSProviderLinks struct {
 	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
 // The VCS Provider resource represents a connection between a Scalr account and a VCS, such as GitHub, Gitlab, Bitbucket, and Azure DevOps. (for requests)
-type VcsProviderRequest struct {
+type VCSProviderRequest struct {
 	ID            string                          `json:"id,omitempty"`
 	Type          string                          `json:"type,omitempty"`
-	Attributes    VcsProviderAttributesRequest    `json:"attributes,omitempty"`
-	Relationships VcsProviderRelationshipsRequest `json:"relationships,omitempty"`
+	Attributes    VCSProviderAttributesRequest    `json:"attributes,omitempty"`
+	Relationships VCSProviderRelationshipsRequest `json:"relationships,omitempty"`
 }
 
 // MarshalJSON automatically sets the Type field during marshalling
-func (r VcsProviderRequest) MarshalJSON() ([]byte, error) {
-	type Alias VcsProviderRequest
+func (r VCSProviderRequest) MarshalJSON() ([]byte, error) {
+	type Alias VCSProviderRequest
 	if r.Type == "" {
 		r.Type = "vcs-providers"
 	}
@@ -288,53 +288,53 @@ func (r VcsProviderRequest) MarshalJSON() ([]byte, error) {
 }
 
 // GetID returns the resource ID (implements client.ResourceLike)
-func (r VcsProviderRequest) GetID() string {
+func (r VCSProviderRequest) GetID() string {
 	return r.ID
 }
 
 // GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r VcsProviderRequest) GetResourceType() string {
+func (r VCSProviderRequest) GetResourceType() string {
 	return "vcs-providers"
 }
 
-// VcsProviderAttributesRequest holds the attributes for VcsProvider (request)
-type VcsProviderAttributesRequest struct {
+// VCSProviderAttributesRequest holds the attributes for VCSProvider (request)
+type VCSProviderAttributesRequest struct {
 	// Indicates whether triggering apply runs from a PR comment is enabled for this VCS provider.
 	AppliesEnabled *value.Value[bool] `json:"applies-enabled,omitzero"`
 	// Authentication type, the VCS API client is using to establish connection with the VCS. * `oauth2` - private OAuth App, user or organization creates in their VCS account. Setup through this method requires a user to complete a [web flow through a browser](/docs/github), where the user should authorize Scalr to connect to their OAuth App. * `personal_token` - a pre-generated authentication token. This method works better if you need to fully automate the VCS provider creation. How to generate access tokens for different VCS providers: * [GitHub and GitHub Enterprise](https://docs.github.com/en/github/authenticating-to-github/creating-a-personal-access-token) * [GitLab and GitLab Enterprise](https://docs.gitlab.com/ce/user/profile/personal_access_tokens.html#creating-a-personal-access-token) * [Azure DevOps](https://docs.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate?view=azure-devops-2019&tabs=preview-page) * [Bitbucket Data Center](https://confluence.atlassian.com/bitbucketserver/personal-access-tokens-939515499.html)
-	AuthType *value.Value[VcsProviderAuthType] `json:"auth-type,omitzero"`
+	AuthType *value.Value[VCSProviderAuthType] `json:"auth-type,omitzero"`
 	// Designates whether to automatically merge the base branch into the head before run execution.
 	AutoMerge *value.Value[bool] `json:"auto-merge,omitzero"`
 	// Indicates whether commenting on PRs is enabled for this VCS provider.
 	CommentsEnabled *value.Value[bool] `json:"comments-enabled,omitzero"`
 	// Designates which commit is compared with the head commit to produce diff changes.
-	CompareStrategy *value.Value[VcsProviderCompareStrategy] `json:"compare-strategy,omitzero"`
+	CompareStrategy *value.Value[VCSProviderCompareStrategy] `json:"compare-strategy,omitzero"`
 	// Indicates whether the draft pull-request runs are enabled for this VCS provider.
-	DraftPrRunsEnabled *value.Value[bool] `json:"draft-pr-runs-enabled,omitzero"`
+	DraftPRRunsEnabled *value.Value[bool] `json:"draft-pr-runs-enabled,omitzero"`
 	// Indicates whether the VCS provider can be used in any account environments or only linked one.
 	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// VCS provider name, which must be unique within the account.
 	Name *value.Value[string] `json:"name,omitzero"`
+	// Indicates whether comment should be posted on PR after merge with results of triggered runs.
+	PRMergeCommentsEnabled *value.Value[bool] `json:"pr-merge-comments-enabled,omitzero"`
 	// Indicates whether triggering dry runs from a PR comment is enabled for this VCS provider.
 	PlansEnabled *value.Value[bool] `json:"plans-enabled,omitzero"`
-	// Indicates whether comment should be posted on PR after merge with results of triggered runs.
-	PrMergeCommentsEnabled *value.Value[bool] `json:"pr-merge-comments-enabled,omitzero"`
 	// Designates where run results are reported in the VCS. `check` and `both` are available only for GitHub providers connected through the Scalr GitHub App.
-	ReportMethod *value.Value[VcsProviderReportMethod] `json:"report-method,omitzero"`
+	ReportMethod *value.Value[VCSProviderReportMethod] `json:"report-method,omitzero"`
 	// Designates how run results are grouped when reported.
-	ReportMode *value.Value[VcsProviderReportMode] `json:"report-mode,omitzero"`
+	ReportMode *value.Value[VCSProviderReportMode] `json:"report-mode,omitzero"`
 	// Access token for an API client for using to connect to the VCS Provider.
 	Token *value.Value[string] `json:"token,omitzero"`
 	// The URL to the VCS provider installation. Required for GitHub Enterprise, GitLab Enterprise and Bitbucket Data Center. For GitHub it may be set to a GitHub Enterprise Cloud with data residency tenant URL (`https://<subdomain>.ghe.com`).
-	Url *value.Value[string] `json:"url,omitzero"`
+	URL *value.Value[string] `json:"url,omitzero"`
 	// Username for personal_token auth type. This field is required for bitbucket_enterprise provider.
 	Username *value.Value[string] `json:"username,omitzero"`
 	// VCS provider type.
-	VcsType *value.Value[VcsProviderVcsType] `json:"vcs-type,omitzero"`
+	VCSType *value.Value[VCSProviderVCSType] `json:"vcs-type,omitzero"`
 }
 
-// VcsProviderRelationshipsRequest holds the relationships for VcsProvider (request)
-type VcsProviderRelationshipsRequest struct {
+// VCSProviderRelationshipsRequest holds the relationships for VCSProvider (request)
+type VCSProviderRelationshipsRequest struct {
 	// The account that owns this VCS integration.
 	Account *value.Value[Account] `json:"account,omitzero"`
 	// The ID of the agent pool to communicate with on-prem VCS provider that not accessible directly.

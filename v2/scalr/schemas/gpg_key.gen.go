@@ -33,7 +33,7 @@ func (r GPGKey) GetResourceType() string {
 // GPGKeyAttributes holds the attributes for GPGKey (response)
 type GPGKeyAttributes struct {
 	// The full ASCII-armored public GPG key.
-	AsciiArmor *string `json:"ascii-armor"`
+	ASCIIArmor *string `json:"ascii-armor"`
 	// The timestamp when the GPG key was added.
 	CreatedAt time.Time `json:"created-at"`
 	// The email of the user who added the GPG key.
@@ -76,7 +76,7 @@ func (r GPGKeyRequest) GetResourceType() string {
 // GPGKeyAttributesRequest holds the attributes for GPGKey (request)
 type GPGKeyAttributesRequest struct {
 	// The full ASCII-armored public GPG key.
-	AsciiArmor *value.Value[string] `json:"ascii-armor,omitzero"`
+	ASCIIArmor *value.Value[string] `json:"ascii-armor,omitzero"`
 	// The description of the GPG key.
 	Description *value.Value[string] `json:"description,omitzero"`
 	// The name of the GPG key.

@@ -3,7 +3,7 @@
 package schemas
 
 // JSON:API Document. see: https://jsonapi.org/format/#document-structure
-type VcsProviderDocument struct {
+type VCSProviderDocument struct {
 	Data     map[string]interface{}   `json:"data,omitempty"`
 	Included []map[string]interface{} `json:"included,omitempty"`
 	Meta     map[string]interface{}   `json:"meta,omitempty"`

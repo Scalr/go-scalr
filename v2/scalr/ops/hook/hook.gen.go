@@ -164,8 +164,8 @@ const (
 	GetHookIncludeAccount     GetHookInclude = "account"
 	GetHookIncludeReadme      GetHookInclude = "readme"
 	GetHookIncludeUpdatedBy   GetHookInclude = "updated-by"
-	GetHookIncludeVcsProvider GetHookInclude = "vcs-provider"
-	GetHookIncludeVcsRevision GetHookInclude = "vcs-revision"
+	GetHookIncludeVCSProvider GetHookInclude = "vcs-provider"
+	GetHookIncludeVCSRevision GetHookInclude = "vcs-revision"
 )
 
 // listHooksRaw fetches one page of ListHooks without decoding it.
@@ -201,8 +201,8 @@ func (c *Client) listHooksRaw(ctx context.Context, opts *ListHooksOptions) (*cli
 		if opts.Filter.Status != "" {
 			params.Set("filter[status]", opts.Filter.Status)
 		}
-		if opts.Filter.VcsProvider != "" {
-			params.Set("filter[vcs-provider]", opts.Filter.VcsProvider)
+		if opts.Filter.VCSProvider != "" {
+			params.Set("filter[vcs-provider]", opts.Filter.VCSProvider)
 		}
 	}
 	if len(params) > 0 {
@@ -303,8 +303,8 @@ type ListHooksFilter struct {
 	Name string
 	// Status sets filter[status]. The status of the Hook. Possible values: 'pending', 'active', 'errored'.
 	Status string
-	// VcsProvider sets filter[vcs-provider]. The ID of the VCS provider
-	VcsProvider string
+	// VCSProvider sets filter[vcs-provider]. The ID of the VCS provider
+	VCSProvider string
 }
 
 // ListHooksSort is a value of the sort parameter of ListHooks.
@@ -326,8 +326,8 @@ const (
 	ListHooksIncludeAccount     ListHooksInclude = "account"
 	ListHooksIncludeReadme      ListHooksInclude = "readme"
 	ListHooksIncludeUpdatedBy   ListHooksInclude = "updated-by"
-	ListHooksIncludeVcsProvider ListHooksInclude = "vcs-provider"
-	ListHooksIncludeVcsRevision ListHooksInclude = "vcs-revision"
+	ListHooksIncludeVCSProvider ListHooksInclude = "vcs-provider"
+	ListHooksIncludeVCSRevision ListHooksInclude = "vcs-revision"
 )
 
 // Triggers a resync of the Hook.

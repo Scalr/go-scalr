@@ -12,7 +12,6 @@ import (
 	"text/template"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"github.com/iancoleman/strcase"
 )
 
 //go:embed templates/client.tpl
@@ -29,7 +28,7 @@ func (g *Generator) generateClient(doc *openapi3.T, outputDir string) error {
 			if op == nil {
 				continue
 			}
-			resource := getResourceName(op)
+			resource := g.resourceName(op)
 			if resource != "" {
 				resources[resource] = true
 			} else {
@@ -61,7 +60,8 @@ func (g *Generator) generateClient(doc *openapi3.T, outputDir string) error {
 
 	tmpl, err := template.New("client").Funcs(
 		template.FuncMap{
-			"toSnake": strcase.ToSnake,
+			"pkgName": packageName,
+			"field":   clientField,
 			"toLower": strings.ToLower,
 		},
 	).Parse(clientTemplate)
@@ -90,4 +90,13 @@ type MainClientData struct {
 	BasePath       string
 	ServerVariable string
 	PreferHeader   string
+}
+
+// clientField is the name of a resource's field in the root client: the plural of the
+// resource, e.g. Workspaces. Misc (operations without a resource) stays as is.
+func clientField(resource string) string {
+	if resource == "Misc" {
+		return resource
+	}
+	return plural(resource)
 }

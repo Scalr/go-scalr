@@ -87,7 +87,7 @@ type ModuleVersionRelationships struct {
 	// The module this version belongs to.
 	Module *Module `json:"module"`
 	// The Git commit information when the module version was uploaded from a VCS.
-	VcsRevision *VcsRevision `json:"vcs-revision"`
+	VCSRevision *VCSRevision `json:"vcs-revision"`
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
@@ -128,7 +128,7 @@ func (r *ModuleVersionRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsRevision = &VcsRevision{
+			r.VCSRevision = &VCSRevision{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -166,15 +166,15 @@ func (r *ModuleVersionRelationships) PopulateIncludes(included []map[string]inte
 			}
 		}
 	}
-	// Populate to-one relationship: VcsRevision
-	if r.VcsRevision != nil && r.VcsRevision.ID != "" {
-		key := r.VcsRevision.Type + ":" + r.VcsRevision.ID
+	// Populate to-one relationship: VCSRevision
+	if r.VCSRevision != nil && r.VCSRevision.ID != "" {
+		key := r.VCSRevision.Type + ":" + r.VCSRevision.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
-			var full VcsRevision
+			var full VCSRevision
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsRevision = &full
+				r.VCSRevision = &full
 			}
 		}
 	}

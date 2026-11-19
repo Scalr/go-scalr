@@ -15,7 +15,7 @@ type IdentityProviderIdpType string
 // IdentityProviderIdpType constants
 const (
 	IdentityProviderIdpTypeLdap  IdentityProviderIdpType = "ldap"
-	IdentityProviderIdpTypeSaml  IdentityProviderIdpType = "saml"
+	IdentityProviderIdpTypeSAML  IdentityProviderIdpType = "saml"
 	IdentityProviderIdpTypeScalr IdentityProviderIdpType = "scalr"
 )
 

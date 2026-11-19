@@ -5,12 +5,12 @@ package schemas
 // Describes JSON:API generic Resource Identifier object. see https://jsonapi.org/format/#document-resource-identifier-objects
 type FederatedEnvironmentRelationship struct {
 	Type string `json:"type,omitempty"`
-	Id   string `json:"id,omitempty"`
+	ID   string `json:"id,omitempty"`
 }
 
 // GetID returns the resource ID (implements client.ResourceLike)
 func (r FederatedEnvironmentRelationship) GetID() string {
-	return r.Id
+	return r.ID
 }
 
 // GetResourceType returns the JSON:API resource type (implements client.ResourceLike)

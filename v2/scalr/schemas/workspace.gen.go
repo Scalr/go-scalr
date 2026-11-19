@@ -150,14 +150,14 @@ type WorkspaceAttributes struct {
 	// The resource last update timestamp.
 	UpdatedAt *time.Time `json:"updated-at"`
 	// The email of the last user, that updated this workspace.
-	UpdatedByEmail *string `json:"updated-by-email"`
-	// The list of Terraform variables files.
-	VarFiles *[]string         `json:"var-files"`
-	VcsRepo  *WorkspaceVcsRepo `json:"vcs-repo"`
+	UpdatedByEmail *string           `json:"updated-by-email"`
+	VCSRepo        *WorkspaceVCSRepo `json:"vcs-repo"`
 	// The last error the VCS returned for the workspace VCS repository. Null while the repository is accessible.
-	VcsRepoError *WorkspaceVcsRepoError `json:"vcs-repo-error"`
+	VCSRepoError *WorkspaceVCSRepoError `json:"vcs-repo-error"`
 	// True when the VCS provider can no longer access the workspace VCS repository (403 or 404 from the VCS). Configuration versions from this repository cannot be downloaded.
-	VcsRepoInaccessible bool `json:"vcs-repo-inaccessible"`
+	VCSRepoInaccessible bool `json:"vcs-repo-inaccessible"`
+	// The list of Terraform variables files.
+	VarFiles *[]string `json:"var-files"`
 	// A relative path where Terraform commands will execute in.
 	WorkingDirectory *string `json:"working-directory"`
 }
@@ -187,16 +187,16 @@ type WorkspaceRelationships struct {
 	// The ID of the module version.
 	ModuleVersion *ModuleVersion `json:"module-version"`
 	// The readme for the workspace.
-	ReadmeId *WorkspaceReadme `json:"readme-id"`
+	ReadmeID *WorkspaceReadme `json:"readme-id"`
 	// Workspace runner image version for Scalr-managed agent pools.
 	RunnerImageVersion *ContainerImageVersion `json:"runner-image-version"`
 	// The SSH key used to this workspace.
-	SshKey *SSHKey `json:"ssh-key"`
+	SSHKey *SSHKey `json:"ssh-key"`
 	Tags   []*Tag  `json:"tags"`
 	// The last user, that updated this workspace.
 	UpdatedBy *User `json:"updated-by"`
 	// VCS provider of the Run's workspace
-	VcsProvider *VcsProvider `json:"vcs-provider"`
+	VCSProvider *VCSProvider `json:"vcs-provider"`
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
@@ -435,7 +435,7 @@ func (r *WorkspaceRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.ReadmeId = &WorkspaceReadme{
+			r.ReadmeID = &WorkspaceReadme{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -471,7 +471,7 @@ func (r *WorkspaceRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.SshKey = &SSHKey{
+			r.SSHKey = &SSHKey{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -528,7 +528,7 @@ func (r *WorkspaceRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsProvider = &VcsProvider{
+			r.VCSProvider = &VCSProvider{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -698,15 +698,15 @@ func (r *WorkspaceRelationships) PopulateIncludes(included []map[string]interfac
 			}
 		}
 	}
-	// Populate to-one relationship: ReadmeId
-	if r.ReadmeId != nil && r.ReadmeId.ID != "" {
-		key := r.ReadmeId.Type + ":" + r.ReadmeId.ID
+	// Populate to-one relationship: ReadmeID
+	if r.ReadmeID != nil && r.ReadmeID.ID != "" {
+		key := r.ReadmeID.Type + ":" + r.ReadmeID.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
 			var full WorkspaceReadme
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.ReadmeId = &full
+				r.ReadmeID = &full
 			}
 		}
 	}
@@ -722,15 +722,15 @@ func (r *WorkspaceRelationships) PopulateIncludes(included []map[string]interfac
 			}
 		}
 	}
-	// Populate to-one relationship: SshKey
-	if r.SshKey != nil && r.SshKey.ID != "" {
-		key := r.SshKey.Type + ":" + r.SshKey.ID
+	// Populate to-one relationship: SSHKey
+	if r.SSHKey != nil && r.SSHKey.ID != "" {
+		key := r.SSHKey.Type + ":" + r.SSHKey.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
 			var full SSHKey
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.SshKey = &full
+				r.SSHKey = &full
 			}
 		}
 	}
@@ -762,15 +762,15 @@ func (r *WorkspaceRelationships) PopulateIncludes(included []map[string]interfac
 			}
 		}
 	}
-	// Populate to-one relationship: VcsProvider
-	if r.VcsProvider != nil && r.VcsProvider.ID != "" {
-		key := r.VcsProvider.Type + ":" + r.VcsProvider.ID
+	// Populate to-one relationship: VCSProvider
+	if r.VCSProvider != nil && r.VCSProvider.ID != "" {
+		key := r.VCSProvider.Type + ":" + r.VCSProvider.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
-			var full VcsProvider
+			var full VCSProvider
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsProvider = &full
+				r.VCSProvider = &full
 			}
 		}
 	}
@@ -841,9 +841,9 @@ type WorkspaceAttributesRequest struct {
 	// The version of Terraform the workspace performs runs on. If omitted, the system default version is assigned.
 	TerraformVersion *value.Value[string]                     `json:"terraform-version,omitzero"`
 	Terragrunt       *value.Value[WorkspaceTerragruntRequest] `json:"terragrunt,omitzero"`
+	VCSRepo          *value.Value[WorkspaceVCSRepoRequest]    `json:"vcs-repo,omitzero"`
 	// The list of Terraform variables files.
-	VarFiles *value.Value[[]string]                `json:"var-files,omitzero"`
-	VcsRepo  *value.Value[WorkspaceVcsRepoRequest] `json:"vcs-repo,omitzero"`
+	VarFiles *value.Value[[]string] `json:"var-files,omitzero"`
 	// A relative path where Terraform commands will execute in.
 	WorkingDirectory *value.Value[string] `json:"working-directory,omitzero"`
 }
@@ -860,7 +860,7 @@ type WorkspaceRelationshipsRequest struct {
 	RunnerImageVersion *value.Value[ContainerImageVersion] `json:"runner-image-version,omitzero"`
 	Tags               *value.Value[[]Tag]                 `json:"tags,omitzero"`
 	// VCS provider of the Run's workspace
-	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitzero"`
+	VCSProvider *value.Value[VCSProvider] `json:"vcs-provider,omitzero"`
 }
 
 type WorkspaceHooks struct {
@@ -885,7 +885,7 @@ type WorkspaceTerragrunt struct {
 	Version string `json:"version"`
 }
 
-type WorkspaceVcsRepo struct {
+type WorkspaceVCSRepo struct {
 	// Branch of a repository the workspace is associated with. If omitted, the repository default branch will be used. This option conflicts with `version_constraint`.
 	Branch *string `json:"branch"`
 	// When true once a pull request into the vcs-repo.branch is opened, every push to a pull request's branch will trigger a dry run in the workspace. Default `true`
@@ -905,7 +905,7 @@ type WorkspaceVcsRepo struct {
 }
 
 // The last error the VCS returned for the workspace VCS repository. Null while the repository is accessible.
-type WorkspaceVcsRepoError struct {
+type WorkspaceVCSRepoError struct {
 	// The description of the error, with the VCS response when there is one.
 	Message string `json:"message"`
 	// The HTTP status the VCS returned.
@@ -935,14 +935,14 @@ type WorkspaceTerragruntRequest struct {
 }
 
 // The last error the VCS returned for the workspace VCS repository. Null while the repository is accessible. (for requests)
-type WorkspaceVcsRepoErrorRequest struct {
+type WorkspaceVCSRepoErrorRequest struct {
 	// The description of the error, with the VCS response when there is one.
 	Message *value.Value[string] `json:"message,omitzero"`
 	// The HTTP status the VCS returned.
 	StatusCode *value.Value[int] `json:"status-code,omitzero"`
 }
 
-type WorkspaceVcsRepoRequest struct {
+type WorkspaceVCSRepoRequest struct {
 	// Branch of a repository the workspace is associated with. If omitted, the repository default branch will be used. This option conflicts with `version_constraint`.
 	Branch *value.Value[string] `json:"branch,omitzero"`
 	// When true once a pull request into the vcs-repo.branch is opened, every push to a pull request's branch will trigger a dry run in the workspace. Default `true`

@@ -455,11 +455,11 @@ const (
 	GetWorkspaceIncludeLockedByRun                GetWorkspaceInclude = "locked-by-run"
 	GetWorkspaceIncludeModule                     GetWorkspaceInclude = "module"
 	GetWorkspaceIncludeModuleVersion              GetWorkspaceInclude = "module-version"
-	GetWorkspaceIncludeReadmeId                   GetWorkspaceInclude = "readme-id"
+	GetWorkspaceIncludeReadmeID                   GetWorkspaceInclude = "readme-id"
 	GetWorkspaceIncludeRunnerImageVersion         GetWorkspaceInclude = "runner-image-version"
 	GetWorkspaceIncludeTags                       GetWorkspaceInclude = "tags"
 	GetWorkspaceIncludeUpdatedBy                  GetWorkspaceInclude = "updated-by"
-	GetWorkspaceIncludeVcsProvider                GetWorkspaceInclude = "vcs-provider"
+	GetWorkspaceIncludeVCSProvider                GetWorkspaceInclude = "vcs-provider"
 )
 
 // This endpoint returns a list of outputs from current state version run output. Depending on the account settings, a run of another workspace can read them only if the workspace state sharing settings allow it. Sensitive output values are `null` unless `sensitive=true` is requested. That requires the `state-versions:read` permission, and for a run of another workspace, access through the workspace state sharing settings. Sensitive values stay `null` when Scalr does not store the workspace state or it uses OpenTofu state encryption.
@@ -603,17 +603,17 @@ func (c *Client) getWorkspacesRaw(ctx context.Context, opts *GetWorkspacesOption
 		if opts.Filter.UpdatedBy != "" {
 			params.Set("filter[updated-by]", opts.Filter.UpdatedBy)
 		}
+		if opts.Filter.VCSProvider != "" {
+			params.Set("filter[vcs-provider]", opts.Filter.VCSProvider)
+		}
+		if opts.Filter.VCSRepoIdentifier != "" {
+			params.Set("filter[vcs-repo][identifier]", opts.Filter.VCSRepoIdentifier)
+		}
+		if opts.Filter.VCSRepoInaccessible != nil {
+			params.Set("filter[vcs-repo-inaccessible]", strconv.FormatBool(*opts.Filter.VCSRepoInaccessible))
+		}
 		if opts.Filter.VarSet != "" {
 			params.Set("filter[var-set]", opts.Filter.VarSet)
-		}
-		if opts.Filter.VcsProvider != "" {
-			params.Set("filter[vcs-provider]", opts.Filter.VcsProvider)
-		}
-		if opts.Filter.VcsRepoIdentifier != "" {
-			params.Set("filter[vcs-repo][identifier]", opts.Filter.VcsRepoIdentifier)
-		}
-		if opts.Filter.VcsRepoInaccessible != nil {
-			params.Set("filter[vcs-repo-inaccessible]", strconv.FormatBool(*opts.Filter.VcsRepoInaccessible))
 		}
 		if opts.Filter.Workspace != "" {
 			params.Set("filter[workspace]", opts.Filter.Workspace)
@@ -757,14 +757,14 @@ type GetWorkspacesFilter struct {
 	UpdatedAt string
 	// UpdatedBy sets filter[updated-by]. The ID of the User who update this workspace
 	UpdatedBy string
+	// VCSProvider sets filter[vcs-provider]. The ID of the VCS provider
+	VCSProvider string
+	// VCSRepoIdentifier sets filter[vcs-repo][identifier]. Filter by VCS repository
+	VCSRepoIdentifier string
+	// VCSRepoInaccessible sets filter[vcs-repo-inaccessible]. Filter workspaces by VCS repository access. Set to 'true' to show only workspaces whose VCS provider can no longer access the repository, 'false' to exclude them.
+	VCSRepoInaccessible *bool
 	// VarSet sets filter[var-set]. Filter by variable set ID(s) applied to the workspace.
 	VarSet string
-	// VcsProvider sets filter[vcs-provider]. The ID of the VCS provider
-	VcsProvider string
-	// VcsRepoIdentifier sets filter[vcs-repo][identifier]. Filter by VCS repository
-	VcsRepoIdentifier string
-	// VcsRepoInaccessible sets filter[vcs-repo-inaccessible]. Filter workspaces by VCS repository access. Set to 'true' to show only workspaces whose VCS provider can no longer access the repository, 'false' to exclude them.
-	VcsRepoInaccessible *bool
 	// Workspace sets filter[workspace]. The ID(s) of the Workspace.
 	Workspace string
 }
@@ -786,11 +786,11 @@ const (
 	GetWorkspacesIncludeLockedByRun                GetWorkspacesInclude = "locked-by-run"
 	GetWorkspacesIncludeModule                     GetWorkspacesInclude = "module"
 	GetWorkspacesIncludeModuleVersion              GetWorkspacesInclude = "module-version"
-	GetWorkspacesIncludeReadmeId                   GetWorkspacesInclude = "readme-id"
+	GetWorkspacesIncludeReadmeID                   GetWorkspacesInclude = "readme-id"
 	GetWorkspacesIncludeRunnerImageVersion         GetWorkspacesInclude = "runner-image-version"
 	GetWorkspacesIncludeTags                       GetWorkspacesInclude = "tags"
 	GetWorkspacesIncludeUpdatedBy                  GetWorkspacesInclude = "updated-by"
-	GetWorkspacesIncludeVcsProvider                GetWorkspacesInclude = "vcs-provider"
+	GetWorkspacesIncludeVCSProvider                GetWorkspacesInclude = "vcs-provider"
 )
 
 // GetWorkspacesSort is a value of the sort parameter of GetWorkspaces.

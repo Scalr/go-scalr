@@ -9,7 +9,7 @@ import (
 
 // TestTypeMapping tests OpenAPI type to Go type conversion
 func TestSchemaToGoType(t *testing.T) {
-	g := New("", "test")
+	g := New("", "test", testNaming(t))
 
 	tests := []struct {
 		name     string
@@ -155,9 +155,9 @@ func TestGetResourceName(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := getResourceName(tt.op)
+			got := testGenerator(t).resourceName(tt.op)
 			if got != tt.expected {
-				t.Errorf("getResourceName() = %q, want %q", got, tt.expected)
+				t.Errorf("testGenerator(t).resourceName() = %q, want %q", got, tt.expected)
 			}
 		})
 	}
@@ -290,7 +290,7 @@ func TestParseSpecMetadata(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			g := New("", "test")
+			g := New("", "test", testNaming(t))
 			err := g.parseSpecMetadata(tt.doc)
 
 			if tt.expectError {
@@ -320,7 +320,7 @@ func TestParseSpecMetadata(t *testing.T) {
 
 // TestTypeToSchemaMapBuilding tests the logic for building type to schema mapping
 func TestTypeToSchemaMapBuilding(t *testing.T) {
-	g := New("", "test")
+	g := New("", "test", testNaming(t))
 	g.typeToSchemaMap = make(map[string]string)
 
 	// Simulate the mapping logic

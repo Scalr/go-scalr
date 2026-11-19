@@ -59,7 +59,7 @@ type WizIntegrationAttributes struct {
 	// Block the run when the Wiz scan fails or cannot run. When disabled, Wiz failures are represented in the following Scalr policy check and do not block the Wiz stage.
 	Autofail bool `json:"autofail"`
 	// Wiz service-account client ID.
-	ClientId string `json:"client-id"`
+	ClientID string `json:"client-id"`
 	// Wiz service-account client secret. Accepted on create and update, and returned as null in responses.
 	ClientSecret *string `json:"client-secret"`
 	// Wiz policy names passed to wizcli (--policies), one list item per policy.
@@ -189,7 +189,7 @@ type WizIntegrationAttributesRequest struct {
 	// Block the run when the Wiz scan fails or cannot run. When disabled, Wiz failures are represented in the following Scalr policy check and do not block the Wiz stage.
 	Autofail *value.Value[bool] `json:"autofail,omitzero"`
 	// Wiz service-account client ID.
-	ClientId *value.Value[string] `json:"client-id,omitzero"`
+	ClientID *value.Value[string] `json:"client-id,omitzero"`
 	// Wiz service-account client secret. Accepted on create and update, and returned as null in responses.
 	ClientSecret *value.Value[string] `json:"client-secret,omitzero"`
 	// Wiz policy names passed to wizcli (--policies), one list item per policy.

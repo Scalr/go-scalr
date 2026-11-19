@@ -9,7 +9,7 @@ import (
 )
 
 func TestEnumConsts(t *testing.T) {
-	consts, err := enumConsts("ListXSort", []string{"name", "-name", "created-at", "account.owner"})
+	consts, err := testGenerator(t).enumConsts("ListXSort", []string{"name", "-name", "created-at", "account.owner"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestEnumConsts(t *testing.T) {
 		t.Errorf("consts = %v, want %v", got, want)
 	}
 
-	if _, err := enumConsts("ListXSort", []string{"created-at", "created_at"}); err == nil {
+	if _, err := testGenerator(t).enumConsts("ListXSort", []string{"created-at", "created_at"}); err == nil {
 		t.Error("expected an error for values mapping to the same constant")
 	}
 }
@@ -42,7 +42,7 @@ func TestParseQueryParamsKinds(t *testing.T) {
 	arrayOf := func(items *openapi3.Schema) *openapi3.Schema {
 		return &openapi3.Schema{Type: &openapi3.Types{openapi3.TypeArray}, Items: &openapi3.SchemaRef{Value: items}}
 	}
-	qps, filters, err := parseQueryParams("Op", openapi3.Parameters{
+	qps, filters, err := testGenerator(t).parseQueryParams("Op", openapi3.Parameters{
 		queryParam("query", openapi3.NewStringSchema()),
 		queryParam("force", openapi3.NewBoolSchema()),
 		queryParam("vcs-user-id", openapi3.NewIntegerSchema()),
@@ -58,7 +58,7 @@ func TestParseQueryParamsKinds(t *testing.T) {
 	for _, q := range qps {
 		got = append(got, q.GoName+" "+q.Type)
 	}
-	want := []string{"Query string", "Force *bool", "VcsUserId *int", "BreakdownBy []string", "PageSize int"}
+	want := []string{"Query string", "Force *bool", "VCSUserID *int", "BreakdownBy []string", "PageSize int"}
 	if !slices.Equal(got, want) {
 		t.Errorf("params = %v, want %v", got, want)
 	}
@@ -76,7 +76,7 @@ func TestParseQueryParamsKinds(t *testing.T) {
 }
 
 func TestParseQueryParamsRejectsUnsupportedTypes(t *testing.T) {
-	_, _, err := parseQueryParams("Op", openapi3.Parameters{
+	_, _, err := testGenerator(t).parseQueryParams("Op", openapi3.Parameters{
 		queryParam("ratio", openapi3.NewFloat64Schema()),
 	})
 	if err == nil || !strings.Contains(err.Error(), "ratio") {

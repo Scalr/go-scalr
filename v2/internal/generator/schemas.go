@@ -44,7 +44,7 @@ func (g *Generator) generateSchemas(doc *openapi3.T, outputDir string) error {
 			if op == nil {
 				continue
 			}
-			if resource := getResourceName(op); resource != "" {
+			if resource := g.resourceName(op); resource != "" {
 				canonicalResources[resource] = true
 			}
 		}
@@ -302,11 +302,11 @@ func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLev
 			var responseType, requestType string
 			if attrRef.Value.Type.Is("object") && attrRef.Value.Properties != nil && len(attrRef.Value.Properties) > 0 {
 				// Create nested structs for this object (both response and request versions)
-				baseStructName := name + strcase.ToCamel(attrName)
+				baseStructName := name + g.names.goName(attrName)
 
 				// Avoid collision with top-level schemas
 				if topLevelSchemas[baseStructName] {
-					baseStructName = name + strcase.ToCamel(attrName) + "Nested"
+					baseStructName = name + g.names.goName(attrName) + "Nested"
 				}
 
 				// Response version (plain types)
@@ -334,7 +334,7 @@ func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLev
 
 				// Case 1: Direct enum (e.g., status: enum[...])
 				if len(attrRef.Value.Enum) > 0 {
-					enumTypeName = name + strcase.ToCamel(attrName)
+					enumTypeName = name + g.names.goName(attrName)
 					enumType := g.buildEnumType(enumTypeName, attrRef.Value)
 					data.EnumTypes = append(data.EnumTypes, enumType)
 				}
@@ -343,7 +343,7 @@ func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLev
 				if enumTypeName == "" && attrRef.Value.Type.Is("array") {
 					if attrRef.Value.Items != nil && attrRef.Value.Items.Value != nil {
 						if len(attrRef.Value.Items.Value.Enum) > 0 {
-							enumTypeName = name + strcase.ToCamel(attrName) + "Item"
+							enumTypeName = name + g.names.goName(attrName) + "Item"
 							enumType := g.buildEnumType(enumTypeName, attrRef.Value.Items.Value)
 							data.EnumTypes = append(data.EnumTypes, enumType)
 						}
@@ -382,7 +382,7 @@ func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLev
 			}
 
 			attr := Attribute{
-				Name:         strcase.ToCamel(attrName),
+				Name:         g.names.goName(attrName),
 				JSONName:     attrName,
 				ResponseType: responseType,
 				RequestType:  requestType,
@@ -448,7 +448,7 @@ func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLev
 					continue
 				}
 				data.LinksFields = append(data.LinksFields, NestedField{
-					Name:        strcase.ToCamel(fieldName),
+					Name:        g.names.goName(fieldName),
 					JSONName:    fieldName,
 					Type:        g.schemaToGoType(fieldRef.Value),
 					Description: cleanDescription(fieldRef.Value.Description),
@@ -485,13 +485,13 @@ func (g *Generator) buildEnumType(typeName string, schema *openapi3.Schema) Enum
 		switch v := enumVal.(type) {
 		case string:
 			valStr = v
-			constName = typeName + strcase.ToCamel(v)
+			constName = typeName + g.names.goName(v)
 		case int, int64, float64:
 			valStr = fmt.Sprintf("%v", v)
-			constName = typeName + strcase.ToCamel(valStr)
+			constName = typeName + g.names.goName(valStr)
 		default:
 			valStr = fmt.Sprintf("%v", v)
-			constName = typeName + strcase.ToCamel(valStr)
+			constName = typeName + g.names.goName(valStr)
 		}
 
 		enumType.Values = append(enumType.Values, EnumValue{
@@ -529,7 +529,7 @@ func (g *Generator) buildNestedStruct(name string, schema *openapi3.Schema, useV
 		// Check for enums (same logic as in buildSchemaData)
 		// Case 1: Direct enum
 		if len(fieldRef.Value.Enum) > 0 {
-			enumTypeName = name + strcase.ToCamel(fieldName)
+			enumTypeName = name + g.names.goName(fieldName)
 			enumType := g.buildEnumType(enumTypeName, fieldRef.Value)
 			nested.EnumTypes = append(nested.EnumTypes, enumType)
 		}
@@ -538,7 +538,7 @@ func (g *Generator) buildNestedStruct(name string, schema *openapi3.Schema, useV
 		if enumTypeName == "" && fieldRef.Value.Type.Is("array") {
 			if fieldRef.Value.Items != nil && fieldRef.Value.Items.Value != nil {
 				if len(fieldRef.Value.Items.Value.Enum) > 0 {
-					enumTypeName = name + strcase.ToCamel(fieldName) + "Item"
+					enumTypeName = name + g.names.goName(fieldName) + "Item"
 					enumType := g.buildEnumType(enumTypeName, fieldRef.Value.Items.Value)
 					nested.EnumTypes = append(nested.EnumTypes, enumType)
 				}
@@ -584,7 +584,7 @@ func (g *Generator) buildNestedStruct(name string, schema *openapi3.Schema, useV
 		}
 
 		field := NestedField{
-			Name:        strcase.ToCamel(fieldName),
+			Name:        g.names.goName(fieldName),
 			JSONName:    fieldName,
 			Type:        fieldType,
 			Description: cleanDescription(fieldRef.Value.Description),
@@ -610,7 +610,7 @@ func (g *Generator) buildNestedStruct(name string, schema *openapi3.Schema, useV
 // parseRelationship extracts relationship information
 func (g *Generator) parseRelationship(name string, schema *openapi3.Schema) Relationship {
 	rel := Relationship{
-		Name:        strcase.ToCamel(name),
+		Name:        g.names.goName(name),
 		JSONName:    name,
 		Description: cleanDescription(schema.Description),
 	}
@@ -849,7 +849,7 @@ func (g *Generator) generateDocumentSchema(name string, schema *openapi3.Schema,
 				continue
 			}
 
-			goFieldName := strcase.ToCamel(fieldName)
+			goFieldName := g.names.goName(fieldName)
 			fieldType := g.schemaToGoType(propRef.Value)
 			jsonTag := fmt.Sprintf("`json:\"%s,omitempty\"`", fieldName)
 			field := fmt.Sprintf("\t%s %s %s", goFieldName, fieldType, jsonTag)
@@ -930,7 +930,7 @@ func (g *Generator) generateSimpleSchema(name string, schema *openapi3.Schema, o
 			continue
 		}
 
-		goFieldName := strcase.ToCamel(sanitizeGoName(fieldName))
+		goFieldName := g.names.goName(g.sanitizeGoName(fieldName))
 		fieldType := g.schemaToGoType(propRef.Value)
 		jsonTag := fmt.Sprintf("`json:\"%s,omitempty\"`", fieldName)
 

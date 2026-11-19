@@ -15,7 +15,7 @@ type AccountBillingPlanAddonsItem string
 
 // AccountBillingPlanAddonsItem constants
 const (
-	AccountBillingPlanAddonsItemBfAiUsage         AccountBillingPlanAddonsItem = "bf-ai-usage"
+	AccountBillingPlanAddonsItemBfAIUsage         AccountBillingPlanAddonsItem = "bf-ai-usage"
 	AccountBillingPlanAddonsItemBfAuditLog        AccountBillingPlanAddonsItem = "bf-audit-log"
 	AccountBillingPlanAddonsItemBfAuditLogSp      AccountBillingPlanAddonsItem = "bf-audit-log-sp"
 	AccountBillingPlanAddonsItemBfByok            AccountBillingPlanAddonsItem = "bf-byok"
@@ -50,7 +50,7 @@ func (r Account) GetResourceType() string {
 // AccountAttributes holds the attributes for Account (response)
 type AccountAttributes struct {
 	// The list of allowed IP networks for IP fencing
-	AllowedIps []string `json:"allowed-ips"`
+	AllowedIPs []string `json:"allowed-ips"`
 	// Enterprise addon features active for this account's billing plan.
 	BillingPlanAddons  *[]AccountBillingPlanAddonsItem `json:"billing-plan-addons"`
 	CreatedAt          time.Time                       `json:"created-at"`
@@ -262,7 +262,7 @@ func (r AccountRequest) GetResourceType() string {
 // AccountAttributesRequest holds the attributes for Account (request)
 type AccountAttributesRequest struct {
 	// The list of allowed IP networks for IP fencing
-	AllowedIps *value.Value[[]string] `json:"allowed-ips,omitzero"`
+	AllowedIPs *value.Value[[]string] `json:"allowed-ips,omitzero"`
 	// The name of the account
 	Name *value.Value[string] `json:"name,omitzero"`
 	// The list of account's quotas
@@ -302,7 +302,7 @@ type AccountQuotas struct {
 	// The maximal number of users
 	Users int `json:"users"`
 	// The maximal number of VCS providers
-	VcsProviders int `json:"vcs-providers"`
+	VCSProviders int `json:"vcs-providers"`
 	// The maximal number of workspaces, -1 for unlimited
 	Workspaces int `json:"workspaces"`
 }
@@ -328,7 +328,7 @@ type AccountQuotasRequest struct {
 	// The maximal number of users
 	Users *value.Value[int] `json:"users,omitzero"`
 	// The maximal number of VCS providers
-	VcsProviders *value.Value[int] `json:"vcs-providers,omitzero"`
+	VCSProviders *value.Value[int] `json:"vcs-providers,omitzero"`
 	// The maximal number of workspaces, -1 for unlimited
 	Workspaces *value.Value[int] `json:"workspaces,omitzero"`
 }

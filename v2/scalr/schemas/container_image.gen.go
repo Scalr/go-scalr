@@ -65,7 +65,7 @@ type ContainerImageAttributes struct {
 	// The container image repository name without a tag, for example scalr/runner.
 	Name string `json:"name"`
 	// Public OCI registry URL. Defaults to Docker Hub when omitted and cannot be changed after registration.
-	RegistryUrl string `json:"registry-url"`
+	RegistryURL string `json:"registry-url"`
 	// Repository path within the registry, without a host, tag, or digest, for example `myorg/runner`. It cannot be changed after registration.
 	Repository string `json:"repository"`
 	// The last synchronization error, if any.
@@ -178,7 +178,7 @@ func (r ContainerImageRequest) GetResourceType() string {
 // ContainerImageAttributesRequest holds the attributes for ContainerImage (request)
 type ContainerImageAttributesRequest struct {
 	// Public OCI registry URL. Defaults to Docker Hub when omitted and cannot be changed after registration.
-	RegistryUrl *value.Value[string] `json:"registry-url,omitzero"`
+	RegistryURL *value.Value[string] `json:"registry-url,omitzero"`
 	// Repository path within the registry, without a host, tag, or digest, for example `myorg/runner`. It cannot be changed after registration.
 	Repository *value.Value[string] `json:"repository,omitzero"`
 }

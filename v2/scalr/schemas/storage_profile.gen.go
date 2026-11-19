@@ -15,7 +15,7 @@ type StorageProfileBackendType string
 
 // StorageProfileBackendType constants
 const (
-	StorageProfileBackendTypeAwsS3   StorageProfileBackendType = "aws-s3"
+	StorageProfileBackendTypeAWSS3   StorageProfileBackendType = "aws-s3"
 	StorageProfileBackendTypeAzurerm StorageProfileBackendType = "azurerm"
 	StorageProfileBackendTypeGoogle  StorageProfileBackendType = "google"
 )
@@ -44,23 +44,23 @@ func (r StorageProfile) GetResourceType() string {
 // StorageProfileAttributes holds the attributes for StorageProfile (response)
 type StorageProfileAttributes struct {
 	// The value of the aud claim for the identity token.
-	AwsS3Audience *string `json:"aws-s3-audience"`
+	AWSS3Audience *string `json:"aws-s3-audience"`
 	// AWS S3 Storage bucket name. Bucket must already exist.
-	AwsS3BucketName *string `json:"aws-s3-bucket-name"`
+	AWSS3BucketName *string `json:"aws-s3-bucket-name"`
 	// AWS S3 bucket region.
-	AwsS3Region *string `json:"aws-s3-region"`
+	AWSS3Region *string `json:"aws-s3-region"`
 	// Amazon Resource Name (ARN) of the IAM Role to assume.
-	AwsS3RoleArn *string `json:"aws-s3-role-arn"`
+	AWSS3RoleArn *string `json:"aws-s3-role-arn"`
 	// Azure audience for authentication
 	AzurermAudience *string `json:"azurerm-audience"`
 	// Azure client ID for authentication
-	AzurermClientId *string `json:"azurerm-client-id"`
+	AzurermClientID *string `json:"azurerm-client-id"`
 	// Azure storage container name
 	AzurermContainerName *string `json:"azurerm-container-name"`
 	// Azure storage account name
 	AzurermStorageAccount *string `json:"azurerm-storage-account"`
 	// Azure tenant ID for authentication
-	AzurermTenantId *string `json:"azurerm-tenant-id"`
+	AzurermTenantID *string `json:"azurerm-tenant-id"`
 	// Type of backend
 	BackendType StorageProfileBackendType `json:"backend-type"`
 	// The resource creation timestamp.
@@ -115,23 +115,23 @@ func (r StorageProfileRequest) GetResourceType() string {
 // StorageProfileAttributesRequest holds the attributes for StorageProfile (request)
 type StorageProfileAttributesRequest struct {
 	// The value of the aud claim for the identity token.
-	AwsS3Audience *value.Value[string] `json:"aws-s3-audience,omitzero"`
+	AWSS3Audience *value.Value[string] `json:"aws-s3-audience,omitzero"`
 	// AWS S3 Storage bucket name. Bucket must already exist.
-	AwsS3BucketName *value.Value[string] `json:"aws-s3-bucket-name,omitzero"`
+	AWSS3BucketName *value.Value[string] `json:"aws-s3-bucket-name,omitzero"`
 	// AWS S3 bucket region.
-	AwsS3Region *value.Value[string] `json:"aws-s3-region,omitzero"`
+	AWSS3Region *value.Value[string] `json:"aws-s3-region,omitzero"`
 	// Amazon Resource Name (ARN) of the IAM Role to assume.
-	AwsS3RoleArn *value.Value[string] `json:"aws-s3-role-arn,omitzero"`
+	AWSS3RoleArn *value.Value[string] `json:"aws-s3-role-arn,omitzero"`
 	// Azure audience for authentication
 	AzurermAudience *value.Value[string] `json:"azurerm-audience,omitzero"`
 	// Azure client ID for authentication
-	AzurermClientId *value.Value[string] `json:"azurerm-client-id,omitzero"`
+	AzurermClientID *value.Value[string] `json:"azurerm-client-id,omitzero"`
 	// Azure storage container name
 	AzurermContainerName *value.Value[string] `json:"azurerm-container-name,omitzero"`
 	// Azure storage account name
 	AzurermStorageAccount *value.Value[string] `json:"azurerm-storage-account,omitzero"`
 	// Azure tenant ID for authentication
-	AzurermTenantId *value.Value[string] `json:"azurerm-tenant-id,omitzero"`
+	AzurermTenantID *value.Value[string] `json:"azurerm-tenant-id,omitzero"`
 	// Type of backend
 	BackendType *value.Value[StorageProfileBackendType] `json:"backend-type,omitzero"`
 	// The default storage profile.

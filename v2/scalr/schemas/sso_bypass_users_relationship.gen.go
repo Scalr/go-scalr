@@ -3,18 +3,18 @@
 package schemas
 
 // Represents SSO bypass users' relationship.
-type SsoBypassUsersRelationship struct {
+type SSOBypassUsersRelationship struct {
 	Type string `json:"type,omitempty"`
-	Id   string `json:"id,omitempty"`
+	ID   string `json:"id,omitempty"`
 }
 
 // GetID returns the resource ID (implements client.ResourceLike)
-func (r SsoBypassUsersRelationship) GetID() string {
-	return r.Id
+func (r SSOBypassUsersRelationship) GetID() string {
+	return r.ID
 }
 
 // GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SsoBypassUsersRelationship) GetResourceType() string {
+func (r SSOBypassUsersRelationship) GetResourceType() string {
 	if r.Type != "" {
 		return r.Type
 	}

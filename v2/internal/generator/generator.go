@@ -10,13 +10,13 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"github.com/iancoleman/strcase"
 	"golang.org/x/tools/imports"
 )
 
 // Generator generates Go API client from OpenAPI specs
 type Generator struct {
 	outputDir       string
+	names           namer             // Spec names to Go identifiers
 	importPath      string            // Import path of the generated root package, e.g. github.com/scalr/go-scalr/v2/scalr
 	pkgName         string            // Last element of importPath
 	typeToSchemaMap map[string]string // JSON:API type to Schema name mapping ("workspaces" -> "Workspace")
@@ -28,9 +28,11 @@ type Generator struct {
 // New creates a generator that writes the client into outputDir.
 // importPath is the Go import path of outputDir (e.g. github.com/scalr/go-scalr/v2/scalr);
 // generated packages import each other through it, and its last element is the root package name.
-func New(outputDir, importPath string) *Generator {
+// naming configures how spec names are spelled in Go (see LoadNamingConfig).
+func New(outputDir, importPath string, naming NamingConfig) *Generator {
 	return &Generator{
 		outputDir:       outputDir,
+		names:           newNamer(naming),
 		importPath:      importPath,
 		pkgName:         path.Base(importPath),
 		typeToSchemaMap: make(map[string]string),
@@ -57,6 +59,10 @@ func (g *Generator) Generate(specPath string) error {
 	}
 
 	log.Printf("Loaded %d schemas, %d paths", len(doc.Components.Schemas), len(doc.Paths.Map()))
+
+	if err := g.names.normalizeSchemaNames(doc); err != nil {
+		return fmt.Errorf("failed to normalize schema names: %w", err)
+	}
 
 	if err := g.parseSpecMetadata(doc); err != nil {
 		return fmt.Errorf("failed to parse spec metadata: %w", err)
@@ -136,28 +142,48 @@ func (g *Generator) formatCode(dir string) error {
 	})
 }
 
-// cleanGeneratedFiles removes all *.gen.go files under dir without touching
-// anything else. Safe to call even if dir does not exist yet.
+// cleanGeneratedFiles removes all *.gen.go files under dir, then the directories left
+// empty (e.g. packages that were renamed or dropped), without touching anything else.
+// Safe to call even if dir does not exist yet.
 func (g *Generator) cleanGeneratedFiles(dir string) error {
-	return filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+	var dirs []string
+	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			if os.IsNotExist(err) {
 				return nil
 			}
 			return err
 		}
-		if !info.IsDir() && strings.HasSuffix(path, ".gen.go") {
+		if info.IsDir() {
+			if path != dir {
+				dirs = append(dirs, path)
+			}
+			return nil
+		}
+		if strings.HasSuffix(path, ".gen.go") {
 			return os.Remove(path)
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	// Deepest first, so parents emptied by removing their children go too.
+	for i := len(dirs) - 1; i >= 0; i-- {
+		if entries, err := os.ReadDir(dirs[i]); err == nil && len(entries) == 0 {
+			if err := os.Remove(dirs[i]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // Helper to get resource name from operation
-func getResourceName(op *openapi3.Operation) string {
+func (g *Generator) resourceName(op *openapi3.Operation) string {
 	if op.Extensions["x-resource"] != nil {
 		if resource, ok := op.Extensions["x-resource"].(string); ok {
-			return resource
+			return g.names.fixInitialisms(resource)
 		}
 	}
 	return ""
@@ -236,14 +262,14 @@ func cleanDescription(desc string) string {
 
 // sanitizeGoName converts names to valid Go identifiers
 // Returns result in lowerCamelCase, call strcase.ToCamel if needed
-func sanitizeGoName(name string) string {
+func (g *Generator) sanitizeGoName(name string) string {
 	// Handle page[number] -> PageNumber
 	if strings.Contains(name, "[") {
 		name = strings.ReplaceAll(name, "[", " ")
 		name = strings.ReplaceAll(name, "]", "")
 	}
-	// Handle filter[some-thing] -> FilterSomeThing
-	name = strcase.ToLowerCamel(name)
+	// Handle filter[some-thing] -> filterSomeThing, account-id -> accountID
+	name = g.names.lowerGoName(name)
 	// Escape Go reserved words
 	if IsGoReservedWord(name) {
 		name += "_"

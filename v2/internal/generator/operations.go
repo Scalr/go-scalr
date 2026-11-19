@@ -33,7 +33,7 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 				return fmt.Errorf("unsupported HTTP method %s for path %s", method, path)
 			}
 
-			resource := getResourceName(op)
+			resource := g.resourceName(op)
 			operation, err := g.parseOperation(path, method, op, doc, resource)
 			if err != nil {
 				return err
@@ -57,7 +57,7 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 	}
 
 	for resource, ops := range resourceOps {
-		resourceDir := filepath.Join(outputDir, strcase.ToSnake(resource))
+		resourceDir := filepath.Join(outputDir, packageName(resource))
 		if err := os.MkdirAll(resourceDir, 0755); err != nil {
 			return fmt.Errorf("failed to create directory %s: %w", resourceDir, err)
 		}
@@ -71,7 +71,7 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 		})
 
 		data := ResourceClientData{
-			PackageName:  strcase.ToSnake(resource),
+			PackageName:  packageName(resource),
 			ResourceName: resource,
 			ImportPath:   g.importPath,
 			Operations:   ops,
@@ -168,7 +168,7 @@ func (g *Generator) parseOperation(
 	resourceName string,
 ) (Operation, error) {
 	operation := Operation{
-		Name:        strcase.ToCamel(op.OperationID),
+		Name:        g.names.goName(op.OperationID),
 		Method:      strings.ToUpper(method),
 		Path:        path,
 		Description: cleanDescription(op.Description),
@@ -184,13 +184,13 @@ func (g *Generator) parseOperation(
 			continue
 		}
 		operation.PathParameters = append(operation.PathParameters, Parameter{
-			GoName: sanitizeGoName(param.Name),
+			GoName: g.sanitizeGoName(param.Name),
 			Name:   param.Name,
 			Type:   "string",
 		})
 	}
 
-	qps, filters, err := parseQueryParams(operation.Name, op.Parameters)
+	qps, filters, err := g.parseQueryParams(operation.Name, op.Parameters)
 	if err != nil {
 		return Operation{}, err
 	}

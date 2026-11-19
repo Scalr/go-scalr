@@ -50,7 +50,7 @@ type HookAttributes struct {
 	// This field contains the error description, when this hook's status is `errored`.
 	ErrorMessage *string `json:"error-message"`
 	// ID of the blob where hook source code is stored.
-	HookBlobId *string `json:"hook-blob-id"`
+	HookBlobID *string `json:"hook-blob-id"`
 	// The interpreter used to execute the hook script. Examples: - `bash` - for shell scripts - `python` - for Python scripts - `node` - for JavaScript scripts **Important**: The interpreter specified here must be available in the execution environment. Make sure that the necessary dependencies are installed on the system where the hook will run. Scalr does not automatically install any runtime dependencies. This interpreter will be combined with the `scriptfile_path` to form the complete command to run the hook.
 	Interpreter string `json:"interpreter"`
 	// Unique name for the hook.
@@ -62,7 +62,7 @@ type HookAttributes struct {
 	// Timestamp of the last update.
 	UpdatedAt time.Time `json:"updated-at"`
 	// A reference to the VCS repository for the hook.
-	VcsRepo HookVcsRepo `json:"vcs-repo"`
+	VCSRepo HookVCSRepo `json:"vcs-repo"`
 }
 
 // HookRelationships holds the relationships for Hook (response)
@@ -76,9 +76,9 @@ type HookRelationships struct {
 	// The user who last updated the hook.
 	UpdatedBy *User `json:"updated-by"`
 	// The VCS provider associated with the hook.
-	VcsProvider *VcsProvider `json:"vcs-provider"`
+	VCSProvider *VCSProvider `json:"vcs-provider"`
 	// The Git commit information when the hook was fetched from VCS.
-	VcsRevision *VcsRevision `json:"vcs-revision"`
+	VCSRevision *VCSRevision `json:"vcs-revision"`
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
@@ -176,7 +176,7 @@ func (r *HookRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsProvider = &VcsProvider{
+			r.VCSProvider = &VCSProvider{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -194,7 +194,7 @@ func (r *HookRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsRevision = &VcsRevision{
+			r.VCSRevision = &VCSRevision{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -272,27 +272,27 @@ func (r *HookRelationships) PopulateIncludes(included []map[string]interface{}) 
 			}
 		}
 	}
-	// Populate to-one relationship: VcsProvider
-	if r.VcsProvider != nil && r.VcsProvider.ID != "" {
-		key := r.VcsProvider.Type + ":" + r.VcsProvider.ID
+	// Populate to-one relationship: VCSProvider
+	if r.VCSProvider != nil && r.VCSProvider.ID != "" {
+		key := r.VCSProvider.Type + ":" + r.VCSProvider.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
-			var full VcsProvider
+			var full VCSProvider
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsProvider = &full
+				r.VCSProvider = &full
 			}
 		}
 	}
-	// Populate to-one relationship: VcsRevision
-	if r.VcsRevision != nil && r.VcsRevision.ID != "" {
-		key := r.VcsRevision.Type + ":" + r.VcsRevision.ID
+	// Populate to-one relationship: VCSRevision
+	if r.VCSRevision != nil && r.VCSRevision.ID != "" {
+		key := r.VCSRevision.Type + ":" + r.VCSRevision.ID
 		if fullResource, ok := includedMap[key]; ok {
 			// Unmarshal the full resource
 			data, _ := json.Marshal(fullResource)
-			var full VcsRevision
+			var full VCSRevision
 			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsRevision = &full
+				r.VCSRevision = &full
 			}
 		}
 	}
@@ -342,17 +342,17 @@ type HookAttributesRequest struct {
 	// The path to the script file in the repository. This path is relative to the root of the repository. Examples: - `script.sh` - a script in the root directory - `scripts/hook.py` - a script in the scripts subdirectory - `/absolute/path.sh` - leading slash is automatically removed When the hook executes, the script runs in the Terraform workspace directory, not in the hook's directory. To access files within the hook directory, use the `SCALR_HOOK_DIR` environment variable: ```bash # Example: Read a config file from the hook directory cat "$SCALR_HOOK_DIR/config.json" # Example: Execute another script from the hook directory bash "$SCALR_HOOK_DIR/helpers/cleanup.sh" ``` The `interpreter` attribute specifies the command used to execute this script.
 	ScriptfilePath *value.Value[string] `json:"scriptfile-path,omitzero"`
 	// A reference to the VCS repository for the hook.
-	VcsRepo *value.Value[HookVcsRepoRequest] `json:"vcs-repo,omitzero"`
+	VCSRepo *value.Value[HookVCSRepoRequest] `json:"vcs-repo,omitzero"`
 }
 
 // HookRelationshipsRequest holds the relationships for Hook (request)
 type HookRelationshipsRequest struct {
 	// The VCS provider associated with the hook.
-	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitzero"`
+	VCSProvider *value.Value[VCSProvider] `json:"vcs-provider,omitzero"`
 }
 
 // A reference to the VCS repository for the hook.
-type HookVcsRepo struct {
+type HookVCSRepo struct {
 	// Branch of a repository the hook is associated with. If omitted, the repository default branch will be used.
 	Branch *string `json:"branch"`
 	// A reference to the VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. For Azure DevOps Services the format is `<org>/<project>/<repo>`.
@@ -360,7 +360,7 @@ type HookVcsRepo struct {
 }
 
 // A reference to the VCS repository for the hook. (for requests)
-type HookVcsRepoRequest struct {
+type HookVCSRepoRequest struct {
 	// Branch of a repository the hook is associated with. If omitted, the repository default branch will be used.
 	Branch *value.Value[string] `json:"branch,omitzero"`
 	// A reference to the VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. For Azure DevOps Services the format is `<org>/<project>/<repo>`.

@@ -68,7 +68,7 @@ type PlanAttributes struct {
 // PlanLinks holds the resource links for Plan (response only).
 type PlanLinks struct {
 	// URL to retrieve the JSON execution plan
-	JsonOutput *string `json:"json-output"`
+	JSONOutput *string `json:"json-output"`
 	// Link to download the raw output of the terraform plan.
 	Output *string `json:"output"`
 	Self   string  `json:"self"`

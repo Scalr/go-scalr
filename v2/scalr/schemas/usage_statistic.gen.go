@@ -33,7 +33,7 @@ func (r UsageStatistic) GetResourceType() string {
 // UsageStatisticAttributes holds the attributes for UsageStatistic (response)
 type UsageStatisticAttributes struct {
 	// The identifier of a resource by which the usage is broken down
-	BreakdownId *string `json:"breakdown-id"`
+	BreakdownID *string `json:"breakdown-id"`
 	// The name of a resource by which the usage is broken down
 	BreakdownName *string `json:"breakdown-name"`
 	// The date when usage has been recorded
@@ -141,7 +141,7 @@ func (r UsageStatisticRequest) GetResourceType() string {
 // UsageStatisticAttributesRequest holds the attributes for UsageStatistic (request)
 type UsageStatisticAttributesRequest struct {
 	// The identifier of a resource by which the usage is broken down
-	BreakdownId *value.Value[string] `json:"breakdown-id,omitzero"`
+	BreakdownID *value.Value[string] `json:"breakdown-id,omitzero"`
 	// The name of a resource by which the usage is broken down
 	BreakdownName *value.Value[string] `json:"breakdown-name,omitzero"`
 	// The date when usage has been recorded

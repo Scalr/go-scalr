@@ -5,7 +5,7 @@ package {{ .PackageName }}
 import (
 	"{{ .ImportPath }}/client"
 	{{range .Resources -}}
-	"{{ $.ImportPath }}/ops/{{ toSnake . }}"
+	"{{ $.ImportPath }}/ops/{{ pkgName . }}"
 	{{end}}
 )
 
@@ -16,7 +16,7 @@ type Client struct {
 	httpClient *client.HTTPClient
 	
 	{{range .Resources -}}
-	{{ . }} *{{ toSnake . }}.Client
+	{{ field . }} *{{ pkgName . }}.Client
 	{{end}}
 }
 
@@ -39,7 +39,7 @@ func NewClient({{ .ServerVariable | toLower }} string, token string, opts ...cli
 	return &Client{
 		httpClient: httpClient,
 		{{range .Resources -}}
-		{{ . }}: {{ toSnake . }}.New(httpClient),
+		{{ field . }}: {{ pkgName . }}.New(httpClient),
 		{{end}}
 	}
 }

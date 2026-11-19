@@ -6,7 +6,7 @@ import "time"
 
 // Request body for agent pool CSR signing.
 type CertificateSigningRequest struct {
-	Csr                 string    `json:"csr,omitempty"`
+	CSR                 string    `json:"csr,omitempty"`
 	NotValidAfter       time.Time `json:"not-valid-after,omitempty"`
 	ReplaceFingerprints bool      `json:"replace-fingerprints,omitempty"`
 }

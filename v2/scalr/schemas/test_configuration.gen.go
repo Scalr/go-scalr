@@ -50,7 +50,7 @@ type TestConfigurationAttributes struct {
 	// Indicates whether the test run should be triggered when new module version is synced.
 	TriggerOnNewVersionEnabled bool `json:"trigger-on-new-version-enabled"`
 	// Indicates whether the test configuration should be triggered on PR activity.
-	TriggerOnPrActivityEnabled bool `json:"trigger-on-pr-activity-enabled"`
+	TriggerOnPRActivityEnabled bool `json:"trigger-on-pr-activity-enabled"`
 }
 
 // TestConfigurationRelationships holds the relationships for TestConfiguration (response)
@@ -193,7 +193,7 @@ type TestConfigurationAttributesRequest struct {
 	// Indicates whether the test run should be triggered when new module version is synced.
 	TriggerOnNewVersionEnabled *value.Value[bool] `json:"trigger-on-new-version-enabled,omitzero"`
 	// Indicates whether the test configuration should be triggered on PR activity.
-	TriggerOnPrActivityEnabled *value.Value[bool] `json:"trigger-on-pr-activity-enabled,omitzero"`
+	TriggerOnPRActivityEnabled *value.Value[bool] `json:"trigger-on-pr-activity-enabled,omitzero"`
 }
 
 // TestConfigurationRelationshipsRequest holds the relationships for TestConfiguration (request)

@@ -54,15 +54,15 @@ type AgentPoolAttributes struct {
 	// Indicates whether the pool is available in any environment of the account without being directly linked to it.
 	IsShared bool `json:"is-shared"`
 	// Indicates whether mTLS client certificate enforcement is enabled for this pool.
-	MtlsEnforcement bool `json:"mtls-enforcement"`
+	MTLSEnforcement bool `json:"mtls-enforcement"`
 	// The active mTLS certificate fingerprints accepted for this pool.
-	MtlsFingerprints []string `json:"mtls-fingerprints"`
+	MTLSFingerprints []string `json:"mtls-fingerprints"`
 	// The name of the agent pool. This must be unique within a Scalr scope (e.g. account or environment).
 	Name string `json:"name"`
 	// The time in minutes a run waits for an agent of the pool to pick it up. When it expires, the run is canceled.
 	RunAcquisitionTimeout int `json:"run-acquisition-timeout"`
 	// Indicates whether the VCS support is enabled for agents in the pool.
-	VcsEnabled bool `json:"vcs-enabled"`
+	VCSEnabled bool `json:"vcs-enabled"`
 	// PEM-encoded client certificate presented to the webhook endpoint for mTLS. Requires an HTTPS URL and `webhook-client-key`. Returned only when explicitly requested via sparse fields.
 	WebhookClientCertificate *string `json:"webhook-client-certificate"`
 	// The identity of `webhook-client-certificate`, parsed when it was saved. `null` when the pool has no client certificate.
@@ -78,7 +78,7 @@ type AgentPoolAttributes struct {
 	// The UTC datetime of the last successful webhook delivery.
 	WebhookLastDeliveryAt *time.Time `json:"webhook-last-delivery-at"`
 	// HTTP(s) destination URL.
-	WebhookUrl *string `json:"webhook-url"`
+	WebhookURL *string `json:"webhook-url"`
 }
 
 // AgentPoolRelationships holds the relationships for AgentPool (response)
@@ -379,7 +379,7 @@ type AgentPoolAttributesRequest struct {
 	// The time in minutes a run waits for an agent of the pool to pick it up. When it expires, the run is canceled.
 	RunAcquisitionTimeout *value.Value[int] `json:"run-acquisition-timeout,omitzero"`
 	// Indicates whether the VCS support is enabled for agents in the pool.
-	VcsEnabled *value.Value[bool] `json:"vcs-enabled,omitzero"`
+	VCSEnabled *value.Value[bool] `json:"vcs-enabled,omitzero"`
 	// PEM-encoded client certificate presented to the webhook endpoint for mTLS. Requires an HTTPS URL and `webhook-client-key`. Returned only when explicitly requested via sparse fields.
 	WebhookClientCertificate *value.Value[string] `json:"webhook-client-certificate,omitzero"`
 	// PEM-encoded unencrypted private key of `webhook-client-certificate`. Write-only: it is never returned. Omit it or send null on update to keep the stored key.
@@ -389,7 +389,7 @@ type AgentPoolAttributesRequest struct {
 	// A list of HTTP headers to be included in the request.
 	WebhookHeaders *value.Value[[]map[string]interface{}] `json:"webhook-headers,omitzero"`
 	// HTTP(s) destination URL.
-	WebhookUrl *value.Value[string] `json:"webhook-url,omitzero"`
+	WebhookURL *value.Value[string] `json:"webhook-url,omitzero"`
 }
 
 // AgentPoolRelationshipsRequest holds the relationships for AgentPool (request)

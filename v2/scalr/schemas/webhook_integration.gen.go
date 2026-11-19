@@ -36,8 +36,8 @@ func (r WebhookIntegration) GetResourceType() string {
 type WebhookIntegrationAttributes struct {
 	// Webhook can be turned off by setting to `false`.
 	Enabled    bool                      `json:"enabled"`
+	HTTPMethod string                    `json:"http-method"`
 	Headers    *[]map[string]interface{} `json:"headers"`
-	HttpMethod string                    `json:"http-method"`
 	// Indicates whether the webhook is available in any environment of the account without directly linking it.
 	IsShared bool `json:"is-shared"`
 	// The Date/Time of the last notification.
@@ -53,7 +53,7 @@ type WebhookIntegrationAttributes struct {
 	// The HTTP transaction timeout.
 	Timeout int `json:"timeout"`
 	// HTTP(s) destination URL.
-	Url string `json:"url"`
+	URL string `json:"url"`
 }
 
 // WebhookIntegrationRelationships holds the relationships for WebhookIntegration (response)
@@ -249,7 +249,7 @@ type WebhookIntegrationAttributesRequest struct {
 	// The HTTP transaction timeout.
 	Timeout *value.Value[int] `json:"timeout,omitzero"`
 	// HTTP(s) destination URL.
-	Url *value.Value[string] `json:"url,omitzero"`
+	URL *value.Value[string] `json:"url,omitzero"`
 }
 
 // WebhookIntegrationRelationshipsRequest holds the relationships for WebhookIntegration (request)
