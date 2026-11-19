@@ -662,25 +662,30 @@ func TestHTTPClientLogger(t *testing.T) {
 func TestShouldRetry(t *testing.T) {
 	tests := []struct {
 		name              string
+		method            string
 		statusCode        int
 		retryServerErrors bool
 		want              bool
 	}{
-		{"429 always retries", 429, false, true},
-		{"429 with server errors enabled", 429, true, true},
-		{"500 without server errors enabled", 500, false, false},
-		{"500 with server errors enabled", 500, true, true},
-		{"503 with server errors enabled", 503, true, true},
-		{"400 never retries", 400, false, false},
-		{"404 never retries", 404, false, false},
-		{"200 never retries", 200, false, false},
+		{"429 GET", http.MethodGet, 429, false, true},
+		{"429 POST: rejected before processing", http.MethodPost, 429, false, true},
+		{"429 PATCH with server errors enabled", http.MethodPatch, 429, true, true},
+		{"500 GET without server errors enabled", http.MethodGet, 500, false, false},
+		{"500 GET with server errors enabled", http.MethodGet, 500, true, true},
+		{"503 PUT with server errors enabled", http.MethodPut, 503, true, true},
+		{"503 DELETE with server errors enabled", http.MethodDelete, 503, true, true},
+		{"503 POST: may have been applied", http.MethodPost, 503, true, false},
+		{"503 PATCH: may have been applied", http.MethodPatch, 503, true, false},
+		{"400 never retries", http.MethodGet, 400, true, false},
+		{"404 never retries", http.MethodGet, 404, true, false},
+		{"200 never retries", http.MethodGet, 200, true, false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			client := &HTTPClient{retryServerErrors: tt.retryServerErrors}
-			if got := client.shouldRetry(tt.statusCode); got != tt.want {
-				t.Errorf("shouldRetry(%d) = %v, want %v", tt.statusCode, got, tt.want)
+			if got := client.shouldRetry(tt.method, tt.statusCode); got != tt.want {
+				t.Errorf("shouldRetry(%s, %d) = %v, want %v", tt.method, tt.statusCode, got, tt.want)
 			}
 		})
 	}
@@ -1100,5 +1105,194 @@ func TestRetryBackoffRespectsContext(t *testing.T) {
 	}
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("error = %v, want context.DeadlineExceeded", err)
+	}
+}
+
+// dropConnection closes the connection without responding, after the request has
+// reached the server: the client can't tell whether it was applied.
+func dropConnection(t *testing.T, w http.ResponseWriter) {
+	t.Helper()
+	hj, ok := w.(http.Hijacker)
+	if !ok {
+		t.Fatal("ResponseWriter does not support hijacking")
+	}
+	conn, _, err := hj.Hijack()
+	if err != nil {
+		t.Fatalf("hijack: %v", err)
+	}
+	_ = conn.Close()
+}
+
+// TestNetworkErrorRetryByMethod checks that a request that reached the server and then
+// lost its connection is retried only for idempotent methods.
+func TestNetworkErrorRetryByMethod(t *testing.T) {
+	tests := []struct {
+		method       string
+		wantAttempts int32
+	}{
+		{http.MethodGet, 3},
+		{http.MethodPut, 3},
+		{http.MethodDelete, 3},
+		{http.MethodPost, 1},
+		{http.MethodPatch, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.method, func(t *testing.T) {
+			var attempts atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				attempts.Add(1)
+				dropConnection(t, w)
+			}))
+			defer server.Close()
+
+			c := NewHTTPClient(server.URL, "token", WithRetryMax(2), withSleepFunc(func(time.Duration) {}))
+			if _, err := c.Do(context.Background(), tt.method, "/test", nil, nil); err == nil {
+				t.Fatal("expected an error")
+			}
+			if got := attempts.Load(); got != tt.wantAttempts {
+				t.Errorf("server saw %d attempts, want %d", got, tt.wantAttempts)
+			}
+		})
+	}
+}
+
+// TestDialErrorRetriedForAnyMethod checks that a request that never reached the server
+// (failed to connect) is retried even when it isn't idempotent.
+func TestDialErrorRetriedForAnyMethod(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer server.Close()
+
+	var dials atomic.Int32
+	dialer := &net.Dialer{}
+	transport := &http.Transport{
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			if dials.Add(1) == 1 {
+				return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connection refused")}
+			}
+			return dialer.DialContext(ctx, network, addr)
+		},
+	}
+	c := NewHTTPClient(server.URL, "token",
+		WithHTTPClient(&http.Client{Transport: transport}),
+		WithRetryMax(2),
+		withSleepFunc(func(time.Duration) {}),
+	)
+
+	resp, err := c.Do(context.Background(), http.MethodPost, "/test", map[string]string{"name": "x"}, nil)
+	if err != nil {
+		t.Fatalf("Do: %v", err)
+	}
+	_ = resp.Body.Close()
+	if got := requests.Load(); got != 1 {
+		t.Errorf("server saw %d requests, want 1", got)
+	}
+	if got := dials.Load(); got != 2 {
+		t.Errorf("dialed %d times, want 2", got)
+	}
+}
+
+// TestNonIdempotentAttemptTimeoutNotRetried checks that a POST whose attempt timed out
+// (it may have been applied) is not sent again.
+func TestNonIdempotentAttemptTimeoutNotRetried(t *testing.T) {
+	var attempts atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		attempts.Add(1)
+		// The server only notices the client hanging up once the body has been read.
+		_, _ = io.Copy(io.Discard, r.Body)
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	c := NewHTTPClient(server.URL, "token",
+		WithTimeout(50*time.Millisecond),
+		WithRetryMax(2),
+		withSleepFunc(func(time.Duration) {}),
+	)
+	_, err := c.Do(context.Background(), http.MethodPost, "/test", map[string]string{"name": "x"}, nil)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("error = %v, want context.DeadlineExceeded", err)
+	}
+	if got := attempts.Load(); got != 1 {
+		t.Errorf("server saw %d attempts, want 1", got)
+	}
+}
+
+// TestServerErrorRetryByMethod checks that 5xx responses are retried (when enabled) only
+// for idempotent methods, and that the error keeps its type and status either way.
+func TestServerErrorRetryByMethod(t *testing.T) {
+	tests := []struct {
+		method       string
+		wantAttempts int32
+	}{
+		{http.MethodGet, 3},
+		{http.MethodPost, 1},
+		{http.MethodPatch, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.method, func(t *testing.T) {
+			var attempts atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				attempts.Add(1)
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_, _ = io.WriteString(
+					w,
+					`{"errors": [{"status": "503", "title": "Unavailable", "detail": "maintenance"}]}`,
+				)
+			}))
+			defer server.Close()
+
+			c := NewHTTPClient(server.URL, "token",
+				WithRetryMax(2),
+				WithRetryServerErrors(true),
+				withSleepFunc(func(time.Duration) {}),
+			)
+			_, err := c.Do(context.Background(), tt.method, "/test", nil, nil)
+
+			var httpErr *HTTPError
+			if !errors.As(err, &httpErr) {
+				t.Fatalf("errors.As(*HTTPError) failed for %T: %v", err, err)
+			}
+			if httpErr.StatusCode != http.StatusServiceUnavailable {
+				t.Errorf("StatusCode = %d, want 503", httpErr.StatusCode)
+			}
+			if !strings.Contains(err.Error(), "maintenance") {
+				t.Errorf("error %q lost the JSON:API detail", err)
+			}
+			if got := attempts.Load(); got != tt.wantAttempts {
+				t.Errorf("server saw %d attempts, want %d", got, tt.wantAttempts)
+			}
+		})
+	}
+}
+
+// TestRetriesExhaustedKeepTypedError checks that the last rate-limit response is returned
+// as a typed error with its message and Retry-After once retries run out.
+func TestRetriesExhaustedKeepTypedError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "7")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, `{"errors": [{"status": "429", "title": "Too Many Requests", "detail": "slow down"}]}`)
+	}))
+	defer server.Close()
+
+	c := NewHTTPClient(server.URL, "token", WithRetryMax(1), withSleepFunc(func(time.Duration) {}))
+	_, err := c.Do(context.Background(), http.MethodPost, "/test", nil, nil)
+
+	if !errors.Is(err, ErrTooManyRequests) {
+		t.Errorf("errors.Is(ErrTooManyRequests) = false for %v", err)
+	}
+	var rateErr *TooManyRequestsError
+	if !errors.As(err, &rateErr) {
+		t.Fatalf("errors.As(*TooManyRequestsError) failed for %T: %v", err, err)
+	}
+	if rateErr.RetryAfter != 7*time.Second {
+		t.Errorf("RetryAfter = %v, want 7s", rateErr.RetryAfter)
+	}
+	if !strings.Contains(rateErr.Message, "slow down") {
+		t.Errorf("Message = %q, want the JSON:API detail", rateErr.Message)
 	}
 }

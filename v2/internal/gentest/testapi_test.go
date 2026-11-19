@@ -60,8 +60,9 @@ func (f *fakeAPI) last(t *testing.T) recordedRequest {
 }
 
 // newClient starts a fake API backed by handler and returns a generated client pointed at it.
-// Retries are disabled so every test sees exactly the requests it caused.
-func newClient(t *testing.T, handler http.HandlerFunc) (*testapi.Client, *fakeAPI) {
+// Retries are disabled so every test sees exactly the requests it caused; opts are applied
+// after the defaults and can override that.
+func newClient(t *testing.T, handler http.HandlerFunc, opts ...client.HTTPClientOption) (*testapi.Client, *fakeAPI) {
 	t.Helper()
 	api := &fakeAPI{}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -85,8 +86,10 @@ func newClient(t *testing.T, handler http.HandlerFunc) (*testapi.Client, *fakeAP
 	c := testapi.NewClient(
 		strings.TrimPrefix(srv.URL, "https://"),
 		testToken,
-		client.WithHTTPClient(srv.Client()),
-		client.WithRetryMax(0),
+		append([]client.HTTPClientOption{
+			client.WithHTTPClient(srv.Client()),
+			client.WithRetryMax(0),
+		}, opts...)...,
 	)
 	t.Cleanup(c.Close)
 	return c, api
@@ -664,5 +667,28 @@ func TestErrorResponses(t *testing.T) {
 				tt.check(t, err)
 			}
 		})
+	}
+}
+
+// TestCreateNotRepeatedAfterDroppedConnection checks that a create whose connection drops
+// after it reached the server is not sent again: it may already have been applied.
+func TestCreateNotRepeatedAfterDroppedConnection(t *testing.T) {
+	c, api := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		conn, _, err := w.(http.Hijacker).Hijack() //nolint:forcetypeassert // httptest supports hijacking
+		if err != nil {
+			t.Errorf("hijack: %v", err)
+			return
+		}
+		_ = conn.Close()
+	}, client.WithRetryMax(2))
+
+	_, err := c.Widget.CreateWidget(context.Background(), &schemas.WidgetRequest{
+		Attributes: schemas.WidgetAttributesRequest{Name: value.Set("alpha")},
+	})
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	if n := len(api.recorded()); n != 1 {
+		t.Errorf("server saw %d create requests, want 1", n)
 	}
 }

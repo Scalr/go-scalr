@@ -234,10 +234,9 @@ func (c *HTTPClient) Do(
 		)
 	}
 
-	var lastErr error
-	var lastStatusCode int
-	var retryAfter time.Duration     // backoff for next retry
-	var lastRetryAfter time.Duration // most recent Retry-After from server (for final error)
+	var lastErr error            // why the last attempt failed; returned once retries run out
+	var lastStatusCode int       // status of the last retried response, for logging
+	var retryAfter time.Duration // server-requested delay before the next attempt
 
 	for attempt := 0; attempt <= c.retryMax; attempt++ {
 		if attempt > 0 {
@@ -329,9 +328,7 @@ func (c *HTTPClient) Do(
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			// Only this attempt ran out of time; it is retried like a transient network error.
-			attemptTimedOut := errors.Is(err, context.DeadlineExceeded)
-			if !attemptTimedOut && !isRetryableNetworkError(err) {
+			if !c.shouldRetryNetworkError(method, err) {
 				c.logger.Error("Non-retryable network error",
 					"error", err,
 					"method", method,
@@ -356,125 +353,34 @@ func (c *HTTPClient) Do(
 			"statusText", resp.Status,
 		)
 
-		if c.shouldRetry(resp.StatusCode) {
-			lastStatusCode = resp.StatusCode
-
-			if resp.StatusCode == 429 {
-				retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"))
-				if retryAfter > 0 {
-					lastRetryAfter = retryAfter
-				}
-				c.logger.Warn("Rate limit encountered",
-					"method", method,
-					"path", path,
-					"status", 429,
-					"willRetry", true,
-					"retryAfter", retryAfter.String(),
-				)
-			} else if resp.StatusCode >= 500 {
-				c.logger.Warn("Server error encountered",
-					"method", method,
-					"path", path,
-					"status", resp.StatusCode,
-					"willRetry", true,
-				)
-			}
-
-			_ = resp.Body.Close()
-			cancel()
-			lastErr = fmt.Errorf("request failed with status %d", resp.StatusCode)
-			continue
-		}
-
 		if resp.StatusCode >= 400 {
-			defer func() {
-				_ = resp.Body.Close()
-				cancel()
-			}()
+			// Decoding reads and closes the body, so the connection can be reused.
+			apiErr := c.responseError(resp)
+			cancel()
 
-			bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20)) // 1 MiB cap
-			if err != nil {
-				c.logger.Error("Failed to read error response body",
-					"error", err,
+			if c.shouldRetry(method, resp.StatusCode) {
+				lastErr = apiErr
+				lastStatusCode = resp.StatusCode
+				if resp.StatusCode == http.StatusTooManyRequests {
+					retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"))
+				}
+				c.logger.Warn("Retryable error response",
 					"method", method,
 					"path", path,
 					"status", resp.StatusCode,
+					"retryAfter", retryAfter.String(),
+					"error", apiErr,
 				)
-				return nil, &HTTPError{
-					StatusCode: resp.StatusCode,
-					Message:    "failed to read error response",
-					Err:        err,
-				}
-			}
-
-			// Try to parse JSON:API error
-			var doc JSONAPIDocument
-			var underlyingErr error
-			message := string(bodyBytes)
-			if err := json.Unmarshal(bodyBytes, &doc); err == nil && len(doc.Errors) > 0 {
-				msgs := make([]string, len(doc.Errors))
-				errs := make([]error, len(doc.Errors))
-				for i, e := range doc.Errors {
-					msgs[i] = e.Error()
-					errs[i] = e
-				}
-				message = strings.Join(msgs, "; ")
-				underlyingErr = errors.Join(errs...)
+				continue
 			}
 
 			c.logger.Error("HTTP request returned error",
 				"method", method,
 				"path", path,
 				"status", resp.StatusCode,
-				"message", message,
+				"error", apiErr,
 			)
-
-			// Return specific error types for common status codes
-			switch resp.StatusCode {
-			case 401:
-				return nil, &UnauthorizedError{
-					Message:    message,
-					StatusCode: resp.StatusCode,
-					Err:        underlyingErr,
-				}
-			case 403:
-				return nil, &ForbiddenError{
-					Message:    message,
-					StatusCode: resp.StatusCode,
-					Err:        underlyingErr,
-				}
-			case 404:
-				return nil, &NotFoundError{
-					Message:    message,
-					StatusCode: resp.StatusCode,
-					Err:        underlyingErr,
-				}
-			case 409:
-				return nil, &ConflictError{
-					Message:    message,
-					StatusCode: resp.StatusCode,
-					Err:        underlyingErr,
-				}
-			case 422:
-				return nil, &UnprocessableEntityError{
-					Message:    message,
-					StatusCode: resp.StatusCode,
-					Err:        underlyingErr,
-				}
-			case 429:
-				return nil, &TooManyRequestsError{
-					Message:    message,
-					StatusCode: resp.StatusCode,
-					Err:        underlyingErr,
-				}
-			default:
-				// For other status codes, return generic HTTPError
-				return nil, &HTTPError{
-					StatusCode: resp.StatusCode,
-					Message:    message,
-					Err:        underlyingErr,
-				}
-			}
+			return nil, apiErr
 		}
 
 		c.logger.Info("HTTP request completed successfully",
@@ -497,19 +403,60 @@ func (c *HTTPClient) Do(
 		"lastStatus", lastStatusCode,
 	)
 
-	// Return a typed TooManyRequestsError so callers can inspect RetryAfter.
-	if lastStatusCode == 429 {
-		return nil, &TooManyRequestsError{
-			StatusCode: 429,
-			RetryAfter: lastRetryAfter,
+	// lastErr keeps the type of the last failure (e.g. *TooManyRequestsError, *HTTPError)
+	// so callers can still match it with errors.Is/As.
+	return nil, fmt.Errorf("request failed after %d retries: %w", c.retryMax, lastErr)
+}
+
+// responseError reads (up to 1 MiB) and closes an error response body and maps it
+// to a typed error by status code, keeping every JSON:API error from the body.
+func (c *HTTPClient) responseError(resp *http.Response) error {
+	defer func() { _ = resp.Body.Close() }()
+
+	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return &HTTPError{
+			StatusCode: resp.StatusCode,
+			Message:    "failed to read error response",
+			Err:        err,
 		}
 	}
 
-	if lastErr != nil {
-		return nil, fmt.Errorf("request failed after %d retries: %w", c.retryMax, lastErr)
+	var doc JSONAPIDocument
+	var underlyingErr error
+	message := string(bodyBytes)
+	if err := json.Unmarshal(bodyBytes, &doc); err == nil && len(doc.Errors) > 0 {
+		msgs := make([]string, len(doc.Errors))
+		errs := make([]error, len(doc.Errors))
+		for i, e := range doc.Errors {
+			msgs[i] = e.Error()
+			errs[i] = e
+		}
+		message = strings.Join(msgs, "; ")
+		underlyingErr = errors.Join(errs...)
 	}
 
-	return nil, fmt.Errorf("request failed after %d retries", c.retryMax)
+	switch resp.StatusCode {
+	case http.StatusUnauthorized:
+		return &UnauthorizedError{Message: message, StatusCode: resp.StatusCode, Err: underlyingErr}
+	case http.StatusForbidden:
+		return &ForbiddenError{Message: message, StatusCode: resp.StatusCode, Err: underlyingErr}
+	case http.StatusNotFound:
+		return &NotFoundError{Message: message, StatusCode: resp.StatusCode, Err: underlyingErr}
+	case http.StatusConflict:
+		return &ConflictError{Message: message, StatusCode: resp.StatusCode, Err: underlyingErr}
+	case http.StatusUnprocessableEntity:
+		return &UnprocessableEntityError{Message: message, StatusCode: resp.StatusCode, Err: underlyingErr}
+	case http.StatusTooManyRequests:
+		return &TooManyRequestsError{
+			Message:    message,
+			StatusCode: resp.StatusCode,
+			RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After")),
+			Err:        underlyingErr,
+		}
+	default:
+		return &HTTPError{StatusCode: resp.StatusCode, Message: message, Err: underlyingErr}
+	}
 }
 
 // attemptContext derives the context for a single attempt, bounded by the client timeout.
@@ -583,16 +530,43 @@ func parseRetryAfter(header string) time.Duration {
 	return 0
 }
 
-func (c *HTTPClient) shouldRetry(statusCode int) bool {
-	// Always retry on 429 (rate limit)
-	if statusCode == 429 {
+// shouldRetry reports whether an error response is worth retrying.
+// A 429 means the server rejected the request without processing it, so it is safe
+// to retry for any method. A 5xx may come after the server applied the request, so
+// it is retried (when enabled) only for idempotent methods.
+func (c *HTTPClient) shouldRetry(method string, statusCode int) bool {
+	switch {
+	case statusCode == http.StatusTooManyRequests:
 		return true
+	case statusCode >= 500:
+		return c.retryServerErrors && isIdempotent(method)
+	default:
+		return false
 	}
+}
 
-	// Optionally retry on 5xx server errors
-	if statusCode >= 500 && c.retryServerErrors {
+// shouldRetryNetworkError reports whether a failed attempt is worth retrying.
+// The error must be transient (an attempt timeout or a retryable network error), and the
+// retry must be safe: the method is idempotent, or the request never reached the server.
+func (c *HTTPClient) shouldRetryNetworkError(method string, err error) bool {
+	transient := errors.Is(err, context.DeadlineExceeded) || isRetryableNetworkError(err)
+	return transient && (isIdempotent(method) || isDialError(err))
+}
+
+// isIdempotent reports whether repeating a request with this method has the same effect
+// as sending it once. It follows net/http, which retries only these methods on its own.
+func isIdempotent(method string) bool {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace, http.MethodPut, http.MethodDelete:
 		return true
+	default:
+		return false
 	}
+}
 
-	return false
+// isDialError reports whether err happened while connecting, i.e. before any part
+// of the request was sent.
+func isDialError(err error) bool {
+	var opErr *net.OpError
+	return errors.As(err, &opErr) && opErr.Op == "dial"
 }
