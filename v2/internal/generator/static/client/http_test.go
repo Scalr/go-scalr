@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -999,5 +1000,105 @@ func TestHTTPClientNonRetryableDNSError(t *testing.T) {
 	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
 	if err == nil {
 		t.Fatal("expected error, got nil")
+	}
+}
+
+// TestResponseBodyReadableAfterDo guards against cancelling the attempt's context when Do
+// returns: the caller must be able to read a body larger than the transport's buffers.
+func TestResponseBodyReadableAfterDo(t *testing.T) {
+	const size = 2 << 20
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, strings.Repeat("x", size))
+	}))
+	defer server.Close()
+
+	c := NewHTTPClient(server.URL, "token", WithRetryMax(0))
+	resp, err := c.Do(context.Background(), http.MethodGet, "/test", nil, nil)
+	if err != nil {
+		t.Fatalf("Do: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	n, err := io.Copy(io.Discard, resp.Body)
+	if err != nil {
+		t.Fatalf("read body after %d bytes: %v", n, err)
+	}
+	if n != size {
+		t.Errorf("read %d bytes, want %d", n, size)
+	}
+}
+
+// TestTimeoutCoversBodyRead checks that WithTimeout bounds reading the body, not only
+// receiving the headers.
+func TestTimeoutCoversBodyRead(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush() //nolint:forcetypeassert // httptest's ResponseWriter is a Flusher
+		<-release                // stall mid-body
+	}))
+	defer server.Close()
+	defer close(release)
+
+	c := NewHTTPClient(server.URL, "token", WithTimeout(50*time.Millisecond), WithRetryMax(0))
+	resp, err := c.Do(context.Background(), http.MethodGet, "/test", nil, nil)
+	if err != nil {
+		t.Fatalf("Do: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if _, err := io.ReadAll(resp.Body); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("read error = %v, want context.DeadlineExceeded", err)
+	}
+}
+
+// TestAttemptTimeoutIsRetried checks that WithTimeout applies per attempt: an attempt that
+// times out is retried with a fresh limit.
+func TestAttemptTimeoutIsRetried(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) == 1 {
+			<-r.Context().Done() // first attempt hangs until the client gives up
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	c := NewHTTPClient(server.URL, "token",
+		WithTimeout(50*time.Millisecond),
+		WithRetryMax(1),
+		withSleepFunc(func(time.Duration) {}),
+	)
+	resp, err := c.Do(context.Background(), http.MethodGet, "/test", nil, nil)
+	if err != nil {
+		t.Fatalf("Do: %v", err)
+	}
+	_ = resp.Body.Close()
+	if n := calls.Load(); n != 2 {
+		t.Errorf("server saw %d attempts, want 2", n)
+	}
+}
+
+// TestRetryBackoffRespectsContext checks that cancelling the caller's context interrupts
+// the wait between retries instead of sleeping it out.
+func TestRetryBackoffRespectsContext(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "30")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer server.Close()
+
+	c := NewHTTPClient(server.URL, "token", WithRetryMax(3))
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+
+	start := time.Now()
+	_, err := c.Do(ctx, http.MethodGet, "/test", nil, nil)
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Errorf("Do returned after %v; the 30s Retry-After wait ignored the context", elapsed)
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("error = %v, want context.DeadlineExceeded", err)
 	}
 }

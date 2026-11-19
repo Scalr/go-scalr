@@ -471,6 +471,22 @@ func TestResponseDecoding(t *testing.T) {
 		}
 	})
 
+	t.Run("large listing", func(t *testing.T) {
+		// Larger than the transport's buffers, so decoding reads the body after Do has returned.
+		ids := make([]string, 5000)
+		for i := range ids {
+			ids[i] = "wg-" + strconv.Itoa(i)
+		}
+		c, _ := newClient(t, respond(http.StatusOK, widgetPage(ids, 1, 1, len(ids), len(ids))))
+		widgets, err := c.Widget.ListWidgets(ctx, nil)
+		if err != nil {
+			t.Fatalf("ListWidgets: %v", err)
+		}
+		if len(widgets) != len(ids) {
+			t.Errorf("got %d widgets, want %d", len(widgets), len(ids))
+		}
+	})
+
 	t.Run("relationship listing", func(t *testing.T) {
 		c, _ := newClient(
 			t,

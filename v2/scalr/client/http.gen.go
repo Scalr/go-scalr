@@ -30,7 +30,7 @@ type HTTPClient struct {
 	retryServerErrors bool
 	logger            Logger
 	userAgent         string
-	sleepFunc         func(time.Duration) // For testing - allows mocking sleep
+	sleep             func(context.Context, time.Duration) error // Waits between retries; replaced in tests
 }
 
 // HTTPClientOption is a functional option for configuring an HTTPClient.
@@ -57,7 +57,9 @@ func WithLogger(logger Logger) HTTPClientOption {
 	}
 }
 
-// WithTimeout sets the request timeout. Default: 30 seconds
+// WithTimeout sets the time limit for a single attempt of a request, from sending it
+// until its response body is closed. Each retry gets a fresh limit; use the context
+// passed to the operation to bound the call as a whole. Zero means no limit. Default: 30 seconds
 func WithTimeout(timeout time.Duration) HTTPClientOption {
 	return func(c *HTTPClient) {
 		c.timeout = timeout
@@ -106,10 +108,26 @@ func WithAppInfo(appName, appVersion string) HTTPClientOption {
 	}
 }
 
-// withSleepFunc sets a custom sleep function (for testing only - not exported)
+// withSleepFunc replaces the wait between retries with fn (for testing only - not exported).
+// The wait still reports a cancelled context.
 func withSleepFunc(fn func(time.Duration)) HTTPClientOption {
 	return func(c *HTTPClient) {
-		c.sleepFunc = fn
+		c.sleep = func(ctx context.Context, d time.Duration) error {
+			fn(d)
+			return ctx.Err()
+		}
+	}
+}
+
+// sleepContext waits for d or until ctx is done, whichever comes first.
+func sleepContext(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
 	}
 }
 
@@ -131,17 +149,16 @@ func NewHTTPClient(baseURL, token string, opts ...HTTPClientOption) *HTTPClient 
 		defaultHeaders: make(map[string]string),
 		logger:         NewNoOpLogger(), // Default: no logging
 		userAgent:      UserAgent(),     // Default User-Agent
-		sleepFunc:      time.Sleep,      // Default: real sleep
+		sleep:          sleepContext,
 	}
 
 	for _, opt := range opts {
 		opt(client)
 	}
 
-	// Do NOT set httpClient.Timeout — we apply the timeout as a per-request
-	// context deadline inside do() so that all timeout errors are uniformly
-	// context.DeadlineExceeded rather than the opaque url.Error that
-	// http.Client.Timeout produces.
+	// Do NOT set httpClient.Timeout: it may belong to the caller (WithHTTPClient).
+	// The timeout is applied per attempt as a context deadline in Do instead, so
+	// timeouts surface as context.DeadlineExceeded.
 
 	return client
 }
@@ -164,7 +181,7 @@ func (c *HTTPClient) WithHeader(key, value string) *HTTPClient {
 		retryServerErrors: c.retryServerErrors,
 		logger:            c.logger,
 		userAgent:         c.userAgent,
-		sleepFunc:         c.sleepFunc,
+		sleep:             c.sleep,
 	}
 
 	// Copy existing default headers
@@ -187,15 +204,6 @@ func (c *HTTPClient) Do(
 	body interface{},
 	headers map[string]string,
 ) (*http.Response, error) {
-	// Apply per-request timeout via context so all deadline errors are
-	// context.DeadlineExceeded regardless of whether the limit came from
-	// WithTimeout or an external context.
-	if c.timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, c.timeout)
-		defer cancel()
-	}
-
 	url := c.baseURL + path
 
 	// Log request start
@@ -264,18 +272,14 @@ func (c *HTTPClient) Do(
 				"backoff", backoff.String(),
 			)
 
-			// Check if context is cancelled before sleeping
-			if ctx.Err() != nil {
-				c.logger.Error("Request cancelled before retry backoff",
+			if err := c.sleep(ctx, backoff); err != nil {
+				c.logger.Error("Request cancelled during retry backoff",
 					"method", method,
 					"path", path,
-					"error", ctx.Err(),
+					"error", err,
 				)
-				return nil, ctx.Err()
+				return nil, err
 			}
-
-			// Sleep (can be mocked in tests)
-			c.sleepFunc(backoff)
 
 			// Reset body reader for retry (reuse already-marshaled bytes)
 			if marshaledBody != nil {
@@ -283,8 +287,13 @@ func (c *HTTPClient) Do(
 			}
 		}
 
-		req, err := http.NewRequestWithContext(ctx, method, url, bodyReader)
+		// Each attempt gets its own deadline. It is released when the response body is
+		// closed (success), or before Do moves on (error or retry).
+		attemptCtx, cancel := c.attemptContext(ctx)
+
+		req, err := http.NewRequestWithContext(attemptCtx, method, url, bodyReader)
 		if err != nil {
+			cancel()
 			c.logger.Error("Failed to create HTTP request",
 				"error", err,
 				"method", method,
@@ -317,11 +326,14 @@ func (c *HTTPClient) Do(
 
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
-			// Context cancellation/deadline is never retryable — return immediately.
+			cancel()
+			// The caller's context ended: never retry.
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			if !isRetryableNetworkError(err) {
+			// Only this attempt ran out of time; it is retried like a transient network error.
+			attemptTimedOut := errors.Is(err, context.DeadlineExceeded)
+			if !attemptTimedOut && !isRetryableNetworkError(err) {
 				c.logger.Error("Non-retryable network error",
 					"error", err,
 					"method", method,
@@ -371,12 +383,16 @@ func (c *HTTPClient) Do(
 			}
 
 			_ = resp.Body.Close()
+			cancel()
 			lastErr = fmt.Errorf("request failed with status %d", resp.StatusCode)
 			continue
 		}
 
 		if resp.StatusCode >= 400 {
-			defer func() { _ = resp.Body.Close() }()
+			defer func() {
+				_ = resp.Body.Close()
+				cancel()
+			}()
 
 			bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20)) // 1 MiB cap
 			if err != nil {
@@ -470,6 +486,7 @@ func (c *HTTPClient) Do(
 			"attempts", attempt+1,
 		)
 
+		resp.Body = &cancelOnClose{ReadCloser: resp.Body, cancel: cancel}
 		return resp, nil
 	}
 
@@ -495,6 +512,28 @@ func (c *HTTPClient) Do(
 	}
 
 	return nil, fmt.Errorf("request failed after %d retries", c.retryMax)
+}
+
+// attemptContext derives the context for a single attempt, bounded by the client timeout.
+func (c *HTTPClient) attemptContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if c.timeout > 0 {
+		return context.WithTimeout(ctx, c.timeout)
+	}
+	return context.WithCancel(ctx)
+}
+
+// cancelOnClose releases an attempt's context once the caller closes the response body,
+// so the attempt timeout keeps covering the body read and nothing outlives the response.
+type cancelOnClose struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+// Close closes the body and releases the attempt's context.
+func (b *cancelOnClose) Close() error {
+	err := b.ReadCloser.Close()
+	b.cancel()
+	return err
 }
 
 // isRetryableNetworkError returns true if the error is a transient network condition
