@@ -156,6 +156,11 @@ func TestJSONAPIDocumentParsing(t *testing.T) {
 	}
 }
 
+// listingMeta is the shape of a listing's "meta" member, as the generated Page methods decode it.
+type listingMeta struct {
+	Pagination Pagination `json:"pagination"`
+}
+
 // TestListingMetaParsing tests parsing pagination metadata
 func TestListingMetaParsing(t *testing.T) {
 	jsonData := `{
@@ -169,7 +174,7 @@ func TestListingMetaParsing(t *testing.T) {
 		}
 	}`
 
-	var meta ListingMeta
+	var meta listingMeta
 	err := json.Unmarshal([]byte(jsonData), &meta)
 	if err != nil {
 		t.Fatalf("Failed to unmarshal: %v", err)
@@ -213,7 +218,7 @@ func TestListingMetaLastPage(t *testing.T) {
 		}
 	}`
 
-	var meta ListingMeta
+	var meta listingMeta
 	err := json.Unmarshal([]byte(jsonData), &meta)
 	if err != nil {
 		t.Fatalf("Failed to unmarshal: %v", err)
@@ -285,17 +290,7 @@ func TestResponseWrapper(t *testing.T) {
 		Status:     "200 OK",
 	}
 
-	pagination := &Pagination{
-		CurrentPage: 1,
-		TotalPages:  5,
-		PageSize:    20,
-		TotalCount:  100,
-	}
-
-	resp := &Response{
-		Response:   httpResp,
-		Pagination: pagination,
-	}
+	resp := &Response{Response: httpResp}
 
 	// Test that Response wraps http.Response
 	if resp.StatusCode != 200 {
@@ -306,14 +301,6 @@ func TestResponseWrapper(t *testing.T) {
 		t.Errorf("Status = %q, want %q", resp.Status, "200 OK")
 	}
 
-	// Test pagination data
-	if resp.Pagination.CurrentPage != 1 {
-		t.Errorf("Pagination.CurrentPage = %d, want 1", resp.Pagination.CurrentPage)
-	}
-
-	if resp.Pagination.TotalPages != 5 {
-		t.Errorf("Pagination.TotalPages = %d, want 5", resp.Pagination.TotalPages)
-	}
 }
 
 // TestPaginationMarshaling tests JSON marshaling of Pagination

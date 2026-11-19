@@ -167,7 +167,8 @@ type GetAccountOptions struct {
 	Filters map[string]string
 }
 
-func (c *Client) GetAccountsRaw(ctx context.Context, opts *GetAccountsOptions) (*client.Response, error) {
+// getAccountsRaw fetches one page of GetAccounts without decoding it.
+func (c *Client) getAccountsRaw(ctx context.Context, opts *GetAccountsOptions) (*client.Response, error) {
 	path := "/accounts"
 
 	params := url.Values{}
@@ -201,8 +202,35 @@ func (c *Client) GetAccountsRaw(ctx context.Context, opts *GetAccountsOptions) (
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) GetAccounts(ctx context.Context, opts *GetAccountsOptions) ([]*schemas.Account, error) {
-	resp, err := c.GetAccountsRaw(ctx, opts)
+// GetAccounts iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use GetAccountsPage to fetch a single page.
+//
+//	for item, err := range c.GetAccounts(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) GetAccounts(ctx context.Context, opts *GetAccountsOptions) iter.Seq2[*schemas.Account, error] {
+	var pageOpts GetAccountsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Account], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.GetAccountsPage(ctx, &o)
+	})
+}
+
+// GetAccountsPage fetches a single page of results with its pagination metadata.
+// Use GetAccounts to iterate over all results.
+func (c *Client) GetAccountsPage(ctx context.Context, opts *GetAccountsOptions) (*client.Page[schemas.Account], error) {
+	resp, err := c.getAccountsRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +239,7 @@ func (c *Client) GetAccounts(ctx context.Context, opts *GetAccountsOptions) ([]*
 	var result struct {
 		Data []schemas.Account `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -219,163 +247,18 @@ func (c *Client) GetAccounts(ctx context.Context, opts *GetAccountsOptions) ([]*
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.Account, len(result.Data))
+	page := &client.Page[schemas.Account]{
+		Items:      make([]*schemas.Account, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// GetAccountsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Account.GetAccountsIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) GetAccountsIter(ctx context.Context, opts *GetAccountsOptions) iter.Seq2[schemas.Account, error] {
-	return func(yield func(schemas.Account, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Account{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &GetAccountsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.GetAccountsRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Account{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.Account `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.Account{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// GetAccountsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Account.GetAccountsPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) GetAccountsPaged(ctx context.Context, opts *GetAccountsOptions) *client.Iterator[schemas.Account] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Account, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &GetAccountsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.GetAccountsRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Account `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Account, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Account](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // GetAccountsOptions holds optional parameters for GetAccounts
@@ -421,8 +304,8 @@ func (c *Client) GetMetrics(ctx context.Context, account string) (string, error)
 	return string(bodyBytes), nil
 }
 
-// This endpoint returns a list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced.
-func (c *Client) ListSsoBypassUsersRaw(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) (*client.Response, error) {
+// listSsoBypassUsersRaw fetches one page of ListSsoBypassUsers without decoding it.
+func (c *Client) listSsoBypassUsersRaw(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) (*client.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -458,8 +341,36 @@ func (c *Client) ListSsoBypassUsersRaw(ctx context.Context, account string, opts
 }
 
 // This endpoint returns a list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced.
-func (c *Client) ListSsoBypassUsers(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) ([]*schemas.User, error) {
-	resp, err := c.ListSsoBypassUsersRaw(ctx, account, opts)
+//
+// ListSsoBypassUsers iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListSsoBypassUsersPage to fetch a single page.
+//
+//	for item, err := range c.ListSsoBypassUsers(ctx, account, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListSsoBypassUsers(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) iter.Seq2[*schemas.User, error] {
+	var pageOpts ListSsoBypassUsersOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.User], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListSsoBypassUsersPage(ctx, account, &o)
+	})
+}
+
+// ListSsoBypassUsersPage fetches a single page of results with its pagination metadata.
+// Use ListSsoBypassUsers to iterate over all results.
+func (c *Client) ListSsoBypassUsersPage(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) (*client.Page[schemas.User], error) {
+	resp, err := c.listSsoBypassUsersRaw(ctx, account, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -468,7 +379,7 @@ func (c *Client) ListSsoBypassUsers(ctx context.Context, account string, opts *L
 	var result struct {
 		Data []schemas.User `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -476,151 +387,14 @@ func (c *Client) ListSsoBypassUsers(ctx context.Context, account string, opts *L
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.User, len(result.Data))
+	page := &client.Page[schemas.User]{
+		Items:      make([]*schemas.User, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListSsoBypassUsersIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Account.ListSsoBypassUsersIter(ctx, account, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListSsoBypassUsersIter(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) iter.Seq2[schemas.User, error] {
-	return func(yield func(schemas.User, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.User{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListSsoBypassUsersOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListSsoBypassUsersRaw(ctx, account, pageOpts)
-			if err != nil {
-				yield(schemas.User{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.User `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.User{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListSsoBypassUsersPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Account.ListSsoBypassUsersPaged(ctx, account, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListSsoBypassUsersPaged(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) *client.Iterator[schemas.User] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.User, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListSsoBypassUsersOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListSsoBypassUsersRaw(ctx, account, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.User `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.User, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.User](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListSsoBypassUsersOptions holds optional parameters for ListSsoBypassUsers

@@ -37,9 +37,12 @@ const (
 {{end -}}
 
 {{range .Operations -}}
-{{if .Description}}// {{ .Description }}
+{{if .Paginated -}}
+// {{ .RawName }} fetches one page of {{ .Name }} without decoding it.
+{{else if .Description -}}
+// {{ .Description }}
 {{end -}}
-func (c *Client) {{ .Name }}Raw(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}{{if .QueryParams}}, opts *{{ .Name }}Options{{end}}) (*client.Response, error) {
+func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}{{if .QueryParams}}, opts *{{ .Name }}Options{{end}}) (*client.Response, error) {
 	path := "{{ .Path }}"
 	{{range .PathParameters -}}
 	if {{.GoName}} == "" {
@@ -123,10 +126,11 @@ func (c *Client) {{ .Name }}Raw(ctx context.Context{{range .PathParameters}}, {{
 	return &client.Response{Response: httpResp}, nil
 }
 
+{{if not .Paginated -}}
 {{if .Description}}// {{ .Description }}
 {{end -}}
 func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}{{if .QueryParams}}, opts *{{ .Name }}Options{{end}}) ({{if .ReturnsData}}{{.Returns}}, {{end}}error) {
-	resp, err := c.{{ .Name }}Raw(ctx{{range .PathParameters}}, {{.GoName}}{{end}}{{if .HasBody}}, req{{end}}{{if .QueryParams}}, opts{{end}})
+	resp, err := c.{{ .RawName }}(ctx{{range .PathParameters}}, {{.GoName}}{{end}}{{if .HasBody}}, req{{end}}{{if .QueryParams}}, opts{{end}})
 	if err != nil {
 		return {{if .ReturnsData}}{{if .ReturnsText}}"", {{else}}nil, {{end}}{{end}}err
 	}
@@ -186,164 +190,71 @@ func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.Go
 	return nil
 	{{end -}}
 }
+{{end -}}
 
-{{$hasPagination := false -}}
-{{range .QueryParams -}}
-{{if .IsPagination -}}
-{{$hasPagination = true -}}
+{{if .Paginated -}}
+{{if .Description}}// {{ .Description }}
+//
 {{end -}}
-{{end -}}
-{{if and .IsList .ReturnsData .QueryParams $hasPagination (not (contains .Returns "interface{}")) -}}
-// {{ .Name }}Iter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
+// {{ .Name }} iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use {{ .Name }}Page to fetch a single page.
 //
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.{{ $.ResourceName }}.{{ .Name }}Iter(ctx{{range .PathParameters}}, {{.GoName}}{{end}}, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
+//	for item, err := range c.{{ .Name }}(ctx{{range .PathParameters}}, {{.GoName}}{{end}}, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
 //	}
-func (c *Client) {{ .Name }}Iter(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}, opts *{{ .Name }}Options) iter.Seq2[{{trimPrefix .Returns "[]*"}}, error] {
-	return func(yield func({{trimPrefix .Returns "[]*"}}, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield({{trimPrefix .Returns "[]*"}}{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &{{ .Name }}Options{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.{{ .Name }}Raw(ctx{{range .PathParameters}}, {{.GoName}}{{end}}, pageOpts)
-			if err != nil {
-				yield({{trimPrefix .Returns "[]*"}}{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []{{trimPrefix .Returns "[]*"}} `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield({{trimPrefix .Returns "[]*"}}{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				{{if .ReturnsRelationships -}}
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				{{end -}}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
+func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}, opts *{{ .Name }}Options) iter.Seq2[*{{ .ItemType }}, error] {
+	var pageOpts {{ .Name }}Options
+	if opts != nil {
+		pageOpts = *opts
 	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[{{ .ItemType }}], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.{{ .Name }}Page(ctx{{range .PathParameters}}, {{.GoName}}{{end}}, &o)
+	})
 }
 
-// {{ .Name }}Paged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.{{ $.ResourceName }}.{{ .Name }}Paged(ctx{{range .PathParameters}}, {{.GoName}}{{end}}, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) {{ .Name }}Paged(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}, opts *{{ .Name }}Options) *client.Iterator[{{trimPrefix .Returns "[]*"}}] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
+// {{ .Name }}Page fetches a single page of results with its pagination metadata.
+// Use {{ .Name }} to iterate over all results.
+func (c *Client) {{ .Name }}Page(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}, opts *{{ .Name }}Options) (*client.Page[{{ .ItemType }}], error) {
+	resp, err := c.{{ .RawName }}(ctx{{range .PathParameters}}, {{.GoName}}{{end}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data []{{ .ItemType }} `json:"data"`
+		Meta struct {
+			Pagination client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ({{.Returns}}, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &{{ .Name }}Options{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.{{ .Name }}Raw(ctx{{range .PathParameters}}, {{.GoName}}{{end}}, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []{{trimPrefix .Returns "[]*"}} `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make({{.Returns}}, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			{{if .ReturnsRelationships -}}
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-			{{end -}}
-		}
-
-		return items, result.Meta.Pagination, nil
+	page := &client.Page[{{ .ItemType }}]{
+		Items:      make([]*{{ .ItemType }}, len(result.Data)),
+		Pagination: result.Meta.Pagination,
 	}
-
-	return client.NewIterator[{{trimPrefix .Returns "[]*"}}](ctx, pageSize, fetchPage)
+	for i := range result.Data {
+		{{if .ReturnsRelationships -}}
+		// Populate included resources into relationships
+		if len(result.Included) > 0 {
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		}
+		{{end -}}
+		page.Items[i] = &result.Data[i]
+	}
+	return page, nil
 }
 {{end -}}
 

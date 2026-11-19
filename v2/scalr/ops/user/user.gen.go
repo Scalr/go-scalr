@@ -126,8 +126,8 @@ func (c *Client) DeleteUser(ctx context.Context, user string) error {
 	return nil
 }
 
-// This endpoint returns a list of `AccountUser` resources. To get the list of accounts the user has access to, the `filter[user]` has to be specified. To get the list of users that have access to an account the `filter[account]` has to be specified.
-func (c *Client) GetAccountUsersRaw(ctx context.Context, opts *GetAccountUsersOptions) (*client.Response, error) {
+// getAccountUsersRaw fetches one page of GetAccountUsers without decoding it.
+func (c *Client) getAccountUsersRaw(ctx context.Context, opts *GetAccountUsersOptions) (*client.Response, error) {
 	path := "/account-users"
 
 	params := url.Values{}
@@ -169,8 +169,36 @@ func (c *Client) GetAccountUsersRaw(ctx context.Context, opts *GetAccountUsersOp
 }
 
 // This endpoint returns a list of `AccountUser` resources. To get the list of accounts the user has access to, the `filter[user]` has to be specified. To get the list of users that have access to an account the `filter[account]` has to be specified.
-func (c *Client) GetAccountUsers(ctx context.Context, opts *GetAccountUsersOptions) ([]*schemas.AccountUser, error) {
-	resp, err := c.GetAccountUsersRaw(ctx, opts)
+//
+// GetAccountUsers iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use GetAccountUsersPage to fetch a single page.
+//
+//	for item, err := range c.GetAccountUsers(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) GetAccountUsers(ctx context.Context, opts *GetAccountUsersOptions) iter.Seq2[*schemas.AccountUser, error] {
+	var pageOpts GetAccountUsersOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AccountUser], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.GetAccountUsersPage(ctx, &o)
+	})
+}
+
+// GetAccountUsersPage fetches a single page of results with its pagination metadata.
+// Use GetAccountUsers to iterate over all results.
+func (c *Client) GetAccountUsersPage(ctx context.Context, opts *GetAccountUsersOptions) (*client.Page[schemas.AccountUser], error) {
+	resp, err := c.getAccountUsersRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +207,7 @@ func (c *Client) GetAccountUsers(ctx context.Context, opts *GetAccountUsersOptio
 	var result struct {
 		Data []schemas.AccountUser `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -187,163 +215,18 @@ func (c *Client) GetAccountUsers(ctx context.Context, opts *GetAccountUsersOptio
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.AccountUser, len(result.Data))
+	page := &client.Page[schemas.AccountUser]{
+		Items:      make([]*schemas.AccountUser, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// GetAccountUsersIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.User.GetAccountUsersIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) GetAccountUsersIter(ctx context.Context, opts *GetAccountUsersOptions) iter.Seq2[schemas.AccountUser, error] {
-	return func(yield func(schemas.AccountUser, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.AccountUser{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &GetAccountUsersOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.GetAccountUsersRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.AccountUser{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.AccountUser `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.AccountUser{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// GetAccountUsersPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.User.GetAccountUsersPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) GetAccountUsersPaged(ctx context.Context, opts *GetAccountUsersOptions) *client.Iterator[schemas.AccountUser] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.AccountUser, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &GetAccountUsersOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.GetAccountUsersRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.AccountUser `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.AccountUser, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.AccountUser](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // GetAccountUsersOptions holds optional parameters for GetAccountUsers
@@ -432,8 +315,8 @@ type GetUserOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint returns a list of [IAM](https://docs.scalr.io/docs/identity-and-access-management) users. The response can be filtered by IdP: `filter[identity-provider]` or user ID: `filter[user]`.
-func (c *Client) GetUsersRaw(ctx context.Context, opts *GetUsersOptions) (*client.Response, error) {
+// getUsersRaw fetches one page of GetUsers without decoding it.
+func (c *Client) getUsersRaw(ctx context.Context, opts *GetUsersOptions) (*client.Response, error) {
 	path := "/users"
 
 	params := url.Values{}
@@ -479,8 +362,36 @@ func (c *Client) GetUsersRaw(ctx context.Context, opts *GetUsersOptions) (*clien
 }
 
 // This endpoint returns a list of [IAM](https://docs.scalr.io/docs/identity-and-access-management) users. The response can be filtered by IdP: `filter[identity-provider]` or user ID: `filter[user]`.
-func (c *Client) GetUsers(ctx context.Context, opts *GetUsersOptions) ([]*schemas.User, error) {
-	resp, err := c.GetUsersRaw(ctx, opts)
+//
+// GetUsers iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use GetUsersPage to fetch a single page.
+//
+//	for item, err := range c.GetUsers(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) GetUsers(ctx context.Context, opts *GetUsersOptions) iter.Seq2[*schemas.User, error] {
+	var pageOpts GetUsersOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.User], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.GetUsersPage(ctx, &o)
+	})
+}
+
+// GetUsersPage fetches a single page of results with its pagination metadata.
+// Use GetUsers to iterate over all results.
+func (c *Client) GetUsersPage(ctx context.Context, opts *GetUsersOptions) (*client.Page[schemas.User], error) {
+	resp, err := c.getUsersRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -489,7 +400,7 @@ func (c *Client) GetUsers(ctx context.Context, opts *GetUsersOptions) ([]*schema
 	var result struct {
 		Data []schemas.User `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -497,163 +408,18 @@ func (c *Client) GetUsers(ctx context.Context, opts *GetUsersOptions) ([]*schema
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.User, len(result.Data))
+	page := &client.Page[schemas.User]{
+		Items:      make([]*schemas.User, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// GetUsersIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.User.GetUsersIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) GetUsersIter(ctx context.Context, opts *GetUsersOptions) iter.Seq2[schemas.User, error] {
-	return func(yield func(schemas.User, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.User{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &GetUsersOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.GetUsersRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.User{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.User `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.User{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// GetUsersPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.User.GetUsersPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) GetUsersPaged(ctx context.Context, opts *GetUsersOptions) *client.Iterator[schemas.User] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.User, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &GetUsersOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.GetUsersRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.User `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.User, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.User](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // GetUsersOptions holds optional parameters for GetUsers

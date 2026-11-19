@@ -127,8 +127,8 @@ func (c *Client) GetDatadogIntegration(ctx context.Context, datadogIntegration s
 	return &result.Data, nil
 }
 
-// This endpoint lists Datadog integrations.
-func (c *Client) ListDatadogIntegrationsRaw(ctx context.Context, opts *ListDatadogIntegrationsOptions) (*client.Response, error) {
+// listDatadogIntegrationsRaw fetches one page of ListDatadogIntegrations without decoding it.
+func (c *Client) listDatadogIntegrationsRaw(ctx context.Context, opts *ListDatadogIntegrationsOptions) (*client.Response, error) {
 	path := "/integrations/datadog"
 
 	params := url.Values{}
@@ -163,8 +163,36 @@ func (c *Client) ListDatadogIntegrationsRaw(ctx context.Context, opts *ListDatad
 }
 
 // This endpoint lists Datadog integrations.
-func (c *Client) ListDatadogIntegrations(ctx context.Context, opts *ListDatadogIntegrationsOptions) ([]*schemas.DatadogIntegration, error) {
-	resp, err := c.ListDatadogIntegrationsRaw(ctx, opts)
+//
+// ListDatadogIntegrations iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListDatadogIntegrationsPage to fetch a single page.
+//
+//	for item, err := range c.ListDatadogIntegrations(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListDatadogIntegrations(ctx context.Context, opts *ListDatadogIntegrationsOptions) iter.Seq2[*schemas.DatadogIntegration, error] {
+	var pageOpts ListDatadogIntegrationsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.DatadogIntegration], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListDatadogIntegrationsPage(ctx, &o)
+	})
+}
+
+// ListDatadogIntegrationsPage fetches a single page of results with its pagination metadata.
+// Use ListDatadogIntegrations to iterate over all results.
+func (c *Client) ListDatadogIntegrationsPage(ctx context.Context, opts *ListDatadogIntegrationsOptions) (*client.Page[schemas.DatadogIntegration], error) {
+	resp, err := c.listDatadogIntegrationsRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +201,7 @@ func (c *Client) ListDatadogIntegrations(ctx context.Context, opts *ListDatadogI
 	var result struct {
 		Data []schemas.DatadogIntegration `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -181,163 +209,18 @@ func (c *Client) ListDatadogIntegrations(ctx context.Context, opts *ListDatadogI
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.DatadogIntegration, len(result.Data))
+	page := &client.Page[schemas.DatadogIntegration]{
+		Items:      make([]*schemas.DatadogIntegration, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListDatadogIntegrationsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.DatadogIntegration.ListDatadogIntegrationsIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListDatadogIntegrationsIter(ctx context.Context, opts *ListDatadogIntegrationsOptions) iter.Seq2[schemas.DatadogIntegration, error] {
-	return func(yield func(schemas.DatadogIntegration, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.DatadogIntegration{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListDatadogIntegrationsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListDatadogIntegrationsRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.DatadogIntegration{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.DatadogIntegration `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.DatadogIntegration{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListDatadogIntegrationsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.DatadogIntegration.ListDatadogIntegrationsPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListDatadogIntegrationsPaged(ctx context.Context, opts *ListDatadogIntegrationsOptions) *client.Iterator[schemas.DatadogIntegration] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.DatadogIntegration, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListDatadogIntegrationsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListDatadogIntegrationsRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.DatadogIntegration `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.DatadogIntegration, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.DatadogIntegration](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListDatadogIntegrationsOptions holds optional parameters for ListDatadogIntegrations

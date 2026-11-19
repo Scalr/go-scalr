@@ -353,8 +353,8 @@ type GetRunOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint lists runs for a specific workspace.
-func (c *Client) GetRunsRaw(ctx context.Context, opts *GetRunsOptions) (*client.Response, error) {
+// getRunsRaw fetches one page of GetRuns without decoding it.
+func (c *Client) getRunsRaw(ctx context.Context, opts *GetRunsOptions) (*client.Response, error) {
 	path := "/runs"
 
 	params := url.Values{}
@@ -397,8 +397,36 @@ func (c *Client) GetRunsRaw(ctx context.Context, opts *GetRunsOptions) (*client.
 }
 
 // This endpoint lists runs for a specific workspace.
-func (c *Client) GetRuns(ctx context.Context, opts *GetRunsOptions) ([]*schemas.Run, error) {
-	resp, err := c.GetRunsRaw(ctx, opts)
+//
+// GetRuns iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use GetRunsPage to fetch a single page.
+//
+//	for item, err := range c.GetRuns(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) GetRuns(ctx context.Context, opts *GetRunsOptions) iter.Seq2[*schemas.Run, error] {
+	var pageOpts GetRunsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Run], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.GetRunsPage(ctx, &o)
+	})
+}
+
+// GetRunsPage fetches a single page of results with its pagination metadata.
+// Use GetRuns to iterate over all results.
+func (c *Client) GetRunsPage(ctx context.Context, opts *GetRunsOptions) (*client.Page[schemas.Run], error) {
+	resp, err := c.getRunsRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -407,7 +435,7 @@ func (c *Client) GetRuns(ctx context.Context, opts *GetRunsOptions) ([]*schemas.
 	var result struct {
 		Data []schemas.Run `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -415,163 +443,18 @@ func (c *Client) GetRuns(ctx context.Context, opts *GetRunsOptions) ([]*schemas.
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.Run, len(result.Data))
+	page := &client.Page[schemas.Run]{
+		Items:      make([]*schemas.Run, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// GetRunsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Run.GetRunsIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) GetRunsIter(ctx context.Context, opts *GetRunsOptions) iter.Seq2[schemas.Run, error] {
-	return func(yield func(schemas.Run, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Run{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &GetRunsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.GetRunsRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Run{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.Run `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.Run{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// GetRunsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Run.GetRunsPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) GetRunsPaged(ctx context.Context, opts *GetRunsOptions) *client.Iterator[schemas.Run] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Run, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &GetRunsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.GetRunsRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Run `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Run, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Run](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // GetRunsOptions holds optional parameters for GetRuns
@@ -593,8 +476,8 @@ type GetRunsOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint lists Runs Queue on allowed scopes.
-func (c *Client) GetRunsQueueRaw(ctx context.Context, opts *GetRunsQueueOptions) (*client.Response, error) {
+// getRunsQueueRaw fetches one page of GetRunsQueue without decoding it.
+func (c *Client) getRunsQueueRaw(ctx context.Context, opts *GetRunsQueueOptions) (*client.Response, error) {
 	path := "/runs-queue"
 
 	params := url.Values{}
@@ -637,8 +520,36 @@ func (c *Client) GetRunsQueueRaw(ctx context.Context, opts *GetRunsQueueOptions)
 }
 
 // This endpoint lists Runs Queue on allowed scopes.
-func (c *Client) GetRunsQueue(ctx context.Context, opts *GetRunsQueueOptions) ([]*schemas.Run, error) {
-	resp, err := c.GetRunsQueueRaw(ctx, opts)
+//
+// GetRunsQueue iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use GetRunsQueuePage to fetch a single page.
+//
+//	for item, err := range c.GetRunsQueue(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) GetRunsQueue(ctx context.Context, opts *GetRunsQueueOptions) iter.Seq2[*schemas.Run, error] {
+	var pageOpts GetRunsQueueOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Run], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.GetRunsQueuePage(ctx, &o)
+	})
+}
+
+// GetRunsQueuePage fetches a single page of results with its pagination metadata.
+// Use GetRunsQueue to iterate over all results.
+func (c *Client) GetRunsQueuePage(ctx context.Context, opts *GetRunsQueueOptions) (*client.Page[schemas.Run], error) {
+	resp, err := c.getRunsQueueRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -647,7 +558,7 @@ func (c *Client) GetRunsQueue(ctx context.Context, opts *GetRunsQueueOptions) ([
 	var result struct {
 		Data []schemas.Run `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -655,163 +566,18 @@ func (c *Client) GetRunsQueue(ctx context.Context, opts *GetRunsQueueOptions) ([
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.Run, len(result.Data))
+	page := &client.Page[schemas.Run]{
+		Items:      make([]*schemas.Run, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// GetRunsQueueIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Run.GetRunsQueueIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) GetRunsQueueIter(ctx context.Context, opts *GetRunsQueueOptions) iter.Seq2[schemas.Run, error] {
-	return func(yield func(schemas.Run, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Run{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &GetRunsQueueOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.GetRunsQueueRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Run{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.Run `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.Run{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// GetRunsQueuePaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Run.GetRunsQueuePaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) GetRunsQueuePaged(ctx context.Context, opts *GetRunsQueueOptions) *client.Iterator[schemas.Run] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Run, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &GetRunsQueueOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.GetRunsQueueRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Run `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Run, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Run](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // GetRunsQueueOptions holds optional parameters for GetRunsQueue

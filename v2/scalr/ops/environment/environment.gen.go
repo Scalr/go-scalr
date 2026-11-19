@@ -367,8 +367,8 @@ type GetEnvironmentOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint returns a list of [tags](/docs/tags-1), assigned to an environment.
-func (c *Client) ListEnvironmentTagsRaw(ctx context.Context, environment string, opts *ListEnvironmentTagsOptions) (*client.Response, error) {
+// listEnvironmentTagsRaw fetches one page of ListEnvironmentTags without decoding it.
+func (c *Client) listEnvironmentTagsRaw(ctx context.Context, environment string, opts *ListEnvironmentTagsOptions) (*client.Response, error) {
 	path := "/environments/{environment}/relationships/tags"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -404,8 +404,36 @@ func (c *Client) ListEnvironmentTagsRaw(ctx context.Context, environment string,
 }
 
 // This endpoint returns a list of [tags](/docs/tags-1), assigned to an environment.
-func (c *Client) ListEnvironmentTags(ctx context.Context, environment string, opts *ListEnvironmentTagsOptions) ([]*schemas.Tag, error) {
-	resp, err := c.ListEnvironmentTagsRaw(ctx, environment, opts)
+//
+// ListEnvironmentTags iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListEnvironmentTagsPage to fetch a single page.
+//
+//	for item, err := range c.ListEnvironmentTags(ctx, environment, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListEnvironmentTags(ctx context.Context, environment string, opts *ListEnvironmentTagsOptions) iter.Seq2[*schemas.Tag, error] {
+	var pageOpts ListEnvironmentTagsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Tag], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListEnvironmentTagsPage(ctx, environment, &o)
+	})
+}
+
+// ListEnvironmentTagsPage fetches a single page of results with its pagination metadata.
+// Use ListEnvironmentTags to iterate over all results.
+func (c *Client) ListEnvironmentTagsPage(ctx context.Context, environment string, opts *ListEnvironmentTagsOptions) (*client.Page[schemas.Tag], error) {
+	resp, err := c.listEnvironmentTagsRaw(ctx, environment, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -414,7 +442,7 @@ func (c *Client) ListEnvironmentTags(ctx context.Context, environment string, op
 	var result struct {
 		Data []schemas.Tag `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -422,151 +450,14 @@ func (c *Client) ListEnvironmentTags(ctx context.Context, environment string, op
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.Tag, len(result.Data))
+	page := &client.Page[schemas.Tag]{
+		Items:      make([]*schemas.Tag, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListEnvironmentTagsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Environment.ListEnvironmentTagsIter(ctx, environment, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListEnvironmentTagsIter(ctx context.Context, environment string, opts *ListEnvironmentTagsOptions) iter.Seq2[schemas.Tag, error] {
-	return func(yield func(schemas.Tag, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Tag{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListEnvironmentTagsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListEnvironmentTagsRaw(ctx, environment, pageOpts)
-			if err != nil {
-				yield(schemas.Tag{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.Tag `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.Tag{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListEnvironmentTagsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Environment.ListEnvironmentTagsPaged(ctx, environment, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListEnvironmentTagsPaged(ctx context.Context, environment string, opts *ListEnvironmentTagsOptions) *client.Iterator[schemas.Tag] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Tag, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListEnvironmentTagsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListEnvironmentTagsRaw(ctx, environment, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Tag `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Tag, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Tag](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListEnvironmentTagsOptions holds optional parameters for ListEnvironmentTags
@@ -582,8 +473,8 @@ type ListEnvironmentTagsOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint lists account environments.
-func (c *Client) ListEnvironmentsRaw(ctx context.Context, opts *ListEnvironmentsOptions) (*client.Response, error) {
+// listEnvironmentsRaw fetches one page of ListEnvironments without decoding it.
+func (c *Client) listEnvironmentsRaw(ctx context.Context, opts *ListEnvironmentsOptions) (*client.Response, error) {
 	path := "/environments"
 
 	params := url.Values{}
@@ -629,8 +520,36 @@ func (c *Client) ListEnvironmentsRaw(ctx context.Context, opts *ListEnvironments
 }
 
 // This endpoint lists account environments.
-func (c *Client) ListEnvironments(ctx context.Context, opts *ListEnvironmentsOptions) ([]*schemas.Environment, error) {
-	resp, err := c.ListEnvironmentsRaw(ctx, opts)
+//
+// ListEnvironments iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListEnvironmentsPage to fetch a single page.
+//
+//	for item, err := range c.ListEnvironments(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListEnvironments(ctx context.Context, opts *ListEnvironmentsOptions) iter.Seq2[*schemas.Environment, error] {
+	var pageOpts ListEnvironmentsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Environment], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListEnvironmentsPage(ctx, &o)
+	})
+}
+
+// ListEnvironmentsPage fetches a single page of results with its pagination metadata.
+// Use ListEnvironments to iterate over all results.
+func (c *Client) ListEnvironmentsPage(ctx context.Context, opts *ListEnvironmentsOptions) (*client.Page[schemas.Environment], error) {
+	resp, err := c.listEnvironmentsRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -639,7 +558,7 @@ func (c *Client) ListEnvironments(ctx context.Context, opts *ListEnvironmentsOpt
 	var result struct {
 		Data []schemas.Environment `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -647,163 +566,18 @@ func (c *Client) ListEnvironments(ctx context.Context, opts *ListEnvironmentsOpt
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.Environment, len(result.Data))
+	page := &client.Page[schemas.Environment]{
+		Items:      make([]*schemas.Environment, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListEnvironmentsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Environment.ListEnvironmentsIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListEnvironmentsIter(ctx context.Context, opts *ListEnvironmentsOptions) iter.Seq2[schemas.Environment, error] {
-	return func(yield func(schemas.Environment, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Environment{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListEnvironmentsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListEnvironmentsRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Environment{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.Environment `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.Environment{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListEnvironmentsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Environment.ListEnvironmentsPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListEnvironmentsPaged(ctx context.Context, opts *ListEnvironmentsOptions) *client.Iterator[schemas.Environment] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Environment, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListEnvironmentsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListEnvironmentsRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Environment `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Environment, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Environment](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListEnvironmentsOptions holds optional parameters for ListEnvironments
@@ -827,7 +601,8 @@ type ListEnvironmentsOptions struct {
 	Filters map[string]string
 }
 
-func (c *Client) ListFederatedEnvironmentsRaw(ctx context.Context, environment string, opts *ListFederatedEnvironmentsOptions) (*client.Response, error) {
+// listFederatedEnvironmentsRaw fetches one page of ListFederatedEnvironments without decoding it.
+func (c *Client) listFederatedEnvironmentsRaw(ctx context.Context, environment string, opts *ListFederatedEnvironmentsOptions) (*client.Response, error) {
 	path := "/environments/{environment}/relationships/federated-environments"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
@@ -862,8 +637,35 @@ func (c *Client) ListFederatedEnvironmentsRaw(ctx context.Context, environment s
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) ListFederatedEnvironments(ctx context.Context, environment string, opts *ListFederatedEnvironmentsOptions) ([]*schemas.Environment, error) {
-	resp, err := c.ListFederatedEnvironmentsRaw(ctx, environment, opts)
+// ListFederatedEnvironments iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListFederatedEnvironmentsPage to fetch a single page.
+//
+//	for item, err := range c.ListFederatedEnvironments(ctx, environment, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListFederatedEnvironments(ctx context.Context, environment string, opts *ListFederatedEnvironmentsOptions) iter.Seq2[*schemas.Environment, error] {
+	var pageOpts ListFederatedEnvironmentsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Environment], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListFederatedEnvironmentsPage(ctx, environment, &o)
+	})
+}
+
+// ListFederatedEnvironmentsPage fetches a single page of results with its pagination metadata.
+// Use ListFederatedEnvironments to iterate over all results.
+func (c *Client) ListFederatedEnvironmentsPage(ctx context.Context, environment string, opts *ListFederatedEnvironmentsOptions) (*client.Page[schemas.Environment], error) {
+	resp, err := c.listFederatedEnvironmentsRaw(ctx, environment, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -872,7 +674,7 @@ func (c *Client) ListFederatedEnvironments(ctx context.Context, environment stri
 	var result struct {
 		Data []schemas.Environment `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -880,151 +682,14 @@ func (c *Client) ListFederatedEnvironments(ctx context.Context, environment stri
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.Environment, len(result.Data))
+	page := &client.Page[schemas.Environment]{
+		Items:      make([]*schemas.Environment, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListFederatedEnvironmentsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Environment.ListFederatedEnvironmentsIter(ctx, environment, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListFederatedEnvironmentsIter(ctx context.Context, environment string, opts *ListFederatedEnvironmentsOptions) iter.Seq2[schemas.Environment, error] {
-	return func(yield func(schemas.Environment, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Environment{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListFederatedEnvironmentsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListFederatedEnvironmentsRaw(ctx, environment, pageOpts)
-			if err != nil {
-				yield(schemas.Environment{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.Environment `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.Environment{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListFederatedEnvironmentsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Environment.ListFederatedEnvironmentsPaged(ctx, environment, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListFederatedEnvironmentsPaged(ctx context.Context, environment string, opts *ListFederatedEnvironmentsOptions) *client.Iterator[schemas.Environment] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Environment, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListFederatedEnvironmentsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListFederatedEnvironmentsRaw(ctx, environment, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Environment `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Environment, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Environment](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListFederatedEnvironmentsOptions holds optional parameters for ListFederatedEnvironments

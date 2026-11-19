@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"iter"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -157,9 +158,9 @@ func TestRequestMethodAndPath(t *testing.T) {
 		wantPath   string
 	}{
 		{
-			name: "list",
+			name: "list page",
 			call: func(c *testapi.Client) error {
-				_, err := c.Widget.ListWidgets(ctx, nil)
+				_, err := c.Widget.ListWidgetsPage(ctx, nil)
 				return err
 			},
 			status: http.StatusOK, body: `{"data": []}`,
@@ -318,7 +319,7 @@ func TestRequestHeaders(t *testing.T) {
 func TestQueryParameters(t *testing.T) {
 	c, api := newClient(t, respond(http.StatusOK, `{"data": []}`))
 
-	_, err := c.Widget.ListWidgets(context.Background(), &widget.ListWidgetsOptions{
+	_, err := c.Widget.ListWidgetsPage(context.Background(), &widget.ListWidgetsOptions{
 		Query:      "needle",
 		Sort:       []string{"-priority", "name"},
 		Include:    []string{"account", "tags"},
@@ -328,7 +329,7 @@ func TestQueryParameters(t *testing.T) {
 		Filters:    map[string]string{widget.FilterName: "alpha", widget.FilterAccount: "acc-1"},
 	})
 	if err != nil {
-		t.Fatalf("ListWidgets: %v", err)
+		t.Fatalf("ListWidgetsPage: %v", err)
 	}
 
 	want := url.Values{
@@ -352,8 +353,8 @@ func TestUnsetBoolQueryParameterIsNotSent(t *testing.T) {
 	t.Skip("known issue: bool query parameters are always sent, so an unset Archived goes out as archived=false")
 
 	c, api := newClient(t, respond(http.StatusOK, `{"data": []}`))
-	if _, err := c.Widget.ListWidgets(context.Background(), &widget.ListWidgetsOptions{}); err != nil {
-		t.Fatalf("ListWidgets: %v", err)
+	if _, err := c.Widget.ListWidgetsPage(context.Background(), &widget.ListWidgetsOptions{}); err != nil {
+		t.Fatalf("ListWidgetsPage: %v", err)
 	}
 	if q := api.last(t).Query; q.Has("archived") {
 		t.Errorf("archived = %q, want it omitted", q.Get("archived"))
@@ -508,7 +509,7 @@ func TestResponseDecoding(t *testing.T) {
 			ids[i] = "wg-" + strconv.Itoa(i)
 		}
 		c, _ := newClient(t, respond(http.StatusOK, widgetPage(ids, 1, 1, len(ids), len(ids))))
-		widgets, err := c.Widget.ListWidgets(ctx, nil)
+		widgets, err := client.Collect(c.Widget.ListWidgets(ctx, nil))
 		if err != nil {
 			t.Fatalf("ListWidgets: %v", err)
 		}
@@ -567,41 +568,66 @@ func TestPagination(t *testing.T) {
 	}
 	opts := &widget.ListWidgetsOptions{PageSize: 2, Filters: map[string]string{widget.FilterName: "x"}}
 
-	assertPages := func(t *testing.T, api *fakeAPI) {
-		t.Helper()
+	// requests describes each request as number/size/filter.
+	requests := func(api *fakeAPI) []string {
 		var got []string
 		for _, req := range api.recorded() {
-			got = append(
-				got,
-				req.Query.Get("page[number]")+"/"+req.Query.Get("page[size]")+"/"+req.Query.Get("filter[name]"),
-			)
+			q := req.Query
+			got = append(got, q.Get("page[number]")+"/"+q.Get("page[size]")+"/"+q.Get("filter[name]"))
 		}
-		if want := []string{"1/2/x", "2/2/x"}; !slices.Equal(got, want) {
-			t.Errorf("requested pages (number/size/filter) = %v, want %v", got, want)
+		return got
+	}
+	ids := func(t *testing.T, seq iter.Seq2[*schemas.Widget, error]) []string {
+		t.Helper()
+		var got []string
+		for w, err := range seq {
+			if err != nil {
+				t.Fatalf("iteration: %v", err)
+			}
+			got = append(got, w.ID)
 		}
+		return got
 	}
 
-	t.Run("Iter", func(t *testing.T) {
+	t.Run("iterator", func(t *testing.T) {
 		c, api := newClient(t, handler)
-		var ids []string
-		for w, err := range c.Widget.ListWidgetsIter(context.Background(), opts) {
-			if err != nil {
-				t.Fatalf("ListWidgetsIter: %v", err)
-			}
-			ids = append(ids, w.ID)
+		if got, want := ids(t, c.Widget.ListWidgets(context.Background(), opts)), []string{"wg-1", "wg-2", "wg-3"}; !slices.Equal(
+			got,
+			want,
+		) {
+			t.Errorf("IDs = %v, want %v", got, want)
 		}
-		if want := []string{"wg-1", "wg-2", "wg-3"}; !slices.Equal(ids, want) {
-			t.Errorf("IDs = %v, want %v", ids, want)
+		if got, want := requests(api), []string{"1/2/x", "2/2/x"}; !slices.Equal(got, want) {
+			t.Errorf("requests = %v, want %v", got, want)
 		}
-		assertPages(t, api)
 	})
 
-	t.Run("Iter stops on break", func(t *testing.T) {
+	t.Run("iterator starts at PageNumber", func(t *testing.T) {
 		c, api := newClient(t, handler)
-		for _, err := range c.Widget.ListWidgetsIter(context.Background(), opts) {
-			if err != nil {
-				t.Fatalf("ListWidgetsIter: %v", err)
-			}
+		from2 := *opts
+		from2.PageNumber = 2
+		if got, want := ids(t, c.Widget.ListWidgets(context.Background(), &from2)), []string{"wg-3"}; !slices.Equal(
+			got,
+			want,
+		) {
+			t.Errorf("IDs = %v, want %v", got, want)
+		}
+		if got, want := requests(api), []string{"2/2/x"}; !slices.Equal(got, want) {
+			t.Errorf("requests = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("iterator defaults to the maximum page size", func(t *testing.T) {
+		c, api := newClient(t, respond(http.StatusOK, widgetPage([]string{"wg-1"}, 1, 1, 100, 1)))
+		ids(t, c.Widget.ListWidgets(context.Background(), nil))
+		if got, want := api.last(t).Query.Get("page[size]"), strconv.Itoa(client.MaxPageSize); got != want {
+			t.Errorf("page[size] = %s, want %s", got, want)
+		}
+	})
+
+	t.Run("iterator stops on break", func(t *testing.T) {
+		c, api := newClient(t, handler)
+		for range c.Widget.ListWidgets(context.Background(), opts) {
 			break
 		}
 		if n := len(api.recorded()); n != 1 {
@@ -609,20 +635,27 @@ func TestPagination(t *testing.T) {
 		}
 	})
 
-	t.Run("Paged", func(t *testing.T) {
+	t.Run("single page with metadata", func(t *testing.T) {
 		c, api := newClient(t, handler)
-		it := c.Widget.ListWidgetsPaged(context.Background(), opts)
-		var ids []string
-		for it.Next() {
-			ids = append(ids, it.Value().ID)
+		first := *opts
+		first.PageNumber = 1
+		page, err := c.Widget.ListWidgetsPage(context.Background(), &first)
+		if err != nil {
+			t.Fatalf("ListWidgetsPage: %v", err)
 		}
-		if err := it.Err(); err != nil {
-			t.Fatalf("ListWidgetsPaged: %v", err)
+		var got []string
+		for _, w := range page.Items {
+			got = append(got, w.ID)
 		}
-		if want := []string{"wg-1", "wg-2", "wg-3"}; !slices.Equal(ids, want) {
-			t.Errorf("IDs = %v, want %v", ids, want)
+		if want := []string{"wg-1", "wg-2"}; !slices.Equal(got, want) {
+			t.Errorf("IDs = %v, want %v", got, want)
 		}
-		assertPages(t, api)
+		if !page.HasNext() || *page.Pagination.NextPage != 2 || page.Pagination.TotalCount != 3 {
+			t.Errorf("Pagination = %+v, want next page 2 of 3 items", page.Pagination)
+		}
+		if got, want := requests(api), []string{"1/2/x"}; !slices.Equal(got, want) {
+			t.Errorf("requests = %v, want %v", got, want)
+		}
 	})
 }
 
@@ -729,7 +762,7 @@ func TestCreateNotRepeatedAfterDroppedConnection(t *testing.T) {
 	}
 }
 
-// TestPaginationStopsOnEmptyPage checks that both iterators stop on an empty page even if
+// TestPaginationStopsOnEmptyPage checks that the iterator stops on an empty page even if
 // the server still reports a next page. Past page 5 the fake server fails the request, so
 // an iterator that keeps going fails the test instead of hanging it.
 func TestPaginationStopsOnEmptyPage(t *testing.T) {
@@ -755,31 +788,17 @@ func TestPaginationStopsOnEmptyPage(t *testing.T) {
 		return pages
 	}
 
-	t.Run("Iter", func(t *testing.T) {
+	t.Run("iterator", func(t *testing.T) {
 		c, api := newClient(t, handler)
 		var ids []string
-		for w, err := range c.Widget.ListWidgetsIter(context.Background(), opts) {
+		for w, err := range c.Widget.ListWidgets(context.Background(), opts) {
 			if err != nil {
-				t.Fatalf("ListWidgetsIter: %v", err)
+				t.Fatalf("ListWidgets: %v", err)
 			}
 			ids = append(ids, w.ID)
 		}
 		if !slices.Equal(ids, []string{"wg-1"}) {
 			t.Errorf("IDs = %v, want [wg-1]", ids)
-		}
-		if got := requestedPages(api); !slices.Equal(got, wantPages) {
-			t.Errorf("requested pages = %v, want %v", got, wantPages)
-		}
-	})
-
-	t.Run("Paged", func(t *testing.T) {
-		c, api := newClient(t, handler)
-		widgets, err := c.Widget.ListWidgetsPaged(context.Background(), opts).Collect()
-		if err != nil {
-			t.Fatalf("ListWidgetsPaged: %v", err)
-		}
-		if len(widgets) != 1 || widgets[0].ID != "wg-1" {
-			t.Errorf("got %d widgets, want only wg-1", len(widgets))
 		}
 		if got := requestedPages(api); !slices.Equal(got, wantPages) {
 			t.Errorf("requested pages = %v, want %v", got, wantPages)

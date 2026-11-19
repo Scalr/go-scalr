@@ -157,8 +157,8 @@ type GetModuleTestProviderConfigurationLinkOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint returns a list of Provider Configuration links to Module Test Configurations.
-func (c *Client) ListModuleTestProviderConfigurationLinksRaw(ctx context.Context, testConfiguration string, opts *ListModuleTestProviderConfigurationLinksOptions) (*client.Response, error) {
+// listModuleTestProviderConfigurationLinksRaw fetches one page of ListModuleTestProviderConfigurationLinks without decoding it.
+func (c *Client) listModuleTestProviderConfigurationLinksRaw(ctx context.Context, testConfiguration string, opts *ListModuleTestProviderConfigurationLinksOptions) (*client.Response, error) {
 	path := "/test-configurations/{test_configuration}/provider-configuration-links"
 	if testConfiguration == "" {
 		return nil, fmt.Errorf("testConfiguration must not be empty")
@@ -197,8 +197,36 @@ func (c *Client) ListModuleTestProviderConfigurationLinksRaw(ctx context.Context
 }
 
 // This endpoint returns a list of Provider Configuration links to Module Test Configurations.
-func (c *Client) ListModuleTestProviderConfigurationLinks(ctx context.Context, testConfiguration string, opts *ListModuleTestProviderConfigurationLinksOptions) ([]*schemas.ModuleTestProviderConfigurationLink, error) {
-	resp, err := c.ListModuleTestProviderConfigurationLinksRaw(ctx, testConfiguration, opts)
+//
+// ListModuleTestProviderConfigurationLinks iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListModuleTestProviderConfigurationLinksPage to fetch a single page.
+//
+//	for item, err := range c.ListModuleTestProviderConfigurationLinks(ctx, testConfiguration, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListModuleTestProviderConfigurationLinks(ctx context.Context, testConfiguration string, opts *ListModuleTestProviderConfigurationLinksOptions) iter.Seq2[*schemas.ModuleTestProviderConfigurationLink, error] {
+	var pageOpts ListModuleTestProviderConfigurationLinksOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.ModuleTestProviderConfigurationLink], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListModuleTestProviderConfigurationLinksPage(ctx, testConfiguration, &o)
+	})
+}
+
+// ListModuleTestProviderConfigurationLinksPage fetches a single page of results with its pagination metadata.
+// Use ListModuleTestProviderConfigurationLinks to iterate over all results.
+func (c *Client) ListModuleTestProviderConfigurationLinksPage(ctx context.Context, testConfiguration string, opts *ListModuleTestProviderConfigurationLinksOptions) (*client.Page[schemas.ModuleTestProviderConfigurationLink], error) {
+	resp, err := c.listModuleTestProviderConfigurationLinksRaw(ctx, testConfiguration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +235,7 @@ func (c *Client) ListModuleTestProviderConfigurationLinks(ctx context.Context, t
 	var result struct {
 		Data []schemas.ModuleTestProviderConfigurationLink `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -215,163 +243,18 @@ func (c *Client) ListModuleTestProviderConfigurationLinks(ctx context.Context, t
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.ModuleTestProviderConfigurationLink, len(result.Data))
+	page := &client.Page[schemas.ModuleTestProviderConfigurationLink]{
+		Items:      make([]*schemas.ModuleTestProviderConfigurationLink, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListModuleTestProviderConfigurationLinksIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.ModuleTestProviderConfigurationLink.ListModuleTestProviderConfigurationLinksIter(ctx, testConfiguration, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListModuleTestProviderConfigurationLinksIter(ctx context.Context, testConfiguration string, opts *ListModuleTestProviderConfigurationLinksOptions) iter.Seq2[schemas.ModuleTestProviderConfigurationLink, error] {
-	return func(yield func(schemas.ModuleTestProviderConfigurationLink, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.ModuleTestProviderConfigurationLink{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListModuleTestProviderConfigurationLinksOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListModuleTestProviderConfigurationLinksRaw(ctx, testConfiguration, pageOpts)
-			if err != nil {
-				yield(schemas.ModuleTestProviderConfigurationLink{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.ModuleTestProviderConfigurationLink `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.ModuleTestProviderConfigurationLink{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListModuleTestProviderConfigurationLinksPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.ModuleTestProviderConfigurationLink.ListModuleTestProviderConfigurationLinksPaged(ctx, testConfiguration, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListModuleTestProviderConfigurationLinksPaged(ctx context.Context, testConfiguration string, opts *ListModuleTestProviderConfigurationLinksOptions) *client.Iterator[schemas.ModuleTestProviderConfigurationLink] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.ModuleTestProviderConfigurationLink, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListModuleTestProviderConfigurationLinksOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListModuleTestProviderConfigurationLinksRaw(ctx, testConfiguration, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.ModuleTestProviderConfigurationLink `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.ModuleTestProviderConfigurationLink, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.ModuleTestProviderConfigurationLink](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListModuleTestProviderConfigurationLinksOptions holds optional parameters for ListModuleTestProviderConfigurationLinks

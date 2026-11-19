@@ -158,8 +158,8 @@ type GetSlackIntegrationOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint returns a list of Slack integrations.
-func (c *Client) ListSlackIntegrationsRaw(ctx context.Context, opts *ListSlackIntegrationsOptions) (*client.Response, error) {
+// listSlackIntegrationsRaw fetches one page of ListSlackIntegrations without decoding it.
+func (c *Client) listSlackIntegrationsRaw(ctx context.Context, opts *ListSlackIntegrationsOptions) (*client.Response, error) {
 	path := "/integrations/slack"
 
 	params := url.Values{}
@@ -197,8 +197,36 @@ func (c *Client) ListSlackIntegrationsRaw(ctx context.Context, opts *ListSlackIn
 }
 
 // This endpoint returns a list of Slack integrations.
-func (c *Client) ListSlackIntegrations(ctx context.Context, opts *ListSlackIntegrationsOptions) ([]*schemas.SlackIntegration, error) {
-	resp, err := c.ListSlackIntegrationsRaw(ctx, opts)
+//
+// ListSlackIntegrations iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListSlackIntegrationsPage to fetch a single page.
+//
+//	for item, err := range c.ListSlackIntegrations(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListSlackIntegrations(ctx context.Context, opts *ListSlackIntegrationsOptions) iter.Seq2[*schemas.SlackIntegration, error] {
+	var pageOpts ListSlackIntegrationsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.SlackIntegration], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListSlackIntegrationsPage(ctx, &o)
+	})
+}
+
+// ListSlackIntegrationsPage fetches a single page of results with its pagination metadata.
+// Use ListSlackIntegrations to iterate over all results.
+func (c *Client) ListSlackIntegrationsPage(ctx context.Context, opts *ListSlackIntegrationsOptions) (*client.Page[schemas.SlackIntegration], error) {
+	resp, err := c.listSlackIntegrationsRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +235,7 @@ func (c *Client) ListSlackIntegrations(ctx context.Context, opts *ListSlackInteg
 	var result struct {
 		Data []schemas.SlackIntegration `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -215,163 +243,18 @@ func (c *Client) ListSlackIntegrations(ctx context.Context, opts *ListSlackInteg
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.SlackIntegration, len(result.Data))
+	page := &client.Page[schemas.SlackIntegration]{
+		Items:      make([]*schemas.SlackIntegration, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListSlackIntegrationsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.SlackIntegration.ListSlackIntegrationsIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListSlackIntegrationsIter(ctx context.Context, opts *ListSlackIntegrationsOptions) iter.Seq2[schemas.SlackIntegration, error] {
-	return func(yield func(schemas.SlackIntegration, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.SlackIntegration{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListSlackIntegrationsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListSlackIntegrationsRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.SlackIntegration{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.SlackIntegration `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.SlackIntegration{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListSlackIntegrationsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.SlackIntegration.ListSlackIntegrationsPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListSlackIntegrationsPaged(ctx context.Context, opts *ListSlackIntegrationsOptions) *client.Iterator[schemas.SlackIntegration] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.SlackIntegration, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListSlackIntegrationsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListSlackIntegrationsRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.SlackIntegration `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.SlackIntegration, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.SlackIntegration](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListSlackIntegrationsOptions holds optional parameters for ListSlackIntegrations

@@ -153,8 +153,8 @@ type GetDockerIntegrationOptions struct {
 	Filters map[string]string
 }
 
-// List Docker integrations.
-func (c *Client) ListDockerIntegrationsRaw(ctx context.Context, opts *ListDockerIntegrationsOptions) (*client.Response, error) {
+// listDockerIntegrationsRaw fetches one page of ListDockerIntegrations without decoding it.
+func (c *Client) listDockerIntegrationsRaw(ctx context.Context, opts *ListDockerIntegrationsOptions) (*client.Response, error) {
 	path := "/integrations/docker"
 
 	params := url.Values{}
@@ -189,8 +189,36 @@ func (c *Client) ListDockerIntegrationsRaw(ctx context.Context, opts *ListDocker
 }
 
 // List Docker integrations.
-func (c *Client) ListDockerIntegrations(ctx context.Context, opts *ListDockerIntegrationsOptions) ([]*schemas.DockerIntegration, error) {
-	resp, err := c.ListDockerIntegrationsRaw(ctx, opts)
+//
+// ListDockerIntegrations iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListDockerIntegrationsPage to fetch a single page.
+//
+//	for item, err := range c.ListDockerIntegrations(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListDockerIntegrations(ctx context.Context, opts *ListDockerIntegrationsOptions) iter.Seq2[*schemas.DockerIntegration, error] {
+	var pageOpts ListDockerIntegrationsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.DockerIntegration], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListDockerIntegrationsPage(ctx, &o)
+	})
+}
+
+// ListDockerIntegrationsPage fetches a single page of results with its pagination metadata.
+// Use ListDockerIntegrations to iterate over all results.
+func (c *Client) ListDockerIntegrationsPage(ctx context.Context, opts *ListDockerIntegrationsOptions) (*client.Page[schemas.DockerIntegration], error) {
+	resp, err := c.listDockerIntegrationsRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +227,7 @@ func (c *Client) ListDockerIntegrations(ctx context.Context, opts *ListDockerInt
 	var result struct {
 		Data []schemas.DockerIntegration `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -207,163 +235,18 @@ func (c *Client) ListDockerIntegrations(ctx context.Context, opts *ListDockerInt
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.DockerIntegration, len(result.Data))
+	page := &client.Page[schemas.DockerIntegration]{
+		Items:      make([]*schemas.DockerIntegration, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListDockerIntegrationsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.DockerIntegration.ListDockerIntegrationsIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListDockerIntegrationsIter(ctx context.Context, opts *ListDockerIntegrationsOptions) iter.Seq2[schemas.DockerIntegration, error] {
-	return func(yield func(schemas.DockerIntegration, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.DockerIntegration{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListDockerIntegrationsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListDockerIntegrationsRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.DockerIntegration{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.DockerIntegration `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.DockerIntegration{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListDockerIntegrationsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.DockerIntegration.ListDockerIntegrationsPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListDockerIntegrationsPaged(ctx context.Context, opts *ListDockerIntegrationsOptions) *client.Iterator[schemas.DockerIntegration] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.DockerIntegration, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListDockerIntegrationsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListDockerIntegrationsRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.DockerIntegration `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.DockerIntegration, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.DockerIntegration](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListDockerIntegrationsOptions holds optional parameters for ListDockerIntegrations

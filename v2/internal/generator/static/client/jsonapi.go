@@ -41,18 +41,6 @@ type JSONAPIDocument struct {
 	Errors   []*JSONAPIError   `json:"errors"`
 }
 
-// ListingMeta represents pagination metadata
-type ListingMeta struct {
-	Pagination struct {
-		CurrentPage int  `json:"current-page"`
-		PageSize    int  `json:"page-size"`
-		PrevPage    *int `json:"prev-page"`
-		NextPage    *int `json:"next-page"`
-		TotalPages  int  `json:"total-pages"`
-		TotalCount  int  `json:"total-count"`
-	} `json:"pagination"`
-}
-
 // ResourceIdentifier represents a JSON:API resource identifier
 type ResourceIdentifier struct {
 	ID   string `json:"id"`
@@ -66,18 +54,8 @@ type ResourceLike interface {
 	GetResourceType() string
 }
 
-// Response wraps the standard http.Response with additional metadata
+// Response wraps the undecoded http.Response returned by Raw methods.
+// The caller must close Response.Body.
 type Response struct {
 	*http.Response
-	Pagination *Pagination
-}
-
-// Pagination holds pagination metadata from JSON:API responses
-type Pagination struct {
-	CurrentPage int  `json:"current-page"`
-	PageSize    int  `json:"page-size"`
-	PrevPage    *int `json:"prev-page"`
-	NextPage    *int `json:"next-page"`
-	TotalPages  int  `json:"total-pages"`
-	TotalCount  int  `json:"total-count"`
 }

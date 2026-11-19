@@ -140,8 +140,8 @@ type GetGpgKeyOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint returns a list of GPG keys.
-func (c *Client) ListGpgKeysRaw(ctx context.Context, opts *ListGpgKeysOptions) (*client.Response, error) {
+// listGpgKeysRaw fetches one page of ListGpgKeys without decoding it.
+func (c *Client) listGpgKeysRaw(ctx context.Context, opts *ListGpgKeysOptions) (*client.Response, error) {
 	path := "/gpg-keys"
 
 	params := url.Values{}
@@ -180,8 +180,36 @@ func (c *Client) ListGpgKeysRaw(ctx context.Context, opts *ListGpgKeysOptions) (
 }
 
 // This endpoint returns a list of GPG keys.
-func (c *Client) ListGpgKeys(ctx context.Context, opts *ListGpgKeysOptions) ([]*schemas.GPGKey, error) {
-	resp, err := c.ListGpgKeysRaw(ctx, opts)
+//
+// ListGpgKeys iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListGpgKeysPage to fetch a single page.
+//
+//	for item, err := range c.ListGpgKeys(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListGpgKeys(ctx context.Context, opts *ListGpgKeysOptions) iter.Seq2[*schemas.GPGKey, error] {
+	var pageOpts ListGpgKeysOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.GPGKey], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListGpgKeysPage(ctx, &o)
+	})
+}
+
+// ListGpgKeysPage fetches a single page of results with its pagination metadata.
+// Use ListGpgKeys to iterate over all results.
+func (c *Client) ListGpgKeysPage(ctx context.Context, opts *ListGpgKeysOptions) (*client.Page[schemas.GPGKey], error) {
+	resp, err := c.listGpgKeysRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +218,7 @@ func (c *Client) ListGpgKeys(ctx context.Context, opts *ListGpgKeysOptions) ([]*
 	var result struct {
 		Data []schemas.GPGKey `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -198,151 +226,14 @@ func (c *Client) ListGpgKeys(ctx context.Context, opts *ListGpgKeysOptions) ([]*
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.GPGKey, len(result.Data))
+	page := &client.Page[schemas.GPGKey]{
+		Items:      make([]*schemas.GPGKey, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListGpgKeysIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.GPGKey.ListGpgKeysIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListGpgKeysIter(ctx context.Context, opts *ListGpgKeysOptions) iter.Seq2[schemas.GPGKey, error] {
-	return func(yield func(schemas.GPGKey, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.GPGKey{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListGpgKeysOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListGpgKeysRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.GPGKey{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.GPGKey `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.GPGKey{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListGpgKeysPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.GPGKey.ListGpgKeysPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListGpgKeysPaged(ctx context.Context, opts *ListGpgKeysOptions) *client.Iterator[schemas.GPGKey] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.GPGKey, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListGpgKeysOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListGpgKeysRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.GPGKey `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.GPGKey, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.GPGKey](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListGpgKeysOptions holds optional parameters for ListGpgKeys

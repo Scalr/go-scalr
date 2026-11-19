@@ -489,7 +489,8 @@ type GetWorkspaceOutputsOptions struct {
 	Filters map[string]string
 }
 
-func (c *Client) GetWorkspacesRaw(ctx context.Context, opts *GetWorkspacesOptions) (*client.Response, error) {
+// getWorkspacesRaw fetches one page of GetWorkspaces without decoding it.
+func (c *Client) getWorkspacesRaw(ctx context.Context, opts *GetWorkspacesOptions) (*client.Response, error) {
 	path := "/workspaces"
 
 	params := url.Values{}
@@ -534,8 +535,35 @@ func (c *Client) GetWorkspacesRaw(ctx context.Context, opts *GetWorkspacesOption
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) GetWorkspaces(ctx context.Context, opts *GetWorkspacesOptions) ([]*schemas.Workspace, error) {
-	resp, err := c.GetWorkspacesRaw(ctx, opts)
+// GetWorkspaces iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use GetWorkspacesPage to fetch a single page.
+//
+//	for item, err := range c.GetWorkspaces(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) GetWorkspaces(ctx context.Context, opts *GetWorkspacesOptions) iter.Seq2[*schemas.Workspace, error] {
+	var pageOpts GetWorkspacesOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Workspace], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.GetWorkspacesPage(ctx, &o)
+	})
+}
+
+// GetWorkspacesPage fetches a single page of results with its pagination metadata.
+// Use GetWorkspaces to iterate over all results.
+func (c *Client) GetWorkspacesPage(ctx context.Context, opts *GetWorkspacesOptions) (*client.Page[schemas.Workspace], error) {
+	resp, err := c.getWorkspacesRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -544,7 +572,7 @@ func (c *Client) GetWorkspaces(ctx context.Context, opts *GetWorkspacesOptions) 
 	var result struct {
 		Data []schemas.Workspace `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -552,163 +580,18 @@ func (c *Client) GetWorkspaces(ctx context.Context, opts *GetWorkspacesOptions) 
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.Workspace, len(result.Data))
+	page := &client.Page[schemas.Workspace]{
+		Items:      make([]*schemas.Workspace, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// GetWorkspacesIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Workspace.GetWorkspacesIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) GetWorkspacesIter(ctx context.Context, opts *GetWorkspacesOptions) iter.Seq2[schemas.Workspace, error] {
-	return func(yield func(schemas.Workspace, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Workspace{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &GetWorkspacesOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.GetWorkspacesRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Workspace{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.Workspace `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.Workspace{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// GetWorkspacesPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Workspace.GetWorkspacesPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) GetWorkspacesPaged(ctx context.Context, opts *GetWorkspacesOptions) *client.Iterator[schemas.Workspace] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Workspace, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &GetWorkspacesOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.GetWorkspacesRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Workspace `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Workspace, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Workspace](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // GetWorkspacesOptions holds optional parameters for GetWorkspaces
@@ -732,8 +615,8 @@ type GetWorkspacesOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint returns a list of other workspaces that that were explicitly added as state consumers for given workspace.
-func (c *Client) ListRemoteStateConsumersRaw(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) (*client.Response, error) {
+// listRemoteStateConsumersRaw fetches one page of ListRemoteStateConsumers without decoding it.
+func (c *Client) listRemoteStateConsumersRaw(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/relationships/remote-state-consumers"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -769,8 +652,36 @@ func (c *Client) ListRemoteStateConsumersRaw(ctx context.Context, workspace stri
 }
 
 // This endpoint returns a list of other workspaces that that were explicitly added as state consumers for given workspace.
-func (c *Client) ListRemoteStateConsumers(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) ([]*schemas.Workspace, error) {
-	resp, err := c.ListRemoteStateConsumersRaw(ctx, workspace, opts)
+//
+// ListRemoteStateConsumers iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListRemoteStateConsumersPage to fetch a single page.
+//
+//	for item, err := range c.ListRemoteStateConsumers(ctx, workspace, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListRemoteStateConsumers(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) iter.Seq2[*schemas.Workspace, error] {
+	var pageOpts ListRemoteStateConsumersOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Workspace], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListRemoteStateConsumersPage(ctx, workspace, &o)
+	})
+}
+
+// ListRemoteStateConsumersPage fetches a single page of results with its pagination metadata.
+// Use ListRemoteStateConsumers to iterate over all results.
+func (c *Client) ListRemoteStateConsumersPage(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) (*client.Page[schemas.Workspace], error) {
+	resp, err := c.listRemoteStateConsumersRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -779,7 +690,7 @@ func (c *Client) ListRemoteStateConsumers(ctx context.Context, workspace string,
 	var result struct {
 		Data []schemas.Workspace `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -787,151 +698,14 @@ func (c *Client) ListRemoteStateConsumers(ctx context.Context, workspace string,
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.Workspace, len(result.Data))
+	page := &client.Page[schemas.Workspace]{
+		Items:      make([]*schemas.Workspace, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListRemoteStateConsumersIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Workspace.ListRemoteStateConsumersIter(ctx, workspace, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListRemoteStateConsumersIter(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) iter.Seq2[schemas.Workspace, error] {
-	return func(yield func(schemas.Workspace, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Workspace{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListRemoteStateConsumersOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListRemoteStateConsumersRaw(ctx, workspace, pageOpts)
-			if err != nil {
-				yield(schemas.Workspace{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.Workspace `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.Workspace{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListRemoteStateConsumersPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Workspace.ListRemoteStateConsumersPaged(ctx, workspace, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListRemoteStateConsumersPaged(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) *client.Iterator[schemas.Workspace] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Workspace, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListRemoteStateConsumersOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListRemoteStateConsumersRaw(ctx, workspace, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Workspace `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Workspace, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Workspace](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListRemoteStateConsumersOptions holds optional parameters for ListRemoteStateConsumers
@@ -947,8 +721,8 @@ type ListRemoteStateConsumersOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint returns a list of [tags](tags.html#the-tag-resource), assigned to a workspace.
-func (c *Client) ListWorkspaceTagsRaw(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) (*client.Response, error) {
+// listWorkspaceTagsRaw fetches one page of ListWorkspaceTags without decoding it.
+func (c *Client) listWorkspaceTagsRaw(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -984,8 +758,36 @@ func (c *Client) ListWorkspaceTagsRaw(ctx context.Context, workspace string, opt
 }
 
 // This endpoint returns a list of [tags](tags.html#the-tag-resource), assigned to a workspace.
-func (c *Client) ListWorkspaceTags(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) ([]*schemas.Tag, error) {
-	resp, err := c.ListWorkspaceTagsRaw(ctx, workspace, opts)
+//
+// ListWorkspaceTags iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListWorkspaceTagsPage to fetch a single page.
+//
+//	for item, err := range c.ListWorkspaceTags(ctx, workspace, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListWorkspaceTags(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) iter.Seq2[*schemas.Tag, error] {
+	var pageOpts ListWorkspaceTagsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Tag], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListWorkspaceTagsPage(ctx, workspace, &o)
+	})
+}
+
+// ListWorkspaceTagsPage fetches a single page of results with its pagination metadata.
+// Use ListWorkspaceTags to iterate over all results.
+func (c *Client) ListWorkspaceTagsPage(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) (*client.Page[schemas.Tag], error) {
+	resp, err := c.listWorkspaceTagsRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -994,7 +796,7 @@ func (c *Client) ListWorkspaceTags(ctx context.Context, workspace string, opts *
 	var result struct {
 		Data []schemas.Tag `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -1002,151 +804,14 @@ func (c *Client) ListWorkspaceTags(ctx context.Context, workspace string, opts *
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.Tag, len(result.Data))
+	page := &client.Page[schemas.Tag]{
+		Items:      make([]*schemas.Tag, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListWorkspaceTagsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Workspace.ListWorkspaceTagsIter(ctx, workspace, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListWorkspaceTagsIter(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) iter.Seq2[schemas.Tag, error] {
-	return func(yield func(schemas.Tag, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Tag{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListWorkspaceTagsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListWorkspaceTagsRaw(ctx, workspace, pageOpts)
-			if err != nil {
-				yield(schemas.Tag{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.Tag `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.Tag{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListWorkspaceTagsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Workspace.ListWorkspaceTagsPaged(ctx, workspace, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListWorkspaceTagsPaged(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) *client.Iterator[schemas.Tag] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Tag, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListWorkspaceTagsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListWorkspaceTagsRaw(ctx, workspace, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Tag `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Tag, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Tag](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListWorkspaceTagsOptions holds optional parameters for ListWorkspaceTags
@@ -1162,8 +827,8 @@ type ListWorkspaceTagsOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint returns a list of variable sets linked to the workspace.
-func (c *Client) ListWorkspaceVariableSetsRaw(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) (*client.Response, error) {
+// listWorkspaceVariableSetsRaw fetches one page of ListWorkspaceVariableSets without decoding it.
+func (c *Client) listWorkspaceVariableSetsRaw(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1199,8 +864,36 @@ func (c *Client) ListWorkspaceVariableSetsRaw(ctx context.Context, workspace str
 }
 
 // This endpoint returns a list of variable sets linked to the workspace.
-func (c *Client) ListWorkspaceVariableSets(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) ([]*schemas.VariableSet, error) {
-	resp, err := c.ListWorkspaceVariableSetsRaw(ctx, workspace, opts)
+//
+// ListWorkspaceVariableSets iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListWorkspaceVariableSetsPage to fetch a single page.
+//
+//	for item, err := range c.ListWorkspaceVariableSets(ctx, workspace, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListWorkspaceVariableSets(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) iter.Seq2[*schemas.VariableSet, error] {
+	var pageOpts ListWorkspaceVariableSetsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.VariableSet], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListWorkspaceVariableSetsPage(ctx, workspace, &o)
+	})
+}
+
+// ListWorkspaceVariableSetsPage fetches a single page of results with its pagination metadata.
+// Use ListWorkspaceVariableSets to iterate over all results.
+func (c *Client) ListWorkspaceVariableSetsPage(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) (*client.Page[schemas.VariableSet], error) {
+	resp, err := c.listWorkspaceVariableSetsRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1209,7 +902,7 @@ func (c *Client) ListWorkspaceVariableSets(ctx context.Context, workspace string
 	var result struct {
 		Data []schemas.VariableSet `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -1217,151 +910,14 @@ func (c *Client) ListWorkspaceVariableSets(ctx context.Context, workspace string
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.VariableSet, len(result.Data))
+	page := &client.Page[schemas.VariableSet]{
+		Items:      make([]*schemas.VariableSet, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListWorkspaceVariableSetsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Workspace.ListWorkspaceVariableSetsIter(ctx, workspace, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListWorkspaceVariableSetsIter(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) iter.Seq2[schemas.VariableSet, error] {
-	return func(yield func(schemas.VariableSet, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.VariableSet{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListWorkspaceVariableSetsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListWorkspaceVariableSetsRaw(ctx, workspace, pageOpts)
-			if err != nil {
-				yield(schemas.VariableSet{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.VariableSet `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.VariableSet{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListWorkspaceVariableSetsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Workspace.ListWorkspaceVariableSetsPaged(ctx, workspace, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListWorkspaceVariableSetsPaged(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) *client.Iterator[schemas.VariableSet] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.VariableSet, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListWorkspaceVariableSetsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListWorkspaceVariableSetsRaw(ctx, workspace, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.VariableSet `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.VariableSet, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.VariableSet](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListWorkspaceVariableSetsOptions holds optional parameters for ListWorkspaceVariableSets

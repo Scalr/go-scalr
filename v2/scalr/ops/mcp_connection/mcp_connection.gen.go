@@ -29,8 +29,8 @@ const (
 	FilterStatus = "filter[status]" // Authorization status: active or terminated. Supports eq, ne and in.
 )
 
-// List account OAuth connections in descending creation-ID order, including terminated connections. Available even when MCP is disabled for the account.
-func (c *Client) ListMcpConnectionsRaw(ctx context.Context, opts *ListMcpConnectionsOptions) (*client.Response, error) {
+// listMcpConnectionsRaw fetches one page of ListMcpConnections without decoding it.
+func (c *Client) listMcpConnectionsRaw(ctx context.Context, opts *ListMcpConnectionsOptions) (*client.Response, error) {
 	path := "/integrations/mcp/connections"
 
 	params := url.Values{}
@@ -66,8 +66,36 @@ func (c *Client) ListMcpConnectionsRaw(ctx context.Context, opts *ListMcpConnect
 }
 
 // List account OAuth connections in descending creation-ID order, including terminated connections. Available even when MCP is disabled for the account.
-func (c *Client) ListMcpConnections(ctx context.Context, opts *ListMcpConnectionsOptions) ([]*schemas.McpConnection, error) {
-	resp, err := c.ListMcpConnectionsRaw(ctx, opts)
+//
+// ListMcpConnections iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListMcpConnectionsPage to fetch a single page.
+//
+//	for item, err := range c.ListMcpConnections(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListMcpConnections(ctx context.Context, opts *ListMcpConnectionsOptions) iter.Seq2[*schemas.McpConnection, error] {
+	var pageOpts ListMcpConnectionsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.McpConnection], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListMcpConnectionsPage(ctx, &o)
+	})
+}
+
+// ListMcpConnectionsPage fetches a single page of results with its pagination metadata.
+// Use ListMcpConnections to iterate over all results.
+func (c *Client) ListMcpConnectionsPage(ctx context.Context, opts *ListMcpConnectionsOptions) (*client.Page[schemas.McpConnection], error) {
+	resp, err := c.listMcpConnectionsRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +104,7 @@ func (c *Client) ListMcpConnections(ctx context.Context, opts *ListMcpConnection
 	var result struct {
 		Data []schemas.McpConnection `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -84,151 +112,14 @@ func (c *Client) ListMcpConnections(ctx context.Context, opts *ListMcpConnection
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.McpConnection, len(result.Data))
+	page := &client.Page[schemas.McpConnection]{
+		Items:      make([]*schemas.McpConnection, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListMcpConnectionsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.McpConnection.ListMcpConnectionsIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListMcpConnectionsIter(ctx context.Context, opts *ListMcpConnectionsOptions) iter.Seq2[schemas.McpConnection, error] {
-	return func(yield func(schemas.McpConnection, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.McpConnection{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListMcpConnectionsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListMcpConnectionsRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.McpConnection{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.McpConnection `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.McpConnection{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListMcpConnectionsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.McpConnection.ListMcpConnectionsPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListMcpConnectionsPaged(ctx context.Context, opts *ListMcpConnectionsOptions) *client.Iterator[schemas.McpConnection] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.McpConnection, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListMcpConnectionsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListMcpConnectionsRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.McpConnection `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.McpConnection, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.McpConnection](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListMcpConnectionsOptions holds optional parameters for ListMcpConnections

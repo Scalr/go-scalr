@@ -83,8 +83,8 @@ func (c *Client) EnableMtlsEnforcement(ctx context.Context, agentPool string) er
 	return nil
 }
 
-// Returns all mTLS certificates issued for the specified agent pool. Each certificate includes a computed “status“ field derived from its “is_active“ flag and “not_valid_after“ expiry.
-func (c *Client) ListMtlsCertificatesRaw(ctx context.Context, agentPool string, opts *ListMtlsCertificatesOptions) (*client.Response, error) {
+// listMtlsCertificatesRaw fetches one page of ListMtlsCertificates without decoding it.
+func (c *Client) listMtlsCertificatesRaw(ctx context.Context, agentPool string, opts *ListMtlsCertificatesOptions) (*client.Response, error) {
 	path := "/agent-pools/{agent_pool}/mtls-certificates"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -127,8 +127,36 @@ func (c *Client) ListMtlsCertificatesRaw(ctx context.Context, agentPool string, 
 }
 
 // Returns all mTLS certificates issued for the specified agent pool. Each certificate includes a computed “status“ field derived from its “is_active“ flag and “not_valid_after“ expiry.
-func (c *Client) ListMtlsCertificates(ctx context.Context, agentPool string, opts *ListMtlsCertificatesOptions) ([]*schemas.AgentPoolMTLSCertificate, error) {
-	resp, err := c.ListMtlsCertificatesRaw(ctx, agentPool, opts)
+//
+// ListMtlsCertificates iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListMtlsCertificatesPage to fetch a single page.
+//
+//	for item, err := range c.ListMtlsCertificates(ctx, agentPool, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListMtlsCertificates(ctx context.Context, agentPool string, opts *ListMtlsCertificatesOptions) iter.Seq2[*schemas.AgentPoolMTLSCertificate, error] {
+	var pageOpts ListMtlsCertificatesOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AgentPoolMTLSCertificate], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListMtlsCertificatesPage(ctx, agentPool, &o)
+	})
+}
+
+// ListMtlsCertificatesPage fetches a single page of results with its pagination metadata.
+// Use ListMtlsCertificates to iterate over all results.
+func (c *Client) ListMtlsCertificatesPage(ctx context.Context, agentPool string, opts *ListMtlsCertificatesOptions) (*client.Page[schemas.AgentPoolMTLSCertificate], error) {
+	resp, err := c.listMtlsCertificatesRaw(ctx, agentPool, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +165,7 @@ func (c *Client) ListMtlsCertificates(ctx context.Context, agentPool string, opt
 	var result struct {
 		Data []schemas.AgentPoolMTLSCertificate `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -145,163 +173,18 @@ func (c *Client) ListMtlsCertificates(ctx context.Context, agentPool string, opt
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.AgentPoolMTLSCertificate, len(result.Data))
+	page := &client.Page[schemas.AgentPoolMTLSCertificate]{
+		Items:      make([]*schemas.AgentPoolMTLSCertificate, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListMtlsCertificatesIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.AgentPoolMTLSCertificate.ListMtlsCertificatesIter(ctx, agentPool, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListMtlsCertificatesIter(ctx context.Context, agentPool string, opts *ListMtlsCertificatesOptions) iter.Seq2[schemas.AgentPoolMTLSCertificate, error] {
-	return func(yield func(schemas.AgentPoolMTLSCertificate, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.AgentPoolMTLSCertificate{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListMtlsCertificatesOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListMtlsCertificatesRaw(ctx, agentPool, pageOpts)
-			if err != nil {
-				yield(schemas.AgentPoolMTLSCertificate{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.AgentPoolMTLSCertificate `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.AgentPoolMTLSCertificate{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListMtlsCertificatesPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.AgentPoolMTLSCertificate.ListMtlsCertificatesPaged(ctx, agentPool, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListMtlsCertificatesPaged(ctx context.Context, agentPool string, opts *ListMtlsCertificatesOptions) *client.Iterator[schemas.AgentPoolMTLSCertificate] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.AgentPoolMTLSCertificate, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListMtlsCertificatesOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListMtlsCertificatesRaw(ctx, agentPool, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.AgentPoolMTLSCertificate `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.AgentPoolMTLSCertificate, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.AgentPoolMTLSCertificate](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListMtlsCertificatesOptions holds optional parameters for ListMtlsCertificates

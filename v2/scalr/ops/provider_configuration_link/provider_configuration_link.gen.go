@@ -128,8 +128,8 @@ func (c *Client) GetProviderConfigurationLink(ctx context.Context, providerConfi
 	return &result.Data, nil
 }
 
-// This endpoint returns a list of Provider configuration links or configurations that are used during the workspace runs.
-func (c *Client) ListProviderConfigurationLinksRaw(ctx context.Context, workspace string, opts *ListProviderConfigurationLinksOptions) (*client.Response, error) {
+// listProviderConfigurationLinksRaw fetches one page of ListProviderConfigurationLinks without decoding it.
+func (c *Client) listProviderConfigurationLinksRaw(ctx context.Context, workspace string, opts *ListProviderConfigurationLinksOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/provider-configuration-links"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -171,8 +171,36 @@ func (c *Client) ListProviderConfigurationLinksRaw(ctx context.Context, workspac
 }
 
 // This endpoint returns a list of Provider configuration links or configurations that are used during the workspace runs.
-func (c *Client) ListProviderConfigurationLinks(ctx context.Context, workspace string, opts *ListProviderConfigurationLinksOptions) ([]*schemas.ProviderConfigurationLink, error) {
-	resp, err := c.ListProviderConfigurationLinksRaw(ctx, workspace, opts)
+//
+// ListProviderConfigurationLinks iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListProviderConfigurationLinksPage to fetch a single page.
+//
+//	for item, err := range c.ListProviderConfigurationLinks(ctx, workspace, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListProviderConfigurationLinks(ctx context.Context, workspace string, opts *ListProviderConfigurationLinksOptions) iter.Seq2[*schemas.ProviderConfigurationLink, error] {
+	var pageOpts ListProviderConfigurationLinksOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.ProviderConfigurationLink], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListProviderConfigurationLinksPage(ctx, workspace, &o)
+	})
+}
+
+// ListProviderConfigurationLinksPage fetches a single page of results with its pagination metadata.
+// Use ListProviderConfigurationLinks to iterate over all results.
+func (c *Client) ListProviderConfigurationLinksPage(ctx context.Context, workspace string, opts *ListProviderConfigurationLinksOptions) (*client.Page[schemas.ProviderConfigurationLink], error) {
+	resp, err := c.listProviderConfigurationLinksRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +209,7 @@ func (c *Client) ListProviderConfigurationLinks(ctx context.Context, workspace s
 	var result struct {
 		Data []schemas.ProviderConfigurationLink `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -189,163 +217,18 @@ func (c *Client) ListProviderConfigurationLinks(ctx context.Context, workspace s
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.ProviderConfigurationLink, len(result.Data))
+	page := &client.Page[schemas.ProviderConfigurationLink]{
+		Items:      make([]*schemas.ProviderConfigurationLink, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListProviderConfigurationLinksIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.ProviderConfigurationLink.ListProviderConfigurationLinksIter(ctx, workspace, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListProviderConfigurationLinksIter(ctx context.Context, workspace string, opts *ListProviderConfigurationLinksOptions) iter.Seq2[schemas.ProviderConfigurationLink, error] {
-	return func(yield func(schemas.ProviderConfigurationLink, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.ProviderConfigurationLink{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListProviderConfigurationLinksOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListProviderConfigurationLinksRaw(ctx, workspace, pageOpts)
-			if err != nil {
-				yield(schemas.ProviderConfigurationLink{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.ProviderConfigurationLink `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.ProviderConfigurationLink{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListProviderConfigurationLinksPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.ProviderConfigurationLink.ListProviderConfigurationLinksPaged(ctx, workspace, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListProviderConfigurationLinksPaged(ctx context.Context, workspace string, opts *ListProviderConfigurationLinksOptions) *client.Iterator[schemas.ProviderConfigurationLink] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.ProviderConfigurationLink, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListProviderConfigurationLinksOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListProviderConfigurationLinksRaw(ctx, workspace, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.ProviderConfigurationLink `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.ProviderConfigurationLink, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.ProviderConfigurationLink](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListProviderConfigurationLinksOptions holds optional parameters for ListProviderConfigurationLinks

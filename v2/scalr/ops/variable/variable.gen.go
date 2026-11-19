@@ -193,8 +193,8 @@ type GetVariableOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint returns a list of variables. Cloud Credentials are exposed as Terraform ENV Variables if filters are specified.
-func (c *Client) GetVariablesRaw(ctx context.Context, opts *GetVariablesOptions) (*client.Response, error) {
+// getVariablesRaw fetches one page of GetVariables without decoding it.
+func (c *Client) getVariablesRaw(ctx context.Context, opts *GetVariablesOptions) (*client.Response, error) {
 	path := "/vars"
 
 	params := url.Values{}
@@ -232,8 +232,36 @@ func (c *Client) GetVariablesRaw(ctx context.Context, opts *GetVariablesOptions)
 }
 
 // This endpoint returns a list of variables. Cloud Credentials are exposed as Terraform ENV Variables if filters are specified.
-func (c *Client) GetVariables(ctx context.Context, opts *GetVariablesOptions) ([]*schemas.Variable, error) {
-	resp, err := c.GetVariablesRaw(ctx, opts)
+//
+// GetVariables iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use GetVariablesPage to fetch a single page.
+//
+//	for item, err := range c.GetVariables(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) GetVariables(ctx context.Context, opts *GetVariablesOptions) iter.Seq2[*schemas.Variable, error] {
+	var pageOpts GetVariablesOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Variable], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.GetVariablesPage(ctx, &o)
+	})
+}
+
+// GetVariablesPage fetches a single page of results with its pagination metadata.
+// Use GetVariables to iterate over all results.
+func (c *Client) GetVariablesPage(ctx context.Context, opts *GetVariablesOptions) (*client.Page[schemas.Variable], error) {
+	resp, err := c.getVariablesRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +270,7 @@ func (c *Client) GetVariables(ctx context.Context, opts *GetVariablesOptions) ([
 	var result struct {
 		Data []schemas.Variable `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -250,163 +278,18 @@ func (c *Client) GetVariables(ctx context.Context, opts *GetVariablesOptions) ([
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.Variable, len(result.Data))
+	page := &client.Page[schemas.Variable]{
+		Items:      make([]*schemas.Variable, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// GetVariablesIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Variable.GetVariablesIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) GetVariablesIter(ctx context.Context, opts *GetVariablesOptions) iter.Seq2[schemas.Variable, error] {
-	return func(yield func(schemas.Variable, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Variable{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &GetVariablesOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.GetVariablesRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Variable{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.Variable `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.Variable{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// GetVariablesPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Variable.GetVariablesPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) GetVariablesPaged(ctx context.Context, opts *GetVariablesOptions) *client.Iterator[schemas.Variable] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Variable, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &GetVariablesOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.GetVariablesRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Variable `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Variable, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Variable](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // GetVariablesOptions holds optional parameters for GetVariables

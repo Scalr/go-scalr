@@ -328,8 +328,8 @@ func (c *Client) ListWidgetTags(ctx context.Context, widget string) ([]*schemas.
 	return resources, nil
 }
 
-// List widgets.
-func (c *Client) ListWidgetsRaw(ctx context.Context, opts *ListWidgetsOptions) (*client.Response, error) {
+// listWidgetsRaw fetches one page of ListWidgets without decoding it.
+func (c *Client) listWidgetsRaw(ctx context.Context, opts *ListWidgetsOptions) (*client.Response, error) {
 	path := "/widgets"
 
 	params := url.Values{}
@@ -373,8 +373,36 @@ func (c *Client) ListWidgetsRaw(ctx context.Context, opts *ListWidgetsOptions) (
 }
 
 // List widgets.
-func (c *Client) ListWidgets(ctx context.Context, opts *ListWidgetsOptions) ([]*schemas.Widget, error) {
-	resp, err := c.ListWidgetsRaw(ctx, opts)
+//
+// ListWidgets iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListWidgetsPage to fetch a single page.
+//
+//	for item, err := range c.ListWidgets(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListWidgets(ctx context.Context, opts *ListWidgetsOptions) iter.Seq2[*schemas.Widget, error] {
+	var pageOpts ListWidgetsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Widget], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListWidgetsPage(ctx, &o)
+	})
+}
+
+// ListWidgetsPage fetches a single page of results with its pagination metadata.
+// Use ListWidgets to iterate over all results.
+func (c *Client) ListWidgetsPage(ctx context.Context, opts *ListWidgetsOptions) (*client.Page[schemas.Widget], error) {
+	resp, err := c.listWidgetsRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +411,7 @@ func (c *Client) ListWidgets(ctx context.Context, opts *ListWidgetsOptions) ([]*
 	var result struct {
 		Data []schemas.Widget `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -391,163 +419,18 @@ func (c *Client) ListWidgets(ctx context.Context, opts *ListWidgetsOptions) ([]*
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.Widget, len(result.Data))
+	page := &client.Page[schemas.Widget]{
+		Items:      make([]*schemas.Widget, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListWidgetsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Widget.ListWidgetsIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListWidgetsIter(ctx context.Context, opts *ListWidgetsOptions) iter.Seq2[schemas.Widget, error] {
-	return func(yield func(schemas.Widget, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Widget{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListWidgetsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListWidgetsRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Widget{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.Widget `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.Widget{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListWidgetsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Widget.ListWidgetsPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListWidgetsPaged(ctx context.Context, opts *ListWidgetsOptions) *client.Iterator[schemas.Widget] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Widget, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListWidgetsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListWidgetsRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Widget `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Widget, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Widget](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListWidgetsOptions holds optional parameters for ListWidgets

@@ -354,8 +354,8 @@ type GetAccessTokenOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint lists user access tokens.
-func (c *Client) ListAccessTokensRaw(ctx context.Context, opts *ListAccessTokensOptions) (*client.Response, error) {
+// listAccessTokensRaw fetches one page of ListAccessTokens without decoding it.
+func (c *Client) listAccessTokensRaw(ctx context.Context, opts *ListAccessTokensOptions) (*client.Response, error) {
 	path := "/access-tokens"
 
 	params := url.Values{}
@@ -397,8 +397,36 @@ func (c *Client) ListAccessTokensRaw(ctx context.Context, opts *ListAccessTokens
 }
 
 // This endpoint lists user access tokens.
-func (c *Client) ListAccessTokens(ctx context.Context, opts *ListAccessTokensOptions) ([]*schemas.AccessToken, error) {
-	resp, err := c.ListAccessTokensRaw(ctx, opts)
+//
+// ListAccessTokens iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListAccessTokensPage to fetch a single page.
+//
+//	for item, err := range c.ListAccessTokens(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListAccessTokens(ctx context.Context, opts *ListAccessTokensOptions) iter.Seq2[*schemas.AccessToken, error] {
+	var pageOpts ListAccessTokensOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AccessToken], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListAccessTokensPage(ctx, &o)
+	})
+}
+
+// ListAccessTokensPage fetches a single page of results with its pagination metadata.
+// Use ListAccessTokens to iterate over all results.
+func (c *Client) ListAccessTokensPage(ctx context.Context, opts *ListAccessTokensOptions) (*client.Page[schemas.AccessToken], error) {
+	resp, err := c.listAccessTokensRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -407,7 +435,7 @@ func (c *Client) ListAccessTokens(ctx context.Context, opts *ListAccessTokensOpt
 	var result struct {
 		Data []schemas.AccessToken `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -415,163 +443,18 @@ func (c *Client) ListAccessTokens(ctx context.Context, opts *ListAccessTokensOpt
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.AccessToken, len(result.Data))
+	page := &client.Page[schemas.AccessToken]{
+		Items:      make([]*schemas.AccessToken, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListAccessTokensIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.AccessToken.ListAccessTokensIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListAccessTokensIter(ctx context.Context, opts *ListAccessTokensOptions) iter.Seq2[schemas.AccessToken, error] {
-	return func(yield func(schemas.AccessToken, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.AccessToken{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListAccessTokensOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListAccessTokensRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.AccessToken{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.AccessToken `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.AccessToken{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListAccessTokensPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.AccessToken.ListAccessTokensPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListAccessTokensPaged(ctx context.Context, opts *ListAccessTokensOptions) *client.Iterator[schemas.AccessToken] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.AccessToken, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListAccessTokensOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListAccessTokensRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.AccessToken `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.AccessToken, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.AccessToken](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListAccessTokensOptions holds optional parameters for ListAccessTokens
@@ -593,7 +476,8 @@ type ListAccessTokensOptions struct {
 	Filters map[string]string
 }
 
-func (c *Client) ListAgentPoolAccessTokensRaw(ctx context.Context, agentPool string, opts *ListAgentPoolAccessTokensOptions) (*client.Response, error) {
+// listAgentPoolAccessTokensRaw fetches one page of ListAgentPoolAccessTokens without decoding it.
+func (c *Client) listAgentPoolAccessTokensRaw(ctx context.Context, agentPool string, opts *ListAgentPoolAccessTokensOptions) (*client.Response, error) {
 	path := "/agent-pools/{agent_pool}/access-tokens"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -638,8 +522,35 @@ func (c *Client) ListAgentPoolAccessTokensRaw(ctx context.Context, agentPool str
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) ListAgentPoolAccessTokens(ctx context.Context, agentPool string, opts *ListAgentPoolAccessTokensOptions) ([]*schemas.AccessToken, error) {
-	resp, err := c.ListAgentPoolAccessTokensRaw(ctx, agentPool, opts)
+// ListAgentPoolAccessTokens iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListAgentPoolAccessTokensPage to fetch a single page.
+//
+//	for item, err := range c.ListAgentPoolAccessTokens(ctx, agentPool, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListAgentPoolAccessTokens(ctx context.Context, agentPool string, opts *ListAgentPoolAccessTokensOptions) iter.Seq2[*schemas.AccessToken, error] {
+	var pageOpts ListAgentPoolAccessTokensOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AccessToken], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListAgentPoolAccessTokensPage(ctx, agentPool, &o)
+	})
+}
+
+// ListAgentPoolAccessTokensPage fetches a single page of results with its pagination metadata.
+// Use ListAgentPoolAccessTokens to iterate over all results.
+func (c *Client) ListAgentPoolAccessTokensPage(ctx context.Context, agentPool string, opts *ListAgentPoolAccessTokensOptions) (*client.Page[schemas.AccessToken], error) {
+	resp, err := c.listAgentPoolAccessTokensRaw(ctx, agentPool, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -648,7 +559,7 @@ func (c *Client) ListAgentPoolAccessTokens(ctx context.Context, agentPool string
 	var result struct {
 		Data []schemas.AccessToken `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -656,163 +567,18 @@ func (c *Client) ListAgentPoolAccessTokens(ctx context.Context, agentPool string
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.AccessToken, len(result.Data))
+	page := &client.Page[schemas.AccessToken]{
+		Items:      make([]*schemas.AccessToken, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListAgentPoolAccessTokensIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.AccessToken.ListAgentPoolAccessTokensIter(ctx, agentPool, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListAgentPoolAccessTokensIter(ctx context.Context, agentPool string, opts *ListAgentPoolAccessTokensOptions) iter.Seq2[schemas.AccessToken, error] {
-	return func(yield func(schemas.AccessToken, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.AccessToken{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListAgentPoolAccessTokensOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListAgentPoolAccessTokensRaw(ctx, agentPool, pageOpts)
-			if err != nil {
-				yield(schemas.AccessToken{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.AccessToken `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.AccessToken{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListAgentPoolAccessTokensPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.AccessToken.ListAgentPoolAccessTokensPaged(ctx, agentPool, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListAgentPoolAccessTokensPaged(ctx context.Context, agentPool string, opts *ListAgentPoolAccessTokensOptions) *client.Iterator[schemas.AccessToken] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.AccessToken, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListAgentPoolAccessTokensOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListAgentPoolAccessTokensRaw(ctx, agentPool, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.AccessToken `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.AccessToken, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.AccessToken](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListAgentPoolAccessTokensOptions holds optional parameters for ListAgentPoolAccessTokens
@@ -834,8 +600,8 @@ type ListAgentPoolAccessTokensOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint lists service account's access tokens.
-func (c *Client) ListServiceAccountAccessTokensRaw(ctx context.Context, serviceAccount string, opts *ListServiceAccountAccessTokensOptions) (*client.Response, error) {
+// listServiceAccountAccessTokensRaw fetches one page of ListServiceAccountAccessTokens without decoding it.
+func (c *Client) listServiceAccountAccessTokensRaw(ctx context.Context, serviceAccount string, opts *ListServiceAccountAccessTokensOptions) (*client.Response, error) {
 	path := "/service-accounts/{service_account}/access-tokens"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -881,8 +647,36 @@ func (c *Client) ListServiceAccountAccessTokensRaw(ctx context.Context, serviceA
 }
 
 // This endpoint lists service account's access tokens.
-func (c *Client) ListServiceAccountAccessTokens(ctx context.Context, serviceAccount string, opts *ListServiceAccountAccessTokensOptions) ([]*schemas.AccessToken, error) {
-	resp, err := c.ListServiceAccountAccessTokensRaw(ctx, serviceAccount, opts)
+//
+// ListServiceAccountAccessTokens iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListServiceAccountAccessTokensPage to fetch a single page.
+//
+//	for item, err := range c.ListServiceAccountAccessTokens(ctx, serviceAccount, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListServiceAccountAccessTokens(ctx context.Context, serviceAccount string, opts *ListServiceAccountAccessTokensOptions) iter.Seq2[*schemas.AccessToken, error] {
+	var pageOpts ListServiceAccountAccessTokensOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AccessToken], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListServiceAccountAccessTokensPage(ctx, serviceAccount, &o)
+	})
+}
+
+// ListServiceAccountAccessTokensPage fetches a single page of results with its pagination metadata.
+// Use ListServiceAccountAccessTokens to iterate over all results.
+func (c *Client) ListServiceAccountAccessTokensPage(ctx context.Context, serviceAccount string, opts *ListServiceAccountAccessTokensOptions) (*client.Page[schemas.AccessToken], error) {
+	resp, err := c.listServiceAccountAccessTokensRaw(ctx, serviceAccount, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -891,7 +685,7 @@ func (c *Client) ListServiceAccountAccessTokens(ctx context.Context, serviceAcco
 	var result struct {
 		Data []schemas.AccessToken `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -899,163 +693,18 @@ func (c *Client) ListServiceAccountAccessTokens(ctx context.Context, serviceAcco
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.AccessToken, len(result.Data))
+	page := &client.Page[schemas.AccessToken]{
+		Items:      make([]*schemas.AccessToken, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListServiceAccountAccessTokensIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.AccessToken.ListServiceAccountAccessTokensIter(ctx, serviceAccount, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListServiceAccountAccessTokensIter(ctx context.Context, serviceAccount string, opts *ListServiceAccountAccessTokensOptions) iter.Seq2[schemas.AccessToken, error] {
-	return func(yield func(schemas.AccessToken, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.AccessToken{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListServiceAccountAccessTokensOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListServiceAccountAccessTokensRaw(ctx, serviceAccount, pageOpts)
-			if err != nil {
-				yield(schemas.AccessToken{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.AccessToken `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.AccessToken{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListServiceAccountAccessTokensPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.AccessToken.ListServiceAccountAccessTokensPaged(ctx, serviceAccount, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListServiceAccountAccessTokensPaged(ctx context.Context, serviceAccount string, opts *ListServiceAccountAccessTokensOptions) *client.Iterator[schemas.AccessToken] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.AccessToken, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListServiceAccountAccessTokensOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListServiceAccountAccessTokensRaw(ctx, serviceAccount, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.AccessToken `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.AccessToken, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.AccessToken](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListServiceAccountAccessTokensOptions holds optional parameters for ListServiceAccountAccessTokens

@@ -182,6 +182,9 @@ type Operation struct {
 	ReturnsText          bool        // Returns plain text (not JSON)
 	ReturnsRelationships bool        // Whether the return type has relationships field
 	UsesPlainJSON        bool        // True if request body is plain JSON (not JSON:API)
+	Paginated            bool        // List operation with page[number] and page[size]: generated as an iterator plus a Page method
+	ItemType             string      // Element type of a list operation, e.g. schemas.Workspace
+	RawName              string      // Name of the method returning the undecoded response (unexported for paginated lists)
 }
 
 // FilterKey represents an available filter key for an operation
@@ -304,7 +307,35 @@ func (g *Generator) parseOperation(
 		}
 	}
 
+	operation.ItemType = strings.TrimPrefix(operation.Returns, "[]*")
+	operation.Paginated = operation.IsList && operation.ReturnsData &&
+		hasQueryParam(operation.QueryParams, "page[number]") && hasQueryParam(operation.QueryParams, "page[size]") &&
+		!strings.Contains(operation.Returns, "interface{}")
+	operation.RawName = operation.Name + "Raw"
+	if operation.Paginated {
+		// The Page and iterator methods cover everything the raw response offered for lists.
+		operation.RawName = lowerFirst(operation.Name) + "Raw"
+	}
+
 	return operation
+}
+
+// hasQueryParam reports whether params contains a parameter with the given name.
+func hasQueryParam(params []QueryParam, name string) bool {
+	for _, p := range params {
+		if p.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// lowerFirst lowercases the first letter of an identifier, unexporting it.
+func lowerFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToLower(s[:1]) + s[1:]
 }
 
 // parseQueryParam parses a query parameter

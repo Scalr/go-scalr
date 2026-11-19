@@ -123,8 +123,8 @@ func (c *Client) GetStorageProfile(ctx context.Context, storageProfile string) (
 	return &result.Data, nil
 }
 
-// List all storage profiles.
-func (c *Client) ListStorageProfilesRaw(ctx context.Context, opts *ListStorageProfilesOptions) (*client.Response, error) {
+// listStorageProfilesRaw fetches one page of ListStorageProfiles without decoding it.
+func (c *Client) listStorageProfilesRaw(ctx context.Context, opts *ListStorageProfilesOptions) (*client.Response, error) {
 	path := "/storage-profiles"
 
 	params := url.Values{}
@@ -163,8 +163,36 @@ func (c *Client) ListStorageProfilesRaw(ctx context.Context, opts *ListStoragePr
 }
 
 // List all storage profiles.
-func (c *Client) ListStorageProfiles(ctx context.Context, opts *ListStorageProfilesOptions) ([]*schemas.StorageProfile, error) {
-	resp, err := c.ListStorageProfilesRaw(ctx, opts)
+//
+// ListStorageProfiles iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListStorageProfilesPage to fetch a single page.
+//
+//	for item, err := range c.ListStorageProfiles(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListStorageProfiles(ctx context.Context, opts *ListStorageProfilesOptions) iter.Seq2[*schemas.StorageProfile, error] {
+	var pageOpts ListStorageProfilesOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.StorageProfile], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListStorageProfilesPage(ctx, &o)
+	})
+}
+
+// ListStorageProfilesPage fetches a single page of results with its pagination metadata.
+// Use ListStorageProfiles to iterate over all results.
+func (c *Client) ListStorageProfilesPage(ctx context.Context, opts *ListStorageProfilesOptions) (*client.Page[schemas.StorageProfile], error) {
+	resp, err := c.listStorageProfilesRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +201,7 @@ func (c *Client) ListStorageProfiles(ctx context.Context, opts *ListStorageProfi
 	var result struct {
 		Data []schemas.StorageProfile `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -181,151 +209,14 @@ func (c *Client) ListStorageProfiles(ctx context.Context, opts *ListStorageProfi
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.StorageProfile, len(result.Data))
+	page := &client.Page[schemas.StorageProfile]{
+		Items:      make([]*schemas.StorageProfile, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListStorageProfilesIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.StorageProfile.ListStorageProfilesIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListStorageProfilesIter(ctx context.Context, opts *ListStorageProfilesOptions) iter.Seq2[schemas.StorageProfile, error] {
-	return func(yield func(schemas.StorageProfile, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.StorageProfile{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListStorageProfilesOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListStorageProfilesRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.StorageProfile{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.StorageProfile `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.StorageProfile{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListStorageProfilesPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.StorageProfile.ListStorageProfilesPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListStorageProfilesPaged(ctx context.Context, opts *ListStorageProfilesOptions) *client.Iterator[schemas.StorageProfile] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.StorageProfile, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListStorageProfilesOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListStorageProfilesRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.StorageProfile `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.StorageProfile, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.StorageProfile](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListStorageProfilesOptions holds optional parameters for ListStorageProfiles

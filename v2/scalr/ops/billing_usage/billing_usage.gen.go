@@ -30,8 +30,8 @@ const (
 	FilterDate    = "filter[date]"    // The date filter. Example: `filter[date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z`
 )
 
-// This endpoint returns billing usage statistics.
-func (c *Client) ListBillingUsageRaw(ctx context.Context, opts *ListBillingUsageOptions) (*client.Response, error) {
+// listBillingUsageRaw fetches one page of ListBillingUsage without decoding it.
+func (c *Client) listBillingUsageRaw(ctx context.Context, opts *ListBillingUsageOptions) (*client.Response, error) {
 	path := "/reports/billing"
 
 	params := url.Values{}
@@ -76,8 +76,36 @@ func (c *Client) ListBillingUsageRaw(ctx context.Context, opts *ListBillingUsage
 }
 
 // This endpoint returns billing usage statistics.
-func (c *Client) ListBillingUsage(ctx context.Context, opts *ListBillingUsageOptions) ([]*schemas.BillingUsage, error) {
-	resp, err := c.ListBillingUsageRaw(ctx, opts)
+//
+// ListBillingUsage iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListBillingUsagePage to fetch a single page.
+//
+//	for item, err := range c.ListBillingUsage(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListBillingUsage(ctx context.Context, opts *ListBillingUsageOptions) iter.Seq2[*schemas.BillingUsage, error] {
+	var pageOpts ListBillingUsageOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.BillingUsage], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListBillingUsagePage(ctx, &o)
+	})
+}
+
+// ListBillingUsagePage fetches a single page of results with its pagination metadata.
+// Use ListBillingUsage to iterate over all results.
+func (c *Client) ListBillingUsagePage(ctx context.Context, opts *ListBillingUsageOptions) (*client.Page[schemas.BillingUsage], error) {
+	resp, err := c.listBillingUsageRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +114,7 @@ func (c *Client) ListBillingUsage(ctx context.Context, opts *ListBillingUsageOpt
 	var result struct {
 		Data []schemas.BillingUsage `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -94,151 +122,14 @@ func (c *Client) ListBillingUsage(ctx context.Context, opts *ListBillingUsageOpt
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.BillingUsage, len(result.Data))
+	page := &client.Page[schemas.BillingUsage]{
+		Items:      make([]*schemas.BillingUsage, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListBillingUsageIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.BillingUsage.ListBillingUsageIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListBillingUsageIter(ctx context.Context, opts *ListBillingUsageOptions) iter.Seq2[schemas.BillingUsage, error] {
-	return func(yield func(schemas.BillingUsage, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.BillingUsage{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListBillingUsageOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListBillingUsageRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.BillingUsage{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.BillingUsage `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.BillingUsage{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListBillingUsagePaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.BillingUsage.ListBillingUsagePaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListBillingUsagePaged(ctx context.Context, opts *ListBillingUsageOptions) *client.Iterator[schemas.BillingUsage] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.BillingUsage, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListBillingUsageOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListBillingUsageRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.BillingUsage `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.BillingUsage, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.BillingUsage](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListBillingUsageOptions holds optional parameters for ListBillingUsage

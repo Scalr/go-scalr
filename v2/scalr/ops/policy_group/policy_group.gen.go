@@ -255,8 +255,8 @@ type GetPolicyGroupOptions struct {
 	Filters map[string]string
 }
 
-// This endpoint returns a list of [policy groups](/docs/policy-governance#open-policy-agent).
-func (c *Client) ListPolicyGroupsRaw(ctx context.Context, opts *ListPolicyGroupsOptions) (*client.Response, error) {
+// listPolicyGroupsRaw fetches one page of ListPolicyGroups without decoding it.
+func (c *Client) listPolicyGroupsRaw(ctx context.Context, opts *ListPolicyGroupsOptions) (*client.Response, error) {
 	path := "/policy-groups"
 
 	params := url.Values{}
@@ -298,8 +298,36 @@ func (c *Client) ListPolicyGroupsRaw(ctx context.Context, opts *ListPolicyGroups
 }
 
 // This endpoint returns a list of [policy groups](/docs/policy-governance#open-policy-agent).
-func (c *Client) ListPolicyGroups(ctx context.Context, opts *ListPolicyGroupsOptions) ([]*schemas.PolicyGroup, error) {
-	resp, err := c.ListPolicyGroupsRaw(ctx, opts)
+//
+// ListPolicyGroups iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListPolicyGroupsPage to fetch a single page.
+//
+//	for item, err := range c.ListPolicyGroups(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListPolicyGroups(ctx context.Context, opts *ListPolicyGroupsOptions) iter.Seq2[*schemas.PolicyGroup, error] {
+	var pageOpts ListPolicyGroupsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.PolicyGroup], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListPolicyGroupsPage(ctx, &o)
+	})
+}
+
+// ListPolicyGroupsPage fetches a single page of results with its pagination metadata.
+// Use ListPolicyGroups to iterate over all results.
+func (c *Client) ListPolicyGroupsPage(ctx context.Context, opts *ListPolicyGroupsOptions) (*client.Page[schemas.PolicyGroup], error) {
+	resp, err := c.listPolicyGroupsRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -308,7 +336,7 @@ func (c *Client) ListPolicyGroups(ctx context.Context, opts *ListPolicyGroupsOpt
 	var result struct {
 		Data []schemas.PolicyGroup `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -316,163 +344,18 @@ func (c *Client) ListPolicyGroups(ctx context.Context, opts *ListPolicyGroupsOpt
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.PolicyGroup, len(result.Data))
+	page := &client.Page[schemas.PolicyGroup]{
+		Items:      make([]*schemas.PolicyGroup, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListPolicyGroupsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.PolicyGroup.ListPolicyGroupsIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListPolicyGroupsIter(ctx context.Context, opts *ListPolicyGroupsOptions) iter.Seq2[schemas.PolicyGroup, error] {
-	return func(yield func(schemas.PolicyGroup, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.PolicyGroup{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListPolicyGroupsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListPolicyGroupsRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.PolicyGroup{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.PolicyGroup `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.PolicyGroup{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListPolicyGroupsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.PolicyGroup.ListPolicyGroupsPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListPolicyGroupsPaged(ctx context.Context, opts *ListPolicyGroupsOptions) *client.Iterator[schemas.PolicyGroup] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.PolicyGroup, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListPolicyGroupsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListPolicyGroupsRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.PolicyGroup `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.PolicyGroup, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.PolicyGroup](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListPolicyGroupsOptions holds optional parameters for ListPolicyGroups
@@ -494,7 +377,8 @@ type ListPolicyGroupsOptions struct {
 	Filters map[string]string
 }
 
-func (c *Client) ListPullRequestPolicyCheckResultsRaw(ctx context.Context, policyGroup string, opts *ListPullRequestPolicyCheckResultsOptions) (*client.Response, error) {
+// listPullRequestPolicyCheckResultsRaw fetches one page of ListPullRequestPolicyCheckResults without decoding it.
+func (c *Client) listPullRequestPolicyCheckResultsRaw(ctx context.Context, policyGroup string, opts *ListPullRequestPolicyCheckResultsOptions) (*client.Response, error) {
 	path := "/policy-groups/{policy_group}/pull-request-policy-check-results"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -547,8 +431,35 @@ func (c *Client) ListPullRequestPolicyCheckResultsRaw(ctx context.Context, polic
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) ListPullRequestPolicyCheckResults(ctx context.Context, policyGroup string, opts *ListPullRequestPolicyCheckResultsOptions) ([]*schemas.PolicyCheckResult, error) {
-	resp, err := c.ListPullRequestPolicyCheckResultsRaw(ctx, policyGroup, opts)
+// ListPullRequestPolicyCheckResults iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListPullRequestPolicyCheckResultsPage to fetch a single page.
+//
+//	for item, err := range c.ListPullRequestPolicyCheckResults(ctx, policyGroup, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListPullRequestPolicyCheckResults(ctx context.Context, policyGroup string, opts *ListPullRequestPolicyCheckResultsOptions) iter.Seq2[*schemas.PolicyCheckResult, error] {
+	var pageOpts ListPullRequestPolicyCheckResultsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.PolicyCheckResult], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListPullRequestPolicyCheckResultsPage(ctx, policyGroup, &o)
+	})
+}
+
+// ListPullRequestPolicyCheckResultsPage fetches a single page of results with its pagination metadata.
+// Use ListPullRequestPolicyCheckResults to iterate over all results.
+func (c *Client) ListPullRequestPolicyCheckResultsPage(ctx context.Context, policyGroup string, opts *ListPullRequestPolicyCheckResultsOptions) (*client.Page[schemas.PolicyCheckResult], error) {
+	resp, err := c.listPullRequestPolicyCheckResultsRaw(ctx, policyGroup, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -557,7 +468,7 @@ func (c *Client) ListPullRequestPolicyCheckResults(ctx context.Context, policyGr
 	var result struct {
 		Data []schemas.PolicyCheckResult `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
 		Included []map[string]interface{} `json:"included"`
 	}
@@ -565,163 +476,18 @@ func (c *Client) ListPullRequestPolicyCheckResults(ctx context.Context, policyGr
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	resources := make([]*schemas.PolicyCheckResult, len(result.Data))
+	page := &client.Page[schemas.PolicyCheckResult]{
+		Items:      make([]*schemas.PolicyCheckResult, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
 		// Populate included resources into relationships
 		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
-}
-
-// ListPullRequestPolicyCheckResultsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.PolicyGroup.ListPullRequestPolicyCheckResultsIter(ctx, policyGroup, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListPullRequestPolicyCheckResultsIter(ctx context.Context, policyGroup string, opts *ListPullRequestPolicyCheckResultsOptions) iter.Seq2[schemas.PolicyCheckResult, error] {
-	return func(yield func(schemas.PolicyCheckResult, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.PolicyCheckResult{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListPullRequestPolicyCheckResultsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListPullRequestPolicyCheckResultsRaw(ctx, policyGroup, pageOpts)
-			if err != nil {
-				yield(schemas.PolicyCheckResult{}, err)
-				return
-			}
-
-			// Decode response
-			var result struct {
-				Data []schemas.PolicyCheckResult `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			decodeErr := json.NewDecoder(resp.Body).Decode(&result)
-			resp.Body.Close()
-			if decodeErr != nil {
-				yield(schemas.PolicyCheckResult{}, fmt.Errorf("failed to decode response: %w", decodeErr))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Stop after the last page. An empty page also ends the listing, like in Paged:
-			// a server that keeps reporting a next page without data would otherwise be polled forever.
-			if len(result.Data) == 0 || result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListPullRequestPolicyCheckResultsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.PolicyGroup.ListPullRequestPolicyCheckResultsPaged(ctx, policyGroup, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListPullRequestPolicyCheckResultsPaged(ctx context.Context, policyGroup string, opts *ListPullRequestPolicyCheckResultsOptions) *client.Iterator[schemas.PolicyCheckResult] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.PolicyCheckResult, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListPullRequestPolicyCheckResultsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListPullRequestPolicyCheckResultsRaw(ctx, policyGroup, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.PolicyCheckResult `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.PolicyCheckResult, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.PolicyCheckResult](ctx, pageSize, fetchPage)
+	return page, nil
 }
 
 // ListPullRequestPolicyCheckResultsOptions holds optional parameters for ListPullRequestPolicyCheckResults
