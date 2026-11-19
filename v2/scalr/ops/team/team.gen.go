@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // The endpoint creates an [IAM](https://docs.scalr.io/docs/identity-and-access-management) team. If an external IdP used, the team name must exist in that IdP.
-func (c *Client) CreateTeamRaw(ctx context.Context, req *schemas.TeamRequest, opts *CreateTeamOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.TeamRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/teams"
 
 	params := url.Values{}
@@ -49,8 +49,8 @@ func (c *Client) CreateTeamRaw(ctx context.Context, req *schemas.TeamRequest, op
 }
 
 // The endpoint creates an [IAM](https://docs.scalr.io/docs/identity-and-access-management) team. If an external IdP used, the team name must exist in that IdP.
-func (c *Client) CreateTeam(ctx context.Context, req *schemas.TeamRequest, opts *CreateTeamOptions) (*schemas.Team, error) {
-	resp, err := c.CreateTeamRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.TeamRequest, opts *CreateOptions) (*schemas.Team, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -71,24 +71,24 @@ func (c *Client) CreateTeam(ctx context.Context, req *schemas.TeamRequest, opts 
 	return &result.Data, nil
 }
 
-// CreateTeamOptions holds the optional parameters of CreateTeam. A nil value is valid.
-type CreateTeamOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []CreateTeamInclude
+	Include []CreateInclude
 }
 
-// CreateTeamInclude is a value of the include parameter of CreateTeam.
-type CreateTeamInclude string
+// CreateInclude is a value of the include parameter of Create.
+type CreateInclude string
 
-// Values of CreateTeamInclude.
+// Values of CreateInclude.
 const (
-	CreateTeamIncludeAccount          CreateTeamInclude = "account"
-	CreateTeamIncludeIdentityProvider CreateTeamInclude = "identity-provider"
-	CreateTeamIncludeUsers            CreateTeamInclude = "users"
+	CreateIncludeAccount          CreateInclude = "account"
+	CreateIncludeIdentityProvider CreateInclude = "identity-provider"
+	CreateIncludeUsers            CreateInclude = "users"
 )
 
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) team by ID.
-func (c *Client) DeleteTeamRaw(ctx context.Context, team string, opts *DeleteTeamOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, team string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/teams/{team}"
 	if team == "" {
 		return nil, fmt.Errorf("team must not be empty")
@@ -103,8 +103,8 @@ func (c *Client) DeleteTeamRaw(ctx context.Context, team string, opts *DeleteTea
 }
 
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) team by ID.
-func (c *Client) DeleteTeam(ctx context.Context, team string, opts *DeleteTeamOptions) error {
-	resp, err := c.DeleteTeamRaw(ctx, team, opts)
+func (c *Client) Delete(ctx context.Context, team string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, team, opts)
 	if err != nil {
 		return err
 	}
@@ -113,13 +113,13 @@ func (c *Client) DeleteTeam(ctx context.Context, team string, opts *DeleteTeamOp
 	return nil
 }
 
-// DeleteTeamOptions holds the optional parameters of DeleteTeam. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteTeamOptions struct {
+type DeleteOptions struct {
 }
 
 // This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) team by ID.
-func (c *Client) GetTeamRaw(ctx context.Context, team string, opts *GetTeamOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, team string, opts *GetOptions) (*client.Response, error) {
 	path := "/teams/{team}"
 	if team == "" {
 		return nil, fmt.Errorf("team must not be empty")
@@ -144,8 +144,8 @@ func (c *Client) GetTeamRaw(ctx context.Context, team string, opts *GetTeamOptio
 }
 
 // This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) team by ID.
-func (c *Client) GetTeam(ctx context.Context, team string, opts *GetTeamOptions) (*schemas.Team, error) {
-	resp, err := c.GetTeamRaw(ctx, team, opts)
+func (c *Client) Get(ctx context.Context, team string, opts *GetOptions) (*schemas.Team, error) {
+	resp, err := c.GetRaw(ctx, team, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -166,24 +166,24 @@ func (c *Client) GetTeam(ctx context.Context, team string, opts *GetTeamOptions)
 	return &result.Data, nil
 }
 
-// GetTeamOptions holds the optional parameters of GetTeam. A nil value is valid.
-type GetTeamOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetTeamInclude
+	Include []GetInclude
 }
 
-// GetTeamInclude is a value of the include parameter of GetTeam.
-type GetTeamInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetTeamInclude.
+// Values of GetInclude.
 const (
-	GetTeamIncludeAccount          GetTeamInclude = "account"
-	GetTeamIncludeIdentityProvider GetTeamInclude = "identity-provider"
-	GetTeamIncludeUsers            GetTeamInclude = "users"
+	GetIncludeAccount          GetInclude = "account"
+	GetIncludeIdentityProvider GetInclude = "identity-provider"
+	GetIncludeUsers            GetInclude = "users"
 )
 
-// getTeamsRaw fetches one page of GetTeams without decoding it.
-func (c *Client) getTeamsRaw(ctx context.Context, opts *GetTeamsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/teams"
 
 	params := url.Values{}
@@ -229,18 +229,18 @@ func (c *Client) getTeamsRaw(ctx context.Context, opts *GetTeamsOptions) (*clien
 
 // The endpoint returns a list of [IAM](https://docs.scalr.io/docs/identity-and-access-management) teams. The endpoint supports filtering by team name (`filter[name]`), IdP (`filter[identity-provider]`) and team ID (`filter[team]=in:team-123,team-331`).
 //
-// GetTeams iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetTeamsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.GetTeams(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) GetTeams(ctx context.Context, opts *GetTeamsOptions) iter.Seq2[*schemas.Team, error] {
-	var pageOpts GetTeamsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Team, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -250,14 +250,14 @@ func (c *Client) GetTeams(ctx context.Context, opts *GetTeamsOptions) iter.Seq2[
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Team], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.GetTeamsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// GetTeamsPage fetches a single page of results with its pagination metadata.
-// Use GetTeams to iterate over all results.
-func (c *Client) GetTeamsPage(ctx context.Context, opts *GetTeamsOptions) (*client.Page[schemas.Team], error) {
-	resp, err := c.getTeamsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Team], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -288,24 +288,24 @@ func (c *Client) GetTeamsPage(ctx context.Context, opts *GetTeamsOptions) (*clie
 	return page, nil
 }
 
-// GetTeamsOptions holds the optional parameters of GetTeams. A nil value is valid.
-type GetTeamsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []GetTeamsInclude
+	Include []ListInclude
 	// The comma-separated list of attributes.
-	Sort []GetTeamsSort
+	Sort []ListSort
 	// Query string
 	Query string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter GetTeamsFilter
+	Filter ListFilter
 }
 
-// GetTeamsFilter holds the filters of GetTeams.
-type GetTeamsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// IdentityProvider sets filter[identity-provider]. The identity provider filter.
 	IdentityProvider string
 	// Name sets filter[name]. The team name filter.
@@ -316,28 +316,28 @@ type GetTeamsFilter struct {
 	User string
 }
 
-// GetTeamsInclude is a value of the include parameter of GetTeams.
-type GetTeamsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of GetTeamsInclude.
+// Values of ListInclude.
 const (
-	GetTeamsIncludeAccount          GetTeamsInclude = "account"
-	GetTeamsIncludeIdentityProvider GetTeamsInclude = "identity-provider"
-	GetTeamsIncludeUsers            GetTeamsInclude = "users"
+	ListIncludeAccount          ListInclude = "account"
+	ListIncludeIdentityProvider ListInclude = "identity-provider"
+	ListIncludeUsers            ListInclude = "users"
 )
 
-// GetTeamsSort is a value of the sort parameter of GetTeams.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type GetTeamsSort string
+type ListSort string
 
-// Values of GetTeamsSort.
+// Values of ListSort.
 const (
-	GetTeamsSortIdentityProvider GetTeamsSort = "identity-provider"
-	GetTeamsSortName             GetTeamsSort = "name"
+	ListSortIdentityProvider ListSort = "identity-provider"
+	ListSortName             ListSort = "name"
 )
 
 // Update a team's attributes or users. The endpoint can be used to add or remove users from a team. If the account uses an external identity provider without SCIM provisioning, team membership cannot be managed via this endpoint - the “users“ relationship will be ignored. Use SCIM or manage team membership directly in the identity provider.
-func (c *Client) UpdateTeamRaw(ctx context.Context, team string, req *schemas.TeamRequest, opts *UpdateTeamOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, team string, req *schemas.TeamRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/teams/{team}"
 	if team == "" {
 		return nil, fmt.Errorf("team must not be empty")
@@ -364,8 +364,8 @@ func (c *Client) UpdateTeamRaw(ctx context.Context, team string, req *schemas.Te
 }
 
 // Update a team's attributes or users. The endpoint can be used to add or remove users from a team. If the account uses an external identity provider without SCIM provisioning, team membership cannot be managed via this endpoint - the “users“ relationship will be ignored. Use SCIM or manage team membership directly in the identity provider.
-func (c *Client) UpdateTeam(ctx context.Context, team string, req *schemas.TeamRequest, opts *UpdateTeamOptions) (*schemas.Team, error) {
-	resp, err := c.UpdateTeamRaw(ctx, team, req, opts)
+func (c *Client) Update(ctx context.Context, team string, req *schemas.TeamRequest, opts *UpdateOptions) (*schemas.Team, error) {
+	resp, err := c.UpdateRaw(ctx, team, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -386,18 +386,18 @@ func (c *Client) UpdateTeam(ctx context.Context, team string, req *schemas.TeamR
 	return &result.Data, nil
 }
 
-// UpdateTeamOptions holds the optional parameters of UpdateTeam. A nil value is valid.
-type UpdateTeamOptions struct {
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []UpdateTeamInclude
+	Include []UpdateInclude
 }
 
-// UpdateTeamInclude is a value of the include parameter of UpdateTeam.
-type UpdateTeamInclude string
+// UpdateInclude is a value of the include parameter of Update.
+type UpdateInclude string
 
-// Values of UpdateTeamInclude.
+// Values of UpdateInclude.
 const (
-	UpdateTeamIncludeAccount          UpdateTeamInclude = "account"
-	UpdateTeamIncludeIdentityProvider UpdateTeamInclude = "identity-provider"
-	UpdateTeamIncludeUsers            UpdateTeamInclude = "users"
+	UpdateIncludeAccount          UpdateInclude = "account"
+	UpdateIncludeIdentityProvider UpdateInclude = "identity-provider"
+	UpdateIncludeUsers            UpdateInclude = "users"
 )

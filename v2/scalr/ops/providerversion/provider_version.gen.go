@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new registry provider version.
-func (c *Client) CreateProviderVersionRaw(ctx context.Context, req *schemas.ProviderVersionRequest, opts *CreateProviderVersionOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.ProviderVersionRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/provider-versions"
 
 	// Wrap request in JSON:API envelope
@@ -39,8 +39,8 @@ func (c *Client) CreateProviderVersionRaw(ctx context.Context, req *schemas.Prov
 }
 
 // Create a new registry provider version.
-func (c *Client) CreateProviderVersion(ctx context.Context, req *schemas.ProviderVersionRequest, opts *CreateProviderVersionOptions) (*schemas.ProviderVersion, error) {
-	resp, err := c.CreateProviderVersionRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.ProviderVersionRequest, opts *CreateOptions) (*schemas.ProviderVersion, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -61,13 +61,13 @@ func (c *Client) CreateProviderVersion(ctx context.Context, req *schemas.Provide
 	return &result.Data, nil
 }
 
-// CreateProviderVersionOptions holds the optional parameters of CreateProviderVersion. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateProviderVersionOptions struct {
+type CreateOptions struct {
 }
 
 // The endpoint deletes a registry provider version by ID.
-func (c *Client) DeleteProviderVersionRaw(ctx context.Context, providerVersion string, opts *DeleteProviderVersionOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, providerVersion string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/provider-versions/{provider_version}"
 	if providerVersion == "" {
 		return nil, fmt.Errorf("providerVersion must not be empty")
@@ -82,8 +82,8 @@ func (c *Client) DeleteProviderVersionRaw(ctx context.Context, providerVersion s
 }
 
 // The endpoint deletes a registry provider version by ID.
-func (c *Client) DeleteProviderVersion(ctx context.Context, providerVersion string, opts *DeleteProviderVersionOptions) error {
-	resp, err := c.DeleteProviderVersionRaw(ctx, providerVersion, opts)
+func (c *Client) Delete(ctx context.Context, providerVersion string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, providerVersion, opts)
 	if err != nil {
 		return err
 	}
@@ -92,13 +92,13 @@ func (c *Client) DeleteProviderVersion(ctx context.Context, providerVersion stri
 	return nil
 }
 
-// DeleteProviderVersionOptions holds the optional parameters of DeleteProviderVersion. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteProviderVersionOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific registry provider version.
-func (c *Client) GetProviderVersionRaw(ctx context.Context, providerVersion string, opts *GetProviderVersionOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, providerVersion string, opts *GetOptions) (*client.Response, error) {
 	path := "/provider-versions/{provider_version}"
 	if providerVersion == "" {
 		return nil, fmt.Errorf("providerVersion must not be empty")
@@ -126,8 +126,8 @@ func (c *Client) GetProviderVersionRaw(ctx context.Context, providerVersion stri
 }
 
 // Show details of a specific registry provider version.
-func (c *Client) GetProviderVersion(ctx context.Context, providerVersion string, opts *GetProviderVersionOptions) (*schemas.ProviderVersion, error) {
-	resp, err := c.GetProviderVersionRaw(ctx, providerVersion, opts)
+func (c *Client) Get(ctx context.Context, providerVersion string, opts *GetOptions) (*schemas.ProviderVersion, error) {
+	resp, err := c.GetRaw(ctx, providerVersion, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -148,25 +148,25 @@ func (c *Client) GetProviderVersion(ctx context.Context, providerVersion string,
 	return &result.Data, nil
 }
 
-// GetProviderVersionOptions holds the optional parameters of GetProviderVersion. A nil value is valid.
-type GetProviderVersionOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetProviderVersionInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetProviderVersionInclude is a value of the include parameter of GetProviderVersion.
-type GetProviderVersionInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetProviderVersionInclude.
+// Values of GetInclude.
 const (
-	GetProviderVersionIncludeProvider GetProviderVersionInclude = "provider"
-	GetProviderVersionIncludeReadme   GetProviderVersionInclude = "readme"
+	GetIncludeProvider GetInclude = "provider"
+	GetIncludeReadme   GetInclude = "readme"
 )
 
-// listProviderVersionsRaw fetches one page of ListProviderVersions without decoding it.
-func (c *Client) listProviderVersionsRaw(ctx context.Context, opts *ListProviderVersionsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/provider-versions"
 
 	params := url.Values{}
@@ -209,18 +209,18 @@ func (c *Client) listProviderVersionsRaw(ctx context.Context, opts *ListProvider
 
 // This endpoint returns a list of registry provider versions.
 //
-// ListProviderVersions iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListProviderVersionsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListProviderVersions(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListProviderVersions(ctx context.Context, opts *ListProviderVersionsOptions) iter.Seq2[*schemas.ProviderVersion, error] {
-	var pageOpts ListProviderVersionsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.ProviderVersion, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -230,14 +230,14 @@ func (c *Client) ListProviderVersions(ctx context.Context, opts *ListProviderVer
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.ProviderVersion], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListProviderVersionsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListProviderVersionsPage fetches a single page of results with its pagination metadata.
-// Use ListProviderVersions to iterate over all results.
-func (c *Client) ListProviderVersionsPage(ctx context.Context, opts *ListProviderVersionsOptions) (*client.Page[schemas.ProviderVersion], error) {
-	resp, err := c.listProviderVersionsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.ProviderVersion], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -268,8 +268,8 @@ func (c *Client) ListProviderVersionsPage(ctx context.Context, opts *ListProvide
 	return page, nil
 }
 
-// ListProviderVersionsOptions holds the optional parameters of ListProviderVersions. A nil value is valid.
-type ListProviderVersionsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// The search string. Supports searching by semantic version.
 	Query string
 	// Page number
@@ -277,39 +277,39 @@ type ListProviderVersionsOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListProviderVersionsSort
+	Sort []ListSort
 	// The comma-separated list of relationship paths.
-	Include []ListProviderVersionsInclude
+	Include []ListInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListProviderVersionsFilter
+	Filter ListFilter
 }
 
-// ListProviderVersionsFilter holds the filters of ListProviderVersions.
-type ListProviderVersionsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// GPGKey sets filter[gpg-key]. Filter provider versions by GPG key.
 	GPGKey string
 	// Provider sets filter[provider]. Filter provider versions by provider.
 	Provider string
 }
 
-// ListProviderVersionsSort is a value of the sort parameter of ListProviderVersions.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListProviderVersionsSort string
+type ListSort string
 
-// Values of ListProviderVersionsSort.
+// Values of ListSort.
 const (
-	ListProviderVersionsSortCreatedByEmail ListProviderVersionsSort = "created-by-email"
-	ListProviderVersionsSortReleasedAt     ListProviderVersionsSort = "released-at"
-	ListProviderVersionsSortVersion        ListProviderVersionsSort = "version"
+	ListSortCreatedByEmail ListSort = "created-by-email"
+	ListSortReleasedAt     ListSort = "released-at"
+	ListSortVersion        ListSort = "version"
 )
 
-// ListProviderVersionsInclude is a value of the include parameter of ListProviderVersions.
-type ListProviderVersionsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListProviderVersionsInclude.
+// Values of ListInclude.
 const (
-	ListProviderVersionsIncludeProvider ListProviderVersionsInclude = "provider"
-	ListProviderVersionsIncludeReadme   ListProviderVersionsInclude = "readme"
+	ListIncludeProvider ListInclude = "provider"
+	ListIncludeReadme   ListInclude = "readme"
 )

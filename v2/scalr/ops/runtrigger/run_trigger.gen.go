@@ -24,7 +24,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new run trigger. In order to create a run trigger, the user must have `workspaces:read` permission for the upstream workspace and permissions `workspaces:update` and `runs:create` for the downstream workspace.
-func (c *Client) CreateRunTriggerRaw(ctx context.Context, req *schemas.RunTriggerRequest, opts *CreateRunTriggerOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.RunTriggerRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/run-triggers"
 
 	// Wrap request in JSON:API envelope
@@ -37,8 +37,8 @@ func (c *Client) CreateRunTriggerRaw(ctx context.Context, req *schemas.RunTrigge
 }
 
 // Create a new run trigger. In order to create a run trigger, the user must have `workspaces:read` permission for the upstream workspace and permissions `workspaces:update` and `runs:create` for the downstream workspace.
-func (c *Client) CreateRunTrigger(ctx context.Context, req *schemas.RunTriggerRequest, opts *CreateRunTriggerOptions) (*schemas.RunTrigger, error) {
-	resp, err := c.CreateRunTriggerRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.RunTriggerRequest, opts *CreateOptions) (*schemas.RunTrigger, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -59,12 +59,12 @@ func (c *Client) CreateRunTrigger(ctx context.Context, req *schemas.RunTriggerRe
 	return &result.Data, nil
 }
 
-// CreateRunTriggerOptions holds the optional parameters of CreateRunTrigger. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateRunTriggerOptions struct {
+type CreateOptions struct {
 }
 
-func (c *Client) DeleteRunTriggerRaw(ctx context.Context, runTrigger string, opts *DeleteRunTriggerOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, runTrigger string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/run-triggers/{run_trigger}"
 	if runTrigger == "" {
 		return nil, fmt.Errorf("runTrigger must not be empty")
@@ -78,8 +78,8 @@ func (c *Client) DeleteRunTriggerRaw(ctx context.Context, runTrigger string, opt
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteRunTrigger(ctx context.Context, runTrigger string, opts *DeleteRunTriggerOptions) error {
-	resp, err := c.DeleteRunTriggerRaw(ctx, runTrigger, opts)
+func (c *Client) Delete(ctx context.Context, runTrigger string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, runTrigger, opts)
 	if err != nil {
 		return err
 	}
@@ -88,13 +88,13 @@ func (c *Client) DeleteRunTrigger(ctx context.Context, runTrigger string, opts *
 	return nil
 }
 
-// DeleteRunTriggerOptions holds the optional parameters of DeleteRunTrigger. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteRunTriggerOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific trigger.
-func (c *Client) GetRunTriggerRaw(ctx context.Context, runTrigger string, opts *GetRunTriggerOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, runTrigger string, opts *GetOptions) (*client.Response, error) {
 	path := "/run-triggers/{run_trigger}"
 	if runTrigger == "" {
 		return nil, fmt.Errorf("runTrigger must not be empty")
@@ -119,8 +119,8 @@ func (c *Client) GetRunTriggerRaw(ctx context.Context, runTrigger string, opts *
 }
 
 // Show details of a specific trigger.
-func (c *Client) GetRunTrigger(ctx context.Context, runTrigger string, opts *GetRunTriggerOptions) (*schemas.RunTrigger, error) {
-	resp, err := c.GetRunTriggerRaw(ctx, runTrigger, opts)
+func (c *Client) Get(ctx context.Context, runTrigger string, opts *GetOptions) (*schemas.RunTrigger, error) {
+	resp, err := c.GetRaw(ctx, runTrigger, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -141,17 +141,17 @@ func (c *Client) GetRunTrigger(ctx context.Context, runTrigger string, opts *Get
 	return &result.Data, nil
 }
 
-// GetRunTriggerOptions holds the optional parameters of GetRunTrigger. A nil value is valid.
-type GetRunTriggerOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetRunTriggerInclude
+	Include []GetInclude
 }
 
-// GetRunTriggerInclude is a value of the include parameter of GetRunTrigger.
-type GetRunTriggerInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetRunTriggerInclude.
+// Values of GetInclude.
 const (
-	GetRunTriggerIncludeDownstream GetRunTriggerInclude = "downstream"
-	GetRunTriggerIncludeUpstream   GetRunTriggerInclude = "upstream"
+	GetIncludeDownstream GetInclude = "downstream"
+	GetIncludeUpstream   GetInclude = "upstream"
 )

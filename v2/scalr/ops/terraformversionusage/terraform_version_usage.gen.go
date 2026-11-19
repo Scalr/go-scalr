@@ -26,8 +26,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// listTerraformVersionsUsageRaw fetches one page of ListTerraformVersionsUsage without decoding it.
-func (c *Client) listTerraformVersionsUsageRaw(ctx context.Context, opts *ListTerraformVersionsUsageOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/reports/tf-versions-usage"
 
 	if opts == nil || opts.Filter.Account == "" {
@@ -85,18 +85,18 @@ func (c *Client) listTerraformVersionsUsageRaw(ctx context.Context, opts *ListTe
 
 // This endpoint lists terraform versions usage.
 //
-// ListTerraformVersionsUsage iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListTerraformVersionsUsagePage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListTerraformVersionsUsage(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListTerraformVersionsUsage(ctx context.Context, opts *ListTerraformVersionsUsageOptions) iter.Seq2[*schemas.TerraformVersionUsage, error] {
-	var pageOpts ListTerraformVersionsUsageOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.TerraformVersionUsage, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -106,14 +106,14 @@ func (c *Client) ListTerraformVersionsUsage(ctx context.Context, opts *ListTerra
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.TerraformVersionUsage], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListTerraformVersionsUsagePage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListTerraformVersionsUsagePage fetches a single page of results with its pagination metadata.
-// Use ListTerraformVersionsUsage to iterate over all results.
-func (c *Client) ListTerraformVersionsUsagePage(ctx context.Context, opts *ListTerraformVersionsUsageOptions) (*client.Page[schemas.TerraformVersionUsage], error) {
-	resp, err := c.listTerraformVersionsUsageRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.TerraformVersionUsage], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -144,8 +144,8 @@ func (c *Client) ListTerraformVersionsUsagePage(ctx context.Context, opts *ListT
 	return page, nil
 }
 
-// ListTerraformVersionsUsageOptions holds the optional parameters of ListTerraformVersionsUsage. A nil value is valid.
-type ListTerraformVersionsUsageOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// The search string. Supports search by workspace name of terraform version usage.
 	Query string
 	// Page number
@@ -155,17 +155,17 @@ type ListTerraformVersionsUsageOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// The comma-separated list of attributes.
-	Sort []ListTerraformVersionsUsageSort
+	Sort []ListSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// The comma-separated list of relationship paths.
-	Include []ListTerraformVersionsUsageInclude
+	Include []ListInclude
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListTerraformVersionsUsageFilter
+	Filter ListFilter
 }
 
-// ListTerraformVersionsUsageFilter holds the filters of ListTerraformVersionsUsage.
-type ListTerraformVersionsUsageFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Account sets filter[account]. The account ID to list terraform versions usage for. Required.
 	Account string
 	// Environment sets filter[environment]. The environment ID to list terraform versions usage for.
@@ -178,31 +178,31 @@ type ListTerraformVersionsUsageFilter struct {
 	Version string
 }
 
-// ListTerraformVersionsUsageSort is a value of the sort parameter of ListTerraformVersionsUsage.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListTerraformVersionsUsageSort string
+type ListSort string
 
-// Values of ListTerraformVersionsUsageSort.
+// Values of ListSort.
 const (
-	ListTerraformVersionsUsageSortCreatedAt   ListTerraformVersionsUsageSort = "created-at"
-	ListTerraformVersionsUsageSortEnvironment ListTerraformVersionsUsageSort = "environment"
-	ListTerraformVersionsUsageSortIacPlatform ListTerraformVersionsUsageSort = "iac-platform"
-	ListTerraformVersionsUsageSortVersion     ListTerraformVersionsUsageSort = "version"
-	ListTerraformVersionsUsageSortWorkspace   ListTerraformVersionsUsageSort = "workspace"
+	ListSortCreatedAt   ListSort = "created-at"
+	ListSortEnvironment ListSort = "environment"
+	ListSortIacPlatform ListSort = "iac-platform"
+	ListSortVersion     ListSort = "version"
+	ListSortWorkspace   ListSort = "workspace"
 )
 
-// ListTerraformVersionsUsageInclude is a value of the include parameter of ListTerraformVersionsUsage.
-type ListTerraformVersionsUsageInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListTerraformVersionsUsageInclude.
+// Values of ListInclude.
 const (
-	ListTerraformVersionsUsageIncludeAccount     ListTerraformVersionsUsageInclude = "account"
-	ListTerraformVersionsUsageIncludeEnvironment ListTerraformVersionsUsageInclude = "environment"
-	ListTerraformVersionsUsageIncludeWorkspace   ListTerraformVersionsUsageInclude = "workspace"
+	ListIncludeAccount     ListInclude = "account"
+	ListIncludeEnvironment ListInclude = "environment"
+	ListIncludeWorkspace   ListInclude = "workspace"
 )
 
 // This endpoint lists unique terraform versions in use.
-func (c *Client) ListTerraformVersionsUsageVersionsRaw(ctx context.Context, opts *ListTerraformVersionsUsageVersionsOptions) (*client.Response, error) {
+func (c *Client) ListVersionsRaw(ctx context.Context, opts *ListVersionsOptions) (*client.Response, error) {
 	path := "/reports/tf-versions-usage-versions"
 
 	params := url.Values{}
@@ -229,8 +229,8 @@ func (c *Client) ListTerraformVersionsUsageVersionsRaw(ctx context.Context, opts
 }
 
 // This endpoint lists unique terraform versions in use.
-func (c *Client) ListTerraformVersionsUsageVersions(ctx context.Context, opts *ListTerraformVersionsUsageVersionsOptions) (string, error) {
-	resp, err := c.ListTerraformVersionsUsageVersionsRaw(ctx, opts)
+func (c *Client) ListVersions(ctx context.Context, opts *ListVersionsOptions) (string, error) {
+	resp, err := c.ListVersionsRaw(ctx, opts)
 	if err != nil {
 		return "", err
 	}
@@ -243,8 +243,8 @@ func (c *Client) ListTerraformVersionsUsageVersions(ctx context.Context, opts *L
 	return string(bodyBytes), nil
 }
 
-// ListTerraformVersionsUsageVersionsOptions holds the optional parameters of ListTerraformVersionsUsageVersions. A nil value is valid.
-type ListTerraformVersionsUsageVersionsOptions struct {
+// ListVersionsOptions holds the optional parameters of ListVersions. A nil value is valid.
+type ListVersionsOptions struct {
 	// Query string.
 	Query string
 	// Page number

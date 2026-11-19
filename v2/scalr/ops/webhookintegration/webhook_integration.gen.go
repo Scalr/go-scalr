@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new webhook integration
-func (c *Client) CreateWebhookIntegrationRaw(ctx context.Context, req *schemas.WebhookIntegrationRequest, opts *CreateWebhookIntegrationOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.WebhookIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/integrations/webhooks"
 
 	params := url.Values{}
@@ -49,8 +49,8 @@ func (c *Client) CreateWebhookIntegrationRaw(ctx context.Context, req *schemas.W
 }
 
 // Create a new webhook integration
-func (c *Client) CreateWebhookIntegration(ctx context.Context, req *schemas.WebhookIntegrationRequest, opts *CreateWebhookIntegrationOptions) (*schemas.WebhookIntegration, error) {
-	resp, err := c.CreateWebhookIntegrationRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.WebhookIntegrationRequest, opts *CreateOptions) (*schemas.WebhookIntegration, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -71,14 +71,14 @@ func (c *Client) CreateWebhookIntegration(ctx context.Context, req *schemas.Webh
 	return &result.Data, nil
 }
 
-// CreateWebhookIntegrationOptions holds the optional parameters of CreateWebhookIntegration. A nil value is valid.
-type CreateWebhookIntegrationOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
 // The endpoint deletes webhook by ID.
-func (c *Client) DeleteWebhookIntegrationRaw(ctx context.Context, webhook string, opts *DeleteWebhookIntegrationOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, webhook string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/integrations/webhooks/{webhook}"
 	if webhook == "" {
 		return nil, fmt.Errorf("webhook must not be empty")
@@ -93,8 +93,8 @@ func (c *Client) DeleteWebhookIntegrationRaw(ctx context.Context, webhook string
 }
 
 // The endpoint deletes webhook by ID.
-func (c *Client) DeleteWebhookIntegration(ctx context.Context, webhook string, opts *DeleteWebhookIntegrationOptions) error {
-	resp, err := c.DeleteWebhookIntegrationRaw(ctx, webhook, opts)
+func (c *Client) Delete(ctx context.Context, webhook string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, webhook, opts)
 	if err != nil {
 		return err
 	}
@@ -103,13 +103,13 @@ func (c *Client) DeleteWebhookIntegration(ctx context.Context, webhook string, o
 	return nil
 }
 
-// DeleteWebhookIntegrationOptions holds the optional parameters of DeleteWebhookIntegration. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteWebhookIntegrationOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific webhook.
-func (c *Client) GetWebhookIntegrationRaw(ctx context.Context, webhook string, opts *GetWebhookIntegrationOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, webhook string, opts *GetOptions) (*client.Response, error) {
 	path := "/integrations/webhooks/{webhook}"
 	if webhook == "" {
 		return nil, fmt.Errorf("webhook must not be empty")
@@ -134,8 +134,8 @@ func (c *Client) GetWebhookIntegrationRaw(ctx context.Context, webhook string, o
 }
 
 // Show details of a specific webhook.
-func (c *Client) GetWebhookIntegration(ctx context.Context, webhook string, opts *GetWebhookIntegrationOptions) (*schemas.WebhookIntegration, error) {
-	resp, err := c.GetWebhookIntegrationRaw(ctx, webhook, opts)
+func (c *Client) Get(ctx context.Context, webhook string, opts *GetOptions) (*schemas.WebhookIntegration, error) {
+	resp, err := c.GetRaw(ctx, webhook, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -156,14 +156,14 @@ func (c *Client) GetWebhookIntegration(ctx context.Context, webhook string, opts
 	return &result.Data, nil
 }
 
-// GetWebhookIntegrationOptions holds the optional parameters of GetWebhookIntegration. A nil value is valid.
-type GetWebhookIntegrationOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// listWebhookIntegrationsRaw fetches one page of ListWebhookIntegrations without decoding it.
-func (c *Client) listWebhookIntegrationsRaw(ctx context.Context, opts *ListWebhookIntegrationsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/integrations/webhooks"
 
 	if opts == nil || opts.Filter.Account == "" {
@@ -212,18 +212,18 @@ func (c *Client) listWebhookIntegrationsRaw(ctx context.Context, opts *ListWebho
 
 // This endpoint returns a list of webhooks.
 //
-// ListWebhookIntegrations iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListWebhookIntegrationsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListWebhookIntegrations(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListWebhookIntegrations(ctx context.Context, opts *ListWebhookIntegrationsOptions) iter.Seq2[*schemas.WebhookIntegration, error] {
-	var pageOpts ListWebhookIntegrationsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.WebhookIntegration, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -233,14 +233,14 @@ func (c *Client) ListWebhookIntegrations(ctx context.Context, opts *ListWebhookI
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.WebhookIntegration], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListWebhookIntegrationsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListWebhookIntegrationsPage fetches a single page of results with its pagination metadata.
-// Use ListWebhookIntegrations to iterate over all results.
-func (c *Client) ListWebhookIntegrationsPage(ctx context.Context, opts *ListWebhookIntegrationsOptions) (*client.Page[schemas.WebhookIntegration], error) {
-	resp, err := c.listWebhookIntegrationsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.WebhookIntegration], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -271,24 +271,24 @@ func (c *Client) ListWebhookIntegrationsPage(ctx context.Context, opts *ListWebh
 	return page, nil
 }
 
-// ListWebhookIntegrationsOptions holds the optional parameters of ListWebhookIntegrations. A nil value is valid.
-type ListWebhookIntegrationsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListWebhookIntegrationsSort
+	Sort []ListSort
 	// Query string
 	Query string
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListWebhookIntegrationsFilter
+	Filter ListFilter
 }
 
-// ListWebhookIntegrationsFilter holds the filters of ListWebhookIntegrations.
-type ListWebhookIntegrationsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Account sets filter[account]. The ID of the Account Required.
 	Account string
 	// Enabled sets filter[enabled]. Enabled `true|false` only webhooks
@@ -299,17 +299,17 @@ type ListWebhookIntegrationsFilter struct {
 	Event string
 }
 
-// ListWebhookIntegrationsSort is a value of the sort parameter of ListWebhookIntegrations.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListWebhookIntegrationsSort string
+type ListSort string
 
-// Values of ListWebhookIntegrationsSort.
+// Values of ListSort.
 const (
-	ListWebhookIntegrationsSortName ListWebhookIntegrationsSort = "name"
+	ListSortName ListSort = "name"
 )
 
 // This endpoint updates webhook by ID.
-func (c *Client) UpdateWebhookIntegrationRaw(ctx context.Context, webhook string, req *schemas.WebhookIntegrationRequest, opts *UpdateWebhookIntegrationOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, webhook string, req *schemas.WebhookIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/integrations/webhooks/{webhook}"
 	if webhook == "" {
 		return nil, fmt.Errorf("webhook must not be empty")
@@ -336,8 +336,8 @@ func (c *Client) UpdateWebhookIntegrationRaw(ctx context.Context, webhook string
 }
 
 // This endpoint updates webhook by ID.
-func (c *Client) UpdateWebhookIntegration(ctx context.Context, webhook string, req *schemas.WebhookIntegrationRequest, opts *UpdateWebhookIntegrationOptions) (*schemas.WebhookIntegration, error) {
-	resp, err := c.UpdateWebhookIntegrationRaw(ctx, webhook, req, opts)
+func (c *Client) Update(ctx context.Context, webhook string, req *schemas.WebhookIntegrationRequest, opts *UpdateOptions) (*schemas.WebhookIntegration, error) {
+	resp, err := c.UpdateRaw(ctx, webhook, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -358,8 +358,8 @@ func (c *Client) UpdateWebhookIntegration(ctx context.Context, webhook string, r
 	return &result.Data, nil
 }
 
-// UpdateWebhookIntegrationOptions holds the optional parameters of UpdateWebhookIntegration. A nil value is valid.
-type UpdateWebhookIntegrationOptions struct {
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }

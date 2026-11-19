@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// listMCPConnectionsRaw fetches one page of ListMCPConnections without decoding it.
-func (c *Client) listMCPConnectionsRaw(ctx context.Context, opts *ListMCPConnectionsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/integrations/mcp/connections"
 
 	params := url.Values{}
@@ -60,18 +60,18 @@ func (c *Client) listMCPConnectionsRaw(ctx context.Context, opts *ListMCPConnect
 
 // List account OAuth connections in descending creation-ID order, including terminated connections. Available even when MCP is disabled for the account.
 //
-// ListMCPConnections iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListMCPConnectionsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListMCPConnections(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListMCPConnections(ctx context.Context, opts *ListMCPConnectionsOptions) iter.Seq2[*schemas.MCPConnection, error] {
-	var pageOpts ListMCPConnectionsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.MCPConnection, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -81,14 +81,14 @@ func (c *Client) ListMCPConnections(ctx context.Context, opts *ListMCPConnection
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.MCPConnection], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListMCPConnectionsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListMCPConnectionsPage fetches a single page of results with its pagination metadata.
-// Use ListMCPConnections to iterate over all results.
-func (c *Client) ListMCPConnectionsPage(ctx context.Context, opts *ListMCPConnectionsOptions) (*client.Page[schemas.MCPConnection], error) {
-	resp, err := c.listMCPConnectionsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.MCPConnection], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -115,8 +115,8 @@ func (c *Client) ListMCPConnectionsPage(ctx context.Context, opts *ListMCPConnec
 	return page, nil
 }
 
-// ListMCPConnectionsOptions holds the optional parameters of ListMCPConnections. A nil value is valid.
-type ListMCPConnectionsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
@@ -126,17 +126,17 @@ type ListMCPConnectionsOptions struct {
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListMCPConnectionsFilter
+	Filter ListFilter
 }
 
-// ListMCPConnectionsFilter holds the filters of ListMCPConnections.
-type ListMCPConnectionsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Status sets filter[status]. Authorization status: active or terminated. Supports eq, ne and in.
 	Status string
 }
 
 // Revoke all refresh tokens and pending authorization codes for this account, user and OAuth client registration. After termination completes, access tokens issued for this connection are rejected at their next authentication. Repeating this action preserves the original termination time. The user can reconnect by explicitly authorizing the application again.
-func (c *Client) TerminateMCPConnectionRaw(ctx context.Context, mcpConnection string, opts *TerminateMCPConnectionOptions) (*client.Response, error) {
+func (c *Client) TerminateRaw(ctx context.Context, mcpConnection string, opts *TerminateOptions) (*client.Response, error) {
 	path := "/integrations/mcp/connections/{mcp_connection}/actions/terminate"
 	if mcpConnection == "" {
 		return nil, fmt.Errorf("mcpConnection must not be empty")
@@ -151,8 +151,8 @@ func (c *Client) TerminateMCPConnectionRaw(ctx context.Context, mcpConnection st
 }
 
 // Revoke all refresh tokens and pending authorization codes for this account, user and OAuth client registration. After termination completes, access tokens issued for this connection are rejected at their next authentication. Repeating this action preserves the original termination time. The user can reconnect by explicitly authorizing the application again.
-func (c *Client) TerminateMCPConnection(ctx context.Context, mcpConnection string, opts *TerminateMCPConnectionOptions) error {
-	resp, err := c.TerminateMCPConnectionRaw(ctx, mcpConnection, opts)
+func (c *Client) Terminate(ctx context.Context, mcpConnection string, opts *TerminateOptions) error {
+	resp, err := c.TerminateRaw(ctx, mcpConnection, opts)
 	if err != nil {
 		return err
 	}
@@ -161,7 +161,7 @@ func (c *Client) TerminateMCPConnection(ctx context.Context, mcpConnection strin
 	return nil
 }
 
-// TerminateMCPConnectionOptions holds the optional parameters of TerminateMCPConnection. A nil value is valid.
+// TerminateOptions holds the optional parameters of Terminate. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type TerminateMCPConnectionOptions struct {
+type TerminateOptions struct {
 }

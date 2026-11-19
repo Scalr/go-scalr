@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Get a container image version available to the current account.
-func (c *Client) GetContainerImageVersionRaw(ctx context.Context, containerImageVersion string, opts *GetContainerImageVersionOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, containerImageVersion string, opts *GetOptions) (*client.Response, error) {
 	path := "/container-image-versions/{container_image_version}"
 	if containerImageVersion == "" {
 		return nil, fmt.Errorf("containerImageVersion must not be empty")
@@ -54,8 +54,8 @@ func (c *Client) GetContainerImageVersionRaw(ctx context.Context, containerImage
 }
 
 // Get a container image version available to the current account.
-func (c *Client) GetContainerImageVersion(ctx context.Context, containerImageVersion string, opts *GetContainerImageVersionOptions) (*schemas.ContainerImageVersion, error) {
-	resp, err := c.GetContainerImageVersionRaw(ctx, containerImageVersion, opts)
+func (c *Client) Get(ctx context.Context, containerImageVersion string, opts *GetOptions) (*schemas.ContainerImageVersion, error) {
+	resp, err := c.GetRaw(ctx, containerImageVersion, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -76,24 +76,24 @@ func (c *Client) GetContainerImageVersion(ctx context.Context, containerImageVer
 	return &result.Data, nil
 }
 
-// GetContainerImageVersionOptions holds the optional parameters of GetContainerImageVersion. A nil value is valid.
-type GetContainerImageVersionOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetContainerImageVersionInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetContainerImageVersionInclude is a value of the include parameter of GetContainerImageVersion.
-type GetContainerImageVersionInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetContainerImageVersionInclude.
+// Values of GetInclude.
 const (
-	GetContainerImageVersionIncludeContainerImage GetContainerImageVersionInclude = "container-image"
+	GetIncludeContainerImage GetInclude = "container-image"
 )
 
-// listContainerImageVersionsRaw fetches one page of ListContainerImageVersions without decoding it.
-func (c *Client) listContainerImageVersionsRaw(ctx context.Context, opts *ListContainerImageVersionsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/container-image-versions"
 
 	if opts == nil || opts.Filter.ContainerImage == "" {
@@ -136,18 +136,18 @@ func (c *Client) listContainerImageVersionsRaw(ctx context.Context, opts *ListCo
 
 // List container image versions available to the current account.
 //
-// ListContainerImageVersions iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListContainerImageVersionsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListContainerImageVersions(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListContainerImageVersions(ctx context.Context, opts *ListContainerImageVersionsOptions) iter.Seq2[*schemas.ContainerImageVersion, error] {
-	var pageOpts ListContainerImageVersionsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.ContainerImageVersion, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -157,14 +157,14 @@ func (c *Client) ListContainerImageVersions(ctx context.Context, opts *ListConta
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.ContainerImageVersion], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListContainerImageVersionsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListContainerImageVersionsPage fetches a single page of results with its pagination metadata.
-// Use ListContainerImageVersions to iterate over all results.
-func (c *Client) ListContainerImageVersionsPage(ctx context.Context, opts *ListContainerImageVersionsOptions) (*client.Page[schemas.ContainerImageVersion], error) {
-	resp, err := c.listContainerImageVersionsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.ContainerImageVersion], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -195,44 +195,44 @@ func (c *Client) ListContainerImageVersionsPage(ctx context.Context, opts *ListC
 	return page, nil
 }
 
-// ListContainerImageVersionsOptions holds the optional parameters of ListContainerImageVersions. A nil value is valid.
-type ListContainerImageVersionsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListContainerImageVersionsSort
+	Sort []ListSort
 	// The comma-separated list of relationship paths.
-	Include []ListContainerImageVersionsInclude
+	Include []ListInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListContainerImageVersionsFilter
+	Filter ListFilter
 }
 
-// ListContainerImageVersionsFilter holds the filters of ListContainerImageVersions.
-type ListContainerImageVersionsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// ContainerImage sets filter[container-image]. Filter container image versions by container image. Required.
 	ContainerImage string
 	// Version sets filter[version]. Filter container image versions by version. Use like:<value> for partial match.
 	Version string
 }
 
-// ListContainerImageVersionsSort is a value of the sort parameter of ListContainerImageVersions.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListContainerImageVersionsSort string
+type ListSort string
 
-// Values of ListContainerImageVersionsSort.
+// Values of ListSort.
 const (
-	ListContainerImageVersionsSortCreatedAt ListContainerImageVersionsSort = "created-at"
-	ListContainerImageVersionsSortVersion   ListContainerImageVersionsSort = "version"
+	ListSortCreatedAt ListSort = "created-at"
+	ListSortVersion   ListSort = "version"
 )
 
-// ListContainerImageVersionsInclude is a value of the include parameter of ListContainerImageVersions.
-type ListContainerImageVersionsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListContainerImageVersionsInclude.
+// Values of ListInclude.
 const (
-	ListContainerImageVersionsIncludeContainerImage ListContainerImageVersionsInclude = "container-image"
+	ListIncludeContainerImage ListInclude = "container-image"
 )

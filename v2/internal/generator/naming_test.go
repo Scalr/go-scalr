@@ -1,6 +1,7 @@
 package generator
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -54,16 +55,83 @@ func TestLowerGoName(t *testing.T) {
 }
 
 func TestPlural(t *testing.T) {
+	n := newNamer(NamingConfig{Uncountable: []string{"Usage"}})
 	tests := map[string]string{
-		"Workspace":    "Workspaces",
-		"AccessPolicy": "AccessPolicies",
-		"Gateway":      "Gateways",
-		"Status":       "Statuses",
-		"SSHKey":       "SSHKeys",
+		"Workspace":     "Workspaces",
+		"AccessPolicy":  "AccessPolicies",
+		"Gateway":       "Gateways",
+		"Status":        "Statuses",
+		"Address":       "Addresses",
+		"SSHKey":        "SSHKeys",
+		"SecurityRules": "SecurityRules", // already plural
+		"AIUsage":       "AIUsage",       // uncountable
 	}
 	for in, want := range tests {
-		if got := plural(in); got != want {
+		if got := n.plural(in); got != want {
 			t.Errorf("plural(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestMethodName(t *testing.T) {
+	n := newNamer(NamingConfig{
+		Uncountable: []string{"Usage"},
+		Resources: map[string]ResourceNaming{
+			"VariableSet":          {Aliases: []string{"VarSet"}},
+			"TerraformModuleUsage": {Aliases: []string{"TerraformModule"}},
+		},
+	})
+	tests := []struct {
+		op, resource string
+		isList       bool
+		want         string
+	}{
+		{"GetWorkspaces", "Workspace", true, "List"},
+		{"ListEnvironments", "Environment", true, "List"},
+		{"GetWorkspace", "Workspace", false, "Get"},
+		{"CreateWorkspace", "Workspace", false, "Create"},
+		{"AddWorkspaceTags", "Workspace", false, "AddTags"},
+		{"LockWorkspace", "Workspace", false, "Lock"},
+		{"GetRunsQueue", "Run", true, "ListQueue"},
+		{"GetWorkspaceOutputs", "Workspace", false, "GetOutputs"},
+		{"ListRemoteStateConsumers", "Workspace", true, "ListRemoteStateConsumers"}, // no resource name to drop
+		{"ListAccessPolicies", "AccessPolicy", true, "List"},
+		{"ListVarSets", "VariableSet", true, "List"},                                // alias
+		{"ListTerraformModuleUsages", "TerraformModuleUsage", true, "List"},         // regular plural of an uncountable
+		{"ListTerraformModuleSources", "TerraformModuleUsage", true, "ListSources"}, // alias
+		{"CreateWorkspaceSSHKeyLink", "Workspace", false, "CreateSSHKeyLink"},
+	}
+	for _, tt := range tests {
+		if got := n.methodName(tt.op, tt.resource, tt.isList); got != tt.want {
+			t.Errorf("methodName(%q, %q, %v) = %q, want %q", tt.op, tt.resource, tt.isList, got, tt.want)
+		}
+	}
+}
+
+func TestCheckNamingConfig(t *testing.T) {
+	g := New("", "test", NamingConfig{
+		Skip:       []string{"gone_op"},
+		Operations: map[string]OperationNaming{"renamed_op": {Name: "X"}},
+		Resources:  map[string]ResourceNaming{"Missing": {Field: "Missing"}},
+	})
+	err := g.checkNamingConfig(
+		map[string]bool{"list_a": true, "get_a": true},
+		map[string][]Operation{"A": {
+			{OperationID: "list_a", Name: "List"},
+			{OperationID: "get_a", Name: "List"},
+		}},
+	)
+	if err == nil {
+		t.Fatal("expected naming problems")
+	}
+	for _, want := range []string{
+		"operations list_a and get_a are both named List",
+		"skip: operation gone_op is not in the spec",
+		"operations.renamed_op: operation is not in the spec",
+		"resources.Missing: resource has no operations",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error does not mention %q:\n%v", want, err)
 		}
 	}
 }

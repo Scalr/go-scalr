@@ -25,7 +25,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Show details of a specific Terraform policy check stage.
-func (c *Client) GetPolicyCheckRaw(ctx context.Context, policyCheck string, opts *GetPolicyCheckOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, policyCheck string, opts *GetOptions) (*client.Response, error) {
 	path := "/policy-checks/{policy_check}"
 	if policyCheck == "" {
 		return nil, fmt.Errorf("policyCheck must not be empty")
@@ -40,8 +40,8 @@ func (c *Client) GetPolicyCheckRaw(ctx context.Context, policyCheck string, opts
 }
 
 // Show details of a specific Terraform policy check stage.
-func (c *Client) GetPolicyCheck(ctx context.Context, policyCheck string, opts *GetPolicyCheckOptions) (*schemas.PolicyCheck, error) {
-	resp, err := c.GetPolicyCheckRaw(ctx, policyCheck, opts)
+func (c *Client) Get(ctx context.Context, policyCheck string, opts *GetOptions) (*schemas.PolicyCheck, error) {
+	resp, err := c.GetRaw(ctx, policyCheck, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -58,13 +58,13 @@ func (c *Client) GetPolicyCheck(ctx context.Context, policyCheck string, opts *G
 	return &result.Data, nil
 }
 
-// GetPolicyCheckOptions holds the optional parameters of GetPolicyCheck. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetPolicyCheckOptions struct {
+type GetOptions struct {
 }
 
 // Download the raw output of the OPA policy check stage.
-func (c *Client) GetPolicyChecksLogRaw(ctx context.Context, policyCheck string, opts *GetPolicyChecksLogOptions) (*client.Response, error) {
+func (c *Client) GetLogRaw(ctx context.Context, policyCheck string, opts *GetLogOptions) (*client.Response, error) {
 	path := "/policy-checks/{policy_check}/output"
 	if policyCheck == "" {
 		return nil, fmt.Errorf("policyCheck must not be empty")
@@ -89,8 +89,8 @@ func (c *Client) GetPolicyChecksLogRaw(ctx context.Context, policyCheck string, 
 }
 
 // Download the raw output of the OPA policy check stage.
-func (c *Client) GetPolicyChecksLog(ctx context.Context, policyCheck string, opts *GetPolicyChecksLogOptions) error {
-	resp, err := c.GetPolicyChecksLogRaw(ctx, policyCheck, opts)
+func (c *Client) GetLog(ctx context.Context, policyCheck string, opts *GetLogOptions) error {
+	resp, err := c.GetLogRaw(ctx, policyCheck, opts)
 	if err != nil {
 		return err
 	}
@@ -99,14 +99,14 @@ func (c *Client) GetPolicyChecksLog(ctx context.Context, policyCheck string, opt
 	return nil
 }
 
-// GetPolicyChecksLogOptions holds the optional parameters of GetPolicyChecksLog. A nil value is valid.
-type GetPolicyChecksLogOptions struct {
+// GetLogOptions holds the optional parameters of GetLog. A nil value is valid.
+type GetLogOptions struct {
 	// Strip ANSI escape codes.
 	Clean *bool
 }
 
 // List policy checks for a specific run.
-func (c *Client) ListPolicyChecksRaw(ctx context.Context, run string, opts *ListPolicyChecksOptions) (*client.Response, error) {
+func (c *Client) ListRaw(ctx context.Context, run string, opts *ListOptions) (*client.Response, error) {
 	path := "/runs/{run}/policy-checks"
 	if run == "" {
 		return nil, fmt.Errorf("run must not be empty")
@@ -121,8 +121,8 @@ func (c *Client) ListPolicyChecksRaw(ctx context.Context, run string, opts *List
 }
 
 // List policy checks for a specific run.
-func (c *Client) ListPolicyChecks(ctx context.Context, run string, opts *ListPolicyChecksOptions) ([]*schemas.PolicyCheck, error) {
-	resp, err := c.ListPolicyChecksRaw(ctx, run, opts)
+func (c *Client) List(ctx context.Context, run string, opts *ListOptions) ([]*schemas.PolicyCheck, error) {
+	resp, err := c.ListRaw(ctx, run, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -146,13 +146,13 @@ func (c *Client) ListPolicyChecks(ctx context.Context, run string, opts *ListPol
 	return resources, nil
 }
 
-// ListPolicyChecksOptions holds the optional parameters of ListPolicyChecks. A nil value is valid.
+// ListOptions holds the optional parameters of List. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ListPolicyChecksOptions struct {
+type ListOptions struct {
 }
 
 // This endpoint overrides a soft-mandatory policy.
-func (c *Client) OverridePolicyRaw(ctx context.Context, policyCheck string, opts *OverridePolicyOptions) (*client.Response, error) {
+func (c *Client) OverrideRaw(ctx context.Context, policyCheck string, opts *OverrideOptions) (*client.Response, error) {
 	path := "/policy-checks/{policy_check}/actions/override"
 	if policyCheck == "" {
 		return nil, fmt.Errorf("policyCheck must not be empty")
@@ -167,8 +167,8 @@ func (c *Client) OverridePolicyRaw(ctx context.Context, policyCheck string, opts
 }
 
 // This endpoint overrides a soft-mandatory policy.
-func (c *Client) OverridePolicy(ctx context.Context, policyCheck string, opts *OverridePolicyOptions) (*schemas.PolicyCheck, error) {
-	resp, err := c.OverridePolicyRaw(ctx, policyCheck, opts)
+func (c *Client) Override(ctx context.Context, policyCheck string, opts *OverrideOptions) (*schemas.PolicyCheck, error) {
+	resp, err := c.OverrideRaw(ctx, policyCheck, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +185,7 @@ func (c *Client) OverridePolicy(ctx context.Context, policyCheck string, opts *O
 	return &result.Data, nil
 }
 
-// OverridePolicyOptions holds the optional parameters of OverridePolicy. A nil value is valid.
+// OverrideOptions holds the optional parameters of Override. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type OverridePolicyOptions struct {
+type OverrideOptions struct {
 }

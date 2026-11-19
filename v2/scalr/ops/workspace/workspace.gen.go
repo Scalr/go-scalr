@@ -67,7 +67,7 @@ type AddRemoteStateConsumersOptions struct {
 }
 
 // This endpoint assigns the list of [tags](tags.html#the-tag-resource) to the workspace.
-func (c *Client) AddWorkspaceTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *AddWorkspaceTagsOptions) (*client.Response, error) {
+func (c *Client) AddTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *AddTagsOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -91,8 +91,8 @@ func (c *Client) AddWorkspaceTagsRaw(ctx context.Context, workspace string, req 
 }
 
 // This endpoint assigns the list of [tags](tags.html#the-tag-resource) to the workspace.
-func (c *Client) AddWorkspaceTags(ctx context.Context, workspace string, req []schemas.Tag, opts *AddWorkspaceTagsOptions) error {
-	resp, err := c.AddWorkspaceTagsRaw(ctx, workspace, req, opts)
+func (c *Client) AddTags(ctx context.Context, workspace string, req []schemas.Tag, opts *AddTagsOptions) error {
+	resp, err := c.AddTagsRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -101,13 +101,13 @@ func (c *Client) AddWorkspaceTags(ctx context.Context, workspace string, req []s
 	return nil
 }
 
-// AddWorkspaceTagsOptions holds the optional parameters of AddWorkspaceTags. A nil value is valid.
+// AddTagsOptions holds the optional parameters of AddTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddWorkspaceTagsOptions struct {
+type AddTagsOptions struct {
 }
 
 // Add a workspace to the current user's favorites.
-func (c *Client) AddWorkspaceToFavoritesRaw(ctx context.Context, workspace string, opts *AddWorkspaceToFavoritesOptions) (*client.Response, error) {
+func (c *Client) AddToFavoritesRaw(ctx context.Context, workspace string, opts *AddToFavoritesOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/actions/favorite"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -122,8 +122,8 @@ func (c *Client) AddWorkspaceToFavoritesRaw(ctx context.Context, workspace strin
 }
 
 // Add a workspace to the current user's favorites.
-func (c *Client) AddWorkspaceToFavorites(ctx context.Context, workspace string, opts *AddWorkspaceToFavoritesOptions) (*schemas.Workspace, error) {
-	resp, err := c.AddWorkspaceToFavoritesRaw(ctx, workspace, opts)
+func (c *Client) AddToFavorites(ctx context.Context, workspace string, opts *AddToFavoritesOptions) (*schemas.Workspace, error) {
+	resp, err := c.AddToFavoritesRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -144,13 +144,13 @@ func (c *Client) AddWorkspaceToFavorites(ctx context.Context, workspace string, 
 	return &result.Data, nil
 }
 
-// AddWorkspaceToFavoritesOptions holds the optional parameters of AddWorkspaceToFavorites. A nil value is valid.
+// AddToFavoritesOptions holds the optional parameters of AddToFavorites. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddWorkspaceToFavoritesOptions struct {
+type AddToFavoritesOptions struct {
 }
 
 // This endpoint adds provided variable sets to the workspace.
-func (c *Client) AddWorkspaceVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *AddWorkspaceVariableSetsOptions) (*client.Response, error) {
+func (c *Client) AddVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *AddVariableSetsOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -174,8 +174,8 @@ func (c *Client) AddWorkspaceVariableSetsRaw(ctx context.Context, workspace stri
 }
 
 // This endpoint adds provided variable sets to the workspace.
-func (c *Client) AddWorkspaceVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet, opts *AddWorkspaceVariableSetsOptions) error {
-	resp, err := c.AddWorkspaceVariableSetsRaw(ctx, workspace, req, opts)
+func (c *Client) AddVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet, opts *AddVariableSetsOptions) error {
+	resp, err := c.AddVariableSetsRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -184,13 +184,13 @@ func (c *Client) AddWorkspaceVariableSets(ctx context.Context, workspace string,
 	return nil
 }
 
-// AddWorkspaceVariableSetsOptions holds the optional parameters of AddWorkspaceVariableSets. A nil value is valid.
+// AddVariableSetsOptions holds the optional parameters of AddVariableSets. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddWorkspaceVariableSetsOptions struct {
+type AddVariableSetsOptions struct {
 }
 
 // Workspaces represent a unit of infrastructure managed by terraform. To create a workspace you must pass `name` attribute and `environment` relationship. A workspace might be linked to a VCS repository, so that any git push will trigger a terraform Run in the workspace.
-func (c *Client) CreateWorkspaceRaw(ctx context.Context, req *schemas.WorkspaceRequest, opts *CreateWorkspaceOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.WorkspaceRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/workspaces"
 
 	// Wrap request in JSON:API envelope
@@ -203,8 +203,8 @@ func (c *Client) CreateWorkspaceRaw(ctx context.Context, req *schemas.WorkspaceR
 }
 
 // Workspaces represent a unit of infrastructure managed by terraform. To create a workspace you must pass `name` attribute and `environment` relationship. A workspace might be linked to a VCS repository, so that any git push will trigger a terraform Run in the workspace.
-func (c *Client) CreateWorkspace(ctx context.Context, req *schemas.WorkspaceRequest, opts *CreateWorkspaceOptions) (*schemas.Workspace, error) {
-	resp, err := c.CreateWorkspaceRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.WorkspaceRequest, opts *CreateOptions) (*schemas.Workspace, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -225,9 +225,83 @@ func (c *Client) CreateWorkspace(ctx context.Context, req *schemas.WorkspaceRequ
 	return &result.Data, nil
 }
 
-// CreateWorkspaceOptions holds the optional parameters of CreateWorkspace. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateWorkspaceOptions struct {
+type CreateOptions struct {
+}
+
+// Creates a link between a workspace and an SSH key.
+func (c *Client) CreateSSHKeyLinkRaw(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateSSHKeyLinkOptions) (*client.Response, error) {
+	path := "/workspaces/{workspace}/ssh-key-links"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+
+	// Plain JSON request (not JSON:API)
+	headers := map[string]string{"Content-Type": "application/json"}
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// Creates a link between a workspace and an SSH key.
+func (c *Client) CreateSSHKeyLink(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateSSHKeyLinkOptions) (*schemas.Workspace, error) {
+	resp, err := c.CreateSSHKeyLinkRaw(ctx, workspace, req, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data     schemas.Workspace        `json:"data"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	// Populate included resources into relationships
+	if len(result.Included) > 0 {
+		result.Data.Relationships.PopulateIncludes(result.Included)
+	}
+	return &result.Data, nil
+}
+
+// CreateSSHKeyLinkOptions holds the optional parameters of CreateSSHKeyLink. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateSSHKeyLinkOptions struct {
+}
+
+func (c *Client) DeleteRaw(ctx context.Context, workspace string, opts *DeleteOptions) (*client.Response, error) {
+	path := "/workspaces/{workspace}"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+func (c *Client) Delete(ctx context.Context, workspace string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, workspace, opts)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return nil
+}
+
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteOptions struct {
 }
 
 // This endpoint removes provided workspaces from a list of allowed remote state consumers for a given workspace.
@@ -270,8 +344,9 @@ func (c *Client) DeleteRemoteStateConsumers(ctx context.Context, workspace strin
 type DeleteRemoteStateConsumersOptions struct {
 }
 
-func (c *Client) DeleteWorkspaceRaw(ctx context.Context, workspace string, opts *DeleteWorkspaceOptions) (*client.Response, error) {
-	path := "/workspaces/{workspace}"
+// Deletes a link between a workspace and an SSH key.
+func (c *Client) DeleteSSHKeyLinkRaw(ctx context.Context, workspace string, opts *DeleteSSHKeyLinkOptions) (*client.Response, error) {
+	path := "/workspaces/{workspace}/ssh-key-links"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
 	}
@@ -284,8 +359,9 @@ func (c *Client) DeleteWorkspaceRaw(ctx context.Context, workspace string, opts 
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteWorkspace(ctx context.Context, workspace string, opts *DeleteWorkspaceOptions) error {
-	resp, err := c.DeleteWorkspaceRaw(ctx, workspace, opts)
+// Deletes a link between a workspace and an SSH key.
+func (c *Client) DeleteSSHKeyLink(ctx context.Context, workspace string, opts *DeleteSSHKeyLinkOptions) error {
+	resp, err := c.DeleteSSHKeyLinkRaw(ctx, workspace, opts)
 	if err != nil {
 		return err
 	}
@@ -294,13 +370,13 @@ func (c *Client) DeleteWorkspace(ctx context.Context, workspace string, opts *De
 	return nil
 }
 
-// DeleteWorkspaceOptions holds the optional parameters of DeleteWorkspace. A nil value is valid.
+// DeleteSSHKeyLinkOptions holds the optional parameters of DeleteSSHKeyLink. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteWorkspaceOptions struct {
+type DeleteSSHKeyLinkOptions struct {
 }
 
 // This endpoint removes given [tags](tags.html#the-tag-resource) from the workspace.
-func (c *Client) DeleteWorkspaceTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *DeleteWorkspaceTagsOptions) (*client.Response, error) {
+func (c *Client) DeleteTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *DeleteTagsOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -324,8 +400,8 @@ func (c *Client) DeleteWorkspaceTagsRaw(ctx context.Context, workspace string, r
 }
 
 // This endpoint removes given [tags](tags.html#the-tag-resource) from the workspace.
-func (c *Client) DeleteWorkspaceTags(ctx context.Context, workspace string, req []schemas.Tag, opts *DeleteWorkspaceTagsOptions) error {
-	resp, err := c.DeleteWorkspaceTagsRaw(ctx, workspace, req, opts)
+func (c *Client) DeleteTags(ctx context.Context, workspace string, req []schemas.Tag, opts *DeleteTagsOptions) error {
+	resp, err := c.DeleteTagsRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -334,13 +410,13 @@ func (c *Client) DeleteWorkspaceTags(ctx context.Context, workspace string, req 
 	return nil
 }
 
-// DeleteWorkspaceTagsOptions holds the optional parameters of DeleteWorkspaceTags. A nil value is valid.
+// DeleteTagsOptions holds the optional parameters of DeleteTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteWorkspaceTagsOptions struct {
+type DeleteTagsOptions struct {
 }
 
 // This endpoint removes provided variable sets from the workspace. Variable sets that are not applied to the workspace are ignored.
-func (c *Client) DeleteWorkspaceVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *DeleteWorkspaceVariableSetsOptions) (*client.Response, error) {
+func (c *Client) DeleteVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *DeleteVariableSetsOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -364,8 +440,8 @@ func (c *Client) DeleteWorkspaceVariableSetsRaw(ctx context.Context, workspace s
 }
 
 // This endpoint removes provided variable sets from the workspace. Variable sets that are not applied to the workspace are ignored.
-func (c *Client) DeleteWorkspaceVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet, opts *DeleteWorkspaceVariableSetsOptions) error {
-	resp, err := c.DeleteWorkspaceVariableSetsRaw(ctx, workspace, req, opts)
+func (c *Client) DeleteVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet, opts *DeleteVariableSetsOptions) error {
+	resp, err := c.DeleteVariableSetsRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -374,13 +450,13 @@ func (c *Client) DeleteWorkspaceVariableSets(ctx context.Context, workspace stri
 	return nil
 }
 
-// DeleteWorkspaceVariableSetsOptions holds the optional parameters of DeleteWorkspaceVariableSets. A nil value is valid.
+// DeleteVariableSetsOptions holds the optional parameters of DeleteVariableSets. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteWorkspaceVariableSetsOptions struct {
+type DeleteVariableSetsOptions struct {
 }
 
 // Show details of a specific workspace.
-func (c *Client) GetWorkspaceRaw(ctx context.Context, workspace string, opts *GetWorkspaceOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, workspace string, opts *GetOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -408,8 +484,8 @@ func (c *Client) GetWorkspaceRaw(ctx context.Context, workspace string, opts *Ge
 }
 
 // Show details of a specific workspace.
-func (c *Client) GetWorkspace(ctx context.Context, workspace string, opts *GetWorkspaceOptions) (*schemas.Workspace, error) {
-	resp, err := c.GetWorkspaceRaw(ctx, workspace, opts)
+func (c *Client) Get(ctx context.Context, workspace string, opts *GetOptions) (*schemas.Workspace, error) {
+	resp, err := c.GetRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -430,40 +506,40 @@ func (c *Client) GetWorkspace(ctx context.Context, workspace string, opts *GetWo
 	return &result.Data, nil
 }
 
-// GetWorkspaceOptions holds the optional parameters of GetWorkspace. A nil value is valid.
-type GetWorkspaceOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetWorkspaceInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetWorkspaceInclude is a value of the include parameter of GetWorkspace.
-type GetWorkspaceInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetWorkspaceInclude.
+// Values of GetInclude.
 const (
-	GetWorkspaceIncludeAgentPool                  GetWorkspaceInclude = "agent-pool"
-	GetWorkspaceIncludeConfigurationVersion       GetWorkspaceInclude = "configuration-version"
-	GetWorkspaceIncludeCreatedBy                  GetWorkspaceInclude = "created-by"
-	GetWorkspaceIncludeCurrentRun                 GetWorkspaceInclude = "current-run"
-	GetWorkspaceIncludeDriftReport                GetWorkspaceInclude = "drift-report"
-	GetWorkspaceIncludeEnvironment                GetWorkspaceInclude = "environment"
-	GetWorkspaceIncludeLatestConfigurationVersion GetWorkspaceInclude = "latest-configuration-version"
-	GetWorkspaceIncludeLatestRun                  GetWorkspaceInclude = "latest-run"
-	GetWorkspaceIncludeLockedBy                   GetWorkspaceInclude = "locked-by"
-	GetWorkspaceIncludeLockedByRun                GetWorkspaceInclude = "locked-by-run"
-	GetWorkspaceIncludeModule                     GetWorkspaceInclude = "module"
-	GetWorkspaceIncludeModuleVersion              GetWorkspaceInclude = "module-version"
-	GetWorkspaceIncludeReadmeID                   GetWorkspaceInclude = "readme-id"
-	GetWorkspaceIncludeRunnerImageVersion         GetWorkspaceInclude = "runner-image-version"
-	GetWorkspaceIncludeTags                       GetWorkspaceInclude = "tags"
-	GetWorkspaceIncludeUpdatedBy                  GetWorkspaceInclude = "updated-by"
-	GetWorkspaceIncludeVCSProvider                GetWorkspaceInclude = "vcs-provider"
+	GetIncludeAgentPool                  GetInclude = "agent-pool"
+	GetIncludeConfigurationVersion       GetInclude = "configuration-version"
+	GetIncludeCreatedBy                  GetInclude = "created-by"
+	GetIncludeCurrentRun                 GetInclude = "current-run"
+	GetIncludeDriftReport                GetInclude = "drift-report"
+	GetIncludeEnvironment                GetInclude = "environment"
+	GetIncludeLatestConfigurationVersion GetInclude = "latest-configuration-version"
+	GetIncludeLatestRun                  GetInclude = "latest-run"
+	GetIncludeLockedBy                   GetInclude = "locked-by"
+	GetIncludeLockedByRun                GetInclude = "locked-by-run"
+	GetIncludeModule                     GetInclude = "module"
+	GetIncludeModuleVersion              GetInclude = "module-version"
+	GetIncludeReadmeID                   GetInclude = "readme-id"
+	GetIncludeRunnerImageVersion         GetInclude = "runner-image-version"
+	GetIncludeTags                       GetInclude = "tags"
+	GetIncludeUpdatedBy                  GetInclude = "updated-by"
+	GetIncludeVCSProvider                GetInclude = "vcs-provider"
 )
 
 // This endpoint returns a list of outputs from current state version run output. Depending on the account settings, a run of another workspace can read them only if the workspace state sharing settings allow it. Sensitive output values are `null` unless `sensitive=true` is requested. That requires the `state-versions:read` permission, and for a run of another workspace, access through the workspace state sharing settings. Sensitive values stay `null` when Scalr does not store the workspace state or it uses OpenTofu state encryption.
-func (c *Client) GetWorkspaceOutputsRaw(ctx context.Context, workspace string, opts *GetWorkspaceOutputsOptions) (*client.Response, error) {
+func (c *Client) GetOutputsRaw(ctx context.Context, workspace string, opts *GetOutputsOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/outputs"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -488,8 +564,8 @@ func (c *Client) GetWorkspaceOutputsRaw(ctx context.Context, workspace string, o
 }
 
 // This endpoint returns a list of outputs from current state version run output. Depending on the account settings, a run of another workspace can read them only if the workspace state sharing settings allow it. Sensitive output values are `null` unless `sensitive=true` is requested. That requires the `state-versions:read` permission, and for a run of another workspace, access through the workspace state sharing settings. Sensitive values stay `null` when Scalr does not store the workspace state or it uses OpenTofu state encryption.
-func (c *Client) GetWorkspaceOutputs(ctx context.Context, workspace string, opts *GetWorkspaceOutputsOptions) (string, error) {
-	resp, err := c.GetWorkspaceOutputsRaw(ctx, workspace, opts)
+func (c *Client) GetOutputs(ctx context.Context, workspace string, opts *GetOutputsOptions) (string, error) {
+	resp, err := c.GetOutputsRaw(ctx, workspace, opts)
 	if err != nil {
 		return "", err
 	}
@@ -502,13 +578,13 @@ func (c *Client) GetWorkspaceOutputs(ctx context.Context, workspace string, opts
 	return string(bodyBytes), nil
 }
 
-// GetWorkspaceOutputsOptions holds the optional parameters of GetWorkspaceOutputs. A nil value is valid.
-type GetWorkspaceOutputsOptions struct {
+// GetOutputsOptions holds the optional parameters of GetOutputs. A nil value is valid.
+type GetOutputsOptions struct {
 	Sensitive *bool
 }
 
-// getWorkspacesRaw fetches one page of GetWorkspaces without decoding it.
-func (c *Client) getWorkspacesRaw(ctx context.Context, opts *GetWorkspacesOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/workspaces"
 
 	params := url.Values{}
@@ -630,18 +706,18 @@ func (c *Client) getWorkspacesRaw(ctx context.Context, opts *GetWorkspacesOption
 	return &client.Response{Response: httpResp}, nil
 }
 
-// GetWorkspaces iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetWorkspacesPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.GetWorkspaces(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) GetWorkspaces(ctx context.Context, opts *GetWorkspacesOptions) iter.Seq2[*schemas.Workspace, error] {
-	var pageOpts GetWorkspacesOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Workspace, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -651,14 +727,14 @@ func (c *Client) GetWorkspaces(ctx context.Context, opts *GetWorkspacesOptions) 
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Workspace], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.GetWorkspacesPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// GetWorkspacesPage fetches a single page of results with its pagination metadata.
-// Use GetWorkspaces to iterate over all results.
-func (c *Client) GetWorkspacesPage(ctx context.Context, opts *GetWorkspacesOptions) (*client.Page[schemas.Workspace], error) {
-	resp, err := c.getWorkspacesRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Workspace], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -689,8 +765,8 @@ func (c *Client) GetWorkspacesPage(ctx context.Context, opts *GetWorkspacesOptio
 	return page, nil
 }
 
-// GetWorkspacesOptions holds the optional parameters of GetWorkspaces. A nil value is valid.
-type GetWorkspacesOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
@@ -700,17 +776,17 @@ type GetWorkspacesOptions struct {
 	// When set to 'true', favorite workspaces are shown first, followed by non-favorites. Both groups respect the main sort order.
 	SortFavoriteFirst string
 	// The comma-separated list of relationship paths.
-	Include []GetWorkspacesInclude
+	Include []ListInclude
 	// The comma-separated list of attributes.
-	Sort []GetWorkspacesSort
+	Sort []ListSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter GetWorkspacesFilter
+	Filter ListFilter
 }
 
-// GetWorkspacesFilter holds the filters of GetWorkspaces.
-type GetWorkspacesFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Account sets filter[account]. The ID of the Account
 	Account string
 	// AgentPool sets filter[agent-pool]. The ID(s) of the Agent Pool.
@@ -769,41 +845,41 @@ type GetWorkspacesFilter struct {
 	Workspace string
 }
 
-// GetWorkspacesInclude is a value of the include parameter of GetWorkspaces.
-type GetWorkspacesInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of GetWorkspacesInclude.
+// Values of ListInclude.
 const (
-	GetWorkspacesIncludeAgentPool                  GetWorkspacesInclude = "agent-pool"
-	GetWorkspacesIncludeConfigurationVersion       GetWorkspacesInclude = "configuration-version"
-	GetWorkspacesIncludeCreatedBy                  GetWorkspacesInclude = "created-by"
-	GetWorkspacesIncludeCurrentRun                 GetWorkspacesInclude = "current-run"
-	GetWorkspacesIncludeDriftReport                GetWorkspacesInclude = "drift-report"
-	GetWorkspacesIncludeEnvironment                GetWorkspacesInclude = "environment"
-	GetWorkspacesIncludeLatestConfigurationVersion GetWorkspacesInclude = "latest-configuration-version"
-	GetWorkspacesIncludeLatestRun                  GetWorkspacesInclude = "latest-run"
-	GetWorkspacesIncludeLockedBy                   GetWorkspacesInclude = "locked-by"
-	GetWorkspacesIncludeLockedByRun                GetWorkspacesInclude = "locked-by-run"
-	GetWorkspacesIncludeModule                     GetWorkspacesInclude = "module"
-	GetWorkspacesIncludeModuleVersion              GetWorkspacesInclude = "module-version"
-	GetWorkspacesIncludeReadmeID                   GetWorkspacesInclude = "readme-id"
-	GetWorkspacesIncludeRunnerImageVersion         GetWorkspacesInclude = "runner-image-version"
-	GetWorkspacesIncludeTags                       GetWorkspacesInclude = "tags"
-	GetWorkspacesIncludeUpdatedBy                  GetWorkspacesInclude = "updated-by"
-	GetWorkspacesIncludeVCSProvider                GetWorkspacesInclude = "vcs-provider"
+	ListIncludeAgentPool                  ListInclude = "agent-pool"
+	ListIncludeConfigurationVersion       ListInclude = "configuration-version"
+	ListIncludeCreatedBy                  ListInclude = "created-by"
+	ListIncludeCurrentRun                 ListInclude = "current-run"
+	ListIncludeDriftReport                ListInclude = "drift-report"
+	ListIncludeEnvironment                ListInclude = "environment"
+	ListIncludeLatestConfigurationVersion ListInclude = "latest-configuration-version"
+	ListIncludeLatestRun                  ListInclude = "latest-run"
+	ListIncludeLockedBy                   ListInclude = "locked-by"
+	ListIncludeLockedByRun                ListInclude = "locked-by-run"
+	ListIncludeModule                     ListInclude = "module"
+	ListIncludeModuleVersion              ListInclude = "module-version"
+	ListIncludeReadmeID                   ListInclude = "readme-id"
+	ListIncludeRunnerImageVersion         ListInclude = "runner-image-version"
+	ListIncludeTags                       ListInclude = "tags"
+	ListIncludeUpdatedBy                  ListInclude = "updated-by"
+	ListIncludeVCSProvider                ListInclude = "vcs-provider"
 )
 
-// GetWorkspacesSort is a value of the sort parameter of GetWorkspaces.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type GetWorkspacesSort string
+type ListSort string
 
-// Values of GetWorkspacesSort.
+// Values of ListSort.
 const (
-	GetWorkspacesSortCurrentRun  GetWorkspacesSort = "current-run"
-	GetWorkspacesSortEnvironment GetWorkspacesSort = "environment"
-	GetWorkspacesSortLatestRun   GetWorkspacesSort = "latest-run"
-	GetWorkspacesSortName        GetWorkspacesSort = "name"
-	GetWorkspacesSortUpdatedAt   GetWorkspacesSort = "updated-at"
+	ListSortCurrentRun  ListSort = "current-run"
+	ListSortEnvironment ListSort = "environment"
+	ListSortLatestRun   ListSort = "latest-run"
+	ListSortName        ListSort = "name"
+	ListSortUpdatedAt   ListSort = "updated-at"
 )
 
 // listRemoteStateConsumersRaw fetches one page of ListRemoteStateConsumers without decoding it.
@@ -899,8 +975,8 @@ type ListRemoteStateConsumersOptions struct {
 	PageSize int
 }
 
-// listWorkspaceTagsRaw fetches one page of ListWorkspaceTags without decoding it.
-func (c *Client) listWorkspaceTagsRaw(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) (*client.Response, error) {
+// listTagsRaw fetches one page of ListTags without decoding it.
+func (c *Client) listTagsRaw(ctx context.Context, workspace string, opts *ListTagsOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -929,18 +1005,18 @@ func (c *Client) listWorkspaceTagsRaw(ctx context.Context, workspace string, opt
 
 // This endpoint returns a list of [tags](tags.html#the-tag-resource), assigned to a workspace.
 //
-// ListWorkspaceTags iterates over all results, fetching pages as needed. Stop early with break.
+// ListTags iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListWorkspaceTagsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListTagsPage to fetch a single page.
 //
-//	for item, err := range c.ListWorkspaceTags(ctx, workspace, opts) {
+//	for item, err := range c.ListTags(ctx, workspace, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListWorkspaceTags(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) iter.Seq2[*schemas.Tag, error] {
-	var pageOpts ListWorkspaceTagsOptions
+func (c *Client) ListTags(ctx context.Context, workspace string, opts *ListTagsOptions) iter.Seq2[*schemas.Tag, error] {
+	var pageOpts ListTagsOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -950,14 +1026,14 @@ func (c *Client) ListWorkspaceTags(ctx context.Context, workspace string, opts *
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Tag], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListWorkspaceTagsPage(ctx, workspace, &o)
+		return c.ListTagsPage(ctx, workspace, &o)
 	})
 }
 
-// ListWorkspaceTagsPage fetches a single page of results with its pagination metadata.
-// Use ListWorkspaceTags to iterate over all results.
-func (c *Client) ListWorkspaceTagsPage(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) (*client.Page[schemas.Tag], error) {
-	resp, err := c.listWorkspaceTagsRaw(ctx, workspace, opts)
+// ListTagsPage fetches a single page of results with its pagination metadata.
+// Use ListTags to iterate over all results.
+func (c *Client) ListTagsPage(ctx context.Context, workspace string, opts *ListTagsOptions) (*client.Page[schemas.Tag], error) {
+	resp, err := c.listTagsRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -984,16 +1060,16 @@ func (c *Client) ListWorkspaceTagsPage(ctx context.Context, workspace string, op
 	return page, nil
 }
 
-// ListWorkspaceTagsOptions holds the optional parameters of ListWorkspaceTags. A nil value is valid.
-type ListWorkspaceTagsOptions struct {
+// ListTagsOptions holds the optional parameters of ListTags. A nil value is valid.
+type ListTagsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 }
 
-// listWorkspaceVariableSetsRaw fetches one page of ListWorkspaceVariableSets without decoding it.
-func (c *Client) listWorkspaceVariableSetsRaw(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) (*client.Response, error) {
+// listVariableSetsRaw fetches one page of ListVariableSets without decoding it.
+func (c *Client) listVariableSetsRaw(ctx context.Context, workspace string, opts *ListVariableSetsOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1022,18 +1098,18 @@ func (c *Client) listWorkspaceVariableSetsRaw(ctx context.Context, workspace str
 
 // This endpoint returns a list of variable sets linked to the workspace.
 //
-// ListWorkspaceVariableSets iterates over all results, fetching pages as needed. Stop early with break.
+// ListVariableSets iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListWorkspaceVariableSetsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListVariableSetsPage to fetch a single page.
 //
-//	for item, err := range c.ListWorkspaceVariableSets(ctx, workspace, opts) {
+//	for item, err := range c.ListVariableSets(ctx, workspace, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListWorkspaceVariableSets(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) iter.Seq2[*schemas.VariableSet, error] {
-	var pageOpts ListWorkspaceVariableSetsOptions
+func (c *Client) ListVariableSets(ctx context.Context, workspace string, opts *ListVariableSetsOptions) iter.Seq2[*schemas.VariableSet, error] {
+	var pageOpts ListVariableSetsOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -1043,14 +1119,14 @@ func (c *Client) ListWorkspaceVariableSets(ctx context.Context, workspace string
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.VariableSet], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListWorkspaceVariableSetsPage(ctx, workspace, &o)
+		return c.ListVariableSetsPage(ctx, workspace, &o)
 	})
 }
 
-// ListWorkspaceVariableSetsPage fetches a single page of results with its pagination metadata.
-// Use ListWorkspaceVariableSets to iterate over all results.
-func (c *Client) ListWorkspaceVariableSetsPage(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) (*client.Page[schemas.VariableSet], error) {
-	resp, err := c.listWorkspaceVariableSetsRaw(ctx, workspace, opts)
+// ListVariableSetsPage fetches a single page of results with its pagination metadata.
+// Use ListVariableSets to iterate over all results.
+func (c *Client) ListVariableSetsPage(ctx context.Context, workspace string, opts *ListVariableSetsOptions) (*client.Page[schemas.VariableSet], error) {
+	resp, err := c.listVariableSetsRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1077,8 +1153,8 @@ func (c *Client) ListWorkspaceVariableSetsPage(ctx context.Context, workspace st
 	return page, nil
 }
 
-// ListWorkspaceVariableSetsOptions holds the optional parameters of ListWorkspaceVariableSets. A nil value is valid.
-type ListWorkspaceVariableSetsOptions struct {
+// ListVariableSetsOptions holds the optional parameters of ListVariableSets. A nil value is valid.
+type ListVariableSetsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
@@ -1086,7 +1162,7 @@ type ListWorkspaceVariableSetsOptions struct {
 }
 
 // This endpoint locks a workspace.
-func (c *Client) LockWorkspaceRaw(ctx context.Context, workspace string, req *schemas.Reason, opts *LockWorkspaceOptions) (*client.Response, error) {
+func (c *Client) LockRaw(ctx context.Context, workspace string, req *schemas.Reason, opts *LockOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/actions/lock"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1103,8 +1179,8 @@ func (c *Client) LockWorkspaceRaw(ctx context.Context, workspace string, req *sc
 }
 
 // This endpoint locks a workspace.
-func (c *Client) LockWorkspace(ctx context.Context, workspace string, req *schemas.Reason, opts *LockWorkspaceOptions) (*schemas.Workspace, error) {
-	resp, err := c.LockWorkspaceRaw(ctx, workspace, req, opts)
+func (c *Client) Lock(ctx context.Context, workspace string, req *schemas.Reason, opts *LockOptions) (*schemas.Workspace, error) {
+	resp, err := c.LockRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1125,13 +1201,13 @@ func (c *Client) LockWorkspace(ctx context.Context, workspace string, req *schem
 	return &result.Data, nil
 }
 
-// LockWorkspaceOptions holds the optional parameters of LockWorkspace. A nil value is valid.
+// LockOptions holds the optional parameters of Lock. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type LockWorkspaceOptions struct {
+type LockOptions struct {
 }
 
 // Remove a workspace from the current user's favorites.
-func (c *Client) RemoveWorkspaceFromFavoritesRaw(ctx context.Context, workspace string, opts *RemoveWorkspaceFromFavoritesOptions) (*client.Response, error) {
+func (c *Client) RemoveFromFavoritesRaw(ctx context.Context, workspace string, opts *RemoveFromFavoritesOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/actions/unfavorite"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1146,8 +1222,8 @@ func (c *Client) RemoveWorkspaceFromFavoritesRaw(ctx context.Context, workspace 
 }
 
 // Remove a workspace from the current user's favorites.
-func (c *Client) RemoveWorkspaceFromFavorites(ctx context.Context, workspace string, opts *RemoveWorkspaceFromFavoritesOptions) (*schemas.Workspace, error) {
-	resp, err := c.RemoveWorkspaceFromFavoritesRaw(ctx, workspace, opts)
+func (c *Client) RemoveFromFavorites(ctx context.Context, workspace string, opts *RemoveFromFavoritesOptions) (*schemas.Workspace, error) {
+	resp, err := c.RemoveFromFavoritesRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1168,9 +1244,9 @@ func (c *Client) RemoveWorkspaceFromFavorites(ctx context.Context, workspace str
 	return &result.Data, nil
 }
 
-// RemoveWorkspaceFromFavoritesOptions holds the optional parameters of RemoveWorkspaceFromFavorites. A nil value is valid.
+// RemoveFromFavoritesOptions holds the optional parameters of RemoveFromFavorites. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type RemoveWorkspaceFromFavoritesOptions struct {
+type RemoveFromFavoritesOptions struct {
 }
 
 // This endpoint replaces a list of allowed remote state consumers for a given workspace.
@@ -1214,7 +1290,7 @@ type ReplaceRemoteStateConsumersOptions struct {
 }
 
 // This endpoint completely replaces workspace's tags with provided list.
-func (c *Client) ReplaceWorkspaceTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *ReplaceWorkspaceTagsOptions) (*client.Response, error) {
+func (c *Client) ReplaceTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *ReplaceTagsOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1238,8 +1314,8 @@ func (c *Client) ReplaceWorkspaceTagsRaw(ctx context.Context, workspace string, 
 }
 
 // This endpoint completely replaces workspace's tags with provided list.
-func (c *Client) ReplaceWorkspaceTags(ctx context.Context, workspace string, req []schemas.Tag, opts *ReplaceWorkspaceTagsOptions) error {
-	resp, err := c.ReplaceWorkspaceTagsRaw(ctx, workspace, req, opts)
+func (c *Client) ReplaceTags(ctx context.Context, workspace string, req []schemas.Tag, opts *ReplaceTagsOptions) error {
+	resp, err := c.ReplaceTagsRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -1248,13 +1324,13 @@ func (c *Client) ReplaceWorkspaceTags(ctx context.Context, workspace string, req
 	return nil
 }
 
-// ReplaceWorkspaceTagsOptions holds the optional parameters of ReplaceWorkspaceTags. A nil value is valid.
+// ReplaceTagsOptions holds the optional parameters of ReplaceTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ReplaceWorkspaceTagsOptions struct {
+type ReplaceTagsOptions struct {
 }
 
 // This endpoint replaces variable sets on the workspace with the provided values.
-func (c *Client) ReplaceWorkspaceVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *ReplaceWorkspaceVariableSetsOptions) (*client.Response, error) {
+func (c *Client) ReplaceVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *ReplaceVariableSetsOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1278,8 +1354,8 @@ func (c *Client) ReplaceWorkspaceVariableSetsRaw(ctx context.Context, workspace 
 }
 
 // This endpoint replaces variable sets on the workspace with the provided values.
-func (c *Client) ReplaceWorkspaceVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet, opts *ReplaceWorkspaceVariableSetsOptions) error {
-	resp, err := c.ReplaceWorkspaceVariableSetsRaw(ctx, workspace, req, opts)
+func (c *Client) ReplaceVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet, opts *ReplaceVariableSetsOptions) error {
+	resp, err := c.ReplaceVariableSetsRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return err
 	}
@@ -1288,9 +1364,9 @@ func (c *Client) ReplaceWorkspaceVariableSets(ctx context.Context, workspace str
 	return nil
 }
 
-// ReplaceWorkspaceVariableSetsOptions holds the optional parameters of ReplaceWorkspaceVariableSets. A nil value is valid.
+// ReplaceVariableSetsOptions holds the optional parameters of ReplaceVariableSets. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ReplaceWorkspaceVariableSetsOptions struct {
+type ReplaceVariableSetsOptions struct {
 }
 
 func (c *Client) ResumeScheduleRaw(ctx context.Context, workspace string, opts *ResumeScheduleOptions) (*client.Response, error) {
@@ -1323,7 +1399,7 @@ type ResumeScheduleOptions struct {
 }
 
 // This endpoint triggers a Configuration Version resync for a Workspace associated with a VCS repository.
-func (c *Client) ResyncWorkspaceRaw(ctx context.Context, workspace string, opts *ResyncWorkspaceOptions) (*client.Response, error) {
+func (c *Client) ResyncRaw(ctx context.Context, workspace string, opts *ResyncOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/actions/resync"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1338,8 +1414,8 @@ func (c *Client) ResyncWorkspaceRaw(ctx context.Context, workspace string, opts 
 }
 
 // This endpoint triggers a Configuration Version resync for a Workspace associated with a VCS repository.
-func (c *Client) ResyncWorkspace(ctx context.Context, workspace string, opts *ResyncWorkspaceOptions) (*schemas.ConfigurationVersion, error) {
-	resp, err := c.ResyncWorkspaceRaw(ctx, workspace, opts)
+func (c *Client) Resync(ctx context.Context, workspace string, opts *ResyncOptions) (*schemas.ConfigurationVersion, error) {
+	resp, err := c.ResyncRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1360,9 +1436,9 @@ func (c *Client) ResyncWorkspace(ctx context.Context, workspace string, opts *Re
 	return &result.Data, nil
 }
 
-// ResyncWorkspaceOptions holds the optional parameters of ResyncWorkspace. A nil value is valid.
+// ResyncOptions holds the optional parameters of Resync. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ResyncWorkspaceOptions struct {
+type ResyncOptions struct {
 }
 
 // An attribute set to `null` removes that schedule; an omitted one keeps it.
@@ -1411,7 +1487,7 @@ type SetScheduleOptions struct {
 }
 
 // This endpoint unlocks a workspace.
-func (c *Client) UnlockWorkspaceRaw(ctx context.Context, workspace string, opts *UnlockWorkspaceOptions) (*client.Response, error) {
+func (c *Client) UnlockRaw(ctx context.Context, workspace string, opts *UnlockOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/actions/unlock"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1426,8 +1502,8 @@ func (c *Client) UnlockWorkspaceRaw(ctx context.Context, workspace string, opts 
 }
 
 // This endpoint unlocks a workspace.
-func (c *Client) UnlockWorkspace(ctx context.Context, workspace string, opts *UnlockWorkspaceOptions) (*schemas.Workspace, error) {
-	resp, err := c.UnlockWorkspaceRaw(ctx, workspace, opts)
+func (c *Client) Unlock(ctx context.Context, workspace string, opts *UnlockOptions) (*schemas.Workspace, error) {
+	resp, err := c.UnlockRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1448,12 +1524,12 @@ func (c *Client) UnlockWorkspace(ctx context.Context, workspace string, opts *Un
 	return &result.Data, nil
 }
 
-// UnlockWorkspaceOptions holds the optional parameters of UnlockWorkspace. A nil value is valid.
+// UnlockOptions holds the optional parameters of Unlock. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UnlockWorkspaceOptions struct {
+type UnlockOptions struct {
 }
 
-func (c *Client) UpdateWorkspaceRaw(ctx context.Context, workspace string, req *schemas.WorkspaceRequest, opts *UpdateWorkspaceOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, workspace string, req *schemas.WorkspaceRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -1469,8 +1545,8 @@ func (c *Client) UpdateWorkspaceRaw(ctx context.Context, workspace string, req *
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) UpdateWorkspace(ctx context.Context, workspace string, req *schemas.WorkspaceRequest, opts *UpdateWorkspaceOptions) (*schemas.Workspace, error) {
-	resp, err := c.UpdateWorkspaceRaw(ctx, workspace, req, opts)
+func (c *Client) Update(ctx context.Context, workspace string, req *schemas.WorkspaceRequest, opts *UpdateOptions) (*schemas.Workspace, error) {
+	resp, err := c.UpdateRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -1491,7 +1567,7 @@ func (c *Client) UpdateWorkspace(ctx context.Context, workspace string, req *sch
 	return &result.Data, nil
 }
 
-// UpdateWorkspaceOptions holds the optional parameters of UpdateWorkspace. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateWorkspaceOptions struct {
+type UpdateOptions struct {
 }

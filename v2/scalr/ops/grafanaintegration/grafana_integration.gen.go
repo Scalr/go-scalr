@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint checks the connection and creates a Grafana integration.
-func (c *Client) CreateGrafanaIntegrationRaw(ctx context.Context, req *schemas.GrafanaIntegrationRequest, opts *CreateGrafanaIntegrationOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.GrafanaIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/integrations/grafana"
 
 	// Wrap request in JSON:API envelope
@@ -39,8 +39,8 @@ func (c *Client) CreateGrafanaIntegrationRaw(ctx context.Context, req *schemas.G
 }
 
 // This endpoint checks the connection and creates a Grafana integration.
-func (c *Client) CreateGrafanaIntegration(ctx context.Context, req *schemas.GrafanaIntegrationRequest, opts *CreateGrafanaIntegrationOptions) (*schemas.GrafanaIntegration, error) {
-	resp, err := c.CreateGrafanaIntegrationRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.GrafanaIntegrationRequest, opts *CreateOptions) (*schemas.GrafanaIntegration, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -61,12 +61,12 @@ func (c *Client) CreateGrafanaIntegration(ctx context.Context, req *schemas.Graf
 	return &result.Data, nil
 }
 
-// CreateGrafanaIntegrationOptions holds the optional parameters of CreateGrafanaIntegration. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateGrafanaIntegrationOptions struct {
+type CreateOptions struct {
 }
 
-func (c *Client) DeleteGrafanaIntegrationRaw(ctx context.Context, grafanaIntegration string, opts *DeleteGrafanaIntegrationOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, grafanaIntegration string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/integrations/grafana/{grafana_integration}"
 	if grafanaIntegration == "" {
 		return nil, fmt.Errorf("grafanaIntegration must not be empty")
@@ -80,8 +80,8 @@ func (c *Client) DeleteGrafanaIntegrationRaw(ctx context.Context, grafanaIntegra
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteGrafanaIntegration(ctx context.Context, grafanaIntegration string, opts *DeleteGrafanaIntegrationOptions) error {
-	resp, err := c.DeleteGrafanaIntegrationRaw(ctx, grafanaIntegration, opts)
+func (c *Client) Delete(ctx context.Context, grafanaIntegration string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, grafanaIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -90,13 +90,13 @@ func (c *Client) DeleteGrafanaIntegration(ctx context.Context, grafanaIntegratio
 	return nil
 }
 
-// DeleteGrafanaIntegrationOptions holds the optional parameters of DeleteGrafanaIntegration. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteGrafanaIntegrationOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific Grafana integration.
-func (c *Client) GetGrafanaIntegrationRaw(ctx context.Context, grafanaIntegration string, opts *GetGrafanaIntegrationOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, grafanaIntegration string, opts *GetOptions) (*client.Response, error) {
 	path := "/integrations/grafana/{grafana_integration}"
 	if grafanaIntegration == "" {
 		return nil, fmt.Errorf("grafanaIntegration must not be empty")
@@ -111,8 +111,8 @@ func (c *Client) GetGrafanaIntegrationRaw(ctx context.Context, grafanaIntegratio
 }
 
 // Show details of a specific Grafana integration.
-func (c *Client) GetGrafanaIntegration(ctx context.Context, grafanaIntegration string, opts *GetGrafanaIntegrationOptions) (*schemas.GrafanaIntegration, error) {
-	resp, err := c.GetGrafanaIntegrationRaw(ctx, grafanaIntegration, opts)
+func (c *Client) Get(ctx context.Context, grafanaIntegration string, opts *GetOptions) (*schemas.GrafanaIntegration, error) {
+	resp, err := c.GetRaw(ctx, grafanaIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -133,13 +133,13 @@ func (c *Client) GetGrafanaIntegration(ctx context.Context, grafanaIntegration s
 	return &result.Data, nil
 }
 
-// GetGrafanaIntegrationOptions holds the optional parameters of GetGrafanaIntegration. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetGrafanaIntegrationOptions struct {
+type GetOptions struct {
 }
 
-// listGrafanaIntegrationsRaw fetches one page of ListGrafanaIntegrations without decoding it.
-func (c *Client) listGrafanaIntegrationsRaw(ctx context.Context, opts *ListGrafanaIntegrationsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/integrations/grafana"
 
 	params := url.Values{}
@@ -170,18 +170,18 @@ func (c *Client) listGrafanaIntegrationsRaw(ctx context.Context, opts *ListGrafa
 
 // This endpoint lists Grafana integrations.
 //
-// ListGrafanaIntegrations iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListGrafanaIntegrationsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListGrafanaIntegrations(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListGrafanaIntegrations(ctx context.Context, opts *ListGrafanaIntegrationsOptions) iter.Seq2[*schemas.GrafanaIntegration, error] {
-	var pageOpts ListGrafanaIntegrationsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.GrafanaIntegration, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -191,14 +191,14 @@ func (c *Client) ListGrafanaIntegrations(ctx context.Context, opts *ListGrafanaI
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.GrafanaIntegration], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListGrafanaIntegrationsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListGrafanaIntegrationsPage fetches a single page of results with its pagination metadata.
-// Use ListGrafanaIntegrations to iterate over all results.
-func (c *Client) ListGrafanaIntegrationsPage(ctx context.Context, opts *ListGrafanaIntegrationsOptions) (*client.Page[schemas.GrafanaIntegration], error) {
-	resp, err := c.listGrafanaIntegrationsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.GrafanaIntegration], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -229,35 +229,35 @@ func (c *Client) ListGrafanaIntegrationsPage(ctx context.Context, opts *ListGraf
 	return page, nil
 }
 
-// ListGrafanaIntegrationsOptions holds the optional parameters of ListGrafanaIntegrations. A nil value is valid.
-type ListGrafanaIntegrationsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListGrafanaIntegrationsSort
+	Sort []ListSort
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListGrafanaIntegrationsFilter
+	Filter ListFilter
 }
 
-// ListGrafanaIntegrationsFilter holds the filters of ListGrafanaIntegrations.
-type ListGrafanaIntegrationsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Name sets filter[name]. Filter by Grafana integration name.
 	Name string
 }
 
-// ListGrafanaIntegrationsSort is a value of the sort parameter of ListGrafanaIntegrations.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListGrafanaIntegrationsSort string
+type ListSort string
 
-// Values of ListGrafanaIntegrationsSort.
+// Values of ListSort.
 const (
-	ListGrafanaIntegrationsSortName ListGrafanaIntegrationsSort = "name"
+	ListSortName ListSort = "name"
 )
 
 // This endpoint updates a Grafana integration and checks the connection again unless the integration is disabled.
-func (c *Client) UpdateGrafanaIntegrationRaw(ctx context.Context, grafanaIntegration string, req *schemas.GrafanaIntegrationRequest, opts *UpdateGrafanaIntegrationOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, grafanaIntegration string, req *schemas.GrafanaIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/integrations/grafana/{grafana_integration}"
 	if grafanaIntegration == "" {
 		return nil, fmt.Errorf("grafanaIntegration must not be empty")
@@ -274,8 +274,8 @@ func (c *Client) UpdateGrafanaIntegrationRaw(ctx context.Context, grafanaIntegra
 }
 
 // This endpoint updates a Grafana integration and checks the connection again unless the integration is disabled.
-func (c *Client) UpdateGrafanaIntegration(ctx context.Context, grafanaIntegration string, req *schemas.GrafanaIntegrationRequest, opts *UpdateGrafanaIntegrationOptions) (*schemas.GrafanaIntegration, error) {
-	resp, err := c.UpdateGrafanaIntegrationRaw(ctx, grafanaIntegration, req, opts)
+func (c *Client) Update(ctx context.Context, grafanaIntegration string, req *schemas.GrafanaIntegrationRequest, opts *UpdateOptions) (*schemas.GrafanaIntegration, error) {
+	resp, err := c.UpdateRaw(ctx, grafanaIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +296,7 @@ func (c *Client) UpdateGrafanaIntegration(ctx context.Context, grafanaIntegratio
 	return &result.Data, nil
 }
 
-// UpdateGrafanaIntegrationOptions holds the optional parameters of UpdateGrafanaIntegration. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateGrafanaIntegrationOptions struct {
+type UpdateOptions struct {
 }

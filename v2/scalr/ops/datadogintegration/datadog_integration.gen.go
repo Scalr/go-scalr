@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint creates Datadog integrations.
-func (c *Client) CreateDatadogIntegrationRaw(ctx context.Context, req *schemas.DatadogIntegrationRequest, opts *CreateDatadogIntegrationOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.DatadogIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/integrations/datadog"
 
 	// Wrap request in JSON:API envelope
@@ -39,8 +39,8 @@ func (c *Client) CreateDatadogIntegrationRaw(ctx context.Context, req *schemas.D
 }
 
 // This endpoint creates Datadog integrations.
-func (c *Client) CreateDatadogIntegration(ctx context.Context, req *schemas.DatadogIntegrationRequest, opts *CreateDatadogIntegrationOptions) (*schemas.DatadogIntegration, error) {
-	resp, err := c.CreateDatadogIntegrationRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.DatadogIntegrationRequest, opts *CreateOptions) (*schemas.DatadogIntegration, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -61,12 +61,12 @@ func (c *Client) CreateDatadogIntegration(ctx context.Context, req *schemas.Data
 	return &result.Data, nil
 }
 
-// CreateDatadogIntegrationOptions holds the optional parameters of CreateDatadogIntegration. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateDatadogIntegrationOptions struct {
+type CreateOptions struct {
 }
 
-func (c *Client) DeleteDatadogIntegrationRaw(ctx context.Context, datadogIntegration string, opts *DeleteDatadogIntegrationOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, datadogIntegration string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/integrations/datadog/{datadog_integration}"
 	if datadogIntegration == "" {
 		return nil, fmt.Errorf("datadogIntegration must not be empty")
@@ -80,8 +80,8 @@ func (c *Client) DeleteDatadogIntegrationRaw(ctx context.Context, datadogIntegra
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteDatadogIntegration(ctx context.Context, datadogIntegration string, opts *DeleteDatadogIntegrationOptions) error {
-	resp, err := c.DeleteDatadogIntegrationRaw(ctx, datadogIntegration, opts)
+func (c *Client) Delete(ctx context.Context, datadogIntegration string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, datadogIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -90,13 +90,13 @@ func (c *Client) DeleteDatadogIntegration(ctx context.Context, datadogIntegratio
 	return nil
 }
 
-// DeleteDatadogIntegrationOptions holds the optional parameters of DeleteDatadogIntegration. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteDatadogIntegrationOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific Datadog Integration.
-func (c *Client) GetDatadogIntegrationRaw(ctx context.Context, datadogIntegration string, opts *GetDatadogIntegrationOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, datadogIntegration string, opts *GetOptions) (*client.Response, error) {
 	path := "/integrations/datadog/{datadog_integration}"
 	if datadogIntegration == "" {
 		return nil, fmt.Errorf("datadogIntegration must not be empty")
@@ -111,8 +111,8 @@ func (c *Client) GetDatadogIntegrationRaw(ctx context.Context, datadogIntegratio
 }
 
 // Show details of a specific Datadog Integration.
-func (c *Client) GetDatadogIntegration(ctx context.Context, datadogIntegration string, opts *GetDatadogIntegrationOptions) (*schemas.DatadogIntegration, error) {
-	resp, err := c.GetDatadogIntegrationRaw(ctx, datadogIntegration, opts)
+func (c *Client) Get(ctx context.Context, datadogIntegration string, opts *GetOptions) (*schemas.DatadogIntegration, error) {
+	resp, err := c.GetRaw(ctx, datadogIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -133,13 +133,13 @@ func (c *Client) GetDatadogIntegration(ctx context.Context, datadogIntegration s
 	return &result.Data, nil
 }
 
-// GetDatadogIntegrationOptions holds the optional parameters of GetDatadogIntegration. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetDatadogIntegrationOptions struct {
+type GetOptions struct {
 }
 
-// listDatadogIntegrationsRaw fetches one page of ListDatadogIntegrations without decoding it.
-func (c *Client) listDatadogIntegrationsRaw(ctx context.Context, opts *ListDatadogIntegrationsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/integrations/datadog"
 
 	params := url.Values{}
@@ -170,18 +170,18 @@ func (c *Client) listDatadogIntegrationsRaw(ctx context.Context, opts *ListDatad
 
 // This endpoint lists Datadog integrations.
 //
-// ListDatadogIntegrations iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListDatadogIntegrationsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListDatadogIntegrations(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListDatadogIntegrations(ctx context.Context, opts *ListDatadogIntegrationsOptions) iter.Seq2[*schemas.DatadogIntegration, error] {
-	var pageOpts ListDatadogIntegrationsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.DatadogIntegration, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -191,14 +191,14 @@ func (c *Client) ListDatadogIntegrations(ctx context.Context, opts *ListDatadogI
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.DatadogIntegration], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListDatadogIntegrationsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListDatadogIntegrationsPage fetches a single page of results with its pagination metadata.
-// Use ListDatadogIntegrations to iterate over all results.
-func (c *Client) ListDatadogIntegrationsPage(ctx context.Context, opts *ListDatadogIntegrationsOptions) (*client.Page[schemas.DatadogIntegration], error) {
-	resp, err := c.listDatadogIntegrationsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.DatadogIntegration], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -229,35 +229,35 @@ func (c *Client) ListDatadogIntegrationsPage(ctx context.Context, opts *ListData
 	return page, nil
 }
 
-// ListDatadogIntegrationsOptions holds the optional parameters of ListDatadogIntegrations. A nil value is valid.
-type ListDatadogIntegrationsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListDatadogIntegrationsSort
+	Sort []ListSort
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListDatadogIntegrationsFilter
+	Filter ListFilter
 }
 
-// ListDatadogIntegrationsFilter holds the filters of ListDatadogIntegrations.
-type ListDatadogIntegrationsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Name sets filter[name]. Filter by Datadog integration name
 	Name string
 }
 
-// ListDatadogIntegrationsSort is a value of the sort parameter of ListDatadogIntegrations.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListDatadogIntegrationsSort string
+type ListSort string
 
-// Values of ListDatadogIntegrationsSort.
+// Values of ListSort.
 const (
-	ListDatadogIntegrationsSortName ListDatadogIntegrationsSort = "name"
+	ListSortName ListSort = "name"
 )
 
 // This endpoint updates Datadog integrations.
-func (c *Client) UpdateDatadogIntegrationsRaw(ctx context.Context, datadogIntegration string, req *schemas.DatadogIntegrationRequest, opts *UpdateDatadogIntegrationsOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, datadogIntegration string, req *schemas.DatadogIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/integrations/datadog/{datadog_integration}"
 	if datadogIntegration == "" {
 		return nil, fmt.Errorf("datadogIntegration must not be empty")
@@ -274,8 +274,8 @@ func (c *Client) UpdateDatadogIntegrationsRaw(ctx context.Context, datadogIntegr
 }
 
 // This endpoint updates Datadog integrations.
-func (c *Client) UpdateDatadogIntegrations(ctx context.Context, datadogIntegration string, req *schemas.DatadogIntegrationRequest, opts *UpdateDatadogIntegrationsOptions) (*schemas.DatadogIntegration, error) {
-	resp, err := c.UpdateDatadogIntegrationsRaw(ctx, datadogIntegration, req, opts)
+func (c *Client) Update(ctx context.Context, datadogIntegration string, req *schemas.DatadogIntegrationRequest, opts *UpdateOptions) (*schemas.DatadogIntegration, error) {
+	resp, err := c.UpdateRaw(ctx, datadogIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +296,7 @@ func (c *Client) UpdateDatadogIntegrations(ctx context.Context, datadogIntegrati
 	return &result.Data, nil
 }
 
-// UpdateDatadogIntegrationsOptions holds the optional parameters of UpdateDatadogIntegrations. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateDatadogIntegrationsOptions struct {
+type UpdateOptions struct {
 }

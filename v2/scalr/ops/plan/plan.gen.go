@@ -25,6 +25,45 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
+// Show details of a specific Terraform Plan stage.
+func (c *Client) GetRaw(ctx context.Context, plan string, opts *GetOptions) (*client.Response, error) {
+	path := "/plans/{plan}"
+	if plan == "" {
+		return nil, fmt.Errorf("plan must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{plan}", url.PathEscape(plan))
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// Show details of a specific Terraform Plan stage.
+func (c *Client) Get(ctx context.Context, plan string, opts *GetOptions) (*schemas.Plan, error) {
+	resp, err := c.GetRaw(ctx, plan, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data     schemas.Plan             `json:"data"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	return &result.Data, nil
+}
+
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetOptions struct {
+}
+
 // Download JSON formatted execution plan.
 func (c *Client) GetJSONOutputRaw(ctx context.Context, plan string, opts *GetJSONOutputOptions) (*client.Response, error) {
 	path := "/plans/{plan}/json-output"
@@ -71,47 +110,8 @@ type GetJSONOutputOptions struct {
 	Format string
 }
 
-// Show details of a specific Terraform Plan stage.
-func (c *Client) GetPlanRaw(ctx context.Context, plan string, opts *GetPlanOptions) (*client.Response, error) {
-	path := "/plans/{plan}"
-	if plan == "" {
-		return nil, fmt.Errorf("plan must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{plan}", url.PathEscape(plan))
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// Show details of a specific Terraform Plan stage.
-func (c *Client) GetPlan(ctx context.Context, plan string, opts *GetPlanOptions) (*schemas.Plan, error) {
-	resp, err := c.GetPlanRaw(ctx, plan, opts)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data     schemas.Plan             `json:"data"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	return &result.Data, nil
-}
-
-// GetPlanOptions holds the optional parameters of GetPlan. A nil value is valid.
-// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetPlanOptions struct {
-}
-
 // Download the raw output of the terraform plan stage.
-func (c *Client) GetPlanLogRaw(ctx context.Context, plan string, opts *GetPlanLogOptions) (*client.Response, error) {
+func (c *Client) GetLogRaw(ctx context.Context, plan string, opts *GetLogOptions) (*client.Response, error) {
 	path := "/plans/{plan}/output"
 	if plan == "" {
 		return nil, fmt.Errorf("plan must not be empty")
@@ -139,8 +139,8 @@ func (c *Client) GetPlanLogRaw(ctx context.Context, plan string, opts *GetPlanLo
 }
 
 // Download the raw output of the terraform plan stage.
-func (c *Client) GetPlanLog(ctx context.Context, plan string, opts *GetPlanLogOptions) (string, error) {
-	resp, err := c.GetPlanLogRaw(ctx, plan, opts)
+func (c *Client) GetLog(ctx context.Context, plan string, opts *GetLogOptions) (string, error) {
+	resp, err := c.GetLogRaw(ctx, plan, opts)
 	if err != nil {
 		return "", err
 	}
@@ -153,8 +153,8 @@ func (c *Client) GetPlanLog(ctx context.Context, plan string, opts *GetPlanLogOp
 	return string(bodyBytes), nil
 }
 
-// GetPlanLogOptions holds the optional parameters of GetPlanLog. A nil value is valid.
-type GetPlanLogOptions struct {
+// GetLogOptions holds the optional parameters of GetLog. A nil value is valid.
+type GetLogOptions struct {
 	// Strip ANSI escape codes.
 	Clean *bool
 	// Format of the response.

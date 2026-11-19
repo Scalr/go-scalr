@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Grant access for a member identity to a scope identity. Access is a set of `roles`. Member identity might be one of `user`, `team`, or `service-account`. Scope identity is one of `account`, `environment`, or `workspace`. Check out [identity and access management](https://docs.scalr.io/docs/identity-and-access-management) for a detailed description of the Scalr IAM model.
-func (c *Client) CreateAccessPolicyRaw(ctx context.Context, req *schemas.AccessPolicyRequest, opts *CreateAccessPolicyOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.AccessPolicyRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/access-policies"
 
 	params := url.Values{}
@@ -49,8 +49,8 @@ func (c *Client) CreateAccessPolicyRaw(ctx context.Context, req *schemas.AccessP
 }
 
 // Grant access for a member identity to a scope identity. Access is a set of `roles`. Member identity might be one of `user`, `team`, or `service-account`. Scope identity is one of `account`, `environment`, or `workspace`. Check out [identity and access management](https://docs.scalr.io/docs/identity-and-access-management) for a detailed description of the Scalr IAM model.
-func (c *Client) CreateAccessPolicy(ctx context.Context, req *schemas.AccessPolicyRequest, opts *CreateAccessPolicyOptions) (*schemas.AccessPolicy, error) {
-	resp, err := c.CreateAccessPolicyRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.AccessPolicyRequest, opts *CreateOptions) (*schemas.AccessPolicy, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -71,27 +71,27 @@ func (c *Client) CreateAccessPolicy(ctx context.Context, req *schemas.AccessPoli
 	return &result.Data, nil
 }
 
-// CreateAccessPolicyOptions holds the optional parameters of CreateAccessPolicy. A nil value is valid.
-type CreateAccessPolicyOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []CreateAccessPolicyInclude
+	Include []CreateInclude
 }
 
-// CreateAccessPolicyInclude is a value of the include parameter of CreateAccessPolicy.
-type CreateAccessPolicyInclude string
+// CreateInclude is a value of the include parameter of Create.
+type CreateInclude string
 
-// Values of CreateAccessPolicyInclude.
+// Values of CreateInclude.
 const (
-	CreateAccessPolicyIncludeAccount        CreateAccessPolicyInclude = "account"
-	CreateAccessPolicyIncludeEnvironment    CreateAccessPolicyInclude = "environment"
-	CreateAccessPolicyIncludeRoles          CreateAccessPolicyInclude = "roles"
-	CreateAccessPolicyIncludeServiceAccount CreateAccessPolicyInclude = "service-account"
-	CreateAccessPolicyIncludeTeam           CreateAccessPolicyInclude = "team"
-	CreateAccessPolicyIncludeUser           CreateAccessPolicyInclude = "user"
-	CreateAccessPolicyIncludeWorkspace      CreateAccessPolicyInclude = "workspace"
+	CreateIncludeAccount        CreateInclude = "account"
+	CreateIncludeEnvironment    CreateInclude = "environment"
+	CreateIncludeRoles          CreateInclude = "roles"
+	CreateIncludeServiceAccount CreateInclude = "service-account"
+	CreateIncludeTeam           CreateInclude = "team"
+	CreateIncludeUser           CreateInclude = "user"
+	CreateIncludeWorkspace      CreateInclude = "workspace"
 )
 
-func (c *Client) DeleteAccessPolicyRaw(ctx context.Context, accessPolicy string, opts *DeleteAccessPolicyOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, accessPolicy string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/access-policies/{access_policy}"
 	if accessPolicy == "" {
 		return nil, fmt.Errorf("accessPolicy must not be empty")
@@ -105,8 +105,8 @@ func (c *Client) DeleteAccessPolicyRaw(ctx context.Context, accessPolicy string,
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteAccessPolicy(ctx context.Context, accessPolicy string, opts *DeleteAccessPolicyOptions) error {
-	resp, err := c.DeleteAccessPolicyRaw(ctx, accessPolicy, opts)
+func (c *Client) Delete(ctx context.Context, accessPolicy string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, accessPolicy, opts)
 	if err != nil {
 		return err
 	}
@@ -115,13 +115,81 @@ func (c *Client) DeleteAccessPolicy(ctx context.Context, accessPolicy string, op
 	return nil
 }
 
-// DeleteAccessPolicyOptions holds the optional parameters of DeleteAccessPolicy. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteAccessPolicyOptions struct {
+type DeleteOptions struct {
 }
 
-// getAccessPoliciesRaw fetches one page of GetAccessPolicies without decoding it.
-func (c *Client) getAccessPoliciesRaw(ctx context.Context, opts *GetAccessPoliciesOptions) (*client.Response, error) {
+// The endpoint returns [IAM](https://docs.scalr.io/docs/identity-and-access-management) access policy by ID.
+func (c *Client) GetRaw(ctx context.Context, accessPolicy string, opts *GetOptions) (*client.Response, error) {
+	path := "/access-policies/{access_policy}"
+	if accessPolicy == "" {
+		return nil, fmt.Errorf("accessPolicy must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{access_policy}", url.PathEscape(accessPolicy))
+
+	params := url.Values{}
+	if opts != nil {
+		if len(opts.Include) > 0 {
+			params.Set("include", client.JoinValues(opts.Include))
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// The endpoint returns [IAM](https://docs.scalr.io/docs/identity-and-access-management) access policy by ID.
+func (c *Client) Get(ctx context.Context, accessPolicy string, opts *GetOptions) (*schemas.AccessPolicy, error) {
+	resp, err := c.GetRaw(ctx, accessPolicy, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data     schemas.AccessPolicy     `json:"data"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	// Populate included resources into relationships
+	if len(result.Included) > 0 {
+		result.Data.Relationships.PopulateIncludes(result.Included)
+	}
+	return &result.Data, nil
+}
+
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
+	// The comma-separated list of relationship paths.
+	Include []GetInclude
+}
+
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
+
+// Values of GetInclude.
+const (
+	GetIncludeAccount        GetInclude = "account"
+	GetIncludeEnvironment    GetInclude = "environment"
+	GetIncludeRoles          GetInclude = "roles"
+	GetIncludeServiceAccount GetInclude = "service-account"
+	GetIncludeTeam           GetInclude = "team"
+	GetIncludeUser           GetInclude = "user"
+	GetIncludeWorkspace      GetInclude = "workspace"
+)
+
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/access-policies"
 
 	params := url.Values{}
@@ -182,18 +250,18 @@ func (c *Client) getAccessPoliciesRaw(ctx context.Context, opts *GetAccessPolici
 
 // This endpoint returns a list of [IAM](https://docs.scalr.io/docs/identity-and-access-management) access policies.
 //
-// GetAccessPolicies iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetAccessPoliciesPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.GetAccessPolicies(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) GetAccessPolicies(ctx context.Context, opts *GetAccessPoliciesOptions) iter.Seq2[*schemas.AccessPolicy, error] {
-	var pageOpts GetAccessPoliciesOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.AccessPolicy, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -203,14 +271,14 @@ func (c *Client) GetAccessPolicies(ctx context.Context, opts *GetAccessPoliciesO
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AccessPolicy], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.GetAccessPoliciesPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// GetAccessPoliciesPage fetches a single page of results with its pagination metadata.
-// Use GetAccessPolicies to iterate over all results.
-func (c *Client) GetAccessPoliciesPage(ctx context.Context, opts *GetAccessPoliciesOptions) (*client.Page[schemas.AccessPolicy], error) {
-	resp, err := c.getAccessPoliciesRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.AccessPolicy], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -241,8 +309,8 @@ func (c *Client) GetAccessPoliciesPage(ctx context.Context, opts *GetAccessPolic
 	return page, nil
 }
 
-// GetAccessPoliciesOptions holds the optional parameters of GetAccessPolicies. A nil value is valid.
-type GetAccessPoliciesOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
@@ -250,15 +318,15 @@ type GetAccessPoliciesOptions struct {
 	// Query string
 	Query string
 	// The comma-separated list of attributes.
-	Sort []GetAccessPoliciesSort
+	Sort []ListSort
 	// The comma-separated list of relationship paths.
-	Include []GetAccessPoliciesInclude
+	Include []ListInclude
 	// Filter narrows the results. Unset fields are not sent.
-	Filter GetAccessPoliciesFilter
+	Filter ListFilter
 }
 
-// GetAccessPoliciesFilter holds the filters of GetAccessPolicies.
-type GetAccessPoliciesFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// AccessPolicy sets filter[access-policy]. Access Policy filter.
 	AccessPolicy string
 	// Account sets filter[account]. Account filter
@@ -279,103 +347,35 @@ type GetAccessPoliciesFilter struct {
 	Workspace string
 }
 
-// GetAccessPoliciesSort is a value of the sort parameter of GetAccessPolicies.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type GetAccessPoliciesSort string
+type ListSort string
 
-// Values of GetAccessPoliciesSort.
+// Values of ListSort.
 const (
-	GetAccessPoliciesSortAccount        GetAccessPoliciesSort = "account"
-	GetAccessPoliciesSortEnvironment    GetAccessPoliciesSort = "environment"
-	GetAccessPoliciesSortServiceAccount GetAccessPoliciesSort = "service-account"
-	GetAccessPoliciesSortTeam           GetAccessPoliciesSort = "team"
-	GetAccessPoliciesSortUser           GetAccessPoliciesSort = "user"
-	GetAccessPoliciesSortWorkspace      GetAccessPoliciesSort = "workspace"
+	ListSortAccount        ListSort = "account"
+	ListSortEnvironment    ListSort = "environment"
+	ListSortServiceAccount ListSort = "service-account"
+	ListSortTeam           ListSort = "team"
+	ListSortUser           ListSort = "user"
+	ListSortWorkspace      ListSort = "workspace"
 )
 
-// GetAccessPoliciesInclude is a value of the include parameter of GetAccessPolicies.
-type GetAccessPoliciesInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of GetAccessPoliciesInclude.
+// Values of ListInclude.
 const (
-	GetAccessPoliciesIncludeAccount        GetAccessPoliciesInclude = "account"
-	GetAccessPoliciesIncludeEnvironment    GetAccessPoliciesInclude = "environment"
-	GetAccessPoliciesIncludeRoles          GetAccessPoliciesInclude = "roles"
-	GetAccessPoliciesIncludeServiceAccount GetAccessPoliciesInclude = "service-account"
-	GetAccessPoliciesIncludeTeam           GetAccessPoliciesInclude = "team"
-	GetAccessPoliciesIncludeUser           GetAccessPoliciesInclude = "user"
-	GetAccessPoliciesIncludeWorkspace      GetAccessPoliciesInclude = "workspace"
+	ListIncludeAccount        ListInclude = "account"
+	ListIncludeEnvironment    ListInclude = "environment"
+	ListIncludeRoles          ListInclude = "roles"
+	ListIncludeServiceAccount ListInclude = "service-account"
+	ListIncludeTeam           ListInclude = "team"
+	ListIncludeUser           ListInclude = "user"
+	ListIncludeWorkspace      ListInclude = "workspace"
 )
 
-// The endpoint returns [IAM](https://docs.scalr.io/docs/identity-and-access-management) access policy by ID.
-func (c *Client) GetAccessPolicyRaw(ctx context.Context, accessPolicy string, opts *GetAccessPolicyOptions) (*client.Response, error) {
-	path := "/access-policies/{access_policy}"
-	if accessPolicy == "" {
-		return nil, fmt.Errorf("accessPolicy must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{access_policy}", url.PathEscape(accessPolicy))
-
-	params := url.Values{}
-	if opts != nil {
-		if len(opts.Include) > 0 {
-			params.Set("include", client.JoinValues(opts.Include))
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// The endpoint returns [IAM](https://docs.scalr.io/docs/identity-and-access-management) access policy by ID.
-func (c *Client) GetAccessPolicy(ctx context.Context, accessPolicy string, opts *GetAccessPolicyOptions) (*schemas.AccessPolicy, error) {
-	resp, err := c.GetAccessPolicyRaw(ctx, accessPolicy, opts)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data     schemas.AccessPolicy     `json:"data"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
-	}
-	return &result.Data, nil
-}
-
-// GetAccessPolicyOptions holds the optional parameters of GetAccessPolicy. A nil value is valid.
-type GetAccessPolicyOptions struct {
-	// The comma-separated list of relationship paths.
-	Include []GetAccessPolicyInclude
-}
-
-// GetAccessPolicyInclude is a value of the include parameter of GetAccessPolicy.
-type GetAccessPolicyInclude string
-
-// Values of GetAccessPolicyInclude.
-const (
-	GetAccessPolicyIncludeAccount        GetAccessPolicyInclude = "account"
-	GetAccessPolicyIncludeEnvironment    GetAccessPolicyInclude = "environment"
-	GetAccessPolicyIncludeRoles          GetAccessPolicyInclude = "roles"
-	GetAccessPolicyIncludeServiceAccount GetAccessPolicyInclude = "service-account"
-	GetAccessPolicyIncludeTeam           GetAccessPolicyInclude = "team"
-	GetAccessPolicyIncludeUser           GetAccessPolicyInclude = "user"
-	GetAccessPolicyIncludeWorkspace      GetAccessPolicyInclude = "workspace"
-)
-
-func (c *Client) UpdateAccessPolicyRaw(ctx context.Context, accessPolicy string, req *schemas.AccessPolicyRequest, opts *UpdateAccessPolicyOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, accessPolicy string, req *schemas.AccessPolicyRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/access-policies/{access_policy}"
 	if accessPolicy == "" {
 		return nil, fmt.Errorf("accessPolicy must not be empty")
@@ -401,8 +401,8 @@ func (c *Client) UpdateAccessPolicyRaw(ctx context.Context, accessPolicy string,
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) UpdateAccessPolicy(ctx context.Context, accessPolicy string, req *schemas.AccessPolicyRequest, opts *UpdateAccessPolicyOptions) (*schemas.AccessPolicy, error) {
-	resp, err := c.UpdateAccessPolicyRaw(ctx, accessPolicy, req, opts)
+func (c *Client) Update(ctx context.Context, accessPolicy string, req *schemas.AccessPolicyRequest, opts *UpdateOptions) (*schemas.AccessPolicy, error) {
+	resp, err := c.UpdateRaw(ctx, accessPolicy, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -423,22 +423,22 @@ func (c *Client) UpdateAccessPolicy(ctx context.Context, accessPolicy string, re
 	return &result.Data, nil
 }
 
-// UpdateAccessPolicyOptions holds the optional parameters of UpdateAccessPolicy. A nil value is valid.
-type UpdateAccessPolicyOptions struct {
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []UpdateAccessPolicyInclude
+	Include []UpdateInclude
 }
 
-// UpdateAccessPolicyInclude is a value of the include parameter of UpdateAccessPolicy.
-type UpdateAccessPolicyInclude string
+// UpdateInclude is a value of the include parameter of Update.
+type UpdateInclude string
 
-// Values of UpdateAccessPolicyInclude.
+// Values of UpdateInclude.
 const (
-	UpdateAccessPolicyIncludeAccount        UpdateAccessPolicyInclude = "account"
-	UpdateAccessPolicyIncludeEnvironment    UpdateAccessPolicyInclude = "environment"
-	UpdateAccessPolicyIncludeRoles          UpdateAccessPolicyInclude = "roles"
-	UpdateAccessPolicyIncludeServiceAccount UpdateAccessPolicyInclude = "service-account"
-	UpdateAccessPolicyIncludeTeam           UpdateAccessPolicyInclude = "team"
-	UpdateAccessPolicyIncludeUser           UpdateAccessPolicyInclude = "user"
-	UpdateAccessPolicyIncludeWorkspace      UpdateAccessPolicyInclude = "workspace"
+	UpdateIncludeAccount        UpdateInclude = "account"
+	UpdateIncludeEnvironment    UpdateInclude = "environment"
+	UpdateIncludeRoles          UpdateInclude = "roles"
+	UpdateIncludeServiceAccount UpdateInclude = "service-account"
+	UpdateIncludeTeam           UpdateInclude = "team"
+	UpdateIncludeUser           UpdateInclude = "user"
+	UpdateIncludeWorkspace      UpdateInclude = "workspace"
 )

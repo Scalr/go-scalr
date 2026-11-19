@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint deletes an agent by ID. Only `offline` or `errored` agents can be removed from the pool. Offline or errored agents will be removed automatically after 4 hours of inactivity.
-func (c *Client) DeleteAgentRaw(ctx context.Context, agent string, opts *DeleteAgentOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, agent string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/agents/{agent}"
 	if agent == "" {
 		return nil, fmt.Errorf("agent must not be empty")
@@ -41,8 +41,8 @@ func (c *Client) DeleteAgentRaw(ctx context.Context, agent string, opts *DeleteA
 }
 
 // This endpoint deletes an agent by ID. Only `offline` or `errored` agents can be removed from the pool. Offline or errored agents will be removed automatically after 4 hours of inactivity.
-func (c *Client) DeleteAgent(ctx context.Context, agent string, opts *DeleteAgentOptions) error {
-	resp, err := c.DeleteAgentRaw(ctx, agent, opts)
+func (c *Client) Delete(ctx context.Context, agent string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, agent, opts)
 	if err != nil {
 		return err
 	}
@@ -51,13 +51,13 @@ func (c *Client) DeleteAgent(ctx context.Context, agent string, opts *DeleteAgen
 	return nil
 }
 
-// DeleteAgentOptions holds the optional parameters of DeleteAgent. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteAgentOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific agent.
-func (c *Client) GetAgentRaw(ctx context.Context, agent string, opts *GetAgentOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, agent string, opts *GetOptions) (*client.Response, error) {
 	path := "/agents/{agent}"
 	if agent == "" {
 		return nil, fmt.Errorf("agent must not be empty")
@@ -82,8 +82,8 @@ func (c *Client) GetAgentRaw(ctx context.Context, agent string, opts *GetAgentOp
 }
 
 // Show details of a specific agent.
-func (c *Client) GetAgent(ctx context.Context, agent string, opts *GetAgentOptions) (*schemas.Agent, error) {
-	resp, err := c.GetAgentRaw(ctx, agent, opts)
+func (c *Client) Get(ctx context.Context, agent string, opts *GetOptions) (*schemas.Agent, error) {
+	resp, err := c.GetRaw(ctx, agent, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -104,22 +104,22 @@ func (c *Client) GetAgent(ctx context.Context, agent string, opts *GetAgentOptio
 	return &result.Data, nil
 }
 
-// GetAgentOptions holds the optional parameters of GetAgent. A nil value is valid.
-type GetAgentOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetAgentInclude
+	Include []GetInclude
 }
 
-// GetAgentInclude is a value of the include parameter of GetAgent.
-type GetAgentInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetAgentInclude.
+// Values of GetInclude.
 const (
-	GetAgentIncludePool GetAgentInclude = "pool"
+	GetIncludePool GetInclude = "pool"
 )
 
-// getAgentsRaw fetches one page of GetAgents without decoding it.
-func (c *Client) getAgentsRaw(ctx context.Context, opts *GetAgentsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/agents"
 
 	params := url.Values{}
@@ -168,18 +168,18 @@ func (c *Client) getAgentsRaw(ctx context.Context, opts *GetAgentsOptions) (*cli
 
 // The endpoint returns a list of agents by various filters.
 //
-// GetAgents iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetAgentsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.GetAgents(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) GetAgents(ctx context.Context, opts *GetAgentsOptions) iter.Seq2[*schemas.Agent, error] {
-	var pageOpts GetAgentsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Agent, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -189,14 +189,14 @@ func (c *Client) GetAgents(ctx context.Context, opts *GetAgentsOptions) iter.Seq
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Agent], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.GetAgentsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// GetAgentsPage fetches a single page of results with its pagination metadata.
-// Use GetAgents to iterate over all results.
-func (c *Client) GetAgentsPage(ctx context.Context, opts *GetAgentsOptions) (*client.Page[schemas.Agent], error) {
-	resp, err := c.getAgentsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Agent], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -227,22 +227,22 @@ func (c *Client) GetAgentsPage(ctx context.Context, opts *GetAgentsOptions) (*cl
 	return page, nil
 }
 
-// GetAgentsOptions holds the optional parameters of GetAgents. A nil value is valid.
-type GetAgentsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []GetAgentsInclude
+	Include []ListInclude
 	// The comma-separated list of attributes.
-	Sort []GetAgentsSort
+	Sort []ListSort
 	// Filter narrows the results. Unset fields are not sent.
-	Filter GetAgentsFilter
+	Filter ListFilter
 }
 
-// GetAgentsFilter holds the filters of GetAgents.
-type GetAgentsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Agent sets filter[agent]. The agent identifier.
 	Agent string
 	// AgentPool sets filter[agent-pool]. The agent pool identifier.
@@ -257,24 +257,24 @@ type GetAgentsFilter struct {
 	Name string
 }
 
-// GetAgentsInclude is a value of the include parameter of GetAgents.
-type GetAgentsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of GetAgentsInclude.
+// Values of ListInclude.
 const (
-	GetAgentsIncludePool GetAgentsInclude = "pool"
+	ListIncludePool ListInclude = "pool"
 )
 
-// GetAgentsSort is a value of the sort parameter of GetAgents.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type GetAgentsSort string
+type ListSort string
 
-// Values of GetAgentsSort.
+// Values of ListSort.
 const (
-	GetAgentsSortLastSeenAt GetAgentsSort = "last-seen-at"
-	GetAgentsSortName       GetAgentsSort = "name"
-	GetAgentsSortOs         GetAgentsSort = "os"
-	GetAgentsSortPool       GetAgentsSort = "pool"
-	GetAgentsSortStatus     GetAgentsSort = "status"
-	GetAgentsSortVersion    GetAgentsSort = "version"
+	ListSortLastSeenAt ListSort = "last-seen-at"
+	ListSortName       ListSort = "name"
+	ListSortOs         ListSort = "os"
+	ListSortPool       ListSort = "pool"
+	ListSortStatus     ListSort = "status"
+	ListSortVersion    ListSort = "version"
 )

@@ -24,7 +24,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Show details of a specific Scalr IAM Permission.
-func (c *Client) GetPermissionRaw(ctx context.Context, permission string, opts *GetPermissionOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, permission string, opts *GetOptions) (*client.Response, error) {
 	path := "/permissions/{permission}"
 	if permission == "" {
 		return nil, fmt.Errorf("permission must not be empty")
@@ -39,8 +39,8 @@ func (c *Client) GetPermissionRaw(ctx context.Context, permission string, opts *
 }
 
 // Show details of a specific Scalr IAM Permission.
-func (c *Client) GetPermission(ctx context.Context, permission string, opts *GetPermissionOptions) (*schemas.Permission, error) {
-	resp, err := c.GetPermissionRaw(ctx, permission, opts)
+func (c *Client) Get(ctx context.Context, permission string, opts *GetOptions) (*schemas.Permission, error) {
+	resp, err := c.GetRaw(ctx, permission, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -57,13 +57,13 @@ func (c *Client) GetPermission(ctx context.Context, permission string, opts *Get
 	return &result.Data, nil
 }
 
-// GetPermissionOptions holds the optional parameters of GetPermission. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetPermissionOptions struct {
+type GetOptions struct {
 }
 
 // This endpoint returns a list of all Scalr [IAM](/docs/identity-and-access-management) permissions, available to use in a [Role](/docs/identity-and-access-management#roles) resource.
-func (c *Client) GetPermissionsRaw(ctx context.Context, opts *GetPermissionsOptions) (*client.Response, error) {
+func (c *Client) ListRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/permissions"
 
 	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
@@ -74,8 +74,8 @@ func (c *Client) GetPermissionsRaw(ctx context.Context, opts *GetPermissionsOpti
 }
 
 // This endpoint returns a list of all Scalr [IAM](/docs/identity-and-access-management) permissions, available to use in a [Role](/docs/identity-and-access-management#roles) resource.
-func (c *Client) GetPermissions(ctx context.Context, opts *GetPermissionsOptions) ([]*schemas.Permission, error) {
-	resp, err := c.GetPermissionsRaw(ctx, opts)
+func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.Permission, error) {
+	resp, err := c.ListRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +99,7 @@ func (c *Client) GetPermissions(ctx context.Context, opts *GetPermissionsOptions
 	return resources, nil
 }
 
-// GetPermissionsOptions holds the optional parameters of GetPermissions. A nil value is valid.
+// ListOptions holds the optional parameters of List. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetPermissionsOptions struct {
+type ListOptions struct {
 }

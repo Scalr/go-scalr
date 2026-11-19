@@ -27,7 +27,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint returns instance of provider usage.
-func (c *Client) GetProviderUsageRaw(ctx context.Context, providerUsage string, opts *GetProviderUsageOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, providerUsage string, opts *GetOptions) (*client.Response, error) {
 	path := "/reports/providers/{provider_usage}"
 	if providerUsage == "" {
 		return nil, fmt.Errorf("providerUsage must not be empty")
@@ -52,8 +52,8 @@ func (c *Client) GetProviderUsageRaw(ctx context.Context, providerUsage string, 
 }
 
 // This endpoint returns instance of provider usage.
-func (c *Client) GetProviderUsage(ctx context.Context, providerUsage string, opts *GetProviderUsageOptions) (*schemas.TerraformProviderUsage, error) {
-	resp, err := c.GetProviderUsageRaw(ctx, providerUsage, opts)
+func (c *Client) Get(ctx context.Context, providerUsage string, opts *GetOptions) (*schemas.TerraformProviderUsage, error) {
+	resp, err := c.GetRaw(ctx, providerUsage, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -70,56 +70,14 @@ func (c *Client) GetProviderUsage(ctx context.Context, providerUsage string, opt
 	return &result.Data, nil
 }
 
-// GetProviderUsageOptions holds the optional parameters of GetProviderUsage. A nil value is valid.
-type GetProviderUsageOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// This endpoint lists unique terraform provider sources.
-func (c *Client) ListTerraformProviderSourcesRaw(ctx context.Context, opts *ListTerraformProviderSourcesOptions) (*client.Response, error) {
-	path := "/reports/provider-sources"
-
-	params := url.Values{}
-	if opts != nil {
-		if opts.Query != "" {
-			params.Set("query", opts.Query)
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint lists unique terraform provider sources.
-func (c *Client) ListTerraformProviderSources(ctx context.Context, opts *ListTerraformProviderSourcesOptions) (string, error) {
-	resp, err := c.ListTerraformProviderSourcesRaw(ctx, opts)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
-	}
-	return string(bodyBytes), nil
-}
-
-// ListTerraformProviderSourcesOptions holds the optional parameters of ListTerraformProviderSources. A nil value is valid.
-type ListTerraformProviderSourcesOptions struct {
-	// Query string
-	Query string
-}
-
-// listTerraformProviderUsagesRaw fetches one page of ListTerraformProviderUsages without decoding it.
-func (c *Client) listTerraformProviderUsagesRaw(ctx context.Context, opts *ListTerraformProviderUsagesOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/reports/providers"
 
 	params := url.Values{}
@@ -159,18 +117,18 @@ func (c *Client) listTerraformProviderUsagesRaw(ctx context.Context, opts *ListT
 
 // This endpoint lists terraform provider usages.
 //
-// ListTerraformProviderUsages iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListTerraformProviderUsagesPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListTerraformProviderUsages(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListTerraformProviderUsages(ctx context.Context, opts *ListTerraformProviderUsagesOptions) iter.Seq2[*schemas.TerraformProviderUsage, error] {
-	var pageOpts ListTerraformProviderUsagesOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.TerraformProviderUsage, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -180,14 +138,14 @@ func (c *Client) ListTerraformProviderUsages(ctx context.Context, opts *ListTerr
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.TerraformProviderUsage], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListTerraformProviderUsagesPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListTerraformProviderUsagesPage fetches a single page of results with its pagination metadata.
-// Use ListTerraformProviderUsages to iterate over all results.
-func (c *Client) ListTerraformProviderUsagesPage(ctx context.Context, opts *ListTerraformProviderUsagesOptions) (*client.Page[schemas.TerraformProviderUsage], error) {
-	resp, err := c.listTerraformProviderUsagesRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.TerraformProviderUsage], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -214,8 +172,8 @@ func (c *Client) ListTerraformProviderUsagesPage(ctx context.Context, opts *List
 	return page, nil
 }
 
-// ListTerraformProviderUsagesOptions holds the optional parameters of ListTerraformProviderUsages. A nil value is valid.
-type ListTerraformProviderUsagesOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number.
 	PageNumber int
 	// Page size.
@@ -225,27 +183,69 @@ type ListTerraformProviderUsagesOptions struct {
 	// Query string
 	Query string
 	// The comma-separated list of attributes.
-	Sort []ListTerraformProviderUsagesSort
+	Sort []ListSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListTerraformProviderUsagesFilter
+	Filter ListFilter
 }
 
-// ListTerraformProviderUsagesFilter holds the filters of ListTerraformProviderUsages.
-type ListTerraformProviderUsagesFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Source sets filter[source]. Filter providers by source.
 	Source string
 }
 
-// ListTerraformProviderUsagesSort is a value of the sort parameter of ListTerraformProviderUsages.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListTerraformProviderUsagesSort string
+type ListSort string
 
-// Values of ListTerraformProviderUsagesSort.
+// Values of ListSort.
 const (
-	ListTerraformProviderUsagesSortProvider          ListTerraformProviderUsagesSort = "provider"
-	ListTerraformProviderUsagesSortSource            ListTerraformProviderUsagesSort = "source"
-	ListTerraformProviderUsagesSortVersionsUsedCount ListTerraformProviderUsagesSort = "versions-used-count"
-	ListTerraformProviderUsagesSortWorkspacesCount   ListTerraformProviderUsagesSort = "workspaces-count"
+	ListSortProvider          ListSort = "provider"
+	ListSortSource            ListSort = "source"
+	ListSortVersionsUsedCount ListSort = "versions-used-count"
+	ListSortWorkspacesCount   ListSort = "workspaces-count"
 )
+
+// This endpoint lists unique terraform provider sources.
+func (c *Client) ListSourcesRaw(ctx context.Context, opts *ListSourcesOptions) (*client.Response, error) {
+	path := "/reports/provider-sources"
+
+	params := url.Values{}
+	if opts != nil {
+		if opts.Query != "" {
+			params.Set("query", opts.Query)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// This endpoint lists unique terraform provider sources.
+func (c *Client) ListSources(ctx context.Context, opts *ListSourcesOptions) (string, error) {
+	resp, err := c.ListSourcesRaw(ctx, opts)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("failed to read response body: %w", err)
+	}
+	return string(bodyBytes), nil
+}
+
+// ListSourcesOptions holds the optional parameters of ListSources. A nil value is valid.
+type ListSourcesOptions struct {
+	// Query string
+	Query string
+}

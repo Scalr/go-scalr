@@ -19,35 +19,24 @@ var clientTemplate string
 
 // generateClient generates the main client file
 func (g *Generator) generateClient(doc *openapi3.T, outputDir string) error {
-	// Collect all resource names and check operations without x-resource (standalone)
+	// Collect all resource names
 	resources := make(map[string]bool)
-	hasStandaloneOps := false
-
 	for _, pathItem := range doc.Paths.Map() {
 		for _, op := range pathItem.Operations() {
 			if op == nil {
 				continue
 			}
-			resource := g.resourceName(op)
-			if resource != "" {
+			if resource := g.resourceName(op); resource != "" {
 				resources[resource] = true
-			} else {
-				hasStandaloneOps = true
 			}
 		}
 	}
 
-	// Convert to sorted slice
 	resourceList := make([]string, 0, len(resources))
 	for resource := range resources {
 		resourceList = append(resourceList, resource)
 	}
 	sort.Strings(resourceList)
-
-	// Misc client holds all operations without x-resource
-	if hasStandaloneOps {
-		resourceList = append(resourceList, "Misc")
-	}
 
 	data := MainClientData{
 		PackageName:    g.pkgName,
@@ -61,7 +50,7 @@ func (g *Generator) generateClient(doc *openapi3.T, outputDir string) error {
 	tmpl, err := template.New("client").Funcs(
 		template.FuncMap{
 			"pkgName": packageName,
-			"field":   clientField,
+			"field":   g.names.clientField,
 			"toLower": strings.ToLower,
 		},
 	).Parse(clientTemplate)
@@ -90,13 +79,4 @@ type MainClientData struct {
 	BasePath       string
 	ServerVariable string
 	PreferHeader   string
-}
-
-// clientField is the name of a resource's field in the root client: the plural of the
-// resource, e.g. Workspaces. Misc (operations without a resource) stays as is.
-func clientField(resource string) string {
-	if resource == "Misc" {
-		return resource
-	}
-	return plural(resource)
 }

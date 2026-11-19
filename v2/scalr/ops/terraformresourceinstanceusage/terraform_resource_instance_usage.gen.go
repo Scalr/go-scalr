@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// listTerraformResourceInstancesUsageRaw fetches one page of ListTerraformResourceInstancesUsage without decoding it.
-func (c *Client) listTerraformResourceInstancesUsageRaw(ctx context.Context, opts *ListTerraformResourceInstancesUsageOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/reports/resource-usage"
 
 	if opts == nil || opts.Filter.TFResourceUsage == "" {
@@ -78,18 +78,18 @@ func (c *Client) listTerraformResourceInstancesUsageRaw(ctx context.Context, opt
 
 // This endpoint lists terraform resource instances usage.
 //
-// ListTerraformResourceInstancesUsage iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListTerraformResourceInstancesUsagePage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListTerraformResourceInstancesUsage(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListTerraformResourceInstancesUsage(ctx context.Context, opts *ListTerraformResourceInstancesUsageOptions) iter.Seq2[*schemas.TerraformResourceInstanceUsage, error] {
-	var pageOpts ListTerraformResourceInstancesUsageOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.TerraformResourceInstanceUsage, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -99,14 +99,14 @@ func (c *Client) ListTerraformResourceInstancesUsage(ctx context.Context, opts *
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.TerraformResourceInstanceUsage], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListTerraformResourceInstancesUsagePage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListTerraformResourceInstancesUsagePage fetches a single page of results with its pagination metadata.
-// Use ListTerraformResourceInstancesUsage to iterate over all results.
-func (c *Client) ListTerraformResourceInstancesUsagePage(ctx context.Context, opts *ListTerraformResourceInstancesUsageOptions) (*client.Page[schemas.TerraformResourceInstanceUsage], error) {
-	resp, err := c.listTerraformResourceInstancesUsageRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.TerraformResourceInstanceUsage], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -137,8 +137,8 @@ func (c *Client) ListTerraformResourceInstancesUsagePage(ctx context.Context, op
 	return page, nil
 }
 
-// ListTerraformResourceInstancesUsageOptions holds the optional parameters of ListTerraformResourceInstancesUsage. A nil value is valid.
-type ListTerraformResourceInstancesUsageOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// The search string. Supports search by external id or resource address.
 	Query string
 	// Page number.
@@ -148,17 +148,17 @@ type ListTerraformResourceInstancesUsageOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// The comma-separated list of attributes.
-	Sort []ListTerraformResourceInstancesUsageSort
+	Sort []ListSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// The comma-separated list of relationship paths.
-	Include []ListTerraformResourceInstancesUsageInclude
+	Include []ListInclude
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListTerraformResourceInstancesUsageFilter
+	Filter ListFilter
 }
 
-// ListTerraformResourceInstancesUsageFilter holds the filters of ListTerraformResourceInstancesUsage.
-type ListTerraformResourceInstancesUsageFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// IsActive sets filter[is-active]. Filter by terraform resource usage status.
 	IsActive string
 	// IsDuplicate sets filter[is-duplicate]. Filter duplicate resources usage.
@@ -167,24 +167,24 @@ type ListTerraformResourceInstancesUsageFilter struct {
 	TFResourceUsage string
 }
 
-// ListTerraformResourceInstancesUsageSort is a value of the sort parameter of ListTerraformResourceInstancesUsage.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListTerraformResourceInstancesUsageSort string
+type ListSort string
 
-// Values of ListTerraformResourceInstancesUsageSort.
+// Values of ListSort.
 const (
-	ListTerraformResourceInstancesUsageSortIsActive  ListTerraformResourceInstancesUsageSort = "is-active"
-	ListTerraformResourceInstancesUsageSortName      ListTerraformResourceInstancesUsageSort = "name"
-	ListTerraformResourceInstancesUsageSortUpdatedAt ListTerraformResourceInstancesUsageSort = "updated-at"
+	ListSortIsActive  ListSort = "is-active"
+	ListSortName      ListSort = "name"
+	ListSortUpdatedAt ListSort = "updated-at"
 )
 
-// ListTerraformResourceInstancesUsageInclude is a value of the include parameter of ListTerraformResourceInstancesUsage.
-type ListTerraformResourceInstancesUsageInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListTerraformResourceInstancesUsageInclude.
+// Values of ListInclude.
 const (
-	ListTerraformResourceInstancesUsageIncludeEnvironment  ListTerraformResourceInstancesUsageInclude = "environment"
-	ListTerraformResourceInstancesUsageIncludeRun          ListTerraformResourceInstancesUsageInclude = "run"
-	ListTerraformResourceInstancesUsageIncludeStateVersion ListTerraformResourceInstancesUsageInclude = "state-version"
-	ListTerraformResourceInstancesUsageIncludeWorkspace    ListTerraformResourceInstancesUsageInclude = "workspace"
+	ListIncludeEnvironment  ListInclude = "environment"
+	ListIncludeRun          ListInclude = "run"
+	ListIncludeStateVersion ListInclude = "state-version"
+	ListIncludeWorkspace    ListInclude = "workspace"
 )

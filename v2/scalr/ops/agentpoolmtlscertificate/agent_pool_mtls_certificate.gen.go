@@ -88,8 +88,8 @@ func (c *Client) EnableMTLSEnforcement(ctx context.Context, agentPool string, op
 type EnableMTLSEnforcementOptions struct {
 }
 
-// listMTLSCertificatesRaw fetches one page of ListMTLSCertificates without decoding it.
-func (c *Client) listMTLSCertificatesRaw(ctx context.Context, agentPool string, opts *ListMTLSCertificatesOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, agentPool string, opts *ListOptions) (*client.Response, error) {
 	path := "/agent-pools/{agent_pool}/mtls-certificates"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -130,18 +130,18 @@ func (c *Client) listMTLSCertificatesRaw(ctx context.Context, agentPool string, 
 
 // Returns all mTLS certificates issued for the specified agent pool. Each certificate includes a computed “status“ field derived from its “is_active“ flag and “not_valid_after“ expiry.
 //
-// ListMTLSCertificates iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListMTLSCertificatesPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListMTLSCertificates(ctx, agentPool, opts) {
+//	for item, err := range c.List(ctx, agentPool, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListMTLSCertificates(ctx context.Context, agentPool string, opts *ListMTLSCertificatesOptions) iter.Seq2[*schemas.AgentPoolMTLSCertificate, error] {
-	var pageOpts ListMTLSCertificatesOptions
+func (c *Client) List(ctx context.Context, agentPool string, opts *ListOptions) iter.Seq2[*schemas.AgentPoolMTLSCertificate, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -151,14 +151,14 @@ func (c *Client) ListMTLSCertificates(ctx context.Context, agentPool string, opt
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AgentPoolMTLSCertificate], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListMTLSCertificatesPage(ctx, agentPool, &o)
+		return c.ListPage(ctx, agentPool, &o)
 	})
 }
 
-// ListMTLSCertificatesPage fetches a single page of results with its pagination metadata.
-// Use ListMTLSCertificates to iterate over all results.
-func (c *Client) ListMTLSCertificatesPage(ctx context.Context, agentPool string, opts *ListMTLSCertificatesOptions) (*client.Page[schemas.AgentPoolMTLSCertificate], error) {
-	resp, err := c.listMTLSCertificatesRaw(ctx, agentPool, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, agentPool string, opts *ListOptions) (*client.Page[schemas.AgentPoolMTLSCertificate], error) {
+	resp, err := c.listRaw(ctx, agentPool, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -189,8 +189,8 @@ func (c *Client) ListMTLSCertificatesPage(ctx context.Context, agentPool string,
 	return page, nil
 }
 
-// ListMTLSCertificatesOptions holds the optional parameters of ListMTLSCertificates. A nil value is valid.
-type ListMTLSCertificatesOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Search certificates by partial SHA-256 fingerprint.
 	Query string
 	// Page number
@@ -198,32 +198,32 @@ type ListMTLSCertificatesOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListMTLSCertificatesSort
+	Sort []ListSort
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListMTLSCertificatesFilter
+	Filter ListFilter
 }
 
-// ListMTLSCertificatesFilter holds the filters of ListMTLSCertificates.
-type ListMTLSCertificatesFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// CreatedBy sets filter[created-by]. Filter certificates by creator user ID.
 	CreatedBy string
 	// Status sets filter[status]. Filter certificates by status: active, expired, or revoked. Accepts a single value or the ``in:`` operator with a comma-separated list (e.g. ``in:active,expired``).
 	Status string
 }
 
-// ListMTLSCertificatesSort is a value of the sort parameter of ListMTLSCertificates.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListMTLSCertificatesSort string
+type ListSort string
 
-// Values of ListMTLSCertificatesSort.
+// Values of ListSort.
 const (
-	ListMTLSCertificatesSortCreatedAt     ListMTLSCertificatesSort = "created-at"
-	ListMTLSCertificatesSortNotValidAfter ListMTLSCertificatesSort = "not-valid-after"
-	ListMTLSCertificatesSortStatus        ListMTLSCertificatesSort = "status"
+	ListSortCreatedAt     ListSort = "created-at"
+	ListSortNotValidAfter ListSort = "not-valid-after"
+	ListSortStatus        ListSort = "status"
 )
 
 // Revokes an mTLS certificate by deactivating it. Agents presenting this certificate will no longer be accepted when mTLS enforcement is enabled on the pool.
-func (c *Client) RevokeMTLSCertificateRaw(ctx context.Context, agentPool string, certificateID string, opts *RevokeMTLSCertificateOptions) (*client.Response, error) {
+func (c *Client) RevokeRaw(ctx context.Context, agentPool string, certificateID string, opts *RevokeOptions) (*client.Response, error) {
 	path := "/agent-pools/{agent_pool}/mtls-certificates/{certificate_id}/actions/revoke"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -242,8 +242,8 @@ func (c *Client) RevokeMTLSCertificateRaw(ctx context.Context, agentPool string,
 }
 
 // Revokes an mTLS certificate by deactivating it. Agents presenting this certificate will no longer be accepted when mTLS enforcement is enabled on the pool.
-func (c *Client) RevokeMTLSCertificate(ctx context.Context, agentPool string, certificateID string, opts *RevokeMTLSCertificateOptions) error {
-	resp, err := c.RevokeMTLSCertificateRaw(ctx, agentPool, certificateID, opts)
+func (c *Client) Revoke(ctx context.Context, agentPool string, certificateID string, opts *RevokeOptions) error {
+	resp, err := c.RevokeRaw(ctx, agentPool, certificateID, opts)
 	if err != nil {
 		return err
 	}
@@ -252,9 +252,9 @@ func (c *Client) RevokeMTLSCertificate(ctx context.Context, agentPool string, ce
 	return nil
 }
 
-// RevokeMTLSCertificateOptions holds the optional parameters of RevokeMTLSCertificate. A nil value is valid.
+// RevokeOptions holds the optional parameters of Revoke. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type RevokeMTLSCertificateOptions struct {
+type RevokeOptions struct {
 }
 
 // This endpoint signs a CSR for an agent pool certificate to use it for agent mTLS connection. Example CSR generation with OpenSSL (EC P-256):: openssl ecparam -genkey -name prime256v1 -noout -out scalr-agent.key openssl req -new -key scalr-agent.key -out scalr-agent.csr -subj "/CN=agent-pool"

@@ -26,8 +26,64 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// listTerraformModuleUsageRaw fetches one page of ListTerraformModuleUsage without decoding it.
-func (c *Client) listTerraformModuleUsageRaw(ctx context.Context, opts *ListTerraformModuleUsageOptions) (*client.Response, error) {
+// This endpoint lists unique terraform module versions.
+func (c *Client) ListRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+	path := "/reports/module-versions-usage"
+
+	if opts == nil || opts.Filter.TFModuleUsage == "" {
+		return nil, fmt.Errorf("query parameter filter[tf-module-usage] is required")
+	}
+	params := url.Values{}
+	if opts != nil {
+		if opts.Filter.TFModuleUsage != "" {
+			params.Set("filter[tf-module-usage]", opts.Filter.TFModuleUsage)
+		}
+		if opts.Filter.Version != "" {
+			params.Set("filter[version]", opts.Filter.Version)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// This endpoint lists unique terraform module versions.
+func (c *Client) List(ctx context.Context, opts *ListOptions) (string, error) {
+	resp, err := c.ListRaw(ctx, opts)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("failed to read response body: %w", err)
+	}
+	return string(bodyBytes), nil
+}
+
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListFilter
+}
+
+// ListFilter holds the filters of List.
+type ListFilter struct {
+	// TFModuleUsage sets filter[tf-module-usage]. Filter by terraform module usage. Required.
+	TFModuleUsage string
+	// Version sets filter[version]. Filter by module version.
+	Version string
+}
+
+// listModuleUsageRaw fetches one page of ListModuleUsage without decoding it.
+func (c *Client) listModuleUsageRaw(ctx context.Context, opts *ListModuleUsageOptions) (*client.Response, error) {
 	path := "/reports/module-usage"
 
 	if opts == nil || opts.Filter.TFModuleUsage == "" {
@@ -82,18 +138,18 @@ func (c *Client) listTerraformModuleUsageRaw(ctx context.Context, opts *ListTerr
 
 // This endpoint lists terraform module usage.
 //
-// ListTerraformModuleUsage iterates over all results, fetching pages as needed. Stop early with break.
+// ListModuleUsage iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListTerraformModuleUsagePage to fetch a single page.
+// (default client.MaxPageSize). Use ListModuleUsagePage to fetch a single page.
 //
-//	for item, err := range c.ListTerraformModuleUsage(ctx, opts) {
+//	for item, err := range c.ListModuleUsage(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListTerraformModuleUsage(ctx context.Context, opts *ListTerraformModuleUsageOptions) iter.Seq2[*schemas.TerraformModuleVersionUsage, error] {
-	var pageOpts ListTerraformModuleUsageOptions
+func (c *Client) ListModuleUsage(ctx context.Context, opts *ListModuleUsageOptions) iter.Seq2[*schemas.TerraformModuleVersionUsage, error] {
+	var pageOpts ListModuleUsageOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -103,14 +159,14 @@ func (c *Client) ListTerraformModuleUsage(ctx context.Context, opts *ListTerrafo
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.TerraformModuleVersionUsage], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListTerraformModuleUsagePage(ctx, &o)
+		return c.ListModuleUsagePage(ctx, &o)
 	})
 }
 
-// ListTerraformModuleUsagePage fetches a single page of results with its pagination metadata.
-// Use ListTerraformModuleUsage to iterate over all results.
-func (c *Client) ListTerraformModuleUsagePage(ctx context.Context, opts *ListTerraformModuleUsageOptions) (*client.Page[schemas.TerraformModuleVersionUsage], error) {
-	resp, err := c.listTerraformModuleUsageRaw(ctx, opts)
+// ListModuleUsagePage fetches a single page of results with its pagination metadata.
+// Use ListModuleUsage to iterate over all results.
+func (c *Client) ListModuleUsagePage(ctx context.Context, opts *ListModuleUsageOptions) (*client.Page[schemas.TerraformModuleVersionUsage], error) {
+	resp, err := c.listModuleUsageRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -141,8 +197,8 @@ func (c *Client) ListTerraformModuleUsagePage(ctx context.Context, opts *ListTer
 	return page, nil
 }
 
-// ListTerraformModuleUsageOptions holds the optional parameters of ListTerraformModuleUsage. A nil value is valid.
-type ListTerraformModuleUsageOptions struct {
+// ListModuleUsageOptions holds the optional parameters of ListModuleUsage. A nil value is valid.
+type ListModuleUsageOptions struct {
 	// The search string. Supports search by workspace name.
 	Query string
 	// Page number.
@@ -152,17 +208,17 @@ type ListTerraformModuleUsageOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// The comma-separated list of attributes.
-	Sort []ListTerraformModuleUsageSort
+	Sort []ListModuleUsageSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// The comma-separated list of relationship paths.
-	Include []ListTerraformModuleUsageInclude
+	Include []ListModuleUsageInclude
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListTerraformModuleUsageFilter
+	Filter ListModuleUsageFilter
 }
 
-// ListTerraformModuleUsageFilter holds the filters of ListTerraformModuleUsage.
-type ListTerraformModuleUsageFilter struct {
+// ListModuleUsageFilter holds the filters of ListModuleUsage.
+type ListModuleUsageFilter struct {
 	// Environment sets filter[environment]. The environment ID to list modules usage for.
 	Environment string
 	// TFModuleUsage sets filter[tf-module-usage]. Filter by terraform module usage. Required.
@@ -173,79 +229,23 @@ type ListTerraformModuleUsageFilter struct {
 	Workspace string
 }
 
-// ListTerraformModuleUsageSort is a value of the sort parameter of ListTerraformModuleUsage.
+// ListModuleUsageSort is a value of the sort parameter of ListModuleUsage.
 // Use client.Desc for descending order.
-type ListTerraformModuleUsageSort string
+type ListModuleUsageSort string
 
-// Values of ListTerraformModuleUsageSort.
+// Values of ListModuleUsageSort.
 const (
-	ListTerraformModuleUsageSortCreatedAt   ListTerraformModuleUsageSort = "created-at"
-	ListTerraformModuleUsageSortEnvironment ListTerraformModuleUsageSort = "environment"
-	ListTerraformModuleUsageSortVersion     ListTerraformModuleUsageSort = "version"
-	ListTerraformModuleUsageSortWorkspace   ListTerraformModuleUsageSort = "workspace"
+	ListModuleUsageSortCreatedAt   ListModuleUsageSort = "created-at"
+	ListModuleUsageSortEnvironment ListModuleUsageSort = "environment"
+	ListModuleUsageSortVersion     ListModuleUsageSort = "version"
+	ListModuleUsageSortWorkspace   ListModuleUsageSort = "workspace"
 )
 
-// ListTerraformModuleUsageInclude is a value of the include parameter of ListTerraformModuleUsage.
-type ListTerraformModuleUsageInclude string
+// ListModuleUsageInclude is a value of the include parameter of ListModuleUsage.
+type ListModuleUsageInclude string
 
-// Values of ListTerraformModuleUsageInclude.
+// Values of ListModuleUsageInclude.
 const (
-	ListTerraformModuleUsageIncludeEnvironment ListTerraformModuleUsageInclude = "environment"
-	ListTerraformModuleUsageIncludeWorkspace   ListTerraformModuleUsageInclude = "workspace"
+	ListModuleUsageIncludeEnvironment ListModuleUsageInclude = "environment"
+	ListModuleUsageIncludeWorkspace   ListModuleUsageInclude = "workspace"
 )
-
-// This endpoint lists unique terraform module versions.
-func (c *Client) ListTerraformModuleVersionsUsageRaw(ctx context.Context, opts *ListTerraformModuleVersionsUsageOptions) (*client.Response, error) {
-	path := "/reports/module-versions-usage"
-
-	if opts == nil || opts.Filter.TFModuleUsage == "" {
-		return nil, fmt.Errorf("query parameter filter[tf-module-usage] is required")
-	}
-	params := url.Values{}
-	if opts != nil {
-		if opts.Filter.TFModuleUsage != "" {
-			params.Set("filter[tf-module-usage]", opts.Filter.TFModuleUsage)
-		}
-		if opts.Filter.Version != "" {
-			params.Set("filter[version]", opts.Filter.Version)
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint lists unique terraform module versions.
-func (c *Client) ListTerraformModuleVersionsUsage(ctx context.Context, opts *ListTerraformModuleVersionsUsageOptions) (string, error) {
-	resp, err := c.ListTerraformModuleVersionsUsageRaw(ctx, opts)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
-	}
-	return string(bodyBytes), nil
-}
-
-// ListTerraformModuleVersionsUsageOptions holds the optional parameters of ListTerraformModuleVersionsUsage. A nil value is valid.
-type ListTerraformModuleVersionsUsageOptions struct {
-	// Filter narrows the results. Unset fields are not sent.
-	Filter ListTerraformModuleVersionsUsageFilter
-}
-
-// ListTerraformModuleVersionsUsageFilter holds the filters of ListTerraformModuleVersionsUsage.
-type ListTerraformModuleVersionsUsageFilter struct {
-	// TFModuleUsage sets filter[tf-module-usage]. Filter by terraform module usage. Required.
-	TFModuleUsage string
-	// Version sets filter[version]. Filter by module version.
-	Version string
-}

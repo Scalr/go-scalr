@@ -60,7 +60,7 @@ type AssumeServiceAccountOptions struct {
 }
 
 // This endpoint creates access token.
-func (c *Client) CreateAccessTokenRaw(ctx context.Context, req *schemas.AccessTokenRequest, opts *CreateAccessTokenOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.AccessTokenRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/access-tokens"
 
 	params := url.Values{}
@@ -83,8 +83,8 @@ func (c *Client) CreateAccessTokenRaw(ctx context.Context, req *schemas.AccessTo
 }
 
 // This endpoint creates access token.
-func (c *Client) CreateAccessToken(ctx context.Context, req *schemas.AccessTokenRequest, opts *CreateAccessTokenOptions) (*schemas.AccessToken, error) {
-	resp, err := c.CreateAccessTokenRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.AccessTokenRequest, opts *CreateOptions) (*schemas.AccessToken, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -105,18 +105,18 @@ func (c *Client) CreateAccessToken(ctx context.Context, req *schemas.AccessToken
 	return &result.Data, nil
 }
 
-// CreateAccessTokenOptions holds the optional parameters of CreateAccessToken. A nil value is valid.
-type CreateAccessTokenOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []CreateAccessTokenInclude
+	Include []CreateInclude
 }
 
-// CreateAccessTokenInclude is a value of the include parameter of CreateAccessToken.
-type CreateAccessTokenInclude string
+// CreateInclude is a value of the include parameter of Create.
+type CreateInclude string
 
-// Values of CreateAccessTokenInclude.
+// Values of CreateInclude.
 const (
-	CreateAccessTokenIncludeCreatedBy CreateAccessTokenInclude = "created-by"
+	CreateIncludeCreatedBy CreateInclude = "created-by"
 )
 
 // This endpoint creates agent pool's access token.
@@ -248,7 +248,7 @@ const (
 )
 
 // Delete an access token by ID.
-func (c *Client) DeleteAccessTokenRaw(ctx context.Context, accessToken string, opts *DeleteAccessTokenOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, accessToken string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/access-tokens/{access_token}"
 	if accessToken == "" {
 		return nil, fmt.Errorf("accessToken must not be empty")
@@ -263,8 +263,8 @@ func (c *Client) DeleteAccessTokenRaw(ctx context.Context, accessToken string, o
 }
 
 // Delete an access token by ID.
-func (c *Client) DeleteAccessToken(ctx context.Context, accessToken string, opts *DeleteAccessTokenOptions) error {
-	resp, err := c.DeleteAccessTokenRaw(ctx, accessToken, opts)
+func (c *Client) Delete(ctx context.Context, accessToken string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, accessToken, opts)
 	if err != nil {
 		return err
 	}
@@ -273,13 +273,13 @@ func (c *Client) DeleteAccessToken(ctx context.Context, accessToken string, opts
 	return nil
 }
 
-// DeleteAccessTokenOptions holds the optional parameters of DeleteAccessToken. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteAccessTokenOptions struct {
+type DeleteOptions struct {
 }
 
 // Get an access token by ID.
-func (c *Client) GetAccessTokenRaw(ctx context.Context, accessToken string, opts *GetAccessTokenOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, accessToken string, opts *GetOptions) (*client.Response, error) {
 	path := "/access-tokens/{access_token}"
 	if accessToken == "" {
 		return nil, fmt.Errorf("accessToken must not be empty")
@@ -304,8 +304,8 @@ func (c *Client) GetAccessTokenRaw(ctx context.Context, accessToken string, opts
 }
 
 // Get an access token by ID.
-func (c *Client) GetAccessToken(ctx context.Context, accessToken string, opts *GetAccessTokenOptions) (*schemas.AccessToken, error) {
-	resp, err := c.GetAccessTokenRaw(ctx, accessToken, opts)
+func (c *Client) Get(ctx context.Context, accessToken string, opts *GetOptions) (*schemas.AccessToken, error) {
+	resp, err := c.GetRaw(ctx, accessToken, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -326,22 +326,22 @@ func (c *Client) GetAccessToken(ctx context.Context, accessToken string, opts *G
 	return &result.Data, nil
 }
 
-// GetAccessTokenOptions holds the optional parameters of GetAccessToken. A nil value is valid.
-type GetAccessTokenOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetAccessTokenInclude
+	Include []GetInclude
 }
 
-// GetAccessTokenInclude is a value of the include parameter of GetAccessToken.
-type GetAccessTokenInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetAccessTokenInclude.
+// Values of GetInclude.
 const (
-	GetAccessTokenIncludeCreatedBy GetAccessTokenInclude = "created-by"
+	GetIncludeCreatedBy GetInclude = "created-by"
 )
 
-// listAccessTokensRaw fetches one page of ListAccessTokens without decoding it.
-func (c *Client) listAccessTokensRaw(ctx context.Context, opts *ListAccessTokensOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/access-tokens"
 
 	params := url.Values{}
@@ -378,18 +378,18 @@ func (c *Client) listAccessTokensRaw(ctx context.Context, opts *ListAccessTokens
 
 // This endpoint lists user access tokens.
 //
-// ListAccessTokens iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListAccessTokensPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListAccessTokens(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListAccessTokens(ctx context.Context, opts *ListAccessTokensOptions) iter.Seq2[*schemas.AccessToken, error] {
-	var pageOpts ListAccessTokensOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.AccessToken, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -399,14 +399,14 @@ func (c *Client) ListAccessTokens(ctx context.Context, opts *ListAccessTokensOpt
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AccessToken], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListAccessTokensPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListAccessTokensPage fetches a single page of results with its pagination metadata.
-// Use ListAccessTokens to iterate over all results.
-func (c *Client) ListAccessTokensPage(ctx context.Context, opts *ListAccessTokensOptions) (*client.Page[schemas.AccessToken], error) {
-	resp, err := c.listAccessTokensRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.AccessToken], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -437,51 +437,51 @@ func (c *Client) ListAccessTokensPage(ctx context.Context, opts *ListAccessToken
 	return page, nil
 }
 
-// ListAccessTokensOptions holds the optional parameters of ListAccessTokens. A nil value is valid.
-type ListAccessTokensOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListAccessTokensSort
+	Sort []ListSort
 	// The comma-separated list of relationship paths.
-	Include []ListAccessTokensInclude
+	Include []ListInclude
 	// Query string
 	Query string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListAccessTokensFilter
+	Filter ListFilter
 }
 
-// ListAccessTokensFilter holds the filters of ListAccessTokens.
-type ListAccessTokensFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// IsExpired sets filter[is-expired]. Returns tokens by expiration status
 	IsExpired string
 }
 
-// ListAccessTokensSort is a value of the sort parameter of ListAccessTokens.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListAccessTokensSort string
+type ListSort string
 
-// Values of ListAccessTokensSort.
+// Values of ListSort.
 const (
-	ListAccessTokensSortCreatedAt   ListAccessTokensSort = "created-at"
-	ListAccessTokensSortDescription ListAccessTokensSort = "description"
-	ListAccessTokensSortExpiresAt   ListAccessTokensSort = "expires-at"
-	ListAccessTokensSortLastUsedAt  ListAccessTokensSort = "last-used-at"
-	ListAccessTokensSortName        ListAccessTokensSort = "name"
+	ListSortCreatedAt   ListSort = "created-at"
+	ListSortDescription ListSort = "description"
+	ListSortExpiresAt   ListSort = "expires-at"
+	ListSortLastUsedAt  ListSort = "last-used-at"
+	ListSortName        ListSort = "name"
 )
 
-// ListAccessTokensInclude is a value of the include parameter of ListAccessTokens.
-type ListAccessTokensInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListAccessTokensInclude.
+// Values of ListInclude.
 const (
-	ListAccessTokensIncludeCreatedBy ListAccessTokensInclude = "created-by"
+	ListIncludeCreatedBy ListInclude = "created-by"
 )
 
-// listAgentPoolAccessTokensRaw fetches one page of ListAgentPoolAccessTokens without decoding it.
-func (c *Client) listAgentPoolAccessTokensRaw(ctx context.Context, agentPool string, opts *ListAgentPoolAccessTokensOptions) (*client.Response, error) {
+// listAgentPoolTokensRaw fetches one page of ListAgentPoolTokens without decoding it.
+func (c *Client) listAgentPoolTokensRaw(ctx context.Context, agentPool string, opts *ListAgentPoolTokensOptions) (*client.Response, error) {
 	path := "/agent-pools/{agent_pool}/access-tokens"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -517,18 +517,18 @@ func (c *Client) listAgentPoolAccessTokensRaw(ctx context.Context, agentPool str
 	return &client.Response{Response: httpResp}, nil
 }
 
-// ListAgentPoolAccessTokens iterates over all results, fetching pages as needed. Stop early with break.
+// ListAgentPoolTokens iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListAgentPoolAccessTokensPage to fetch a single page.
+// (default client.MaxPageSize). Use ListAgentPoolTokensPage to fetch a single page.
 //
-//	for item, err := range c.ListAgentPoolAccessTokens(ctx, agentPool, opts) {
+//	for item, err := range c.ListAgentPoolTokens(ctx, agentPool, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListAgentPoolAccessTokens(ctx context.Context, agentPool string, opts *ListAgentPoolAccessTokensOptions) iter.Seq2[*schemas.AccessToken, error] {
-	var pageOpts ListAgentPoolAccessTokensOptions
+func (c *Client) ListAgentPoolTokens(ctx context.Context, agentPool string, opts *ListAgentPoolTokensOptions) iter.Seq2[*schemas.AccessToken, error] {
+	var pageOpts ListAgentPoolTokensOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -538,14 +538,14 @@ func (c *Client) ListAgentPoolAccessTokens(ctx context.Context, agentPool string
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AccessToken], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListAgentPoolAccessTokensPage(ctx, agentPool, &o)
+		return c.ListAgentPoolTokensPage(ctx, agentPool, &o)
 	})
 }
 
-// ListAgentPoolAccessTokensPage fetches a single page of results with its pagination metadata.
-// Use ListAgentPoolAccessTokens to iterate over all results.
-func (c *Client) ListAgentPoolAccessTokensPage(ctx context.Context, agentPool string, opts *ListAgentPoolAccessTokensOptions) (*client.Page[schemas.AccessToken], error) {
-	resp, err := c.listAgentPoolAccessTokensRaw(ctx, agentPool, opts)
+// ListAgentPoolTokensPage fetches a single page of results with its pagination metadata.
+// Use ListAgentPoolTokens to iterate over all results.
+func (c *Client) ListAgentPoolTokensPage(ctx context.Context, agentPool string, opts *ListAgentPoolTokensOptions) (*client.Page[schemas.AccessToken], error) {
+	resp, err := c.listAgentPoolTokensRaw(ctx, agentPool, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -576,43 +576,43 @@ func (c *Client) ListAgentPoolAccessTokensPage(ctx context.Context, agentPool st
 	return page, nil
 }
 
-// ListAgentPoolAccessTokensOptions holds the optional parameters of ListAgentPoolAccessTokens. A nil value is valid.
-type ListAgentPoolAccessTokensOptions struct {
+// ListAgentPoolTokensOptions holds the optional parameters of ListAgentPoolTokens. A nil value is valid.
+type ListAgentPoolTokensOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListAgentPoolAccessTokensSort
+	Sort []ListAgentPoolTokensSort
 	// The comma-separated list of relationship paths.
-	Include []ListAgentPoolAccessTokensInclude
+	Include []ListAgentPoolTokensInclude
 	// Query string
 	Query string
 }
 
-// ListAgentPoolAccessTokensSort is a value of the sort parameter of ListAgentPoolAccessTokens.
+// ListAgentPoolTokensSort is a value of the sort parameter of ListAgentPoolTokens.
 // Use client.Desc for descending order.
-type ListAgentPoolAccessTokensSort string
+type ListAgentPoolTokensSort string
 
-// Values of ListAgentPoolAccessTokensSort.
+// Values of ListAgentPoolTokensSort.
 const (
-	ListAgentPoolAccessTokensSortCreatedAt   ListAgentPoolAccessTokensSort = "created-at"
-	ListAgentPoolAccessTokensSortDescription ListAgentPoolAccessTokensSort = "description"
-	ListAgentPoolAccessTokensSortExpiresAt   ListAgentPoolAccessTokensSort = "expires-at"
-	ListAgentPoolAccessTokensSortLastUsedAt  ListAgentPoolAccessTokensSort = "last-used-at"
-	ListAgentPoolAccessTokensSortName        ListAgentPoolAccessTokensSort = "name"
+	ListAgentPoolTokensSortCreatedAt   ListAgentPoolTokensSort = "created-at"
+	ListAgentPoolTokensSortDescription ListAgentPoolTokensSort = "description"
+	ListAgentPoolTokensSortExpiresAt   ListAgentPoolTokensSort = "expires-at"
+	ListAgentPoolTokensSortLastUsedAt  ListAgentPoolTokensSort = "last-used-at"
+	ListAgentPoolTokensSortName        ListAgentPoolTokensSort = "name"
 )
 
-// ListAgentPoolAccessTokensInclude is a value of the include parameter of ListAgentPoolAccessTokens.
-type ListAgentPoolAccessTokensInclude string
+// ListAgentPoolTokensInclude is a value of the include parameter of ListAgentPoolTokens.
+type ListAgentPoolTokensInclude string
 
-// Values of ListAgentPoolAccessTokensInclude.
+// Values of ListAgentPoolTokensInclude.
 const (
-	ListAgentPoolAccessTokensIncludeCreatedBy ListAgentPoolAccessTokensInclude = "created-by"
+	ListAgentPoolTokensIncludeCreatedBy ListAgentPoolTokensInclude = "created-by"
 )
 
-// listServiceAccountAccessTokensRaw fetches one page of ListServiceAccountAccessTokens without decoding it.
-func (c *Client) listServiceAccountAccessTokensRaw(ctx context.Context, serviceAccount string, opts *ListServiceAccountAccessTokensOptions) (*client.Response, error) {
+// listServiceAccountTokensRaw fetches one page of ListServiceAccountTokens without decoding it.
+func (c *Client) listServiceAccountTokensRaw(ctx context.Context, serviceAccount string, opts *ListServiceAccountTokensOptions) (*client.Response, error) {
 	path := "/service-accounts/{service_account}/access-tokens"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -653,18 +653,18 @@ func (c *Client) listServiceAccountAccessTokensRaw(ctx context.Context, serviceA
 
 // This endpoint lists service account's access tokens.
 //
-// ListServiceAccountAccessTokens iterates over all results, fetching pages as needed. Stop early with break.
+// ListServiceAccountTokens iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListServiceAccountAccessTokensPage to fetch a single page.
+// (default client.MaxPageSize). Use ListServiceAccountTokensPage to fetch a single page.
 //
-//	for item, err := range c.ListServiceAccountAccessTokens(ctx, serviceAccount, opts) {
+//	for item, err := range c.ListServiceAccountTokens(ctx, serviceAccount, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListServiceAccountAccessTokens(ctx context.Context, serviceAccount string, opts *ListServiceAccountAccessTokensOptions) iter.Seq2[*schemas.AccessToken, error] {
-	var pageOpts ListServiceAccountAccessTokensOptions
+func (c *Client) ListServiceAccountTokens(ctx context.Context, serviceAccount string, opts *ListServiceAccountTokensOptions) iter.Seq2[*schemas.AccessToken, error] {
+	var pageOpts ListServiceAccountTokensOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -674,14 +674,14 @@ func (c *Client) ListServiceAccountAccessTokens(ctx context.Context, serviceAcco
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AccessToken], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListServiceAccountAccessTokensPage(ctx, serviceAccount, &o)
+		return c.ListServiceAccountTokensPage(ctx, serviceAccount, &o)
 	})
 }
 
-// ListServiceAccountAccessTokensPage fetches a single page of results with its pagination metadata.
-// Use ListServiceAccountAccessTokens to iterate over all results.
-func (c *Client) ListServiceAccountAccessTokensPage(ctx context.Context, serviceAccount string, opts *ListServiceAccountAccessTokensOptions) (*client.Page[schemas.AccessToken], error) {
-	resp, err := c.listServiceAccountAccessTokensRaw(ctx, serviceAccount, opts)
+// ListServiceAccountTokensPage fetches a single page of results with its pagination metadata.
+// Use ListServiceAccountTokens to iterate over all results.
+func (c *Client) ListServiceAccountTokensPage(ctx context.Context, serviceAccount string, opts *ListServiceAccountTokensOptions) (*client.Page[schemas.AccessToken], error) {
+	resp, err := c.listServiceAccountTokensRaw(ctx, serviceAccount, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -712,51 +712,51 @@ func (c *Client) ListServiceAccountAccessTokensPage(ctx context.Context, service
 	return page, nil
 }
 
-// ListServiceAccountAccessTokensOptions holds the optional parameters of ListServiceAccountAccessTokens. A nil value is valid.
-type ListServiceAccountAccessTokensOptions struct {
+// ListServiceAccountTokensOptions holds the optional parameters of ListServiceAccountTokens. A nil value is valid.
+type ListServiceAccountTokensOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListServiceAccountAccessTokensSort
+	Sort []ListServiceAccountTokensSort
 	// The comma-separated list of relationship paths.
-	Include []ListServiceAccountAccessTokensInclude
+	Include []ListServiceAccountTokensInclude
 	// Query string
 	Query string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListServiceAccountAccessTokensFilter
+	Filter ListServiceAccountTokensFilter
 }
 
-// ListServiceAccountAccessTokensFilter holds the filters of ListServiceAccountAccessTokens.
-type ListServiceAccountAccessTokensFilter struct {
+// ListServiceAccountTokensFilter holds the filters of ListServiceAccountTokens.
+type ListServiceAccountTokensFilter struct {
 	// IsExpired sets filter[is-expired]. Returns tokens by expiration status
 	IsExpired string
 }
 
-// ListServiceAccountAccessTokensSort is a value of the sort parameter of ListServiceAccountAccessTokens.
+// ListServiceAccountTokensSort is a value of the sort parameter of ListServiceAccountTokens.
 // Use client.Desc for descending order.
-type ListServiceAccountAccessTokensSort string
+type ListServiceAccountTokensSort string
 
-// Values of ListServiceAccountAccessTokensSort.
+// Values of ListServiceAccountTokensSort.
 const (
-	ListServiceAccountAccessTokensSortCreatedAt   ListServiceAccountAccessTokensSort = "created-at"
-	ListServiceAccountAccessTokensSortDescription ListServiceAccountAccessTokensSort = "description"
-	ListServiceAccountAccessTokensSortExpiresAt   ListServiceAccountAccessTokensSort = "expires-at"
-	ListServiceAccountAccessTokensSortLastUsedAt  ListServiceAccountAccessTokensSort = "last-used-at"
-	ListServiceAccountAccessTokensSortName        ListServiceAccountAccessTokensSort = "name"
+	ListServiceAccountTokensSortCreatedAt   ListServiceAccountTokensSort = "created-at"
+	ListServiceAccountTokensSortDescription ListServiceAccountTokensSort = "description"
+	ListServiceAccountTokensSortExpiresAt   ListServiceAccountTokensSort = "expires-at"
+	ListServiceAccountTokensSortLastUsedAt  ListServiceAccountTokensSort = "last-used-at"
+	ListServiceAccountTokensSortName        ListServiceAccountTokensSort = "name"
 )
 
-// ListServiceAccountAccessTokensInclude is a value of the include parameter of ListServiceAccountAccessTokens.
-type ListServiceAccountAccessTokensInclude string
+// ListServiceAccountTokensInclude is a value of the include parameter of ListServiceAccountTokens.
+type ListServiceAccountTokensInclude string
 
-// Values of ListServiceAccountAccessTokensInclude.
+// Values of ListServiceAccountTokensInclude.
 const (
-	ListServiceAccountAccessTokensIncludeCreatedBy ListServiceAccountAccessTokensInclude = "created-by"
+	ListServiceAccountTokensIncludeCreatedBy ListServiceAccountTokensInclude = "created-by"
 )
 
 // Update an access token by ID.
-func (c *Client) UpdateAccessTokenRaw(ctx context.Context, accessToken string, req *schemas.AccessTokenRequest, opts *UpdateAccessTokenOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, accessToken string, req *schemas.AccessTokenRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/access-tokens/{access_token}"
 	if accessToken == "" {
 		return nil, fmt.Errorf("accessToken must not be empty")
@@ -783,8 +783,8 @@ func (c *Client) UpdateAccessTokenRaw(ctx context.Context, accessToken string, r
 }
 
 // Update an access token by ID.
-func (c *Client) UpdateAccessToken(ctx context.Context, accessToken string, req *schemas.AccessTokenRequest, opts *UpdateAccessTokenOptions) (*schemas.AccessToken, error) {
-	resp, err := c.UpdateAccessTokenRaw(ctx, accessToken, req, opts)
+func (c *Client) Update(ctx context.Context, accessToken string, req *schemas.AccessTokenRequest, opts *UpdateOptions) (*schemas.AccessToken, error) {
+	resp, err := c.UpdateRaw(ctx, accessToken, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -805,16 +805,16 @@ func (c *Client) UpdateAccessToken(ctx context.Context, accessToken string, req 
 	return &result.Data, nil
 }
 
-// UpdateAccessTokenOptions holds the optional parameters of UpdateAccessToken. A nil value is valid.
-type UpdateAccessTokenOptions struct {
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []UpdateAccessTokenInclude
+	Include []UpdateInclude
 }
 
-// UpdateAccessTokenInclude is a value of the include parameter of UpdateAccessToken.
-type UpdateAccessTokenInclude string
+// UpdateInclude is a value of the include parameter of Update.
+type UpdateInclude string
 
-// Values of UpdateAccessTokenInclude.
+// Values of UpdateInclude.
 const (
-	UpdateAccessTokenIncludeCreatedBy UpdateAccessTokenInclude = "created-by"
+	UpdateIncludeCreatedBy UpdateInclude = "created-by"
 )

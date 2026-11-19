@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint creates Infracost integration.
-func (c *Client) CreateInfracostIntegrationRaw(ctx context.Context, req *schemas.InfracostIntegrationRequest, opts *CreateInfracostIntegrationOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.InfracostIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/integrations/infracost"
 
 	params := url.Values{}
@@ -49,8 +49,8 @@ func (c *Client) CreateInfracostIntegrationRaw(ctx context.Context, req *schemas
 }
 
 // This endpoint creates Infracost integration.
-func (c *Client) CreateInfracostIntegration(ctx context.Context, req *schemas.InfracostIntegrationRequest, opts *CreateInfracostIntegrationOptions) (*schemas.InfracostIntegration, error) {
-	resp, err := c.CreateInfracostIntegrationRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.InfracostIntegrationRequest, opts *CreateOptions) (*schemas.InfracostIntegration, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -71,21 +71,21 @@ func (c *Client) CreateInfracostIntegration(ctx context.Context, req *schemas.In
 	return &result.Data, nil
 }
 
-// CreateInfracostIntegrationOptions holds the optional parameters of CreateInfracostIntegration. A nil value is valid.
-type CreateInfracostIntegrationOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []CreateInfracostIntegrationInclude
+	Include []CreateInclude
 }
 
-// CreateInfracostIntegrationInclude is a value of the include parameter of CreateInfracostIntegration.
-type CreateInfracostIntegrationInclude string
+// CreateInclude is a value of the include parameter of Create.
+type CreateInclude string
 
-// Values of CreateInfracostIntegrationInclude.
+// Values of CreateInclude.
 const (
-	CreateInfracostIntegrationIncludeEnvironments CreateInfracostIntegrationInclude = "environments"
+	CreateIncludeEnvironments CreateInclude = "environments"
 )
 
-func (c *Client) DeleteInfracostIntegrationRaw(ctx context.Context, infracostIntegration string, opts *DeleteInfracostIntegrationOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, infracostIntegration string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/integrations/infracost/{infracost_integration}"
 	if infracostIntegration == "" {
 		return nil, fmt.Errorf("infracostIntegration must not be empty")
@@ -99,8 +99,8 @@ func (c *Client) DeleteInfracostIntegrationRaw(ctx context.Context, infracostInt
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteInfracostIntegration(ctx context.Context, infracostIntegration string, opts *DeleteInfracostIntegrationOptions) error {
-	resp, err := c.DeleteInfracostIntegrationRaw(ctx, infracostIntegration, opts)
+func (c *Client) Delete(ctx context.Context, infracostIntegration string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, infracostIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -109,13 +109,13 @@ func (c *Client) DeleteInfracostIntegration(ctx context.Context, infracostIntegr
 	return nil
 }
 
-// DeleteInfracostIntegrationOptions holds the optional parameters of DeleteInfracostIntegration. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteInfracostIntegrationOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific Infracost Integration.
-func (c *Client) GetInfracostIntegrationRaw(ctx context.Context, infracostIntegration string, opts *GetInfracostIntegrationOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, infracostIntegration string, opts *GetOptions) (*client.Response, error) {
 	path := "/integrations/infracost/{infracost_integration}"
 	if infracostIntegration == "" {
 		return nil, fmt.Errorf("infracostIntegration must not be empty")
@@ -140,8 +140,8 @@ func (c *Client) GetInfracostIntegrationRaw(ctx context.Context, infracostIntegr
 }
 
 // Show details of a specific Infracost Integration.
-func (c *Client) GetInfracostIntegration(ctx context.Context, infracostIntegration string, opts *GetInfracostIntegrationOptions) (*schemas.InfracostIntegration, error) {
-	resp, err := c.GetInfracostIntegrationRaw(ctx, infracostIntegration, opts)
+func (c *Client) Get(ctx context.Context, infracostIntegration string, opts *GetOptions) (*schemas.InfracostIntegration, error) {
+	resp, err := c.GetRaw(ctx, infracostIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -162,22 +162,22 @@ func (c *Client) GetInfracostIntegration(ctx context.Context, infracostIntegrati
 	return &result.Data, nil
 }
 
-// GetInfracostIntegrationOptions holds the optional parameters of GetInfracostIntegration. A nil value is valid.
-type GetInfracostIntegrationOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetInfracostIntegrationInclude
+	Include []GetInclude
 }
 
-// GetInfracostIntegrationInclude is a value of the include parameter of GetInfracostIntegration.
-type GetInfracostIntegrationInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetInfracostIntegrationInclude.
+// Values of GetInclude.
 const (
-	GetInfracostIntegrationIncludeEnvironments GetInfracostIntegrationInclude = "environments"
+	GetIncludeEnvironments GetInclude = "environments"
 )
 
-// listInfracostIntegrationsRaw fetches one page of ListInfracostIntegrations without decoding it.
-func (c *Client) listInfracostIntegrationsRaw(ctx context.Context, opts *ListInfracostIntegrationsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/integrations/infracost"
 
 	params := url.Values{}
@@ -214,18 +214,18 @@ func (c *Client) listInfracostIntegrationsRaw(ctx context.Context, opts *ListInf
 
 // This endpoint returns a list of Infracost integrations.
 //
-// ListInfracostIntegrations iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListInfracostIntegrationsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListInfracostIntegrations(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListInfracostIntegrations(ctx context.Context, opts *ListInfracostIntegrationsOptions) iter.Seq2[*schemas.InfracostIntegration, error] {
-	var pageOpts ListInfracostIntegrationsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.InfracostIntegration, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -235,14 +235,14 @@ func (c *Client) ListInfracostIntegrations(ctx context.Context, opts *ListInfrac
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.InfracostIntegration], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListInfracostIntegrationsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListInfracostIntegrationsPage fetches a single page of results with its pagination metadata.
-// Use ListInfracostIntegrations to iterate over all results.
-func (c *Client) ListInfracostIntegrationsPage(ctx context.Context, opts *ListInfracostIntegrationsOptions) (*client.Page[schemas.InfracostIntegration], error) {
-	resp, err := c.listInfracostIntegrationsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.InfracostIntegration], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -273,47 +273,47 @@ func (c *Client) ListInfracostIntegrationsPage(ctx context.Context, opts *ListIn
 	return page, nil
 }
 
-// ListInfracostIntegrationsOptions holds the optional parameters of ListInfracostIntegrations. A nil value is valid.
-type ListInfracostIntegrationsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []ListInfracostIntegrationsInclude
+	Include []ListInclude
 	// The comma-separated list of attributes.
-	Sort []ListInfracostIntegrationsSort
+	Sort []ListSort
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListInfracostIntegrationsFilter
+	Filter ListFilter
 }
 
-// ListInfracostIntegrationsFilter holds the filters of ListInfracostIntegrations.
-type ListInfracostIntegrationsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// InfracostIntegration sets filter[infracost-integration]. The ID(s) of the Infracost integration(s).
 	InfracostIntegration string
 	// Name sets filter[name]. The Infracost integration name filter.
 	Name string
 }
 
-// ListInfracostIntegrationsInclude is a value of the include parameter of ListInfracostIntegrations.
-type ListInfracostIntegrationsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListInfracostIntegrationsInclude.
+// Values of ListInclude.
 const (
-	ListInfracostIntegrationsIncludeEnvironments ListInfracostIntegrationsInclude = "environments"
+	ListIncludeEnvironments ListInclude = "environments"
 )
 
-// ListInfracostIntegrationsSort is a value of the sort parameter of ListInfracostIntegrations.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListInfracostIntegrationsSort string
+type ListSort string
 
-// Values of ListInfracostIntegrationsSort.
+// Values of ListSort.
 const (
-	ListInfracostIntegrationsSortName ListInfracostIntegrationsSort = "name"
+	ListSortName ListSort = "name"
 )
 
 // This endpoint updates Infracost integration.
-func (c *Client) UpdateInfracostIntegrationRaw(ctx context.Context, infracostIntegration string, req *schemas.InfracostIntegrationRequest, opts *UpdateInfracostIntegrationOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, infracostIntegration string, req *schemas.InfracostIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/integrations/infracost/{infracost_integration}"
 	if infracostIntegration == "" {
 		return nil, fmt.Errorf("infracostIntegration must not be empty")
@@ -340,8 +340,8 @@ func (c *Client) UpdateInfracostIntegrationRaw(ctx context.Context, infracostInt
 }
 
 // This endpoint updates Infracost integration.
-func (c *Client) UpdateInfracostIntegration(ctx context.Context, infracostIntegration string, req *schemas.InfracostIntegrationRequest, opts *UpdateInfracostIntegrationOptions) (*schemas.InfracostIntegration, error) {
-	resp, err := c.UpdateInfracostIntegrationRaw(ctx, infracostIntegration, req, opts)
+func (c *Client) Update(ctx context.Context, infracostIntegration string, req *schemas.InfracostIntegrationRequest, opts *UpdateOptions) (*schemas.InfracostIntegration, error) {
+	resp, err := c.UpdateRaw(ctx, infracostIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -362,16 +362,16 @@ func (c *Client) UpdateInfracostIntegration(ctx context.Context, infracostIntegr
 	return &result.Data, nil
 }
 
-// UpdateInfracostIntegrationOptions holds the optional parameters of UpdateInfracostIntegration. A nil value is valid.
-type UpdateInfracostIntegrationOptions struct {
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []UpdateInfracostIntegrationInclude
+	Include []UpdateInclude
 }
 
-// UpdateInfracostIntegrationInclude is a value of the include parameter of UpdateInfracostIntegration.
-type UpdateInfracostIntegrationInclude string
+// UpdateInclude is a value of the include parameter of Update.
+type UpdateInclude string
 
-// Values of UpdateInfracostIntegrationInclude.
+// Values of UpdateInclude.
 const (
-	UpdateInfracostIntegrationIncludeEnvironments UpdateInfracostIntegrationInclude = "environments"
+	UpdateIncludeEnvironments UpdateInclude = "environments"
 )

@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Register an account-scoped custom container image repository. The repository's semantic version tags are synchronized automatically.
-func (c *Client) CreateContainerImageRaw(ctx context.Context, req *schemas.ContainerImageRequest, opts *CreateContainerImageOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.ContainerImageRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/container-images"
 
 	// Wrap request in JSON:API envelope
@@ -39,8 +39,8 @@ func (c *Client) CreateContainerImageRaw(ctx context.Context, req *schemas.Conta
 }
 
 // Register an account-scoped custom container image repository. The repository's semantic version tags are synchronized automatically.
-func (c *Client) CreateContainerImage(ctx context.Context, req *schemas.ContainerImageRequest, opts *CreateContainerImageOptions) (*schemas.ContainerImage, error) {
-	resp, err := c.CreateContainerImageRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.ContainerImageRequest, opts *CreateOptions) (*schemas.ContainerImage, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -61,13 +61,13 @@ func (c *Client) CreateContainerImage(ctx context.Context, req *schemas.Containe
 	return &result.Data, nil
 }
 
-// CreateContainerImageOptions holds the optional parameters of CreateContainerImage. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateContainerImageOptions struct {
+type CreateOptions struct {
 }
 
 // Delete a custom container image and all of its versions.
-func (c *Client) DeleteContainerImageRaw(ctx context.Context, containerImage string, opts *DeleteContainerImageOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, containerImage string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/container-images/{container_image}"
 	if containerImage == "" {
 		return nil, fmt.Errorf("containerImage must not be empty")
@@ -82,8 +82,8 @@ func (c *Client) DeleteContainerImageRaw(ctx context.Context, containerImage str
 }
 
 // Delete a custom container image and all of its versions.
-func (c *Client) DeleteContainerImage(ctx context.Context, containerImage string, opts *DeleteContainerImageOptions) error {
-	resp, err := c.DeleteContainerImageRaw(ctx, containerImage, opts)
+func (c *Client) Delete(ctx context.Context, containerImage string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, containerImage, opts)
 	if err != nil {
 		return err
 	}
@@ -92,13 +92,13 @@ func (c *Client) DeleteContainerImage(ctx context.Context, containerImage string
 	return nil
 }
 
-// DeleteContainerImageOptions holds the optional parameters of DeleteContainerImage. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteContainerImageOptions struct {
+type DeleteOptions struct {
 }
 
 // Get a container image available to the current account.
-func (c *Client) GetContainerImageRaw(ctx context.Context, containerImage string, opts *GetContainerImageOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, containerImage string, opts *GetOptions) (*client.Response, error) {
 	path := "/container-images/{container_image}"
 	if containerImage == "" {
 		return nil, fmt.Errorf("containerImage must not be empty")
@@ -126,8 +126,8 @@ func (c *Client) GetContainerImageRaw(ctx context.Context, containerImage string
 }
 
 // Get a container image available to the current account.
-func (c *Client) GetContainerImage(ctx context.Context, containerImage string, opts *GetContainerImageOptions) (*schemas.ContainerImage, error) {
-	resp, err := c.GetContainerImageRaw(ctx, containerImage, opts)
+func (c *Client) Get(ctx context.Context, containerImage string, opts *GetOptions) (*schemas.ContainerImage, error) {
+	resp, err := c.GetRaw(ctx, containerImage, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -148,24 +148,24 @@ func (c *Client) GetContainerImage(ctx context.Context, containerImage string, o
 	return &result.Data, nil
 }
 
-// GetContainerImageOptions holds the optional parameters of GetContainerImage. A nil value is valid.
-type GetContainerImageOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetContainerImageInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetContainerImageInclude is a value of the include parameter of GetContainerImage.
-type GetContainerImageInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetContainerImageInclude.
+// Values of GetInclude.
 const (
-	GetContainerImageIncludeLatestVersion GetContainerImageInclude = "latest-version"
+	GetIncludeLatestVersion GetInclude = "latest-version"
 )
 
-// listContainerImagesRaw fetches one page of ListContainerImages without decoding it.
-func (c *Client) listContainerImagesRaw(ctx context.Context, opts *ListContainerImagesOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/container-images"
 
 	params := url.Values{}
@@ -205,18 +205,18 @@ func (c *Client) listContainerImagesRaw(ctx context.Context, opts *ListContainer
 
 // List container images available to the current account.
 //
-// ListContainerImages iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListContainerImagesPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListContainerImages(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListContainerImages(ctx context.Context, opts *ListContainerImagesOptions) iter.Seq2[*schemas.ContainerImage, error] {
-	var pageOpts ListContainerImagesOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.ContainerImage, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -226,14 +226,14 @@ func (c *Client) ListContainerImages(ctx context.Context, opts *ListContainerIma
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.ContainerImage], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListContainerImagesPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListContainerImagesPage fetches a single page of results with its pagination metadata.
-// Use ListContainerImages to iterate over all results.
-func (c *Client) ListContainerImagesPage(ctx context.Context, opts *ListContainerImagesOptions) (*client.Page[schemas.ContainerImage], error) {
-	resp, err := c.listContainerImagesRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.ContainerImage], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -264,50 +264,50 @@ func (c *Client) ListContainerImagesPage(ctx context.Context, opts *ListContaine
 	return page, nil
 }
 
-// ListContainerImagesOptions holds the optional parameters of ListContainerImages. A nil value is valid.
-type ListContainerImagesOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListContainerImagesSort
+	Sort []ListSort
 	// Query string, search by name or description.
 	Query string
 	// The comma-separated list of relationship paths.
-	Include []ListContainerImagesInclude
+	Include []ListInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListContainerImagesFilter
+	Filter ListFilter
 }
 
-// ListContainerImagesFilter holds the filters of ListContainerImages.
-type ListContainerImagesFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Visibility sets filter[visibility]. Filter by image visibility: system or public. Accepts a single value, the ``ne:`` operator with a single value, or the ``in:`` operator with a comma-separated list.
 	Visibility string
 }
 
-// ListContainerImagesSort is a value of the sort parameter of ListContainerImages.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListContainerImagesSort string
+type ListSort string
 
-// Values of ListContainerImagesSort.
+// Values of ListSort.
 const (
-	ListContainerImagesSortCreatedAt ListContainerImagesSort = "created-at"
-	ListContainerImagesSortName      ListContainerImagesSort = "name"
+	ListSortCreatedAt ListSort = "created-at"
+	ListSortName      ListSort = "name"
 )
 
-// ListContainerImagesInclude is a value of the include parameter of ListContainerImages.
-type ListContainerImagesInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListContainerImagesInclude.
+// Values of ListInclude.
 const (
-	ListContainerImagesIncludeLatestVersion ListContainerImagesInclude = "latest-version"
+	ListIncludeLatestVersion ListInclude = "latest-version"
 )
 
 // Schedule synchronization of the semantic version tags of a custom container image. The response carries the image in the “pending“ state; poll it for the outcome.
-func (c *Client) SyncContainerImageRaw(ctx context.Context, containerImage string, opts *SyncContainerImageOptions) (*client.Response, error) {
+func (c *Client) SyncRaw(ctx context.Context, containerImage string, opts *SyncOptions) (*client.Response, error) {
 	path := "/container-images/{container_image}/actions/sync"
 	if containerImage == "" {
 		return nil, fmt.Errorf("containerImage must not be empty")
@@ -322,8 +322,8 @@ func (c *Client) SyncContainerImageRaw(ctx context.Context, containerImage strin
 }
 
 // Schedule synchronization of the semantic version tags of a custom container image. The response carries the image in the “pending“ state; poll it for the outcome.
-func (c *Client) SyncContainerImage(ctx context.Context, containerImage string, opts *SyncContainerImageOptions) error {
-	resp, err := c.SyncContainerImageRaw(ctx, containerImage, opts)
+func (c *Client) Sync(ctx context.Context, containerImage string, opts *SyncOptions) error {
+	resp, err := c.SyncRaw(ctx, containerImage, opts)
 	if err != nil {
 		return err
 	}
@@ -332,7 +332,7 @@ func (c *Client) SyncContainerImage(ctx context.Context, containerImage string, 
 	return nil
 }
 
-// SyncContainerImageOptions holds the optional parameters of SyncContainerImage. A nil value is valid.
+// SyncOptions holds the optional parameters of Sync. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type SyncContainerImageOptions struct {
+type SyncOptions struct {
 }

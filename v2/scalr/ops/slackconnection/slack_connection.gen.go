@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Remove Slack App connection for the account.
-func (c *Client) DeleteSlackConnectionRaw(ctx context.Context, account string, opts *DeleteSlackConnectionOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, account string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/integrations/slack/{account}/connection"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -41,8 +41,8 @@ func (c *Client) DeleteSlackConnectionRaw(ctx context.Context, account string, o
 }
 
 // Remove Slack App connection for the account.
-func (c *Client) DeleteSlackConnection(ctx context.Context, account string, opts *DeleteSlackConnectionOptions) error {
-	resp, err := c.DeleteSlackConnectionRaw(ctx, account, opts)
+func (c *Client) Delete(ctx context.Context, account string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, account, opts)
 	if err != nil {
 		return err
 	}
@@ -51,52 +51,13 @@ func (c *Client) DeleteSlackConnection(ctx context.Context, account string, opts
 	return nil
 }
 
-// DeleteSlackConnectionOptions holds the optional parameters of DeleteSlackConnection. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteSlackConnectionOptions struct {
-}
-
-// Get a specific Slack channel by ID.
-func (c *Client) GetSlackChannelRaw(ctx context.Context, account string, channelID string, opts *GetSlackChannelOptions) (*client.Response, error) {
-	path := "/integrations/slack/{account}/connection/channels/{channel_id}"
-	if account == "" {
-		return nil, fmt.Errorf("account must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
-	if channelID == "" {
-		return nil, fmt.Errorf("channelID must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{channel_id}", url.PathEscape(channelID))
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// Get a specific Slack channel by ID.
-func (c *Client) GetSlackChannel(ctx context.Context, account string, channelID string, opts *GetSlackChannelOptions) (string, error) {
-	resp, err := c.GetSlackChannelRaw(ctx, account, channelID, opts)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
-	}
-	return string(bodyBytes), nil
-}
-
-// GetSlackChannelOptions holds the optional parameters of GetSlackChannel. A nil value is valid.
-// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetSlackChannelOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of account's Slack App connection.
-func (c *Client) GetSlackConnectionRaw(ctx context.Context, account string, opts *GetSlackConnectionOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, account string, opts *GetOptions) (*client.Response, error) {
 	path := "/integrations/slack/{account}/connection"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -111,8 +72,8 @@ func (c *Client) GetSlackConnectionRaw(ctx context.Context, account string, opts
 }
 
 // Show details of account's Slack App connection.
-func (c *Client) GetSlackConnection(ctx context.Context, account string, opts *GetSlackConnectionOptions) (*schemas.SlackConnection, error) {
-	resp, err := c.GetSlackConnectionRaw(ctx, account, opts)
+func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*schemas.SlackConnection, error) {
+	resp, err := c.GetRaw(ctx, account, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -133,13 +94,52 @@ func (c *Client) GetSlackConnection(ctx context.Context, account string, opts *G
 	return &result.Data, nil
 }
 
-// GetSlackConnectionOptions holds the optional parameters of GetSlackConnection. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetSlackConnectionOptions struct {
+type GetOptions struct {
+}
+
+// Get a specific Slack channel by ID.
+func (c *Client) GetChannelRaw(ctx context.Context, account string, channelID string, opts *GetChannelOptions) (*client.Response, error) {
+	path := "/integrations/slack/{account}/connection/channels/{channel_id}"
+	if account == "" {
+		return nil, fmt.Errorf("account must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
+	if channelID == "" {
+		return nil, fmt.Errorf("channelID must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{channel_id}", url.PathEscape(channelID))
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// Get a specific Slack channel by ID.
+func (c *Client) GetChannel(ctx context.Context, account string, channelID string, opts *GetChannelOptions) (string, error) {
+	resp, err := c.GetChannelRaw(ctx, account, channelID, opts)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("failed to read response body: %w", err)
+	}
+	return string(bodyBytes), nil
+}
+
+// GetChannelOptions holds the optional parameters of GetChannel. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetChannelOptions struct {
 }
 
 // Get a list of channels from associated Slack workspace.
-func (c *Client) ListSlackChannelsRaw(ctx context.Context, account string, opts *ListSlackChannelsOptions) (*client.Response, error) {
+func (c *Client) ListChannelsRaw(ctx context.Context, account string, opts *ListChannelsOptions) (*client.Response, error) {
 	path := "/integrations/slack/{account}/connection/channels"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -173,8 +173,8 @@ func (c *Client) ListSlackChannelsRaw(ctx context.Context, account string, opts 
 }
 
 // Get a list of channels from associated Slack workspace.
-func (c *Client) ListSlackChannels(ctx context.Context, account string, opts *ListSlackChannelsOptions) (string, error) {
-	resp, err := c.ListSlackChannelsRaw(ctx, account, opts)
+func (c *Client) ListChannels(ctx context.Context, account string, opts *ListChannelsOptions) (string, error) {
+	resp, err := c.ListChannelsRaw(ctx, account, opts)
 	if err != nil {
 		return "", err
 	}
@@ -187,8 +187,8 @@ func (c *Client) ListSlackChannels(ctx context.Context, account string, opts *Li
 	return string(bodyBytes), nil
 }
 
-// ListSlackChannelsOptions holds the optional parameters of ListSlackChannels. A nil value is valid.
-type ListSlackChannelsOptions struct {
+// ListChannelsOptions holds the optional parameters of ListChannels. A nil value is valid.
+type ListChannelsOptions struct {
 	// The search string. Supports search by channel name.
 	Query string
 	// Invalidate cache for the request

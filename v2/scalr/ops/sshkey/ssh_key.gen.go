@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new SSH key.
-func (c *Client) CreateSSHKeyRaw(ctx context.Context, req *schemas.SSHKeyRequest, opts *CreateSSHKeyOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.SSHKeyRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/ssh-keys"
 
 	// Wrap request in JSON:API envelope
@@ -39,8 +39,8 @@ func (c *Client) CreateSSHKeyRaw(ctx context.Context, req *schemas.SSHKeyRequest
 }
 
 // Create a new SSH key.
-func (c *Client) CreateSSHKey(ctx context.Context, req *schemas.SSHKeyRequest, opts *CreateSSHKeyOptions) (*schemas.SSHKey, error) {
-	resp, err := c.CreateSSHKeyRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.SSHKeyRequest, opts *CreateOptions) (*schemas.SSHKey, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -61,13 +61,13 @@ func (c *Client) CreateSSHKey(ctx context.Context, req *schemas.SSHKeyRequest, o
 	return &result.Data, nil
 }
 
-// CreateSSHKeyOptions holds the optional parameters of CreateSSHKey. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateSSHKeyOptions struct {
+type CreateOptions struct {
 }
 
 // The endpoint deletes an SSH key by ID.
-func (c *Client) DeleteSSHKeyRaw(ctx context.Context, accountSSHKey string, opts *DeleteSSHKeyOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, accountSSHKey string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/ssh-keys/{account_ssh_key}"
 	if accountSSHKey == "" {
 		return nil, fmt.Errorf("accountSSHKey must not be empty")
@@ -82,8 +82,8 @@ func (c *Client) DeleteSSHKeyRaw(ctx context.Context, accountSSHKey string, opts
 }
 
 // The endpoint deletes an SSH key by ID.
-func (c *Client) DeleteSSHKey(ctx context.Context, accountSSHKey string, opts *DeleteSSHKeyOptions) error {
-	resp, err := c.DeleteSSHKeyRaw(ctx, accountSSHKey, opts)
+func (c *Client) Delete(ctx context.Context, accountSSHKey string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, accountSSHKey, opts)
 	if err != nil {
 		return err
 	}
@@ -92,13 +92,13 @@ func (c *Client) DeleteSSHKey(ctx context.Context, accountSSHKey string, opts *D
 	return nil
 }
 
-// DeleteSSHKeyOptions holds the optional parameters of DeleteSSHKey. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteSSHKeyOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific SSH key.
-func (c *Client) GetSSHKeyRaw(ctx context.Context, accountSSHKey string, opts *GetSSHKeyOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, accountSSHKey string, opts *GetOptions) (*client.Response, error) {
 	path := "/ssh-keys/{account_ssh_key}"
 	if accountSSHKey == "" {
 		return nil, fmt.Errorf("accountSSHKey must not be empty")
@@ -113,8 +113,8 @@ func (c *Client) GetSSHKeyRaw(ctx context.Context, accountSSHKey string, opts *G
 }
 
 // Show details of a specific SSH key.
-func (c *Client) GetSSHKey(ctx context.Context, accountSSHKey string, opts *GetSSHKeyOptions) (*schemas.SSHKey, error) {
-	resp, err := c.GetSSHKeyRaw(ctx, accountSSHKey, opts)
+func (c *Client) Get(ctx context.Context, accountSSHKey string, opts *GetOptions) (*schemas.SSHKey, error) {
+	resp, err := c.GetRaw(ctx, accountSSHKey, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -135,13 +135,13 @@ func (c *Client) GetSSHKey(ctx context.Context, accountSSHKey string, opts *GetS
 	return &result.Data, nil
 }
 
-// GetSSHKeyOptions holds the optional parameters of GetSSHKey. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetSSHKeyOptions struct {
+type GetOptions struct {
 }
 
-// listSSHKeysRaw fetches one page of ListSSHKeys without decoding it.
-func (c *Client) listSSHKeysRaw(ctx context.Context, opts *ListSSHKeysOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/ssh-keys"
 
 	params := url.Values{}
@@ -187,18 +187,18 @@ func (c *Client) listSSHKeysRaw(ctx context.Context, opts *ListSSHKeysOptions) (
 
 // This endpoint returns a list of SSH keys by various filters.
 //
-// ListSSHKeys iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListSSHKeysPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListSSHKeys(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListSSHKeys(ctx context.Context, opts *ListSSHKeysOptions) iter.Seq2[*schemas.SSHKey, error] {
-	var pageOpts ListSSHKeysOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.SSHKey, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -208,14 +208,14 @@ func (c *Client) ListSSHKeys(ctx context.Context, opts *ListSSHKeysOptions) iter
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.SSHKey], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListSSHKeysPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListSSHKeysPage fetches a single page of results with its pagination metadata.
-// Use ListSSHKeys to iterate over all results.
-func (c *Client) ListSSHKeysPage(ctx context.Context, opts *ListSSHKeysOptions) (*client.Page[schemas.SSHKey], error) {
-	resp, err := c.listSSHKeysRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.SSHKey], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -246,8 +246,8 @@ func (c *Client) ListSSHKeysPage(ctx context.Context, opts *ListSSHKeysOptions) 
 	return page, nil
 }
 
-// ListSSHKeysOptions holds the optional parameters of ListSSHKeys. A nil value is valid.
-type ListSSHKeysOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
@@ -255,15 +255,15 @@ type ListSSHKeysOptions struct {
 	// The search string. Supports search by name of the SSH key.
 	Query string
 	// The comma-separated list of attributes.
-	Sort []ListSSHKeysSort
+	Sort []ListSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListSSHKeysFilter
+	Filter ListFilter
 }
 
-// ListSSHKeysFilter holds the filters of ListSSHKeys.
-type ListSSHKeysFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Account sets filter[account]. The SSH key account filter.
 	Account string
 	// AccountSSHKey sets filter[account-ssh-key]. The ID(s) of the SSH key(s).
@@ -274,18 +274,18 @@ type ListSSHKeysFilter struct {
 	Name string
 }
 
-// ListSSHKeysSort is a value of the sort parameter of ListSSHKeys.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListSSHKeysSort string
+type ListSort string
 
-// Values of ListSSHKeysSort.
+// Values of ListSort.
 const (
-	ListSSHKeysSortCreatedAt ListSSHKeysSort = "created-at"
-	ListSSHKeysSortName      ListSSHKeysSort = "name"
+	ListSortCreatedAt ListSort = "created-at"
+	ListSortName      ListSort = "name"
 )
 
 // This endpoint allows updates to attributes of an existing SSH key.
-func (c *Client) UpdateSSHKeyRaw(ctx context.Context, accountSSHKey string, req *schemas.SSHKeyRequest, opts *UpdateSSHKeyOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, accountSSHKey string, req *schemas.SSHKeyRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/ssh-keys/{account_ssh_key}"
 	if accountSSHKey == "" {
 		return nil, fmt.Errorf("accountSSHKey must not be empty")
@@ -302,8 +302,8 @@ func (c *Client) UpdateSSHKeyRaw(ctx context.Context, accountSSHKey string, req 
 }
 
 // This endpoint allows updates to attributes of an existing SSH key.
-func (c *Client) UpdateSSHKey(ctx context.Context, accountSSHKey string, req *schemas.SSHKeyRequest, opts *UpdateSSHKeyOptions) (*schemas.SSHKey, error) {
-	resp, err := c.UpdateSSHKeyRaw(ctx, accountSSHKey, req, opts)
+func (c *Client) Update(ctx context.Context, accountSSHKey string, req *schemas.SSHKeyRequest, opts *UpdateOptions) (*schemas.SSHKey, error) {
+	resp, err := c.UpdateRaw(ctx, accountSSHKey, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -324,7 +324,7 @@ func (c *Client) UpdateSSHKey(ctx context.Context, accountSSHKey string, req *sc
 	return &result.Data, nil
 }
 
-// UpdateSSHKeyOptions holds the optional parameters of UpdateSSHKey. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateSSHKeyOptions struct {
+type UpdateOptions struct {
 }

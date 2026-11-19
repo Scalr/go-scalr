@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint returns a single webhook integration delivery.
-func (c *Client) GetWebhookIntegrationDeliveryRaw(ctx context.Context, webhookDelivery string, opts *GetWebhookIntegrationDeliveryOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, webhookDelivery string, opts *GetOptions) (*client.Response, error) {
 	path := "/integrations/webhook-deliveries/{webhook_delivery}"
 	if webhookDelivery == "" {
 		return nil, fmt.Errorf("webhookDelivery must not be empty")
@@ -54,8 +54,8 @@ func (c *Client) GetWebhookIntegrationDeliveryRaw(ctx context.Context, webhookDe
 }
 
 // This endpoint returns a single webhook integration delivery.
-func (c *Client) GetWebhookIntegrationDelivery(ctx context.Context, webhookDelivery string, opts *GetWebhookIntegrationDeliveryOptions) (*schemas.WebhookIntegrationDelivery, error) {
-	resp, err := c.GetWebhookIntegrationDeliveryRaw(ctx, webhookDelivery, opts)
+func (c *Client) Get(ctx context.Context, webhookDelivery string, opts *GetOptions) (*schemas.WebhookIntegrationDelivery, error) {
+	resp, err := c.GetRaw(ctx, webhookDelivery, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -76,29 +76,29 @@ func (c *Client) GetWebhookIntegrationDelivery(ctx context.Context, webhookDeliv
 	return &result.Data, nil
 }
 
-// GetWebhookIntegrationDeliveryOptions holds the optional parameters of GetWebhookIntegrationDelivery. A nil value is valid.
-type GetWebhookIntegrationDeliveryOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetWebhookIntegrationDeliveryInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetWebhookIntegrationDeliveryInclude is a value of the include parameter of GetWebhookIntegrationDelivery.
-type GetWebhookIntegrationDeliveryInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetWebhookIntegrationDeliveryInclude.
+// Values of GetInclude.
 const (
-	GetWebhookIntegrationDeliveryIncludeEnvironment GetWebhookIntegrationDeliveryInclude = "environment"
-	GetWebhookIntegrationDeliveryIncludeEvent       GetWebhookIntegrationDeliveryInclude = "event"
-	GetWebhookIntegrationDeliveryIncludeRun         GetWebhookIntegrationDeliveryInclude = "run"
-	GetWebhookIntegrationDeliveryIncludeTriggeredBy GetWebhookIntegrationDeliveryInclude = "triggered-by"
-	GetWebhookIntegrationDeliveryIncludeWebhook     GetWebhookIntegrationDeliveryInclude = "webhook"
-	GetWebhookIntegrationDeliveryIncludeWorkspace   GetWebhookIntegrationDeliveryInclude = "workspace"
+	GetIncludeEnvironment GetInclude = "environment"
+	GetIncludeEvent       GetInclude = "event"
+	GetIncludeRun         GetInclude = "run"
+	GetIncludeTriggeredBy GetInclude = "triggered-by"
+	GetIncludeWebhook     GetInclude = "webhook"
+	GetIncludeWorkspace   GetInclude = "workspace"
 )
 
-// listWebhookIntegrationDeliveriesRaw fetches one page of ListWebhookIntegrationDeliveries without decoding it.
-func (c *Client) listWebhookIntegrationDeliveriesRaw(ctx context.Context, opts *ListWebhookIntegrationDeliveriesOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/integrations/webhook-deliveries"
 
 	params := url.Values{}
@@ -159,18 +159,18 @@ func (c *Client) listWebhookIntegrationDeliveriesRaw(ctx context.Context, opts *
 
 // This endpoint returns a list of webhook integration deliveries filtered according to various criteria.
 //
-// ListWebhookIntegrationDeliveries iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListWebhookIntegrationDeliveriesPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListWebhookIntegrationDeliveries(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListWebhookIntegrationDeliveries(ctx context.Context, opts *ListWebhookIntegrationDeliveriesOptions) iter.Seq2[*schemas.WebhookIntegrationDelivery, error] {
-	var pageOpts ListWebhookIntegrationDeliveriesOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.WebhookIntegrationDelivery, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -180,14 +180,14 @@ func (c *Client) ListWebhookIntegrationDeliveries(ctx context.Context, opts *Lis
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.WebhookIntegrationDelivery], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListWebhookIntegrationDeliveriesPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListWebhookIntegrationDeliveriesPage fetches a single page of results with its pagination metadata.
-// Use ListWebhookIntegrationDeliveries to iterate over all results.
-func (c *Client) ListWebhookIntegrationDeliveriesPage(ctx context.Context, opts *ListWebhookIntegrationDeliveriesOptions) (*client.Page[schemas.WebhookIntegrationDelivery], error) {
-	resp, err := c.listWebhookIntegrationDeliveriesRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.WebhookIntegrationDelivery], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -218,26 +218,26 @@ func (c *Client) ListWebhookIntegrationDeliveriesPage(ctx context.Context, opts 
 	return page, nil
 }
 
-// ListWebhookIntegrationDeliveriesOptions holds the optional parameters of ListWebhookIntegrationDeliveries. A nil value is valid.
-type ListWebhookIntegrationDeliveriesOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []ListWebhookIntegrationDeliveriesInclude
+	Include []ListInclude
 	// The comma-separated list of attributes.
-	Sort []ListWebhookIntegrationDeliveriesSort
+	Sort []ListSort
 	// Query string
 	Query string
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListWebhookIntegrationDeliveriesFilter
+	Filter ListFilter
 }
 
-// ListWebhookIntegrationDeliveriesFilter holds the filters of ListWebhookIntegrationDeliveries.
-type ListWebhookIntegrationDeliveriesFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Environment sets filter[environment]. Environment filter
 	Environment string
 	// Event sets filter[event]. Event filter
@@ -256,28 +256,28 @@ type ListWebhookIntegrationDeliveriesFilter struct {
 	Workspace string
 }
 
-// ListWebhookIntegrationDeliveriesInclude is a value of the include parameter of ListWebhookIntegrationDeliveries.
-type ListWebhookIntegrationDeliveriesInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListWebhookIntegrationDeliveriesInclude.
+// Values of ListInclude.
 const (
-	ListWebhookIntegrationDeliveriesIncludeEnvironment ListWebhookIntegrationDeliveriesInclude = "environment"
-	ListWebhookIntegrationDeliveriesIncludeEvent       ListWebhookIntegrationDeliveriesInclude = "event"
-	ListWebhookIntegrationDeliveriesIncludeRun         ListWebhookIntegrationDeliveriesInclude = "run"
-	ListWebhookIntegrationDeliveriesIncludeTriggeredBy ListWebhookIntegrationDeliveriesInclude = "triggered-by"
-	ListWebhookIntegrationDeliveriesIncludeWebhook     ListWebhookIntegrationDeliveriesInclude = "webhook"
-	ListWebhookIntegrationDeliveriesIncludeWorkspace   ListWebhookIntegrationDeliveriesInclude = "workspace"
+	ListIncludeEnvironment ListInclude = "environment"
+	ListIncludeEvent       ListInclude = "event"
+	ListIncludeRun         ListInclude = "run"
+	ListIncludeTriggeredBy ListInclude = "triggered-by"
+	ListIncludeWebhook     ListInclude = "webhook"
+	ListIncludeWorkspace   ListInclude = "workspace"
 )
 
-// ListWebhookIntegrationDeliveriesSort is a value of the sort parameter of ListWebhookIntegrationDeliveries.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListWebhookIntegrationDeliveriesSort string
+type ListSort string
 
-// Values of ListWebhookIntegrationDeliveriesSort.
+// Values of ListSort.
 const (
-	ListWebhookIntegrationDeliveriesSortEvent        ListWebhookIntegrationDeliveriesSort = "event"
-	ListWebhookIntegrationDeliveriesSortResponseCode ListWebhookIntegrationDeliveriesSort = "response-code"
-	ListWebhookIntegrationDeliveriesSortRun          ListWebhookIntegrationDeliveriesSort = "run"
-	ListWebhookIntegrationDeliveriesSortTriggeredAt  ListWebhookIntegrationDeliveriesSort = "triggered-at"
-	ListWebhookIntegrationDeliveriesSortWebhook      ListWebhookIntegrationDeliveriesSort = "webhook"
+	ListSortEvent        ListSort = "event"
+	ListSortResponseCode ListSort = "response-code"
+	ListSortRun          ListSort = "run"
+	ListSortTriggeredAt  ListSort = "triggered-at"
+	ListSortWebhook      ListSort = "webhook"
 )

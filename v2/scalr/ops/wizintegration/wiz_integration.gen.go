@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint creates a Wiz integration.
-func (c *Client) CreateWizIntegrationRaw(ctx context.Context, req *schemas.WizIntegrationRequest, opts *CreateWizIntegrationOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.WizIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/integrations/wiz"
 
 	params := url.Values{}
@@ -49,8 +49,8 @@ func (c *Client) CreateWizIntegrationRaw(ctx context.Context, req *schemas.WizIn
 }
 
 // This endpoint creates a Wiz integration.
-func (c *Client) CreateWizIntegration(ctx context.Context, req *schemas.WizIntegrationRequest, opts *CreateWizIntegrationOptions) (*schemas.WizIntegration, error) {
-	resp, err := c.CreateWizIntegrationRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.WizIntegrationRequest, opts *CreateOptions) (*schemas.WizIntegration, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -71,21 +71,21 @@ func (c *Client) CreateWizIntegration(ctx context.Context, req *schemas.WizInteg
 	return &result.Data, nil
 }
 
-// CreateWizIntegrationOptions holds the optional parameters of CreateWizIntegration. A nil value is valid.
-type CreateWizIntegrationOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []CreateWizIntegrationInclude
+	Include []CreateInclude
 }
 
-// CreateWizIntegrationInclude is a value of the include parameter of CreateWizIntegration.
-type CreateWizIntegrationInclude string
+// CreateInclude is a value of the include parameter of Create.
+type CreateInclude string
 
-// Values of CreateWizIntegrationInclude.
+// Values of CreateInclude.
 const (
-	CreateWizIntegrationIncludeEnvironments CreateWizIntegrationInclude = "environments"
+	CreateIncludeEnvironments CreateInclude = "environments"
 )
 
-func (c *Client) DeleteWizIntegrationRaw(ctx context.Context, wizIntegration string, opts *DeleteWizIntegrationOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, wizIntegration string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/integrations/wiz/{wiz_integration}"
 	if wizIntegration == "" {
 		return nil, fmt.Errorf("wizIntegration must not be empty")
@@ -99,8 +99,8 @@ func (c *Client) DeleteWizIntegrationRaw(ctx context.Context, wizIntegration str
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteWizIntegration(ctx context.Context, wizIntegration string, opts *DeleteWizIntegrationOptions) error {
-	resp, err := c.DeleteWizIntegrationRaw(ctx, wizIntegration, opts)
+func (c *Client) Delete(ctx context.Context, wizIntegration string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, wizIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -109,13 +109,13 @@ func (c *Client) DeleteWizIntegration(ctx context.Context, wizIntegration string
 	return nil
 }
 
-// DeleteWizIntegrationOptions holds the optional parameters of DeleteWizIntegration. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteWizIntegrationOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific Wiz integration.
-func (c *Client) GetWizIntegrationRaw(ctx context.Context, wizIntegration string, opts *GetWizIntegrationOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, wizIntegration string, opts *GetOptions) (*client.Response, error) {
 	path := "/integrations/wiz/{wiz_integration}"
 	if wizIntegration == "" {
 		return nil, fmt.Errorf("wizIntegration must not be empty")
@@ -140,8 +140,8 @@ func (c *Client) GetWizIntegrationRaw(ctx context.Context, wizIntegration string
 }
 
 // Show details of a specific Wiz integration.
-func (c *Client) GetWizIntegration(ctx context.Context, wizIntegration string, opts *GetWizIntegrationOptions) (*schemas.WizIntegration, error) {
-	resp, err := c.GetWizIntegrationRaw(ctx, wizIntegration, opts)
+func (c *Client) Get(ctx context.Context, wizIntegration string, opts *GetOptions) (*schemas.WizIntegration, error) {
+	resp, err := c.GetRaw(ctx, wizIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -162,22 +162,22 @@ func (c *Client) GetWizIntegration(ctx context.Context, wizIntegration string, o
 	return &result.Data, nil
 }
 
-// GetWizIntegrationOptions holds the optional parameters of GetWizIntegration. A nil value is valid.
-type GetWizIntegrationOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetWizIntegrationInclude
+	Include []GetInclude
 }
 
-// GetWizIntegrationInclude is a value of the include parameter of GetWizIntegration.
-type GetWizIntegrationInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetWizIntegrationInclude.
+// Values of GetInclude.
 const (
-	GetWizIntegrationIncludeEnvironments GetWizIntegrationInclude = "environments"
+	GetIncludeEnvironments GetInclude = "environments"
 )
 
-// listWizIntegrationsRaw fetches one page of ListWizIntegrations without decoding it.
-func (c *Client) listWizIntegrationsRaw(ctx context.Context, opts *ListWizIntegrationsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/integrations/wiz"
 
 	params := url.Values{}
@@ -208,18 +208,18 @@ func (c *Client) listWizIntegrationsRaw(ctx context.Context, opts *ListWizIntegr
 
 // This endpoint returns a list of Wiz integrations.
 //
-// ListWizIntegrations iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListWizIntegrationsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListWizIntegrations(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListWizIntegrations(ctx context.Context, opts *ListWizIntegrationsOptions) iter.Seq2[*schemas.WizIntegration, error] {
-	var pageOpts ListWizIntegrationsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.WizIntegration, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -229,14 +229,14 @@ func (c *Client) ListWizIntegrations(ctx context.Context, opts *ListWizIntegrati
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.WizIntegration], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListWizIntegrationsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListWizIntegrationsPage fetches a single page of results with its pagination metadata.
-// Use ListWizIntegrations to iterate over all results.
-func (c *Client) ListWizIntegrationsPage(ctx context.Context, opts *ListWizIntegrationsOptions) (*client.Page[schemas.WizIntegration], error) {
-	resp, err := c.listWizIntegrationsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.WizIntegration], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -267,37 +267,37 @@ func (c *Client) ListWizIntegrationsPage(ctx context.Context, opts *ListWizInteg
 	return page, nil
 }
 
-// ListWizIntegrationsOptions holds the optional parameters of ListWizIntegrations. A nil value is valid.
-type ListWizIntegrationsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []ListWizIntegrationsInclude
+	Include []ListInclude
 	// The comma-separated list of attributes.
-	Sort []ListWizIntegrationsSort
+	Sort []ListSort
 }
 
-// ListWizIntegrationsInclude is a value of the include parameter of ListWizIntegrations.
-type ListWizIntegrationsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListWizIntegrationsInclude.
+// Values of ListInclude.
 const (
-	ListWizIntegrationsIncludeEnvironments ListWizIntegrationsInclude = "environments"
+	ListIncludeEnvironments ListInclude = "environments"
 )
 
-// ListWizIntegrationsSort is a value of the sort parameter of ListWizIntegrations.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListWizIntegrationsSort string
+type ListSort string
 
-// Values of ListWizIntegrationsSort.
+// Values of ListSort.
 const (
-	ListWizIntegrationsSortName ListWizIntegrationsSort = "name"
+	ListSortName ListSort = "name"
 )
 
 // This endpoint updates a Wiz integration.
-func (c *Client) UpdateWizIntegrationRaw(ctx context.Context, wizIntegration string, req *schemas.WizIntegrationRequest, opts *UpdateWizIntegrationOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, wizIntegration string, req *schemas.WizIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/integrations/wiz/{wiz_integration}"
 	if wizIntegration == "" {
 		return nil, fmt.Errorf("wizIntegration must not be empty")
@@ -324,8 +324,8 @@ func (c *Client) UpdateWizIntegrationRaw(ctx context.Context, wizIntegration str
 }
 
 // This endpoint updates a Wiz integration.
-func (c *Client) UpdateWizIntegration(ctx context.Context, wizIntegration string, req *schemas.WizIntegrationRequest, opts *UpdateWizIntegrationOptions) (*schemas.WizIntegration, error) {
-	resp, err := c.UpdateWizIntegrationRaw(ctx, wizIntegration, req, opts)
+func (c *Client) Update(ctx context.Context, wizIntegration string, req *schemas.WizIntegrationRequest, opts *UpdateOptions) (*schemas.WizIntegration, error) {
+	resp, err := c.UpdateRaw(ctx, wizIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -346,16 +346,16 @@ func (c *Client) UpdateWizIntegration(ctx context.Context, wizIntegration string
 	return &result.Data, nil
 }
 
-// UpdateWizIntegrationOptions holds the optional parameters of UpdateWizIntegration. A nil value is valid.
-type UpdateWizIntegrationOptions struct {
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []UpdateWizIntegrationInclude
+	Include []UpdateInclude
 }
 
-// UpdateWizIntegrationInclude is a value of the include parameter of UpdateWizIntegration.
-type UpdateWizIntegrationInclude string
+// UpdateInclude is a value of the include parameter of Update.
+type UpdateInclude string
 
-// Values of UpdateWizIntegrationInclude.
+// Values of UpdateInclude.
 const (
-	UpdateWizIntegrationIncludeEnvironments UpdateWizIntegrationInclude = "environments"
+	UpdateIncludeEnvironments UpdateInclude = "environments"
 )

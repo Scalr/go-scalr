@@ -24,7 +24,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint returns a specific module test configuration.
-func (c *Client) GetTestConfigurationRaw(ctx context.Context, testConfiguration string, opts *GetTestConfigurationOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, testConfiguration string, opts *GetOptions) (*client.Response, error) {
 	path := "/test-configurations/{test_configuration}"
 	if testConfiguration == "" {
 		return nil, fmt.Errorf("testConfiguration must not be empty")
@@ -49,8 +49,8 @@ func (c *Client) GetTestConfigurationRaw(ctx context.Context, testConfiguration 
 }
 
 // This endpoint returns a specific module test configuration.
-func (c *Client) GetTestConfiguration(ctx context.Context, testConfiguration string, opts *GetTestConfigurationOptions) (*schemas.TestConfiguration, error) {
-	resp, err := c.GetTestConfigurationRaw(ctx, testConfiguration, opts)
+func (c *Client) Get(ctx context.Context, testConfiguration string, opts *GetOptions) (*schemas.TestConfiguration, error) {
+	resp, err := c.GetRaw(ctx, testConfiguration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -71,22 +71,22 @@ func (c *Client) GetTestConfiguration(ctx context.Context, testConfiguration str
 	return &result.Data, nil
 }
 
-// GetTestConfigurationOptions holds the optional parameters of GetTestConfiguration. A nil value is valid.
-type GetTestConfigurationOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetTestConfigurationInclude
+	Include []GetInclude
 }
 
-// GetTestConfigurationInclude is a value of the include parameter of GetTestConfiguration.
-type GetTestConfigurationInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetTestConfigurationInclude.
+// Values of GetInclude.
 const (
-	GetTestConfigurationIncludeSoftwareVersion GetTestConfigurationInclude = "software-version"
+	GetIncludeSoftwareVersion GetInclude = "software-version"
 )
 
 // This endpoint creates or updates the module test configuration for a module.
-func (c *Client) UpdateTestConfigurationRaw(ctx context.Context, module string, req *schemas.TestConfigurationRequest, opts *UpdateTestConfigurationOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, module string, req *schemas.TestConfigurationRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/modules/{module}/test-configuration"
 	if module == "" {
 		return nil, fmt.Errorf("module must not be empty")
@@ -103,8 +103,8 @@ func (c *Client) UpdateTestConfigurationRaw(ctx context.Context, module string, 
 }
 
 // This endpoint creates or updates the module test configuration for a module.
-func (c *Client) UpdateTestConfiguration(ctx context.Context, module string, req *schemas.TestConfigurationRequest, opts *UpdateTestConfigurationOptions) (*schemas.TestConfiguration, error) {
-	resp, err := c.UpdateTestConfigurationRaw(ctx, module, req, opts)
+func (c *Client) Update(ctx context.Context, module string, req *schemas.TestConfigurationRequest, opts *UpdateOptions) (*schemas.TestConfiguration, error) {
+	resp, err := c.UpdateRaw(ctx, module, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +125,7 @@ func (c *Client) UpdateTestConfiguration(ctx context.Context, module string, req
 	return &result.Data, nil
 }
 
-// UpdateTestConfigurationOptions holds the optional parameters of UpdateTestConfiguration. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateTestConfigurationOptions struct {
+type UpdateOptions struct {
 }

@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Show details of a specific software version.
-func (c *Client) GetSoftwareVersionRaw(ctx context.Context, softwareVersion string, opts *GetSoftwareVersionOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, softwareVersion string, opts *GetOptions) (*client.Response, error) {
 	path := "/software-versions/{software_version}"
 	if softwareVersion == "" {
 		return nil, fmt.Errorf("softwareVersion must not be empty")
@@ -41,8 +41,8 @@ func (c *Client) GetSoftwareVersionRaw(ctx context.Context, softwareVersion stri
 }
 
 // Show details of a specific software version.
-func (c *Client) GetSoftwareVersion(ctx context.Context, softwareVersion string, opts *GetSoftwareVersionOptions) (*schemas.SoftwareVersion, error) {
-	resp, err := c.GetSoftwareVersionRaw(ctx, softwareVersion, opts)
+func (c *Client) Get(ctx context.Context, softwareVersion string, opts *GetOptions) (*schemas.SoftwareVersion, error) {
+	resp, err := c.GetRaw(ctx, softwareVersion, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -59,13 +59,13 @@ func (c *Client) GetSoftwareVersion(ctx context.Context, softwareVersion string,
 	return &result.Data, nil
 }
 
-// GetSoftwareVersionOptions holds the optional parameters of GetSoftwareVersion. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetSoftwareVersionOptions struct {
+type GetOptions struct {
 }
 
-// listSoftwareVersionsRaw fetches one page of ListSoftwareVersions without decoding it.
-func (c *Client) listSoftwareVersionsRaw(ctx context.Context, opts *ListSoftwareVersionsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/software-versions"
 
 	params := url.Values{}
@@ -117,18 +117,18 @@ func (c *Client) listSoftwareVersionsRaw(ctx context.Context, opts *ListSoftware
 
 // This endpoint returns a list of software versions.
 //
-// ListSoftwareVersions iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListSoftwareVersionsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListSoftwareVersions(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListSoftwareVersions(ctx context.Context, opts *ListSoftwareVersionsOptions) iter.Seq2[*schemas.SoftwareVersion, error] {
-	var pageOpts ListSoftwareVersionsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.SoftwareVersion, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -138,14 +138,14 @@ func (c *Client) ListSoftwareVersions(ctx context.Context, opts *ListSoftwareVer
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.SoftwareVersion], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListSoftwareVersionsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListSoftwareVersionsPage fetches a single page of results with its pagination metadata.
-// Use ListSoftwareVersions to iterate over all results.
-func (c *Client) ListSoftwareVersionsPage(ctx context.Context, opts *ListSoftwareVersionsOptions) (*client.Page[schemas.SoftwareVersion], error) {
-	resp, err := c.listSoftwareVersionsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.SoftwareVersion], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -172,8 +172,8 @@ func (c *Client) ListSoftwareVersionsPage(ctx context.Context, opts *ListSoftwar
 	return page, nil
 }
 
-// ListSoftwareVersionsOptions holds the optional parameters of ListSoftwareVersions. A nil value is valid.
-type ListSoftwareVersionsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// The search string. Supports search by version or image of software version.
 	Query string
 	// Page number
@@ -181,15 +181,15 @@ type ListSoftwareVersionsOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListSoftwareVersionsSort
+	Sort []ListSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListSoftwareVersionsFilter
+	Filter ListFilter
 }
 
-// ListSoftwareVersionsFilter holds the filters of ListSoftwareVersions.
-type ListSoftwareVersionsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Deprecated sets filter[deprecated]. Filter software versions by deprecation flag.
 	Deprecated string
 	// Latest sets filter[latest]. Filter software versions by latest.
@@ -204,12 +204,12 @@ type ListSoftwareVersionsFilter struct {
 	Version string
 }
 
-// ListSoftwareVersionsSort is a value of the sort parameter of ListSoftwareVersions.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListSoftwareVersionsSort string
+type ListSort string
 
-// Values of ListSoftwareVersionsSort.
+// Values of ListSort.
 const (
-	ListSoftwareVersionsSortStatus  ListSoftwareVersionsSort = "status"
-	ListSoftwareVersionsSortVersion ListSoftwareVersionsSort = "version"
+	ListSortStatus  ListSort = "status"
+	ListSortVersion ListSort = "version"
 )

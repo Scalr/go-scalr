@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new [agent pool](/docs/agent-pools) resource. Agent pools can be created at the `account` or `environment` scope. The scope must be defined as part of the agent pool creation. If a pool is created at the account scope, all environments and workspaces within those environments will have access to use the pool. If a pool is created at the environment scope, then only the workspaces in that environment can use that pool. The typical flow for configuring a new agent pool involves the following operations: * Create an agent pool * [Create an access token](create_agent_pool_token) for the pool. The pool token is needed by an agent in order to join the agent pool. During the agent<->server handshake phase, the API server will generate a unique session token for each agent which will be used for all communication with the API server. * Install/Configure an agent on the customer's network.
-func (c *Client) CreateAgentPoolRaw(ctx context.Context, req *schemas.AgentPoolRequest, opts *CreateAgentPoolOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.AgentPoolRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/agent-pools"
 
 	params := url.Values{}
@@ -49,8 +49,8 @@ func (c *Client) CreateAgentPoolRaw(ctx context.Context, req *schemas.AgentPoolR
 }
 
 // Create a new [agent pool](/docs/agent-pools) resource. Agent pools can be created at the `account` or `environment` scope. The scope must be defined as part of the agent pool creation. If a pool is created at the account scope, all environments and workspaces within those environments will have access to use the pool. If a pool is created at the environment scope, then only the workspaces in that environment can use that pool. The typical flow for configuring a new agent pool involves the following operations: * Create an agent pool * [Create an access token](create_agent_pool_token) for the pool. The pool token is needed by an agent in order to join the agent pool. During the agent<->server handshake phase, the API server will generate a unique session token for each agent which will be used for all communication with the API server. * Install/Configure an agent on the customer's network.
-func (c *Client) CreateAgentPool(ctx context.Context, req *schemas.AgentPoolRequest, opts *CreateAgentPoolOptions) (*schemas.AgentPool, error) {
-	resp, err := c.CreateAgentPoolRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.AgentPoolRequest, opts *CreateOptions) (*schemas.AgentPool, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -71,26 +71,26 @@ func (c *Client) CreateAgentPool(ctx context.Context, req *schemas.AgentPoolRequ
 	return &result.Data, nil
 }
 
-// CreateAgentPoolOptions holds the optional parameters of CreateAgentPool. A nil value is valid.
-type CreateAgentPoolOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []CreateAgentPoolInclude
+	Include []CreateInclude
 }
 
-// CreateAgentPoolInclude is a value of the include parameter of CreateAgentPool.
-type CreateAgentPoolInclude string
+// CreateInclude is a value of the include parameter of Create.
+type CreateInclude string
 
-// Values of CreateAgentPoolInclude.
+// Values of CreateInclude.
 const (
-	CreateAgentPoolIncludeAccount      CreateAgentPoolInclude = "account"
-	CreateAgentPoolIncludeAgents       CreateAgentPoolInclude = "agents"
-	CreateAgentPoolIncludeEnvironment  CreateAgentPoolInclude = "environment"
-	CreateAgentPoolIncludeEnvironments CreateAgentPoolInclude = "environments"
-	CreateAgentPoolIncludeWorkspaces   CreateAgentPoolInclude = "workspaces"
+	CreateIncludeAccount      CreateInclude = "account"
+	CreateIncludeAgents       CreateInclude = "agents"
+	CreateIncludeEnvironment  CreateInclude = "environment"
+	CreateIncludeEnvironments CreateInclude = "environments"
+	CreateIncludeWorkspaces   CreateInclude = "workspaces"
 )
 
 // This endpoint deletes an [agent pool](/docs/agent-pools) by ID.
-func (c *Client) DeleteAgentPoolRaw(ctx context.Context, agentPool string, opts *DeleteAgentPoolOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, agentPool string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/agent-pools/{agent_pool}"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -105,8 +105,8 @@ func (c *Client) DeleteAgentPoolRaw(ctx context.Context, agentPool string, opts 
 }
 
 // This endpoint deletes an [agent pool](/docs/agent-pools) by ID.
-func (c *Client) DeleteAgentPool(ctx context.Context, agentPool string, opts *DeleteAgentPoolOptions) error {
-	resp, err := c.DeleteAgentPoolRaw(ctx, agentPool, opts)
+func (c *Client) Delete(ctx context.Context, agentPool string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, agentPool, opts)
 	if err != nil {
 		return err
 	}
@@ -115,13 +115,13 @@ func (c *Client) DeleteAgentPool(ctx context.Context, agentPool string, opts *De
 	return nil
 }
 
-// DeleteAgentPoolOptions holds the optional parameters of DeleteAgentPool. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteAgentPoolOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific [agent pool](/docs/agent-pools).
-func (c *Client) GetAgentPoolRaw(ctx context.Context, agentPool string, opts *GetAgentPoolOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, agentPool string, opts *GetOptions) (*client.Response, error) {
 	path := "/agent-pools/{agent_pool}"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -149,8 +149,8 @@ func (c *Client) GetAgentPoolRaw(ctx context.Context, agentPool string, opts *Ge
 }
 
 // Show details of a specific [agent pool](/docs/agent-pools).
-func (c *Client) GetAgentPool(ctx context.Context, agentPool string, opts *GetAgentPoolOptions) (*schemas.AgentPool, error) {
-	resp, err := c.GetAgentPoolRaw(ctx, agentPool, opts)
+func (c *Client) Get(ctx context.Context, agentPool string, opts *GetOptions) (*schemas.AgentPool, error) {
+	resp, err := c.GetRaw(ctx, agentPool, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -171,28 +171,28 @@ func (c *Client) GetAgentPool(ctx context.Context, agentPool string, opts *GetAg
 	return &result.Data, nil
 }
 
-// GetAgentPoolOptions holds the optional parameters of GetAgentPool. A nil value is valid.
-type GetAgentPoolOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetAgentPoolInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetAgentPoolInclude is a value of the include parameter of GetAgentPool.
-type GetAgentPoolInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetAgentPoolInclude.
+// Values of GetInclude.
 const (
-	GetAgentPoolIncludeAccount      GetAgentPoolInclude = "account"
-	GetAgentPoolIncludeAgents       GetAgentPoolInclude = "agents"
-	GetAgentPoolIncludeEnvironment  GetAgentPoolInclude = "environment"
-	GetAgentPoolIncludeEnvironments GetAgentPoolInclude = "environments"
-	GetAgentPoolIncludeWorkspaces   GetAgentPoolInclude = "workspaces"
+	GetIncludeAccount      GetInclude = "account"
+	GetIncludeAgents       GetInclude = "agents"
+	GetIncludeEnvironment  GetInclude = "environment"
+	GetIncludeEnvironments GetInclude = "environments"
+	GetIncludeWorkspaces   GetInclude = "workspaces"
 )
 
-// getAgentPoolsRaw fetches one page of GetAgentPools without decoding it.
-func (c *Client) getAgentPoolsRaw(ctx context.Context, opts *GetAgentPoolsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/agent-pools"
 
 	params := url.Values{}
@@ -250,18 +250,18 @@ func (c *Client) getAgentPoolsRaw(ctx context.Context, opts *GetAgentPoolsOption
 
 // This endpoint returns a list of [agent pools](/docs/agent-pools) by various filters.
 //
-// GetAgentPools iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetAgentPoolsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.GetAgentPools(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) GetAgentPools(ctx context.Context, opts *GetAgentPoolsOptions) iter.Seq2[*schemas.AgentPool, error] {
-	var pageOpts GetAgentPoolsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.AgentPool, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -271,14 +271,14 @@ func (c *Client) GetAgentPools(ctx context.Context, opts *GetAgentPoolsOptions) 
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AgentPool], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.GetAgentPoolsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// GetAgentPoolsPage fetches a single page of results with its pagination metadata.
-// Use GetAgentPools to iterate over all results.
-func (c *Client) GetAgentPoolsPage(ctx context.Context, opts *GetAgentPoolsOptions) (*client.Page[schemas.AgentPool], error) {
-	resp, err := c.getAgentPoolsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.AgentPool], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -309,8 +309,8 @@ func (c *Client) GetAgentPoolsPage(ctx context.Context, opts *GetAgentPoolsOptio
 	return page, nil
 }
 
-// GetAgentPoolsOptions holds the optional parameters of GetAgentPools. A nil value is valid.
-type GetAgentPoolsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Query string, search by ID or name.
 	Query string
 	// Page number
@@ -318,17 +318,17 @@ type GetAgentPoolsOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []GetAgentPoolsInclude
+	Include []ListInclude
 	// The comma-separated list of attributes.
-	Sort []GetAgentPoolsSort
+	Sort []ListSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter GetAgentPoolsFilter
+	Filter ListFilter
 }
 
-// GetAgentPoolsFilter holds the filters of GetAgentPools.
-type GetAgentPoolsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Account sets filter[account]. The account filter.
 	Account string
 	// AgentPool sets filter[agent-pool]. The id of the agent pool.
@@ -345,33 +345,33 @@ type GetAgentPoolsFilter struct {
 	VCSEnabled string
 }
 
-// GetAgentPoolsInclude is a value of the include parameter of GetAgentPools.
-type GetAgentPoolsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of GetAgentPoolsInclude.
+// Values of ListInclude.
 const (
-	GetAgentPoolsIncludeAccount      GetAgentPoolsInclude = "account"
-	GetAgentPoolsIncludeAgents       GetAgentPoolsInclude = "agents"
-	GetAgentPoolsIncludeEnvironment  GetAgentPoolsInclude = "environment"
-	GetAgentPoolsIncludeEnvironments GetAgentPoolsInclude = "environments"
-	GetAgentPoolsIncludeWorkspaces   GetAgentPoolsInclude = "workspaces"
+	ListIncludeAccount      ListInclude = "account"
+	ListIncludeAgents       ListInclude = "agents"
+	ListIncludeEnvironment  ListInclude = "environment"
+	ListIncludeEnvironments ListInclude = "environments"
+	ListIncludeWorkspaces   ListInclude = "workspaces"
 )
 
-// GetAgentPoolsSort is a value of the sort parameter of GetAgentPools.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type GetAgentPoolsSort string
+type ListSort string
 
-// Values of GetAgentPoolsSort.
+// Values of ListSort.
 const (
-	GetAgentPoolsSortAccount     GetAgentPoolsSort = "account"
-	GetAgentPoolsSortEnvironment GetAgentPoolsSort = "environment"
-	GetAgentPoolsSortInUse       GetAgentPoolsSort = "in-use"
-	GetAgentPoolsSortName        GetAgentPoolsSort = "name"
-	GetAgentPoolsSortVCSEnabled  GetAgentPoolsSort = "vcs-enabled"
+	ListSortAccount     ListSort = "account"
+	ListSortEnvironment ListSort = "environment"
+	ListSortInUse       ListSort = "in-use"
+	ListSortName        ListSort = "name"
+	ListSortVCSEnabled  ListSort = "vcs-enabled"
 )
 
 // This endpoint updates an [agent pool](/docs/agent-pools) by ID.
-func (c *Client) UpdateAgentPoolRaw(ctx context.Context, agentPool string, req *schemas.AgentPoolRequest, opts *UpdateAgentPoolOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, agentPool string, req *schemas.AgentPoolRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/agent-pools/{agent_pool}"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -398,8 +398,8 @@ func (c *Client) UpdateAgentPoolRaw(ctx context.Context, agentPool string, req *
 }
 
 // This endpoint updates an [agent pool](/docs/agent-pools) by ID.
-func (c *Client) UpdateAgentPool(ctx context.Context, agentPool string, req *schemas.AgentPoolRequest, opts *UpdateAgentPoolOptions) (*schemas.AgentPool, error) {
-	resp, err := c.UpdateAgentPoolRaw(ctx, agentPool, req, opts)
+func (c *Client) Update(ctx context.Context, agentPool string, req *schemas.AgentPoolRequest, opts *UpdateOptions) (*schemas.AgentPool, error) {
+	resp, err := c.UpdateRaw(ctx, agentPool, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -420,20 +420,20 @@ func (c *Client) UpdateAgentPool(ctx context.Context, agentPool string, req *sch
 	return &result.Data, nil
 }
 
-// UpdateAgentPoolOptions holds the optional parameters of UpdateAgentPool. A nil value is valid.
-type UpdateAgentPoolOptions struct {
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []UpdateAgentPoolInclude
+	Include []UpdateInclude
 }
 
-// UpdateAgentPoolInclude is a value of the include parameter of UpdateAgentPool.
-type UpdateAgentPoolInclude string
+// UpdateInclude is a value of the include parameter of Update.
+type UpdateInclude string
 
-// Values of UpdateAgentPoolInclude.
+// Values of UpdateInclude.
 const (
-	UpdateAgentPoolIncludeAccount      UpdateAgentPoolInclude = "account"
-	UpdateAgentPoolIncludeAgents       UpdateAgentPoolInclude = "agents"
-	UpdateAgentPoolIncludeEnvironment  UpdateAgentPoolInclude = "environment"
-	UpdateAgentPoolIncludeEnvironments UpdateAgentPoolInclude = "environments"
-	UpdateAgentPoolIncludeWorkspaces   UpdateAgentPoolInclude = "workspaces"
+	UpdateIncludeAccount      UpdateInclude = "account"
+	UpdateIncludeAgents       UpdateInclude = "agents"
+	UpdateIncludeEnvironment  UpdateInclude = "environment"
+	UpdateIncludeEnvironments UpdateInclude = "environments"
+	UpdateIncludeWorkspaces   UpdateInclude = "workspaces"
 )

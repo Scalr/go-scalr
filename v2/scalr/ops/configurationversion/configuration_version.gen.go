@@ -27,7 +27,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create the new configuration version for specific workspace
-func (c *Client) CreateConfigurationVersionRaw(ctx context.Context, req *schemas.ConfigurationVersionRequest, opts *CreateConfigurationVersionOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.ConfigurationVersionRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/configuration-versions"
 
 	// Wrap request in JSON:API envelope
@@ -40,8 +40,8 @@ func (c *Client) CreateConfigurationVersionRaw(ctx context.Context, req *schemas
 }
 
 // Create the new configuration version for specific workspace
-func (c *Client) CreateConfigurationVersion(ctx context.Context, req *schemas.ConfigurationVersionRequest, opts *CreateConfigurationVersionOptions) (*schemas.ConfigurationVersion, error) {
-	resp, err := c.CreateConfigurationVersionRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.ConfigurationVersionRequest, opts *CreateOptions) (*schemas.ConfigurationVersion, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -62,13 +62,13 @@ func (c *Client) CreateConfigurationVersion(ctx context.Context, req *schemas.Co
 	return &result.Data, nil
 }
 
-// CreateConfigurationVersionOptions holds the optional parameters of CreateConfigurationVersion. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateConfigurationVersionOptions struct {
+type CreateOptions struct {
 }
 
 // Download tar.gz archive with terraform configuration templates.
-func (c *Client) DownloadConfigurationVersionRaw(ctx context.Context, configurationVersion string, opts *DownloadConfigurationVersionOptions) (*client.Response, error) {
+func (c *Client) DownloadRaw(ctx context.Context, configurationVersion string, opts *DownloadOptions) (*client.Response, error) {
 	path := "/configuration-versions/{configuration_version}/download"
 	if configurationVersion == "" {
 		return nil, fmt.Errorf("configurationVersion must not be empty")
@@ -83,8 +83,8 @@ func (c *Client) DownloadConfigurationVersionRaw(ctx context.Context, configurat
 }
 
 // Download tar.gz archive with terraform configuration templates.
-func (c *Client) DownloadConfigurationVersion(ctx context.Context, configurationVersion string, opts *DownloadConfigurationVersionOptions) (string, error) {
-	resp, err := c.DownloadConfigurationVersionRaw(ctx, configurationVersion, opts)
+func (c *Client) Download(ctx context.Context, configurationVersion string, opts *DownloadOptions) (string, error) {
+	resp, err := c.DownloadRaw(ctx, configurationVersion, opts)
 	if err != nil {
 		return "", err
 	}
@@ -97,13 +97,13 @@ func (c *Client) DownloadConfigurationVersion(ctx context.Context, configuration
 	return string(bodyBytes), nil
 }
 
-// DownloadConfigurationVersionOptions holds the optional parameters of DownloadConfigurationVersion. A nil value is valid.
+// DownloadOptions holds the optional parameters of Download. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DownloadConfigurationVersionOptions struct {
+type DownloadOptions struct {
 }
 
 // Show details of a specific Configuration Version.
-func (c *Client) GetConfigurationVersionRaw(ctx context.Context, configurationVersion string, opts *GetConfigurationVersionOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, configurationVersion string, opts *GetOptions) (*client.Response, error) {
 	path := "/configuration-versions/{configuration_version}"
 	if configurationVersion == "" {
 		return nil, fmt.Errorf("configurationVersion must not be empty")
@@ -128,8 +128,8 @@ func (c *Client) GetConfigurationVersionRaw(ctx context.Context, configurationVe
 }
 
 // Show details of a specific Configuration Version.
-func (c *Client) GetConfigurationVersion(ctx context.Context, configurationVersion string, opts *GetConfigurationVersionOptions) (*schemas.ConfigurationVersion, error) {
-	resp, err := c.GetConfigurationVersionRaw(ctx, configurationVersion, opts)
+func (c *Client) Get(ctx context.Context, configurationVersion string, opts *GetOptions) (*schemas.ConfigurationVersion, error) {
+	resp, err := c.GetRaw(ctx, configurationVersion, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -150,22 +150,22 @@ func (c *Client) GetConfigurationVersion(ctx context.Context, configurationVersi
 	return &result.Data, nil
 }
 
-// GetConfigurationVersionOptions holds the optional parameters of GetConfigurationVersion. A nil value is valid.
-type GetConfigurationVersionOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetConfigurationVersionInclude
+	Include []GetInclude
 }
 
-// GetConfigurationVersionInclude is a value of the include parameter of GetConfigurationVersion.
-type GetConfigurationVersionInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetConfigurationVersionInclude.
+// Values of GetInclude.
 const (
-	GetConfigurationVersionIncludeVCSRevision GetConfigurationVersionInclude = "vcs-revision"
+	GetIncludeVCSRevision GetInclude = "vcs-revision"
 )
 
-// getConfigurationVersionsRaw fetches one page of GetConfigurationVersions without decoding it.
-func (c *Client) getConfigurationVersionsRaw(ctx context.Context, opts *GetConfigurationVersionsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/configuration-versions"
 
 	if opts == nil || opts.Filter.Workspace == "" {
@@ -197,18 +197,18 @@ func (c *Client) getConfigurationVersionsRaw(ctx context.Context, opts *GetConfi
 	return &client.Response{Response: httpResp}, nil
 }
 
-// GetConfigurationVersions iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetConfigurationVersionsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.GetConfigurationVersions(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) GetConfigurationVersions(ctx context.Context, opts *GetConfigurationVersionsOptions) iter.Seq2[*schemas.ConfigurationVersion, error] {
-	var pageOpts GetConfigurationVersionsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.ConfigurationVersion, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -218,14 +218,14 @@ func (c *Client) GetConfigurationVersions(ctx context.Context, opts *GetConfigur
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.ConfigurationVersion], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.GetConfigurationVersionsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// GetConfigurationVersionsPage fetches a single page of results with its pagination metadata.
-// Use GetConfigurationVersions to iterate over all results.
-func (c *Client) GetConfigurationVersionsPage(ctx context.Context, opts *GetConfigurationVersionsOptions) (*client.Page[schemas.ConfigurationVersion], error) {
-	resp, err := c.getConfigurationVersionsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.ConfigurationVersion], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -256,28 +256,28 @@ func (c *Client) GetConfigurationVersionsPage(ctx context.Context, opts *GetConf
 	return page, nil
 }
 
-// GetConfigurationVersionsOptions holds the optional parameters of GetConfigurationVersions. A nil value is valid.
-type GetConfigurationVersionsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []GetConfigurationVersionsInclude
+	Include []ListInclude
 	// Filter narrows the results. Unset fields are not sent.
-	Filter GetConfigurationVersionsFilter
+	Filter ListFilter
 }
 
-// GetConfigurationVersionsFilter holds the filters of GetConfigurationVersions.
-type GetConfigurationVersionsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Workspace sets filter[workspace]. The ID of the workspace to list configurations from. Required.
 	Workspace string
 }
 
-// GetConfigurationVersionsInclude is a value of the include parameter of GetConfigurationVersions.
-type GetConfigurationVersionsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of GetConfigurationVersionsInclude.
+// Values of ListInclude.
 const (
-	GetConfigurationVersionsIncludeVCSRevision GetConfigurationVersionsInclude = "vcs-revision"
+	ListIncludeVCSRevision ListInclude = "vcs-revision"
 )

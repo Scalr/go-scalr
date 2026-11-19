@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new GPG key.
-func (c *Client) CreateGPGKeyRaw(ctx context.Context, req *schemas.GPGKeyRequest, opts *CreateGPGKeyOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.GPGKeyRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/gpg-keys"
 
 	// Wrap request in JSON:API envelope
@@ -39,8 +39,8 @@ func (c *Client) CreateGPGKeyRaw(ctx context.Context, req *schemas.GPGKeyRequest
 }
 
 // Create a new GPG key.
-func (c *Client) CreateGPGKey(ctx context.Context, req *schemas.GPGKeyRequest, opts *CreateGPGKeyOptions) (*schemas.GPGKey, error) {
-	resp, err := c.CreateGPGKeyRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.GPGKeyRequest, opts *CreateOptions) (*schemas.GPGKey, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -57,13 +57,13 @@ func (c *Client) CreateGPGKey(ctx context.Context, req *schemas.GPGKeyRequest, o
 	return &result.Data, nil
 }
 
-// CreateGPGKeyOptions holds the optional parameters of CreateGPGKey. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateGPGKeyOptions struct {
+type CreateOptions struct {
 }
 
 // The endpoint deletes a GPG key by ID.
-func (c *Client) DeleteGPGKeyRaw(ctx context.Context, gpgKey string, opts *DeleteGPGKeyOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, gpgKey string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/gpg-keys/{gpg_key}"
 	if gpgKey == "" {
 		return nil, fmt.Errorf("gpgKey must not be empty")
@@ -78,8 +78,8 @@ func (c *Client) DeleteGPGKeyRaw(ctx context.Context, gpgKey string, opts *Delet
 }
 
 // The endpoint deletes a GPG key by ID.
-func (c *Client) DeleteGPGKey(ctx context.Context, gpgKey string, opts *DeleteGPGKeyOptions) error {
-	resp, err := c.DeleteGPGKeyRaw(ctx, gpgKey, opts)
+func (c *Client) Delete(ctx context.Context, gpgKey string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, gpgKey, opts)
 	if err != nil {
 		return err
 	}
@@ -88,13 +88,13 @@ func (c *Client) DeleteGPGKey(ctx context.Context, gpgKey string, opts *DeleteGP
 	return nil
 }
 
-// DeleteGPGKeyOptions holds the optional parameters of DeleteGPGKey. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteGPGKeyOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific GPG key.
-func (c *Client) GetGPGKeyRaw(ctx context.Context, gpgKey string, opts *GetGPGKeyOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, gpgKey string, opts *GetOptions) (*client.Response, error) {
 	path := "/gpg-keys/{gpg_key}"
 	if gpgKey == "" {
 		return nil, fmt.Errorf("gpgKey must not be empty")
@@ -119,8 +119,8 @@ func (c *Client) GetGPGKeyRaw(ctx context.Context, gpgKey string, opts *GetGPGKe
 }
 
 // Show details of a specific GPG key.
-func (c *Client) GetGPGKey(ctx context.Context, gpgKey string, opts *GetGPGKeyOptions) (*schemas.GPGKey, error) {
-	resp, err := c.GetGPGKeyRaw(ctx, gpgKey, opts)
+func (c *Client) Get(ctx context.Context, gpgKey string, opts *GetOptions) (*schemas.GPGKey, error) {
+	resp, err := c.GetRaw(ctx, gpgKey, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -137,14 +137,14 @@ func (c *Client) GetGPGKey(ctx context.Context, gpgKey string, opts *GetGPGKeyOp
 	return &result.Data, nil
 }
 
-// GetGPGKeyOptions holds the optional parameters of GetGPGKey. A nil value is valid.
-type GetGPGKeyOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// listGPGKeysRaw fetches one page of ListGPGKeys without decoding it.
-func (c *Client) listGPGKeysRaw(ctx context.Context, opts *ListGPGKeysOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/gpg-keys"
 
 	params := url.Values{}
@@ -178,18 +178,18 @@ func (c *Client) listGPGKeysRaw(ctx context.Context, opts *ListGPGKeysOptions) (
 
 // This endpoint returns a list of GPG keys.
 //
-// ListGPGKeys iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListGPGKeysPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListGPGKeys(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListGPGKeys(ctx context.Context, opts *ListGPGKeysOptions) iter.Seq2[*schemas.GPGKey, error] {
-	var pageOpts ListGPGKeysOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.GPGKey, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -199,14 +199,14 @@ func (c *Client) ListGPGKeys(ctx context.Context, opts *ListGPGKeysOptions) iter
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.GPGKey], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListGPGKeysPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListGPGKeysPage fetches a single page of results with its pagination metadata.
-// Use ListGPGKeys to iterate over all results.
-func (c *Client) ListGPGKeysPage(ctx context.Context, opts *ListGPGKeysOptions) (*client.Page[schemas.GPGKey], error) {
-	resp, err := c.listGPGKeysRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.GPGKey], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -233,8 +233,8 @@ func (c *Client) ListGPGKeysPage(ctx context.Context, opts *ListGPGKeysOptions) 
 	return page, nil
 }
 
-// ListGPGKeysOptions holds the optional parameters of ListGPGKeys. A nil value is valid.
-type ListGPGKeysOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// The search string. Supports searching by GPG key name and id.
 	Query string
 	// Page number
@@ -242,23 +242,23 @@ type ListGPGKeysOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListGPGKeysSort
+	Sort []ListSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// ListGPGKeysSort is a value of the sort parameter of ListGPGKeys.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListGPGKeysSort string
+type ListSort string
 
-// Values of ListGPGKeysSort.
+// Values of ListSort.
 const (
-	ListGPGKeysSortCreatedAt ListGPGKeysSort = "created-at"
-	ListGPGKeysSortName      ListGPGKeysSort = "name"
+	ListSortCreatedAt ListSort = "created-at"
+	ListSortName      ListSort = "name"
 )
 
 // This endpoint updates a GPG key.
-func (c *Client) UpdateGPGKeyRaw(ctx context.Context, gpgKey string, req *schemas.GPGKeyRequest, opts *UpdateGPGKeyOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, gpgKey string, req *schemas.GPGKeyRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/gpg-keys/{gpg_key}"
 	if gpgKey == "" {
 		return nil, fmt.Errorf("gpgKey must not be empty")
@@ -275,8 +275,8 @@ func (c *Client) UpdateGPGKeyRaw(ctx context.Context, gpgKey string, req *schema
 }
 
 // This endpoint updates a GPG key.
-func (c *Client) UpdateGPGKey(ctx context.Context, gpgKey string, req *schemas.GPGKeyRequest, opts *UpdateGPGKeyOptions) (*schemas.GPGKey, error) {
-	resp, err := c.UpdateGPGKeyRaw(ctx, gpgKey, req, opts)
+func (c *Client) Update(ctx context.Context, gpgKey string, req *schemas.GPGKeyRequest, opts *UpdateOptions) (*schemas.GPGKey, error) {
+	resp, err := c.UpdateRaw(ctx, gpgKey, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +293,7 @@ func (c *Client) UpdateGPGKey(ctx context.Context, gpgKey string, req *schemas.G
 	return &result.Data, nil
 }
 
-// UpdateGPGKeyOptions holds the optional parameters of UpdateGPGKey. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateGPGKeyOptions struct {
+type UpdateOptions struct {
 }

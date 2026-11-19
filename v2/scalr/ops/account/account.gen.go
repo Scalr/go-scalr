@@ -107,7 +107,7 @@ type DeleteSSOBypassUsersOptions struct {
 }
 
 // Show details of a specific account.
-func (c *Client) GetAccountRaw(ctx context.Context, account string, opts *GetAccountOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, account string, opts *GetOptions) (*client.Response, error) {
 	path := "/accounts/{account}"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -132,8 +132,8 @@ func (c *Client) GetAccountRaw(ctx context.Context, account string, opts *GetAcc
 }
 
 // Show details of a specific account.
-func (c *Client) GetAccount(ctx context.Context, account string, opts *GetAccountOptions) (*schemas.Account, error) {
-	resp, err := c.GetAccountRaw(ctx, account, opts)
+func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*schemas.Account, error) {
+	resp, err := c.GetRaw(ctx, account, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -154,144 +154,21 @@ func (c *Client) GetAccount(ctx context.Context, account string, opts *GetAccoun
 	return &result.Data, nil
 }
 
-// GetAccountOptions holds the optional parameters of GetAccount. A nil value is valid.
-type GetAccountOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetAccountInclude
+	Include []GetInclude
 }
 
-// GetAccountInclude is a value of the include parameter of GetAccount.
-type GetAccountInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetAccountInclude.
+// Values of GetInclude.
 const (
-	GetAccountIncludeBillingPlan        GetAccountInclude = "billing-plan"
-	GetAccountIncludeIdentityProvider   GetAccountInclude = "identity-provider"
-	GetAccountIncludeOwner              GetAccountInclude = "owner"
-	GetAccountIncludeRunnerImageVersion GetAccountInclude = "runner-image-version"
-)
-
-// getAccountsRaw fetches one page of GetAccounts without decoding it.
-func (c *Client) getAccountsRaw(ctx context.Context, opts *GetAccountsOptions) (*client.Response, error) {
-	path := "/accounts"
-
-	params := url.Values{}
-	if opts != nil {
-		if opts.PageNumber > 0 {
-			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
-		}
-		if opts.PageSize > 0 {
-			params.Set("page[size]", strconv.Itoa(opts.PageSize))
-		}
-		if len(opts.Include) > 0 {
-			params.Set("include", client.JoinValues(opts.Include))
-		}
-		for resourceType, fields := range opts.Fields {
-			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
-		}
-		if opts.Filter.Name != "" {
-			params.Set("filter[name]", opts.Filter.Name)
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// GetAccounts iterates over all results, fetching pages as needed. Stop early with break.
-// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetAccountsPage to fetch a single page.
-//
-//	for item, err := range c.GetAccounts(ctx, opts) {
-//		if err != nil {
-//			return err
-//		}
-//		// use item
-//	}
-func (c *Client) GetAccounts(ctx context.Context, opts *GetAccountsOptions) iter.Seq2[*schemas.Account, error] {
-	var pageOpts GetAccountsOptions
-	if opts != nil {
-		pageOpts = *opts
-	}
-	if pageOpts.PageSize <= 0 {
-		pageOpts.PageSize = client.MaxPageSize
-	}
-	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Account], error) {
-		o := pageOpts
-		o.PageNumber = page
-		return c.GetAccountsPage(ctx, &o)
-	})
-}
-
-// GetAccountsPage fetches a single page of results with its pagination metadata.
-// Use GetAccounts to iterate over all results.
-func (c *Client) GetAccountsPage(ctx context.Context, opts *GetAccountsOptions) (*client.Page[schemas.Account], error) {
-	resp, err := c.getAccountsRaw(ctx, opts)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data []schemas.Account `json:"data"`
-		Meta struct {
-			Pagination client.Pagination `json:"pagination"`
-		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	page := &client.Page[schemas.Account]{
-		Items:      make([]*schemas.Account, len(result.Data)),
-		Pagination: result.Meta.Pagination,
-	}
-	for i := range result.Data {
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
-		}
-		page.Items[i] = &result.Data[i]
-	}
-	return page, nil
-}
-
-// GetAccountsOptions holds the optional parameters of GetAccounts. A nil value is valid.
-type GetAccountsOptions struct {
-	// Page number
-	PageNumber int
-	// Page size
-	PageSize int
-	// The comma-separated list of relationship paths.
-	Include []GetAccountsInclude
-	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
-	Fields map[string][]string
-	// Filter narrows the results. Unset fields are not sent.
-	Filter GetAccountsFilter
-}
-
-// GetAccountsFilter holds the filters of GetAccounts.
-type GetAccountsFilter struct {
-	// Name sets filter[name]. The account name filter.
-	Name string
-}
-
-// GetAccountsInclude is a value of the include parameter of GetAccounts.
-type GetAccountsInclude string
-
-// Values of GetAccountsInclude.
-const (
-	GetAccountsIncludeBillingPlan        GetAccountsInclude = "billing-plan"
-	GetAccountsIncludeIdentityProvider   GetAccountsInclude = "identity-provider"
-	GetAccountsIncludeOwner              GetAccountsInclude = "owner"
-	GetAccountsIncludeRunnerImageVersion GetAccountsInclude = "runner-image-version"
+	GetIncludeBillingPlan        GetInclude = "billing-plan"
+	GetIncludeIdentityProvider   GetInclude = "identity-provider"
+	GetIncludeOwner              GetInclude = "owner"
+	GetIncludeRunnerImageVersion GetInclude = "runner-image-version"
 )
 
 func (c *Client) GetMetricsRaw(ctx context.Context, account string, opts *GetMetricsOptions) (*client.Response, error) {
@@ -326,6 +203,158 @@ func (c *Client) GetMetrics(ctx context.Context, account string, opts *GetMetric
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
 type GetMetricsOptions struct {
 }
+
+func (c *Client) GetOpenMetricsRaw(ctx context.Context, opts *GetOpenMetricsOptions) (*client.Response, error) {
+	path := "/metrics"
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+func (c *Client) GetOpenMetrics(ctx context.Context, opts *GetOpenMetricsOptions) (string, error) {
+	resp, err := c.GetOpenMetricsRaw(ctx, opts)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("failed to read response body: %w", err)
+	}
+	return string(bodyBytes), nil
+}
+
+// GetOpenMetricsOptions holds the optional parameters of GetOpenMetrics. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetOpenMetricsOptions struct {
+}
+
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+	path := "/accounts"
+
+	params := url.Values{}
+	if opts != nil {
+		if opts.PageNumber > 0 {
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
+		}
+		if opts.PageSize > 0 {
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
+		}
+		if len(opts.Include) > 0 {
+			params.Set("include", client.JoinValues(opts.Include))
+		}
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
+		}
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// List iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
+//
+//	for item, err := range c.List(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Account, error] {
+	var pageOpts ListOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Account], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListPage(ctx, &o)
+	})
+}
+
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Account], error) {
+	resp, err := c.listRaw(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data []schemas.Account `json:"data"`
+		Meta struct {
+			Pagination client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	page := &client.Page[schemas.Account]{
+		Items:      make([]*schemas.Account, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
+	for i := range result.Data {
+		// Populate included resources into relationships
+		if len(result.Included) > 0 {
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		}
+		page.Items[i] = &result.Data[i]
+	}
+	return page, nil
+}
+
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
+	// Page number
+	PageNumber int
+	// Page size
+	PageSize int
+	// The comma-separated list of relationship paths.
+	Include []ListInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListFilter
+}
+
+// ListFilter holds the filters of List.
+type ListFilter struct {
+	// Name sets filter[name]. The account name filter.
+	Name string
+}
+
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
+
+// Values of ListInclude.
+const (
+	ListIncludeBillingPlan        ListInclude = "billing-plan"
+	ListIncludeIdentityProvider   ListInclude = "identity-provider"
+	ListIncludeOwner              ListInclude = "owner"
+	ListIncludeRunnerImageVersion ListInclude = "runner-image-version"
+)
 
 // listSSOBypassUsersRaw fetches one page of ListSSOBypassUsers without decoding it.
 func (c *Client) listSSOBypassUsersRaw(ctx context.Context, account string, opts *ListSSOBypassUsersOptions) (*client.Response, error) {
@@ -460,7 +489,7 @@ func (c *Client) ReplaceSSOBypassUsers(ctx context.Context, account string, req 
 type ReplaceSSOBypassUsersOptions struct {
 }
 
-func (c *Client) UpdateAccountRaw(ctx context.Context, account string, req *schemas.AccountRequest, opts *UpdateAccountOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, account string, req *schemas.AccountRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/accounts/{account}"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -476,8 +505,8 @@ func (c *Client) UpdateAccountRaw(ctx context.Context, account string, req *sche
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) UpdateAccount(ctx context.Context, account string, req *schemas.AccountRequest, opts *UpdateAccountOptions) (*schemas.Account, error) {
-	resp, err := c.UpdateAccountRaw(ctx, account, req, opts)
+func (c *Client) Update(ctx context.Context, account string, req *schemas.AccountRequest, opts *UpdateOptions) (*schemas.Account, error) {
+	resp, err := c.UpdateRaw(ctx, account, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -498,7 +527,7 @@ func (c *Client) UpdateAccount(ctx context.Context, account string, req *schemas
 	return &result.Data, nil
 }
 
-// UpdateAccountOptions holds the optional parameters of UpdateAccount. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateAccountOptions struct {
+type UpdateOptions struct {
 }

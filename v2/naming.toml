@@ -16,3 +16,108 @@ initialisms = [
     "AI", "AWS", "CA", "CSR", "GPG", "IAM", "MCP", "MTLS", "OAuth", "OIDC", "PR", "SAML",
     "SHA", "SSO", "TF", "VCS",
 ]
+
+# Words whose plural is the word itself, for the resource fields of the root client
+# (AIUsage, not AIUsages).
+uncountable = ["Usage"]
+
+# Operations left out of the client, by operationId.
+skip = [
+    # Browser login flows: they redirect to an identity provider or the login page and work
+    # with cookie sessions, not API tokens.
+    "oauth_signin",
+    "oauth_signup",
+    "logout",
+]
+
+# Per-operation overrides, keyed by operationId.
+#   resource: the resource (package) the operation belongs to, instead of its x-resource
+#   name:     the Go method name, instead of the one derived from the operationId
+# Method names are derived by dropping the resource name (or one of its aliases, see
+# [resources]) from the operationId, and lists use the verb List:
+# get_workspaces → List, add_workspace_tags → AddTags, lock_workspace → Lock.
+
+# Operations without x-resource in the spec.
+[operations.create_workspace_ssh_key_link]
+resource = "Workspace"
+
+[operations.delete_workspace_ssh_key_link]
+resource = "Workspace"
+
+[operations.list_drifted_workspaces_for_environment]
+resource = "Environment"
+name = "ListDriftedWorkspaces"
+
+[operations.create_vcs_task]
+resource = "VCSTask"
+
+[operations.get_open_metrics]
+resource = "Account"
+
+[operations.ping]
+resource = "System"
+
+[operations.get_account_users]
+name = "ListAccountUsers" # the derived name would be ListAccount
+
+[operations.list_agent_pool_access_tokens]
+name = "ListAgentPoolTokens"
+
+[operations.list_service_account_access_tokens]
+name = "ListServiceAccountTokens"
+
+[operations.get_state_version_download]
+name = "Download" # like configurationversion.Download
+
+[operations.override_policy]
+name = "Override"
+
+# Per-resource overrides, keyed by resource (Go spelling).
+#   field:   the resource's field in the root client, instead of its plural
+#   aliases: other spellings of the resource name in its operationIds, dropped from
+#            method names like the resource name itself
+[resources.System]
+field = "System"
+
+[resources.VariableSet]
+aliases = ["VarSet"]
+
+[resources.VariableSetVariable]
+aliases = ["VarSetVariable"]
+
+[resources.AgentPoolMTLSCertificate]
+aliases = ["MTLSCertificate"]
+
+[resources.RunScheduleRule]
+aliases = ["ScheduleRule"]
+
+[resources.SlackConnection]
+aliases = ["Slack"]
+
+[resources.PolicyCheckResult]
+aliases = ["PolicyGroupCheckResult"]
+
+[resources.ProviderConfigurationLink]
+aliases = ["ProviderConfigurationWorkspaceLink"]
+
+# Usage reports: /reports/... operations named after the Terraform objects they cover.
+[resources.TerraformModuleUsage]
+aliases = ["TerraformModule", "ModuleUsage"]
+
+[resources.TerraformModuleVersionUsage]
+aliases = ["TerraformModuleVersionsUsage", "Terraform"]
+
+[resources.TerraformProviderUsage]
+aliases = ["TerraformProvider", "ProviderUsage"]
+
+[resources.TerraformProviderVersionUsage]
+aliases = ["TerraformProviderVersionsUsage", "Terraform"]
+
+[resources.TerraformResourceInstanceUsage]
+aliases = ["TerraformResourceInstancesUsage"]
+
+[resources.TerraformResourceUsage]
+aliases = ["TerraformResource", "ResourceUsage"]
+
+[resources.TerraformVersionUsage]
+aliases = ["TerraformVersionsUsage"]

@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Creates a Hook from a VCS repository. The repository is cloned asynchronously, and the specified folder is archived and uploaded to the Blob storage.
-func (c *Client) CreateHookRaw(ctx context.Context, req *schemas.HookRequest, opts *CreateHookOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.HookRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/hooks"
 
 	// Wrap request in JSON:API envelope
@@ -39,8 +39,8 @@ func (c *Client) CreateHookRaw(ctx context.Context, req *schemas.HookRequest, op
 }
 
 // Creates a Hook from a VCS repository. The repository is cloned asynchronously, and the specified folder is archived and uploaded to the Blob storage.
-func (c *Client) CreateHook(ctx context.Context, req *schemas.HookRequest, opts *CreateHookOptions) (*schemas.Hook, error) {
-	resp, err := c.CreateHookRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.HookRequest, opts *CreateOptions) (*schemas.Hook, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -61,13 +61,13 @@ func (c *Client) CreateHook(ctx context.Context, req *schemas.HookRequest, opts 
 	return &result.Data, nil
 }
 
-// CreateHookOptions holds the optional parameters of CreateHook. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateHookOptions struct {
+type CreateOptions struct {
 }
 
 // Deletes a specific hook by its ID.
-func (c *Client) DeleteHookRaw(ctx context.Context, hook string, opts *DeleteHookOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, hook string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/hooks/{hook}"
 	if hook == "" {
 		return nil, fmt.Errorf("hook must not be empty")
@@ -82,8 +82,8 @@ func (c *Client) DeleteHookRaw(ctx context.Context, hook string, opts *DeleteHoo
 }
 
 // Deletes a specific hook by its ID.
-func (c *Client) DeleteHook(ctx context.Context, hook string, opts *DeleteHookOptions) error {
-	resp, err := c.DeleteHookRaw(ctx, hook, opts)
+func (c *Client) Delete(ctx context.Context, hook string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, hook, opts)
 	if err != nil {
 		return err
 	}
@@ -92,13 +92,13 @@ func (c *Client) DeleteHook(ctx context.Context, hook string, opts *DeleteHookOp
 	return nil
 }
 
-// DeleteHookOptions holds the optional parameters of DeleteHook. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteHookOptions struct {
+type DeleteOptions struct {
 }
 
 // Retrieves details of a specific hook by its ID.
-func (c *Client) GetHookRaw(ctx context.Context, hook string, opts *GetHookOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, hook string, opts *GetOptions) (*client.Response, error) {
 	path := "/hooks/{hook}"
 	if hook == "" {
 		return nil, fmt.Errorf("hook must not be empty")
@@ -126,8 +126,8 @@ func (c *Client) GetHookRaw(ctx context.Context, hook string, opts *GetHookOptio
 }
 
 // Retrieves details of a specific hook by its ID.
-func (c *Client) GetHook(ctx context.Context, hook string, opts *GetHookOptions) (*schemas.Hook, error) {
-	resp, err := c.GetHookRaw(ctx, hook, opts)
+func (c *Client) Get(ctx context.Context, hook string, opts *GetOptions) (*schemas.Hook, error) {
+	resp, err := c.GetRaw(ctx, hook, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -148,28 +148,28 @@ func (c *Client) GetHook(ctx context.Context, hook string, opts *GetHookOptions)
 	return &result.Data, nil
 }
 
-// GetHookOptions holds the optional parameters of GetHook. A nil value is valid.
-type GetHookOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetHookInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetHookInclude is a value of the include parameter of GetHook.
-type GetHookInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetHookInclude.
+// Values of GetInclude.
 const (
-	GetHookIncludeAccount     GetHookInclude = "account"
-	GetHookIncludeReadme      GetHookInclude = "readme"
-	GetHookIncludeUpdatedBy   GetHookInclude = "updated-by"
-	GetHookIncludeVCSProvider GetHookInclude = "vcs-provider"
-	GetHookIncludeVCSRevision GetHookInclude = "vcs-revision"
+	GetIncludeAccount     GetInclude = "account"
+	GetIncludeReadme      GetInclude = "readme"
+	GetIncludeUpdatedBy   GetInclude = "updated-by"
+	GetIncludeVCSProvider GetInclude = "vcs-provider"
+	GetIncludeVCSRevision GetInclude = "vcs-revision"
 )
 
-// listHooksRaw fetches one page of ListHooks without decoding it.
-func (c *Client) listHooksRaw(ctx context.Context, opts *ListHooksOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/hooks"
 
 	params := url.Values{}
@@ -218,18 +218,18 @@ func (c *Client) listHooksRaw(ctx context.Context, opts *ListHooksOptions) (*cli
 
 // This endpoint returns a list of hooks by various filters.
 //
-// ListHooks iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListHooksPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListHooks(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListHooks(ctx context.Context, opts *ListHooksOptions) iter.Seq2[*schemas.Hook, error] {
-	var pageOpts ListHooksOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Hook, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -239,14 +239,14 @@ func (c *Client) ListHooks(ctx context.Context, opts *ListHooksOptions) iter.Seq
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Hook], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListHooksPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListHooksPage fetches a single page of results with its pagination metadata.
-// Use ListHooks to iterate over all results.
-func (c *Client) ListHooksPage(ctx context.Context, opts *ListHooksOptions) (*client.Page[schemas.Hook], error) {
-	resp, err := c.listHooksRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Hook], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -277,8 +277,8 @@ func (c *Client) ListHooksPage(ctx context.Context, opts *ListHooksOptions) (*cl
 	return page, nil
 }
 
-// ListHooksOptions holds the optional parameters of ListHooks. A nil value is valid.
-type ListHooksOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
@@ -286,17 +286,17 @@ type ListHooksOptions struct {
 	// The search string. Supports search by name/id of the Hook.
 	Query string
 	// The comma-separated list of attributes.
-	Sort []ListHooksSort
+	Sort []ListSort
 	// The comma-separated list of relationship paths.
-	Include []ListHooksInclude
+	Include []ListInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListHooksFilter
+	Filter ListFilter
 }
 
-// ListHooksFilter holds the filters of ListHooks.
-type ListHooksFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Hook sets filter[hook]. The ID(s) of the Hook(s).
 	Hook string
 	// Name sets filter[name]. The Hook name filter.
@@ -307,31 +307,31 @@ type ListHooksFilter struct {
 	VCSProvider string
 }
 
-// ListHooksSort is a value of the sort parameter of ListHooks.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListHooksSort string
+type ListSort string
 
-// Values of ListHooksSort.
+// Values of ListSort.
 const (
-	ListHooksSortName      ListHooksSort = "name"
-	ListHooksSortUpdatedAt ListHooksSort = "updated-at"
-	ListHooksSortUpdatedBy ListHooksSort = "updated-by"
+	ListSortName      ListSort = "name"
+	ListSortUpdatedAt ListSort = "updated-at"
+	ListSortUpdatedBy ListSort = "updated-by"
 )
 
-// ListHooksInclude is a value of the include parameter of ListHooks.
-type ListHooksInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListHooksInclude.
+// Values of ListInclude.
 const (
-	ListHooksIncludeAccount     ListHooksInclude = "account"
-	ListHooksIncludeReadme      ListHooksInclude = "readme"
-	ListHooksIncludeUpdatedBy   ListHooksInclude = "updated-by"
-	ListHooksIncludeVCSProvider ListHooksInclude = "vcs-provider"
-	ListHooksIncludeVCSRevision ListHooksInclude = "vcs-revision"
+	ListIncludeAccount     ListInclude = "account"
+	ListIncludeReadme      ListInclude = "readme"
+	ListIncludeUpdatedBy   ListInclude = "updated-by"
+	ListIncludeVCSProvider ListInclude = "vcs-provider"
+	ListIncludeVCSRevision ListInclude = "vcs-revision"
 )
 
 // Triggers a resync of the Hook.
-func (c *Client) ResyncHookRaw(ctx context.Context, hook string, opts *ResyncHookOptions) (*client.Response, error) {
+func (c *Client) ResyncRaw(ctx context.Context, hook string, opts *ResyncOptions) (*client.Response, error) {
 	path := "/hooks/{hook}/actions/resync"
 	if hook == "" {
 		return nil, fmt.Errorf("hook must not be empty")
@@ -346,8 +346,8 @@ func (c *Client) ResyncHookRaw(ctx context.Context, hook string, opts *ResyncHoo
 }
 
 // Triggers a resync of the Hook.
-func (c *Client) ResyncHook(ctx context.Context, hook string, opts *ResyncHookOptions) error {
-	resp, err := c.ResyncHookRaw(ctx, hook, opts)
+func (c *Client) Resync(ctx context.Context, hook string, opts *ResyncOptions) error {
+	resp, err := c.ResyncRaw(ctx, hook, opts)
 	if err != nil {
 		return err
 	}
@@ -356,13 +356,13 @@ func (c *Client) ResyncHook(ctx context.Context, hook string, opts *ResyncHookOp
 	return nil
 }
 
-// ResyncHookOptions holds the optional parameters of ResyncHook. A nil value is valid.
+// ResyncOptions holds the optional parameters of Resync. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ResyncHookOptions struct {
+type ResyncOptions struct {
 }
 
 // Updates a specific hook by its ID.
-func (c *Client) UpdateHookRaw(ctx context.Context, hook string, req *schemas.HookRequest, opts *UpdateHookOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, hook string, req *schemas.HookRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/hooks/{hook}"
 	if hook == "" {
 		return nil, fmt.Errorf("hook must not be empty")
@@ -379,8 +379,8 @@ func (c *Client) UpdateHookRaw(ctx context.Context, hook string, req *schemas.Ho
 }
 
 // Updates a specific hook by its ID.
-func (c *Client) UpdateHook(ctx context.Context, hook string, req *schemas.HookRequest, opts *UpdateHookOptions) (*schemas.Hook, error) {
-	resp, err := c.UpdateHookRaw(ctx, hook, req, opts)
+func (c *Client) Update(ctx context.Context, hook string, req *schemas.HookRequest, opts *UpdateOptions) (*schemas.Hook, error) {
+	resp, err := c.UpdateRaw(ctx, hook, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -401,7 +401,7 @@ func (c *Client) UpdateHook(ctx context.Context, hook string, req *schemas.HookR
 	return &result.Data, nil
 }
 
-// UpdateHookOptions holds the optional parameters of UpdateHook. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateHookOptions struct {
+type UpdateOptions struct {
 }

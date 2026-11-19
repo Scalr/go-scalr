@@ -27,7 +27,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Interrupt a run that is currently planning or applying. Performing a cancel is roughly equivalent to hitting `ctrl+c` during a Terraform plan or apply on the CLI. The running Terraform process is sent an `INT` signal, which instructs Terraform to end its work and wrap up in the safest way possible.
-func (c *Client) CancelRunRaw(ctx context.Context, run string, req *schemas.Comment, opts *CancelRunOptions) (*client.Response, error) {
+func (c *Client) CancelRaw(ctx context.Context, run string, req *schemas.Comment, opts *CancelOptions) (*client.Response, error) {
 	path := "/runs/{run}/actions/cancel"
 	if run == "" {
 		return nil, fmt.Errorf("run must not be empty")
@@ -44,8 +44,8 @@ func (c *Client) CancelRunRaw(ctx context.Context, run string, req *schemas.Comm
 }
 
 // Interrupt a run that is currently planning or applying. Performing a cancel is roughly equivalent to hitting `ctrl+c` during a Terraform plan or apply on the CLI. The running Terraform process is sent an `INT` signal, which instructs Terraform to end its work and wrap up in the safest way possible.
-func (c *Client) CancelRun(ctx context.Context, run string, req *schemas.Comment, opts *CancelRunOptions) error {
-	resp, err := c.CancelRunRaw(ctx, run, req, opts)
+func (c *Client) Cancel(ctx context.Context, run string, req *schemas.Comment, opts *CancelOptions) error {
+	resp, err := c.CancelRaw(ctx, run, req, opts)
 	if err != nil {
 		return err
 	}
@@ -54,13 +54,13 @@ func (c *Client) CancelRun(ctx context.Context, run string, req *schemas.Comment
 	return nil
 }
 
-// CancelRunOptions holds the optional parameters of CancelRun. A nil value is valid.
+// CancelOptions holds the optional parameters of Cancel. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CancelRunOptions struct {
+type CancelOptions struct {
 }
 
 // Apply a run that is paused waiting for confirmation after a plan. This includes runs in the `planned` and `policy_checked` states. This action is only required for runs that can't be auto-applied.
-func (c *Client) ConfirmRunRaw(ctx context.Context, run string, req *schemas.ConfirmRequest, opts *ConfirmRunOptions) (*client.Response, error) {
+func (c *Client) ConfirmRaw(ctx context.Context, run string, req *schemas.ConfirmRequest, opts *ConfirmOptions) (*client.Response, error) {
 	path := "/runs/{run}/actions/apply"
 	if run == "" {
 		return nil, fmt.Errorf("run must not be empty")
@@ -77,8 +77,8 @@ func (c *Client) ConfirmRunRaw(ctx context.Context, run string, req *schemas.Con
 }
 
 // Apply a run that is paused waiting for confirmation after a plan. This includes runs in the `planned` and `policy_checked` states. This action is only required for runs that can't be auto-applied.
-func (c *Client) ConfirmRun(ctx context.Context, run string, req *schemas.ConfirmRequest, opts *ConfirmRunOptions) error {
-	resp, err := c.ConfirmRunRaw(ctx, run, req, opts)
+func (c *Client) Confirm(ctx context.Context, run string, req *schemas.ConfirmRequest, opts *ConfirmOptions) error {
+	resp, err := c.ConfirmRaw(ctx, run, req, opts)
 	if err != nil {
 		return err
 	}
@@ -87,13 +87,13 @@ func (c *Client) ConfirmRun(ctx context.Context, run string, req *schemas.Confir
 	return nil
 }
 
-// ConfirmRunOptions holds the optional parameters of ConfirmRun. A nil value is valid.
+// ConfirmOptions holds the optional parameters of Confirm. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ConfirmRunOptions struct {
+type ConfirmOptions struct {
 }
 
 // A run performs terraform plan and apply using a configuration version and the workspace's current variables. If the configuration version is omitted, the run will be created using the workspace's latest configuration version. If you want to create a dry run, specify `is-dry: true` or reference configuration version with `is-dry: true` in the relationships.
-func (c *Client) CreateRunRaw(ctx context.Context, req *schemas.RunRequest, opts *CreateRunOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.RunRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/runs"
 
 	params := url.Values{}
@@ -119,8 +119,8 @@ func (c *Client) CreateRunRaw(ctx context.Context, req *schemas.RunRequest, opts
 }
 
 // A run performs terraform plan and apply using a configuration version and the workspace's current variables. If the configuration version is omitted, the run will be created using the workspace's latest configuration version. If you want to create a dry run, specify `is-dry: true` or reference configuration version with `is-dry: true` in the relationships.
-func (c *Client) CreateRun(ctx context.Context, req *schemas.RunRequest, opts *CreateRunOptions) (*schemas.Run, error) {
-	resp, err := c.CreateRunRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.RunRequest, opts *CreateOptions) (*schemas.Run, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -141,8 +141,8 @@ func (c *Client) CreateRun(ctx context.Context, req *schemas.RunRequest, opts *C
 	return &result.Data, nil
 }
 
-// CreateRunOptions holds the optional parameters of CreateRun. A nil value is valid.
-type CreateRunOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// The ID of VCS user who triggered the run. It is for the internal use only.
 	VCSUserID *int
 	// The ID of a VCS task which triggered the run. Internal use only.
@@ -150,7 +150,7 @@ type CreateRunOptions struct {
 }
 
 // Skip any remaining work on runs that are paused waiting for confirmation or priority. This includes runs in the `pending`, `planned`, `policy_checked` and `policy_override` states.
-func (c *Client) DiscardRunRaw(ctx context.Context, run string, req *schemas.Comment, opts *DiscardRunOptions) (*client.Response, error) {
+func (c *Client) DiscardRaw(ctx context.Context, run string, req *schemas.Comment, opts *DiscardOptions) (*client.Response, error) {
 	path := "/runs/{run}/actions/discard"
 	if run == "" {
 		return nil, fmt.Errorf("run must not be empty")
@@ -167,8 +167,8 @@ func (c *Client) DiscardRunRaw(ctx context.Context, run string, req *schemas.Com
 }
 
 // Skip any remaining work on runs that are paused waiting for confirmation or priority. This includes runs in the `pending`, `planned`, `policy_checked` and `policy_override` states.
-func (c *Client) DiscardRun(ctx context.Context, run string, req *schemas.Comment, opts *DiscardRunOptions) error {
-	resp, err := c.DiscardRunRaw(ctx, run, req, opts)
+func (c *Client) Discard(ctx context.Context, run string, req *schemas.Comment, opts *DiscardOptions) error {
+	resp, err := c.DiscardRaw(ctx, run, req, opts)
 	if err != nil {
 		return err
 	}
@@ -177,9 +177,9 @@ func (c *Client) DiscardRun(ctx context.Context, run string, req *schemas.Commen
 	return nil
 }
 
-// DiscardRunOptions holds the optional parameters of DiscardRun. A nil value is valid.
+// DiscardOptions holds the optional parameters of Discard. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DiscardRunOptions struct {
+type DiscardOptions struct {
 }
 
 // Get a Zip archive with policy check input data generated for a given run. See [Policy Input](https://docs.scalr.io/docs/policy-as-code) data structure.
@@ -229,7 +229,7 @@ type DownloadPolicyInputOptions struct {
 }
 
 // Cancel all previous runs in pending or waiting for confirmation statuses. If the workspace is locked by a finished run, the lock will be automatically removed to allow the forced run to proceed.
-func (c *Client) ForceRunRaw(ctx context.Context, run string, req *schemas.Comment, opts *ForceRunOptions) (*client.Response, error) {
+func (c *Client) ForceRaw(ctx context.Context, run string, req *schemas.Comment, opts *ForceOptions) (*client.Response, error) {
 	path := "/runs/{run}/actions/force"
 	if run == "" {
 		return nil, fmt.Errorf("run must not be empty")
@@ -246,8 +246,8 @@ func (c *Client) ForceRunRaw(ctx context.Context, run string, req *schemas.Comme
 }
 
 // Cancel all previous runs in pending or waiting for confirmation statuses. If the workspace is locked by a finished run, the lock will be automatically removed to allow the forced run to proceed.
-func (c *Client) ForceRun(ctx context.Context, run string, req *schemas.Comment, opts *ForceRunOptions) error {
-	resp, err := c.ForceRunRaw(ctx, run, req, opts)
+func (c *Client) Force(ctx context.Context, run string, req *schemas.Comment, opts *ForceOptions) error {
+	resp, err := c.ForceRaw(ctx, run, req, opts)
 	if err != nil {
 		return err
 	}
@@ -256,13 +256,13 @@ func (c *Client) ForceRun(ctx context.Context, run string, req *schemas.Comment,
 	return nil
 }
 
-// ForceRunOptions holds the optional parameters of ForceRun. A nil value is valid.
+// ForceOptions holds the optional parameters of Force. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ForceRunOptions struct {
+type ForceOptions struct {
 }
 
 // Show details of a specific run.
-func (c *Client) GetRunRaw(ctx context.Context, run string, opts *GetRunOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, run string, opts *GetOptions) (*client.Response, error) {
 	path := "/runs/{run}"
 	if run == "" {
 		return nil, fmt.Errorf("run must not be empty")
@@ -290,8 +290,8 @@ func (c *Client) GetRunRaw(ctx context.Context, run string, opts *GetRunOptions)
 }
 
 // Show details of a specific run.
-func (c *Client) GetRun(ctx context.Context, run string, opts *GetRunOptions) (*schemas.Run, error) {
-	resp, err := c.GetRunRaw(ctx, run, opts)
+func (c *Client) Get(ctx context.Context, run string, opts *GetOptions) (*schemas.Run, error) {
+	resp, err := c.GetRaw(ctx, run, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -312,35 +312,35 @@ func (c *Client) GetRun(ctx context.Context, run string, opts *GetRunOptions) (*
 	return &result.Data, nil
 }
 
-// GetRunOptions holds the optional parameters of GetRun. A nil value is valid.
-type GetRunOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetRunInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetRunInclude is a value of the include parameter of GetRun.
-type GetRunInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetRunInclude.
+// Values of GetInclude.
 const (
-	GetRunIncludeApply                GetRunInclude = "apply"
-	GetRunIncludeConfigurationVersion GetRunInclude = "configuration-version"
-	GetRunIncludeCostEstimate         GetRunInclude = "cost-estimate"
-	GetRunIncludeCreatedBy            GetRunInclude = "created-by"
-	GetRunIncludeCreatedByRun         GetRunInclude = "created-by-run"
-	GetRunIncludeEnvironment          GetRunInclude = "environment"
-	GetRunIncludePlan                 GetRunInclude = "plan"
-	GetRunIncludePolicyChecks         GetRunInclude = "policy-checks"
-	GetRunIncludeStatusTransitions    GetRunInclude = "status-transitions"
-	GetRunIncludeTags                 GetRunInclude = "tags"
-	GetRunIncludeVCSRevision          GetRunInclude = "vcs-revision"
-	GetRunIncludeWorkspace            GetRunInclude = "workspace"
+	GetIncludeApply                GetInclude = "apply"
+	GetIncludeConfigurationVersion GetInclude = "configuration-version"
+	GetIncludeCostEstimate         GetInclude = "cost-estimate"
+	GetIncludeCreatedBy            GetInclude = "created-by"
+	GetIncludeCreatedByRun         GetInclude = "created-by-run"
+	GetIncludeEnvironment          GetInclude = "environment"
+	GetIncludePlan                 GetInclude = "plan"
+	GetIncludePolicyChecks         GetInclude = "policy-checks"
+	GetIncludeStatusTransitions    GetInclude = "status-transitions"
+	GetIncludeTags                 GetInclude = "tags"
+	GetIncludeVCSRevision          GetInclude = "vcs-revision"
+	GetIncludeWorkspace            GetInclude = "workspace"
 )
 
-// getRunsRaw fetches one page of GetRuns without decoding it.
-func (c *Client) getRunsRaw(ctx context.Context, opts *GetRunsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/runs"
 
 	params := url.Values{}
@@ -422,18 +422,18 @@ func (c *Client) getRunsRaw(ctx context.Context, opts *GetRunsOptions) (*client.
 
 // This endpoint lists runs for a specific workspace.
 //
-// GetRuns iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetRunsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.GetRuns(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) GetRuns(ctx context.Context, opts *GetRunsOptions) iter.Seq2[*schemas.Run, error] {
-	var pageOpts GetRunsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Run, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -443,14 +443,14 @@ func (c *Client) GetRuns(ctx context.Context, opts *GetRunsOptions) iter.Seq2[*s
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Run], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.GetRunsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// GetRunsPage fetches a single page of results with its pagination metadata.
-// Use GetRuns to iterate over all results.
-func (c *Client) GetRunsPage(ctx context.Context, opts *GetRunsOptions) (*client.Page[schemas.Run], error) {
-	resp, err := c.getRunsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Run], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -481,14 +481,14 @@ func (c *Client) GetRunsPage(ctx context.Context, opts *GetRunsOptions) (*client
 	return page, nil
 }
 
-// GetRunsOptions holds the optional parameters of GetRuns. A nil value is valid.
-type GetRunsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []GetRunsInclude
+	Include []ListInclude
 	// Query string
 	Query string
 	// List only runs that are scheduled.
@@ -496,11 +496,11 @@ type GetRunsOptions struct {
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter GetRunsFilter
+	Filter ListFilter
 }
 
-// GetRunsFilter holds the filters of GetRuns.
-type GetRunsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Account sets filter[account]. The account ID to list runs for.
 	Account string
 	// Actor sets filter[actor]. Filter runs by who created them, e.g. `in:ai-agent,service-account`.
@@ -533,27 +533,27 @@ type GetRunsFilter struct {
 	Workspace string
 }
 
-// GetRunsInclude is a value of the include parameter of GetRuns.
-type GetRunsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of GetRunsInclude.
+// Values of ListInclude.
 const (
-	GetRunsIncludeApply                GetRunsInclude = "apply"
-	GetRunsIncludeConfigurationVersion GetRunsInclude = "configuration-version"
-	GetRunsIncludeCostEstimate         GetRunsInclude = "cost-estimate"
-	GetRunsIncludeCreatedBy            GetRunsInclude = "created-by"
-	GetRunsIncludeCreatedByRun         GetRunsInclude = "created-by-run"
-	GetRunsIncludeEnvironment          GetRunsInclude = "environment"
-	GetRunsIncludePlan                 GetRunsInclude = "plan"
-	GetRunsIncludePolicyChecks         GetRunsInclude = "policy-checks"
-	GetRunsIncludeStatusTransitions    GetRunsInclude = "status-transitions"
-	GetRunsIncludeTags                 GetRunsInclude = "tags"
-	GetRunsIncludeVCSRevision          GetRunsInclude = "vcs-revision"
-	GetRunsIncludeWorkspace            GetRunsInclude = "workspace"
+	ListIncludeApply                ListInclude = "apply"
+	ListIncludeConfigurationVersion ListInclude = "configuration-version"
+	ListIncludeCostEstimate         ListInclude = "cost-estimate"
+	ListIncludeCreatedBy            ListInclude = "created-by"
+	ListIncludeCreatedByRun         ListInclude = "created-by-run"
+	ListIncludeEnvironment          ListInclude = "environment"
+	ListIncludePlan                 ListInclude = "plan"
+	ListIncludePolicyChecks         ListInclude = "policy-checks"
+	ListIncludeStatusTransitions    ListInclude = "status-transitions"
+	ListIncludeTags                 ListInclude = "tags"
+	ListIncludeVCSRevision          ListInclude = "vcs-revision"
+	ListIncludeWorkspace            ListInclude = "workspace"
 )
 
-// getRunsQueueRaw fetches one page of GetRunsQueue without decoding it.
-func (c *Client) getRunsQueueRaw(ctx context.Context, opts *GetRunsQueueOptions) (*client.Response, error) {
+// listQueueRaw fetches one page of ListQueue without decoding it.
+func (c *Client) listQueueRaw(ctx context.Context, opts *ListQueueOptions) (*client.Response, error) {
 	path := "/runs-queue"
 
 	params := url.Values{}
@@ -635,18 +635,18 @@ func (c *Client) getRunsQueueRaw(ctx context.Context, opts *GetRunsQueueOptions)
 
 // This endpoint lists Runs Queue on allowed scopes.
 //
-// GetRunsQueue iterates over all results, fetching pages as needed. Stop early with break.
+// ListQueue iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetRunsQueuePage to fetch a single page.
+// (default client.MaxPageSize). Use ListQueuePage to fetch a single page.
 //
-//	for item, err := range c.GetRunsQueue(ctx, opts) {
+//	for item, err := range c.ListQueue(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) GetRunsQueue(ctx context.Context, opts *GetRunsQueueOptions) iter.Seq2[*schemas.Run, error] {
-	var pageOpts GetRunsQueueOptions
+func (c *Client) ListQueue(ctx context.Context, opts *ListQueueOptions) iter.Seq2[*schemas.Run, error] {
+	var pageOpts ListQueueOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -656,14 +656,14 @@ func (c *Client) GetRunsQueue(ctx context.Context, opts *GetRunsQueueOptions) it
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Run], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.GetRunsQueuePage(ctx, &o)
+		return c.ListQueuePage(ctx, &o)
 	})
 }
 
-// GetRunsQueuePage fetches a single page of results with its pagination metadata.
-// Use GetRunsQueue to iterate over all results.
-func (c *Client) GetRunsQueuePage(ctx context.Context, opts *GetRunsQueueOptions) (*client.Page[schemas.Run], error) {
-	resp, err := c.getRunsQueueRaw(ctx, opts)
+// ListQueuePage fetches a single page of results with its pagination metadata.
+// Use ListQueue to iterate over all results.
+func (c *Client) ListQueuePage(ctx context.Context, opts *ListQueueOptions) (*client.Page[schemas.Run], error) {
+	resp, err := c.listQueueRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -694,14 +694,14 @@ func (c *Client) GetRunsQueuePage(ctx context.Context, opts *GetRunsQueueOptions
 	return page, nil
 }
 
-// GetRunsQueueOptions holds the optional parameters of GetRunsQueue. A nil value is valid.
-type GetRunsQueueOptions struct {
+// ListQueueOptions holds the optional parameters of ListQueue. A nil value is valid.
+type ListQueueOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []GetRunsQueueInclude
+	Include []ListQueueInclude
 	// Query string
 	Query string
 	// List only runs that are scheduled.
@@ -709,11 +709,11 @@ type GetRunsQueueOptions struct {
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter GetRunsQueueFilter
+	Filter ListQueueFilter
 }
 
-// GetRunsQueueFilter holds the filters of GetRunsQueue.
-type GetRunsQueueFilter struct {
+// ListQueueFilter holds the filters of ListQueue.
+type ListQueueFilter struct {
 	// Account sets filter[account]. The account ID to list runs for.
 	Account string
 	// Actor sets filter[actor]. Filter runs by who created them, e.g. `in:ai-agent,service-account`.
@@ -746,21 +746,21 @@ type GetRunsQueueFilter struct {
 	Workspace string
 }
 
-// GetRunsQueueInclude is a value of the include parameter of GetRunsQueue.
-type GetRunsQueueInclude string
+// ListQueueInclude is a value of the include parameter of ListQueue.
+type ListQueueInclude string
 
-// Values of GetRunsQueueInclude.
+// Values of ListQueueInclude.
 const (
-	GetRunsQueueIncludeApply                GetRunsQueueInclude = "apply"
-	GetRunsQueueIncludeConfigurationVersion GetRunsQueueInclude = "configuration-version"
-	GetRunsQueueIncludeCostEstimate         GetRunsQueueInclude = "cost-estimate"
-	GetRunsQueueIncludeCreatedBy            GetRunsQueueInclude = "created-by"
-	GetRunsQueueIncludeCreatedByRun         GetRunsQueueInclude = "created-by-run"
-	GetRunsQueueIncludeEnvironment          GetRunsQueueInclude = "environment"
-	GetRunsQueueIncludePlan                 GetRunsQueueInclude = "plan"
-	GetRunsQueueIncludePolicyChecks         GetRunsQueueInclude = "policy-checks"
-	GetRunsQueueIncludeStatusTransitions    GetRunsQueueInclude = "status-transitions"
-	GetRunsQueueIncludeTags                 GetRunsQueueInclude = "tags"
-	GetRunsQueueIncludeVCSRevision          GetRunsQueueInclude = "vcs-revision"
-	GetRunsQueueIncludeWorkspace            GetRunsQueueInclude = "workspace"
+	ListQueueIncludeApply                ListQueueInclude = "apply"
+	ListQueueIncludeConfigurationVersion ListQueueInclude = "configuration-version"
+	ListQueueIncludeCostEstimate         ListQueueInclude = "cost-estimate"
+	ListQueueIncludeCreatedBy            ListQueueInclude = "created-by"
+	ListQueueIncludeCreatedByRun         ListQueueInclude = "created-by-run"
+	ListQueueIncludeEnvironment          ListQueueInclude = "environment"
+	ListQueueIncludePlan                 ListQueueInclude = "plan"
+	ListQueueIncludePolicyChecks         ListQueueInclude = "policy-checks"
+	ListQueueIncludeStatusTransitions    ListQueueInclude = "status-transitions"
+	ListQueueIncludeTags                 ListQueueInclude = "tags"
+	ListQueueIncludeVCSRevision          ListQueueInclude = "vcs-revision"
+	ListQueueIncludeWorkspace            ListQueueInclude = "workspace"
 )

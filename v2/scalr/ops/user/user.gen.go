@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) user owned by the account from the request hostname. The admin API accepts an explicit account instead. To grant access, invite the user through /accounts/:id/actions/invite.
-func (c *Client) CreateUserRaw(ctx context.Context, req *schemas.CreateUserRequest, opts *CreateUserOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.CreateUserRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/users"
 
 	params := url.Values{}
@@ -49,8 +49,8 @@ func (c *Client) CreateUserRaw(ctx context.Context, req *schemas.CreateUserReque
 }
 
 // Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) user owned by the account from the request hostname. The admin API accepts an explicit account instead. To grant access, invite the user through /accounts/:id/actions/invite.
-func (c *Client) CreateUser(ctx context.Context, req *schemas.CreateUserRequest, opts *CreateUserOptions) (*schemas.CreateUser, error) {
-	resp, err := c.CreateUserRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.CreateUserRequest, opts *CreateOptions) (*schemas.CreateUser, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -71,22 +71,22 @@ func (c *Client) CreateUser(ctx context.Context, req *schemas.CreateUserRequest,
 	return &result.Data, nil
 }
 
-// CreateUserOptions holds the optional parameters of CreateUser. A nil value is valid.
-type CreateUserOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []CreateUserInclude
+	Include []CreateInclude
 }
 
-// CreateUserInclude is a value of the include parameter of CreateUser.
-type CreateUserInclude string
+// CreateInclude is a value of the include parameter of Create.
+type CreateInclude string
 
-// Values of CreateUserInclude.
+// Values of CreateInclude.
 const (
-	CreateUserIncludeIdentityProviders CreateUserInclude = "identity-providers"
+	CreateIncludeIdentityProviders CreateInclude = "identity-providers"
 )
 
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
-func (c *Client) DeleteUserRaw(ctx context.Context, user string, opts *DeleteUserOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, user string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/users/{user}"
 	if user == "" {
 		return nil, fmt.Errorf("user must not be empty")
@@ -101,8 +101,8 @@ func (c *Client) DeleteUserRaw(ctx context.Context, user string, opts *DeleteUse
 }
 
 // The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
-func (c *Client) DeleteUser(ctx context.Context, user string, opts *DeleteUserOptions) error {
-	resp, err := c.DeleteUserRaw(ctx, user, opts)
+func (c *Client) Delete(ctx context.Context, user string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, user, opts)
 	if err != nil {
 		return err
 	}
@@ -111,13 +111,298 @@ func (c *Client) DeleteUser(ctx context.Context, user string, opts *DeleteUserOp
 	return nil
 }
 
-// DeleteUserOptions holds the optional parameters of DeleteUser. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteUserOptions struct {
+type DeleteOptions struct {
 }
 
-// getAccountUsersRaw fetches one page of GetAccountUsers without decoding it.
-func (c *Client) getAccountUsersRaw(ctx context.Context, opts *GetAccountUsersOptions) (*client.Response, error) {
+// This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
+func (c *Client) GetRaw(ctx context.Context, user string, opts *GetOptions) (*client.Response, error) {
+	path := "/users/{user}"
+	if user == "" {
+		return nil, fmt.Errorf("user must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{user}", url.PathEscape(user))
+
+	params := url.Values{}
+	if opts != nil {
+		if len(opts.Include) > 0 {
+			params.Set("include", client.JoinValues(opts.Include))
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
+func (c *Client) Get(ctx context.Context, user string, opts *GetOptions) (*schemas.User, error) {
+	resp, err := c.GetRaw(ctx, user, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data     schemas.User             `json:"data"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	// Populate included resources into relationships
+	if len(result.Included) > 0 {
+		result.Data.Relationships.PopulateIncludes(result.Included)
+	}
+	return &result.Data, nil
+}
+
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
+	// The comma-separated list of relationship paths.
+	Include []GetInclude
+}
+
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
+
+// Values of GetInclude.
+const (
+	GetIncludeIdentityProviders GetInclude = "identity-providers"
+	GetIncludeTeams             GetInclude = "teams"
+)
+
+// Invite the user to the account by adding it to the account teams and/or creating access policies within the account. If the user with a specified email does not exist - a new one will be created. The new user will be in the 'pending' status until the first login to the account. This is the preferred way to create users.
+func (c *Client) InviteToAccountRaw(ctx context.Context, account string, req *schemas.UserInviteRequest, opts *InviteToAccountOptions) (*client.Response, error) {
+	path := "/accounts/{account}/actions/invite"
+	if account == "" {
+		return nil, fmt.Errorf("account must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
+
+	params := url.Values{}
+	if opts != nil {
+		if len(opts.Include) > 0 {
+			params.Set("include", client.JoinValues(opts.Include))
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	// Wrap request in JSON:API envelope
+	body := map[string]interface{}{"data": req}
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// Invite the user to the account by adding it to the account teams and/or creating access policies within the account. If the user with a specified email does not exist - a new one will be created. The new user will be in the 'pending' status until the first login to the account. This is the preferred way to create users.
+func (c *Client) InviteToAccount(ctx context.Context, account string, req *schemas.UserInviteRequest, opts *InviteToAccountOptions) (*schemas.AccountUser, error) {
+	resp, err := c.InviteToAccountRaw(ctx, account, req, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data     schemas.AccountUser      `json:"data"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	// Populate included resources into relationships
+	if len(result.Included) > 0 {
+		result.Data.Relationships.PopulateIncludes(result.Included)
+	}
+	return &result.Data, nil
+}
+
+// InviteToAccountOptions holds the optional parameters of InviteToAccount. A nil value is valid.
+type InviteToAccountOptions struct {
+	// The comma-separated list of relationship paths.
+	Include []InviteToAccountInclude
+}
+
+// InviteToAccountInclude is a value of the include parameter of InviteToAccount.
+type InviteToAccountInclude string
+
+// Values of InviteToAccountInclude.
+const (
+	InviteToAccountIncludeAccount InviteToAccountInclude = "account"
+	InviteToAccountIncludeTeams   InviteToAccountInclude = "teams"
+	InviteToAccountIncludeUser    InviteToAccountInclude = "user"
+)
+
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+	path := "/users"
+
+	params := url.Values{}
+	if opts != nil {
+		if opts.PageNumber > 0 {
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
+		}
+		if opts.PageSize > 0 {
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
+		}
+		if len(opts.Include) > 0 {
+			params.Set("include", client.JoinValues(opts.Include))
+		}
+		if len(opts.Sort) > 0 {
+			params.Set("sort", client.JoinValues(opts.Sort))
+		}
+		if opts.Query != "" {
+			params.Set("query", opts.Query)
+		}
+		if opts.AccessQuery != "" {
+			params.Set("access_query", opts.AccessQuery)
+		}
+		if opts.Filter.Email != "" {
+			params.Set("filter[email]", opts.Filter.Email)
+		}
+		if opts.Filter.IdentityProvider != "" {
+			params.Set("filter[identity-provider]", opts.Filter.IdentityProvider)
+		}
+		if opts.Filter.User != "" {
+			params.Set("filter[user]", opts.Filter.User)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// This endpoint returns a list of [IAM](https://docs.scalr.io/docs/identity-and-access-management) users. The response can be filtered by IdP: `filter[identity-provider]` or user ID: `filter[user]`.
+//
+// List iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
+//
+//	for item, err := range c.List(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.User, error] {
+	var pageOpts ListOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.User], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListPage(ctx, &o)
+	})
+}
+
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.User], error) {
+	resp, err := c.listRaw(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data []schemas.User `json:"data"`
+		Meta struct {
+			Pagination client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	page := &client.Page[schemas.User]{
+		Items:      make([]*schemas.User, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
+	for i := range result.Data {
+		// Populate included resources into relationships
+		if len(result.Included) > 0 {
+			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		}
+		page.Items[i] = &result.Data[i]
+	}
+	return page, nil
+}
+
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
+	// Page number
+	PageNumber int
+	// Page size
+	PageSize int
+	// The comma-separated list of relationship paths.
+	Include []ListInclude
+	// The comma-separated list of attributes.
+	Sort []ListSort
+	// Query string
+	Query string
+	// Query by access on given scope.
+	AccessQuery string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListFilter
+}
+
+// ListFilter holds the filters of List.
+type ListFilter struct {
+	// Email sets filter[email]. Email filter.
+	Email string
+	// IdentityProvider sets filter[identity-provider]. The identity provider filter.
+	IdentityProvider string
+	// User sets filter[user]. User filter.
+	User string
+}
+
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
+
+// Values of ListInclude.
+const (
+	ListIncludeIdentityProviders ListInclude = "identity-providers"
+	ListIncludeTeams             ListInclude = "teams"
+)
+
+// ListSort is a value of the sort parameter of List.
+// Use client.Desc for descending order.
+type ListSort string
+
+// Values of ListSort.
+const (
+	ListSortCreatedAt   ListSort = "created-at"
+	ListSortEmail       ListSort = "email"
+	ListSortFullName    ListSort = "full-name"
+	ListSortLastLoginAt ListSort = "last-login-at"
+	ListSortStatus      ListSort = "status"
+)
+
+// listAccountUsersRaw fetches one page of ListAccountUsers without decoding it.
+func (c *Client) listAccountUsersRaw(ctx context.Context, opts *ListAccountUsersOptions) (*client.Response, error) {
 	path := "/account-users"
 
 	params := url.Values{}
@@ -166,18 +451,18 @@ func (c *Client) getAccountUsersRaw(ctx context.Context, opts *GetAccountUsersOp
 
 // This endpoint returns a list of `AccountUser` resources. To get the list of accounts the user has access to, the `filter[user]` has to be specified. To get the list of users that have access to an account the `filter[account]` has to be specified.
 //
-// GetAccountUsers iterates over all results, fetching pages as needed. Stop early with break.
+// ListAccountUsers iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetAccountUsersPage to fetch a single page.
+// (default client.MaxPageSize). Use ListAccountUsersPage to fetch a single page.
 //
-//	for item, err := range c.GetAccountUsers(ctx, opts) {
+//	for item, err := range c.ListAccountUsers(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) GetAccountUsers(ctx context.Context, opts *GetAccountUsersOptions) iter.Seq2[*schemas.AccountUser, error] {
-	var pageOpts GetAccountUsersOptions
+func (c *Client) ListAccountUsers(ctx context.Context, opts *ListAccountUsersOptions) iter.Seq2[*schemas.AccountUser, error] {
+	var pageOpts ListAccountUsersOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -187,14 +472,14 @@ func (c *Client) GetAccountUsers(ctx context.Context, opts *GetAccountUsersOptio
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AccountUser], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.GetAccountUsersPage(ctx, &o)
+		return c.ListAccountUsersPage(ctx, &o)
 	})
 }
 
-// GetAccountUsersPage fetches a single page of results with its pagination metadata.
-// Use GetAccountUsers to iterate over all results.
-func (c *Client) GetAccountUsersPage(ctx context.Context, opts *GetAccountUsersOptions) (*client.Page[schemas.AccountUser], error) {
-	resp, err := c.getAccountUsersRaw(ctx, opts)
+// ListAccountUsersPage fetches a single page of results with its pagination metadata.
+// Use ListAccountUsers to iterate over all results.
+func (c *Client) ListAccountUsersPage(ctx context.Context, opts *ListAccountUsersOptions) (*client.Page[schemas.AccountUser], error) {
+	resp, err := c.listAccountUsersRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -225,8 +510,8 @@ func (c *Client) GetAccountUsersPage(ctx context.Context, opts *GetAccountUsersO
 	return page, nil
 }
 
-// GetAccountUsersOptions holds the optional parameters of GetAccountUsers. A nil value is valid.
-type GetAccountUsersOptions struct {
+// ListAccountUsersOptions holds the optional parameters of ListAccountUsers. A nil value is valid.
+type ListAccountUsersOptions struct {
 	// Query string
 	Query string
 	// Page number
@@ -234,15 +519,15 @@ type GetAccountUsersOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []GetAccountUsersSort
+	Sort []ListAccountUsersSort
 	// The comma-separated list of relationship paths.
-	Include []GetAccountUsersInclude
+	Include []ListAccountUsersInclude
 	// Filter narrows the results. Unset fields are not sent.
-	Filter GetAccountUsersFilter
+	Filter ListAccountUsersFilter
 }
 
-// GetAccountUsersFilter holds the filters of GetAccountUsers.
-type GetAccountUsersFilter struct {
+// ListAccountUsersFilter holds the filters of ListAccountUsers.
+type ListAccountUsersFilter struct {
 	// Account sets filter[account]. The account filter.
 	Account string
 	// IsAdmin sets filter[is-admin]. List only users who have admin role on the account.
@@ -255,316 +540,31 @@ type GetAccountUsersFilter struct {
 	User string
 }
 
-// GetAccountUsersSort is a value of the sort parameter of GetAccountUsers.
+// ListAccountUsersSort is a value of the sort parameter of ListAccountUsers.
 // Use client.Desc for descending order.
-type GetAccountUsersSort string
+type ListAccountUsersSort string
 
-// Values of GetAccountUsersSort.
+// Values of ListAccountUsersSort.
 const (
-	GetAccountUsersSortCreatedAt   GetAccountUsersSort = "created-at"
-	GetAccountUsersSortEmail       GetAccountUsersSort = "email"
-	GetAccountUsersSortFullName    GetAccountUsersSort = "full-name"
-	GetAccountUsersSortLastLoginAt GetAccountUsersSort = "last-login-at"
-	GetAccountUsersSortStatus      GetAccountUsersSort = "status"
+	ListAccountUsersSortCreatedAt   ListAccountUsersSort = "created-at"
+	ListAccountUsersSortEmail       ListAccountUsersSort = "email"
+	ListAccountUsersSortFullName    ListAccountUsersSort = "full-name"
+	ListAccountUsersSortLastLoginAt ListAccountUsersSort = "last-login-at"
+	ListAccountUsersSortStatus      ListAccountUsersSort = "status"
 )
 
-// GetAccountUsersInclude is a value of the include parameter of GetAccountUsers.
-type GetAccountUsersInclude string
+// ListAccountUsersInclude is a value of the include parameter of ListAccountUsers.
+type ListAccountUsersInclude string
 
-// Values of GetAccountUsersInclude.
+// Values of ListAccountUsersInclude.
 const (
-	GetAccountUsersIncludeAccount GetAccountUsersInclude = "account"
-	GetAccountUsersIncludeTeams   GetAccountUsersInclude = "teams"
-	GetAccountUsersIncludeUser    GetAccountUsersInclude = "user"
-)
-
-// This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
-func (c *Client) GetUserRaw(ctx context.Context, user string, opts *GetUserOptions) (*client.Response, error) {
-	path := "/users/{user}"
-	if user == "" {
-		return nil, fmt.Errorf("user must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{user}", url.PathEscape(user))
-
-	params := url.Values{}
-	if opts != nil {
-		if len(opts.Include) > 0 {
-			params.Set("include", client.JoinValues(opts.Include))
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
-func (c *Client) GetUser(ctx context.Context, user string, opts *GetUserOptions) (*schemas.User, error) {
-	resp, err := c.GetUserRaw(ctx, user, opts)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data     schemas.User             `json:"data"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
-	}
-	return &result.Data, nil
-}
-
-// GetUserOptions holds the optional parameters of GetUser. A nil value is valid.
-type GetUserOptions struct {
-	// The comma-separated list of relationship paths.
-	Include []GetUserInclude
-}
-
-// GetUserInclude is a value of the include parameter of GetUser.
-type GetUserInclude string
-
-// Values of GetUserInclude.
-const (
-	GetUserIncludeIdentityProviders GetUserInclude = "identity-providers"
-	GetUserIncludeTeams             GetUserInclude = "teams"
-)
-
-// getUsersRaw fetches one page of GetUsers without decoding it.
-func (c *Client) getUsersRaw(ctx context.Context, opts *GetUsersOptions) (*client.Response, error) {
-	path := "/users"
-
-	params := url.Values{}
-	if opts != nil {
-		if opts.PageNumber > 0 {
-			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
-		}
-		if opts.PageSize > 0 {
-			params.Set("page[size]", strconv.Itoa(opts.PageSize))
-		}
-		if len(opts.Include) > 0 {
-			params.Set("include", client.JoinValues(opts.Include))
-		}
-		if len(opts.Sort) > 0 {
-			params.Set("sort", client.JoinValues(opts.Sort))
-		}
-		if opts.Query != "" {
-			params.Set("query", opts.Query)
-		}
-		if opts.AccessQuery != "" {
-			params.Set("access_query", opts.AccessQuery)
-		}
-		if opts.Filter.Email != "" {
-			params.Set("filter[email]", opts.Filter.Email)
-		}
-		if opts.Filter.IdentityProvider != "" {
-			params.Set("filter[identity-provider]", opts.Filter.IdentityProvider)
-		}
-		if opts.Filter.User != "" {
-			params.Set("filter[user]", opts.Filter.User)
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint returns a list of [IAM](https://docs.scalr.io/docs/identity-and-access-management) users. The response can be filtered by IdP: `filter[identity-provider]` or user ID: `filter[user]`.
-//
-// GetUsers iterates over all results, fetching pages as needed. Stop early with break.
-// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetUsersPage to fetch a single page.
-//
-//	for item, err := range c.GetUsers(ctx, opts) {
-//		if err != nil {
-//			return err
-//		}
-//		// use item
-//	}
-func (c *Client) GetUsers(ctx context.Context, opts *GetUsersOptions) iter.Seq2[*schemas.User, error] {
-	var pageOpts GetUsersOptions
-	if opts != nil {
-		pageOpts = *opts
-	}
-	if pageOpts.PageSize <= 0 {
-		pageOpts.PageSize = client.MaxPageSize
-	}
-	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.User], error) {
-		o := pageOpts
-		o.PageNumber = page
-		return c.GetUsersPage(ctx, &o)
-	})
-}
-
-// GetUsersPage fetches a single page of results with its pagination metadata.
-// Use GetUsers to iterate over all results.
-func (c *Client) GetUsersPage(ctx context.Context, opts *GetUsersOptions) (*client.Page[schemas.User], error) {
-	resp, err := c.getUsersRaw(ctx, opts)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data []schemas.User `json:"data"`
-		Meta struct {
-			Pagination client.Pagination `json:"pagination"`
-		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	page := &client.Page[schemas.User]{
-		Items:      make([]*schemas.User, len(result.Data)),
-		Pagination: result.Meta.Pagination,
-	}
-	for i := range result.Data {
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
-		}
-		page.Items[i] = &result.Data[i]
-	}
-	return page, nil
-}
-
-// GetUsersOptions holds the optional parameters of GetUsers. A nil value is valid.
-type GetUsersOptions struct {
-	// Page number
-	PageNumber int
-	// Page size
-	PageSize int
-	// The comma-separated list of relationship paths.
-	Include []GetUsersInclude
-	// The comma-separated list of attributes.
-	Sort []GetUsersSort
-	// Query string
-	Query string
-	// Query by access on given scope.
-	AccessQuery string
-	// Filter narrows the results. Unset fields are not sent.
-	Filter GetUsersFilter
-}
-
-// GetUsersFilter holds the filters of GetUsers.
-type GetUsersFilter struct {
-	// Email sets filter[email]. Email filter.
-	Email string
-	// IdentityProvider sets filter[identity-provider]. The identity provider filter.
-	IdentityProvider string
-	// User sets filter[user]. User filter.
-	User string
-}
-
-// GetUsersInclude is a value of the include parameter of GetUsers.
-type GetUsersInclude string
-
-// Values of GetUsersInclude.
-const (
-	GetUsersIncludeIdentityProviders GetUsersInclude = "identity-providers"
-	GetUsersIncludeTeams             GetUsersInclude = "teams"
-)
-
-// GetUsersSort is a value of the sort parameter of GetUsers.
-// Use client.Desc for descending order.
-type GetUsersSort string
-
-// Values of GetUsersSort.
-const (
-	GetUsersSortCreatedAt   GetUsersSort = "created-at"
-	GetUsersSortEmail       GetUsersSort = "email"
-	GetUsersSortFullName    GetUsersSort = "full-name"
-	GetUsersSortLastLoginAt GetUsersSort = "last-login-at"
-	GetUsersSortStatus      GetUsersSort = "status"
-)
-
-// Invite the user to the account by adding it to the account teams and/or creating access policies within the account. If the user with a specified email does not exist - a new one will be created. The new user will be in the 'pending' status until the first login to the account. This is the preferred way to create users.
-func (c *Client) InviteUserToAccountRaw(ctx context.Context, account string, req *schemas.UserInviteRequest, opts *InviteUserToAccountOptions) (*client.Response, error) {
-	path := "/accounts/{account}/actions/invite"
-	if account == "" {
-		return nil, fmt.Errorf("account must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
-
-	params := url.Values{}
-	if opts != nil {
-		if len(opts.Include) > 0 {
-			params.Set("include", client.JoinValues(opts.Include))
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// Invite the user to the account by adding it to the account teams and/or creating access policies within the account. If the user with a specified email does not exist - a new one will be created. The new user will be in the 'pending' status until the first login to the account. This is the preferred way to create users.
-func (c *Client) InviteUserToAccount(ctx context.Context, account string, req *schemas.UserInviteRequest, opts *InviteUserToAccountOptions) (*schemas.AccountUser, error) {
-	resp, err := c.InviteUserToAccountRaw(ctx, account, req, opts)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data     schemas.AccountUser      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
-	}
-	return &result.Data, nil
-}
-
-// InviteUserToAccountOptions holds the optional parameters of InviteUserToAccount. A nil value is valid.
-type InviteUserToAccountOptions struct {
-	// The comma-separated list of relationship paths.
-	Include []InviteUserToAccountInclude
-}
-
-// InviteUserToAccountInclude is a value of the include parameter of InviteUserToAccount.
-type InviteUserToAccountInclude string
-
-// Values of InviteUserToAccountInclude.
-const (
-	InviteUserToAccountIncludeAccount InviteUserToAccountInclude = "account"
-	InviteUserToAccountIncludeTeams   InviteUserToAccountInclude = "teams"
-	InviteUserToAccountIncludeUser    InviteUserToAccountInclude = "user"
+	ListAccountUsersIncludeAccount ListAccountUsersInclude = "account"
+	ListAccountUsersIncludeTeams   ListAccountUsersInclude = "teams"
+	ListAccountUsersIncludeUser    ListAccountUsersInclude = "user"
 )
 
 // Removes a user from the account. This revokes all access policies and team memberships associated with the account for that user.
-func (c *Client) RemoveUserFromAccountRaw(ctx context.Context, account string, user string, opts *RemoveUserFromAccountOptions) (*client.Response, error) {
+func (c *Client) RemoveFromAccountRaw(ctx context.Context, account string, user string, opts *RemoveFromAccountOptions) (*client.Response, error) {
 	path := "/accounts/{account}/actions/remove/{user}"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -583,8 +583,8 @@ func (c *Client) RemoveUserFromAccountRaw(ctx context.Context, account string, u
 }
 
 // Removes a user from the account. This revokes all access policies and team memberships associated with the account for that user.
-func (c *Client) RemoveUserFromAccount(ctx context.Context, account string, user string, opts *RemoveUserFromAccountOptions) error {
-	resp, err := c.RemoveUserFromAccountRaw(ctx, account, user, opts)
+func (c *Client) RemoveFromAccount(ctx context.Context, account string, user string, opts *RemoveFromAccountOptions) error {
+	resp, err := c.RemoveFromAccountRaw(ctx, account, user, opts)
 	if err != nil {
 		return err
 	}
@@ -593,13 +593,13 @@ func (c *Client) RemoveUserFromAccount(ctx context.Context, account string, user
 	return nil
 }
 
-// RemoveUserFromAccountOptions holds the optional parameters of RemoveUserFromAccount. A nil value is valid.
+// RemoveFromAccountOptions holds the optional parameters of RemoveFromAccount. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type RemoveUserFromAccountOptions struct {
+type RemoveFromAccountOptions struct {
 }
 
 // This endpoint updates [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
-func (c *Client) UpdateUserRaw(ctx context.Context, user string, req *schemas.UserRequest, opts *UpdateUserOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, user string, req *schemas.UserRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/users/{user}"
 	if user == "" {
 		return nil, fmt.Errorf("user must not be empty")
@@ -626,8 +626,8 @@ func (c *Client) UpdateUserRaw(ctx context.Context, user string, req *schemas.Us
 }
 
 // This endpoint updates [IAM](https://docs.scalr.io/docs/identity-and-access-management) user by ID.
-func (c *Client) UpdateUser(ctx context.Context, user string, req *schemas.UserRequest, opts *UpdateUserOptions) (*schemas.User, error) {
-	resp, err := c.UpdateUserRaw(ctx, user, req, opts)
+func (c *Client) Update(ctx context.Context, user string, req *schemas.UserRequest, opts *UpdateOptions) (*schemas.User, error) {
+	resp, err := c.UpdateRaw(ctx, user, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -648,17 +648,17 @@ func (c *Client) UpdateUser(ctx context.Context, user string, req *schemas.UserR
 	return &result.Data, nil
 }
 
-// UpdateUserOptions holds the optional parameters of UpdateUser. A nil value is valid.
-type UpdateUserOptions struct {
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []UpdateUserInclude
+	Include []UpdateInclude
 }
 
-// UpdateUserInclude is a value of the include parameter of UpdateUser.
-type UpdateUserInclude string
+// UpdateInclude is a value of the include parameter of Update.
+type UpdateInclude string
 
-// Values of UpdateUserInclude.
+// Values of UpdateInclude.
 const (
-	UpdateUserIncludeIdentityProviders UpdateUserInclude = "identity-providers"
-	UpdateUserIncludeTeams             UpdateUserInclude = "teams"
+	UpdateIncludeIdentityProviders UpdateInclude = "identity-providers"
+	UpdateIncludeTeams             UpdateInclude = "teams"
 )

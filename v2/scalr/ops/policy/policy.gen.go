@@ -24,7 +24,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Show details of a specific OPA policy.
-func (c *Client) GetPolicyRaw(ctx context.Context, policy string, opts *GetPolicyOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, policy string, opts *GetOptions) (*client.Response, error) {
 	path := "/policies/{policy}"
 	if policy == "" {
 		return nil, fmt.Errorf("policy must not be empty")
@@ -39,8 +39,8 @@ func (c *Client) GetPolicyRaw(ctx context.Context, policy string, opts *GetPolic
 }
 
 // Show details of a specific OPA policy.
-func (c *Client) GetPolicy(ctx context.Context, policy string, opts *GetPolicyOptions) (*schemas.Policy, error) {
-	resp, err := c.GetPolicyRaw(ctx, policy, opts)
+func (c *Client) Get(ctx context.Context, policy string, opts *GetOptions) (*schemas.Policy, error) {
+	resp, err := c.GetRaw(ctx, policy, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func (c *Client) GetPolicy(ctx context.Context, policy string, opts *GetPolicyOp
 	return &result.Data, nil
 }
 
-// GetPolicyOptions holds the optional parameters of GetPolicy. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetPolicyOptions struct {
+type GetOptions struct {
 }

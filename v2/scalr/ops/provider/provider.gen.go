@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new registry provider.
-func (c *Client) CreateProviderRaw(ctx context.Context, req *schemas.ProviderRequest, opts *CreateProviderOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.ProviderRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/providers"
 
 	// Wrap request in JSON:API envelope
@@ -39,8 +39,8 @@ func (c *Client) CreateProviderRaw(ctx context.Context, req *schemas.ProviderReq
 }
 
 // Create a new registry provider.
-func (c *Client) CreateProvider(ctx context.Context, req *schemas.ProviderRequest, opts *CreateProviderOptions) (*schemas.Provider, error) {
-	resp, err := c.CreateProviderRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.ProviderRequest, opts *CreateOptions) (*schemas.Provider, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -61,13 +61,13 @@ func (c *Client) CreateProvider(ctx context.Context, req *schemas.ProviderReques
 	return &result.Data, nil
 }
 
-// CreateProviderOptions holds the optional parameters of CreateProvider. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateProviderOptions struct {
+type CreateOptions struct {
 }
 
 // The endpoint deletes a registry provider by ID.
-func (c *Client) DeleteProviderRaw(ctx context.Context, provider string, opts *DeleteProviderOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, provider string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/providers/{provider}"
 	if provider == "" {
 		return nil, fmt.Errorf("provider must not be empty")
@@ -82,8 +82,8 @@ func (c *Client) DeleteProviderRaw(ctx context.Context, provider string, opts *D
 }
 
 // The endpoint deletes a registry provider by ID.
-func (c *Client) DeleteProvider(ctx context.Context, provider string, opts *DeleteProviderOptions) error {
-	resp, err := c.DeleteProviderRaw(ctx, provider, opts)
+func (c *Client) Delete(ctx context.Context, provider string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, provider, opts)
 	if err != nil {
 		return err
 	}
@@ -92,13 +92,13 @@ func (c *Client) DeleteProvider(ctx context.Context, provider string, opts *Dele
 	return nil
 }
 
-// DeleteProviderOptions holds the optional parameters of DeleteProvider. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteProviderOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific registry provider.
-func (c *Client) GetProviderRaw(ctx context.Context, provider string, opts *GetProviderOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, provider string, opts *GetOptions) (*client.Response, error) {
 	path := "/providers/{provider}"
 	if provider == "" {
 		return nil, fmt.Errorf("provider must not be empty")
@@ -126,8 +126,8 @@ func (c *Client) GetProviderRaw(ctx context.Context, provider string, opts *GetP
 }
 
 // Show details of a specific registry provider.
-func (c *Client) GetProvider(ctx context.Context, provider string, opts *GetProviderOptions) (*schemas.Provider, error) {
-	resp, err := c.GetProviderRaw(ctx, provider, opts)
+func (c *Client) Get(ctx context.Context, provider string, opts *GetOptions) (*schemas.Provider, error) {
+	resp, err := c.GetRaw(ctx, provider, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -148,25 +148,25 @@ func (c *Client) GetProvider(ctx context.Context, provider string, opts *GetProv
 	return &result.Data, nil
 }
 
-// GetProviderOptions holds the optional parameters of GetProvider. A nil value is valid.
-type GetProviderOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetProviderInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetProviderInclude is a value of the include parameter of GetProvider.
-type GetProviderInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetProviderInclude.
+// Values of GetInclude.
 const (
-	GetProviderIncludeLatestProviderVersion GetProviderInclude = "latest-provider-version"
-	GetProviderIncludeProviderVersion       GetProviderInclude = "provider-version"
+	GetIncludeLatestProviderVersion GetInclude = "latest-provider-version"
+	GetIncludeProviderVersion       GetInclude = "provider-version"
 )
 
-// listProvidersRaw fetches one page of ListProviders without decoding it.
-func (c *Client) listProvidersRaw(ctx context.Context, opts *ListProvidersOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/providers"
 
 	params := url.Values{}
@@ -203,18 +203,18 @@ func (c *Client) listProvidersRaw(ctx context.Context, opts *ListProvidersOption
 
 // This endpoint returns a list of registry providers.
 //
-// ListProviders iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListProvidersPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListProviders(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListProviders(ctx context.Context, opts *ListProvidersOptions) iter.Seq2[*schemas.Provider, error] {
-	var pageOpts ListProvidersOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Provider, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -224,14 +224,14 @@ func (c *Client) ListProviders(ctx context.Context, opts *ListProvidersOptions) 
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Provider], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListProvidersPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListProvidersPage fetches a single page of results with its pagination metadata.
-// Use ListProviders to iterate over all results.
-func (c *Client) ListProvidersPage(ctx context.Context, opts *ListProvidersOptions) (*client.Page[schemas.Provider], error) {
-	resp, err := c.listProvidersRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Provider], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -262,8 +262,8 @@ func (c *Client) ListProvidersPage(ctx context.Context, opts *ListProvidersOptio
 	return page, nil
 }
 
-// ListProvidersOptions holds the optional parameters of ListProviders. A nil value is valid.
-type ListProvidersOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// The search string. Supports searching by provider name and ID.
 	Query string
 	// Page number
@@ -271,33 +271,33 @@ type ListProvidersOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []ListProvidersInclude
+	Include []ListInclude
 	// The comma-separated list of attributes.
-	Sort []ListProvidersSort
+	Sort []ListSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// ListProvidersInclude is a value of the include parameter of ListProviders.
-type ListProvidersInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListProvidersInclude.
+// Values of ListInclude.
 const (
-	ListProvidersIncludeLatestProviderVersion ListProvidersInclude = "latest-provider-version"
-	ListProvidersIncludeProviderVersion       ListProvidersInclude = "provider-version"
+	ListIncludeLatestProviderVersion ListInclude = "latest-provider-version"
+	ListIncludeProviderVersion       ListInclude = "provider-version"
 )
 
-// ListProvidersSort is a value of the sort parameter of ListProviders.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListProvidersSort string
+type ListSort string
 
-// Values of ListProvidersSort.
+// Values of ListSort.
 const (
-	ListProvidersSortName ListProvidersSort = "name"
+	ListSortName ListSort = "name"
 )
 
 // This endpoint updates a registry provider.
-func (c *Client) UpdateProviderRaw(ctx context.Context, provider string, req *schemas.ProviderRequest, opts *UpdateProviderOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, provider string, req *schemas.ProviderRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/providers/{provider}"
 	if provider == "" {
 		return nil, fmt.Errorf("provider must not be empty")
@@ -314,8 +314,8 @@ func (c *Client) UpdateProviderRaw(ctx context.Context, provider string, req *sc
 }
 
 // This endpoint updates a registry provider.
-func (c *Client) UpdateProvider(ctx context.Context, provider string, req *schemas.ProviderRequest, opts *UpdateProviderOptions) (*schemas.Provider, error) {
-	resp, err := c.UpdateProviderRaw(ctx, provider, req, opts)
+func (c *Client) Update(ctx context.Context, provider string, req *schemas.ProviderRequest, opts *UpdateOptions) (*schemas.Provider, error) {
+	resp, err := c.UpdateRaw(ctx, provider, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -336,7 +336,7 @@ func (c *Client) UpdateProvider(ctx context.Context, provider string, req *schem
 	return &result.Data, nil
 }
 
-// UpdateProviderOptions holds the optional parameters of UpdateProvider. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateProviderOptions struct {
+type UpdateOptions struct {
 }

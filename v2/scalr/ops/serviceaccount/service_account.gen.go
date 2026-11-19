@@ -25,8 +25,69 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
+// Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account.
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.ServiceAccountRequest, opts *CreateOptions) (*client.Response, error) {
+	path := "/service-accounts"
+
+	params := url.Values{}
+	if opts != nil {
+		if len(opts.Include) > 0 {
+			params.Set("include", client.JoinValues(opts.Include))
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	// Wrap request in JSON:API envelope
+	body := map[string]interface{}{"data": req}
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account.
+func (c *Client) Create(ctx context.Context, req *schemas.ServiceAccountRequest, opts *CreateOptions) (*schemas.ServiceAccount, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data     schemas.ServiceAccount   `json:"data"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	// Populate included resources into relationships
+	if len(result.Included) > 0 {
+		result.Data.Relationships.PopulateIncludes(result.Included)
+	}
+	return &result.Data, nil
+}
+
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
+	// The comma-separated list of relationship paths.
+	Include []CreateInclude
+}
+
+// CreateInclude is a value of the include parameter of Create.
+type CreateInclude string
+
+// Values of CreateInclude.
+const (
+	CreateIncludeAccount   CreateInclude = "account"
+	CreateIncludeCreatedBy CreateInclude = "created-by"
+)
+
 // Create an assume service account policy.
-func (c *Client) CreateAssumeServiceAccountPolicyRaw(ctx context.Context, serviceAccount string, req *schemas.AssumeServiceAccountPolicyRequest, opts *CreateAssumeServiceAccountPolicyOptions) (*client.Response, error) {
+func (c *Client) CreateAssumePolicyRaw(ctx context.Context, serviceAccount string, req *schemas.AssumeServiceAccountPolicyRequest, opts *CreateAssumePolicyOptions) (*client.Response, error) {
 	path := "/service-accounts/{service_account}/assume-policies"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -53,8 +114,8 @@ func (c *Client) CreateAssumeServiceAccountPolicyRaw(ctx context.Context, servic
 }
 
 // Create an assume service account policy.
-func (c *Client) CreateAssumeServiceAccountPolicy(ctx context.Context, serviceAccount string, req *schemas.AssumeServiceAccountPolicyRequest, opts *CreateAssumeServiceAccountPolicyOptions) (*schemas.AssumeServiceAccountPolicy, error) {
-	resp, err := c.CreateAssumeServiceAccountPolicyRaw(ctx, serviceAccount, req, opts)
+func (c *Client) CreateAssumePolicy(ctx context.Context, serviceAccount string, req *schemas.AssumeServiceAccountPolicyRequest, opts *CreateAssumePolicyOptions) (*schemas.AssumeServiceAccountPolicy, error) {
+	resp, err := c.CreateAssumePolicyRaw(ctx, serviceAccount, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -75,24 +136,94 @@ func (c *Client) CreateAssumeServiceAccountPolicy(ctx context.Context, serviceAc
 	return &result.Data, nil
 }
 
-// CreateAssumeServiceAccountPolicyOptions holds the optional parameters of CreateAssumeServiceAccountPolicy. A nil value is valid.
-type CreateAssumeServiceAccountPolicyOptions struct {
+// CreateAssumePolicyOptions holds the optional parameters of CreateAssumePolicy. A nil value is valid.
+type CreateAssumePolicyOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []CreateAssumeServiceAccountPolicyInclude
+	Include []CreateAssumePolicyInclude
 }
 
-// CreateAssumeServiceAccountPolicyInclude is a value of the include parameter of CreateAssumeServiceAccountPolicy.
-type CreateAssumeServiceAccountPolicyInclude string
+// CreateAssumePolicyInclude is a value of the include parameter of CreateAssumePolicy.
+type CreateAssumePolicyInclude string
 
-// Values of CreateAssumeServiceAccountPolicyInclude.
+// Values of CreateAssumePolicyInclude.
 const (
-	CreateAssumeServiceAccountPolicyIncludeProvider       CreateAssumeServiceAccountPolicyInclude = "provider"
-	CreateAssumeServiceAccountPolicyIncludeServiceAccount CreateAssumeServiceAccountPolicyInclude = "service-account"
+	CreateAssumePolicyIncludeProvider       CreateAssumePolicyInclude = "provider"
+	CreateAssumePolicyIncludeServiceAccount CreateAssumePolicyInclude = "service-account"
 )
 
-// Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account.
-func (c *Client) CreateServiceAccountRaw(ctx context.Context, req *schemas.ServiceAccountRequest, opts *CreateServiceAccountOptions) (*client.Response, error) {
-	path := "/service-accounts"
+// The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
+func (c *Client) DeleteRaw(ctx context.Context, serviceAccount string, opts *DeleteOptions) (*client.Response, error) {
+	path := "/service-accounts/{service_account}"
+	if serviceAccount == "" {
+		return nil, fmt.Errorf("serviceAccount must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{service_account}", url.PathEscape(serviceAccount))
+
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
+func (c *Client) Delete(ctx context.Context, serviceAccount string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, serviceAccount, opts)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return nil
+}
+
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteOptions struct {
+}
+
+// The endpoint deletes an assume service account policy by ID.
+func (c *Client) DeleteAssumePolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *DeleteAssumePolicyOptions) (*client.Response, error) {
+	path := "/service-accounts/{service_account}/assume-policies/{assume_service_account_policy}"
+	if serviceAccount == "" {
+		return nil, fmt.Errorf("serviceAccount must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{service_account}", url.PathEscape(serviceAccount))
+	if assumeServiceAccountPolicy == "" {
+		return nil, fmt.Errorf("assumeServiceAccountPolicy must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{assume_service_account_policy}", url.PathEscape(assumeServiceAccountPolicy))
+
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// The endpoint deletes an assume service account policy by ID.
+func (c *Client) DeleteAssumePolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *DeleteAssumePolicyOptions) error {
+	resp, err := c.DeleteAssumePolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, opts)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return nil
+}
+
+// DeleteAssumePolicyOptions holds the optional parameters of DeleteAssumePolicy. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteAssumePolicyOptions struct {
+}
+
+// This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
+func (c *Client) GetRaw(ctx context.Context, serviceAccount string, opts *GetOptions) (*client.Response, error) {
+	path := "/service-accounts/{service_account}"
+	if serviceAccount == "" {
+		return nil, fmt.Errorf("serviceAccount must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{service_account}", url.PathEscape(serviceAccount))
 
 	params := url.Values{}
 	if opts != nil {
@@ -104,18 +235,16 @@ func (c *Client) CreateServiceAccountRaw(ctx context.Context, req *schemas.Servi
 		path += "?" + params.Encode()
 	}
 
-	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
 	return &client.Response{Response: httpResp}, nil
 }
 
-// Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account.
-func (c *Client) CreateServiceAccount(ctx context.Context, req *schemas.ServiceAccountRequest, opts *CreateServiceAccountOptions) (*schemas.ServiceAccount, error) {
-	resp, err := c.CreateServiceAccountRaw(ctx, req, opts)
+// This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
+func (c *Client) Get(ctx context.Context, serviceAccount string, opts *GetOptions) (*schemas.ServiceAccount, error) {
+	resp, err := c.GetRaw(ctx, serviceAccount, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -136,89 +265,23 @@ func (c *Client) CreateServiceAccount(ctx context.Context, req *schemas.ServiceA
 	return &result.Data, nil
 }
 
-// CreateServiceAccountOptions holds the optional parameters of CreateServiceAccount. A nil value is valid.
-type CreateServiceAccountOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []CreateServiceAccountInclude
+	Include []GetInclude
 }
 
-// CreateServiceAccountInclude is a value of the include parameter of CreateServiceAccount.
-type CreateServiceAccountInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of CreateServiceAccountInclude.
+// Values of GetInclude.
 const (
-	CreateServiceAccountIncludeAccount   CreateServiceAccountInclude = "account"
-	CreateServiceAccountIncludeCreatedBy CreateServiceAccountInclude = "created-by"
+	GetIncludeAccount   GetInclude = "account"
+	GetIncludeCreatedBy GetInclude = "created-by"
 )
 
-// The endpoint deletes an assume service account policy by ID.
-func (c *Client) DeleteAssumeServiceAccountPolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *DeleteAssumeServiceAccountPolicyOptions) (*client.Response, error) {
-	path := "/service-accounts/{service_account}/assume-policies/{assume_service_account_policy}"
-	if serviceAccount == "" {
-		return nil, fmt.Errorf("serviceAccount must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{service_account}", url.PathEscape(serviceAccount))
-	if assumeServiceAccountPolicy == "" {
-		return nil, fmt.Errorf("assumeServiceAccountPolicy must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{assume_service_account_policy}", url.PathEscape(assumeServiceAccountPolicy))
-
-	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// The endpoint deletes an assume service account policy by ID.
-func (c *Client) DeleteAssumeServiceAccountPolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *DeleteAssumeServiceAccountPolicyOptions) error {
-	resp, err := c.DeleteAssumeServiceAccountPolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, opts)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	return nil
-}
-
-// DeleteAssumeServiceAccountPolicyOptions holds the optional parameters of DeleteAssumeServiceAccountPolicy. A nil value is valid.
-// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteAssumeServiceAccountPolicyOptions struct {
-}
-
-// The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
-func (c *Client) DeleteServiceAccountRaw(ctx context.Context, serviceAccount string, opts *DeleteServiceAccountOptions) (*client.Response, error) {
-	path := "/service-accounts/{service_account}"
-	if serviceAccount == "" {
-		return nil, fmt.Errorf("serviceAccount must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{service_account}", url.PathEscape(serviceAccount))
-
-	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// The endpoint deletes [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
-func (c *Client) DeleteServiceAccount(ctx context.Context, serviceAccount string, opts *DeleteServiceAccountOptions) error {
-	resp, err := c.DeleteServiceAccountRaw(ctx, serviceAccount, opts)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	return nil
-}
-
-// DeleteServiceAccountOptions holds the optional parameters of DeleteServiceAccount. A nil value is valid.
-// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteServiceAccountOptions struct {
-}
-
 // Get an assume service account policy.
-func (c *Client) GetAssumeServiceAccountPolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *GetAssumeServiceAccountPolicyOptions) (*client.Response, error) {
+func (c *Client) GetAssumePolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *GetAssumePolicyOptions) (*client.Response, error) {
 	path := "/service-accounts/{service_account}/assume-policies/{assume_service_account_policy}"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -247,8 +310,8 @@ func (c *Client) GetAssumeServiceAccountPolicyRaw(ctx context.Context, serviceAc
 }
 
 // Get an assume service account policy.
-func (c *Client) GetAssumeServiceAccountPolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *GetAssumeServiceAccountPolicyOptions) (*schemas.AssumeServiceAccountPolicy, error) {
-	resp, err := c.GetAssumeServiceAccountPolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, opts)
+func (c *Client) GetAssumePolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *GetAssumePolicyOptions) (*schemas.AssumeServiceAccountPolicy, error) {
+	resp, err := c.GetAssumePolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -269,86 +332,23 @@ func (c *Client) GetAssumeServiceAccountPolicy(ctx context.Context, serviceAccou
 	return &result.Data, nil
 }
 
-// GetAssumeServiceAccountPolicyOptions holds the optional parameters of GetAssumeServiceAccountPolicy. A nil value is valid.
-type GetAssumeServiceAccountPolicyOptions struct {
+// GetAssumePolicyOptions holds the optional parameters of GetAssumePolicy. A nil value is valid.
+type GetAssumePolicyOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetAssumeServiceAccountPolicyInclude
+	Include []GetAssumePolicyInclude
 }
 
-// GetAssumeServiceAccountPolicyInclude is a value of the include parameter of GetAssumeServiceAccountPolicy.
-type GetAssumeServiceAccountPolicyInclude string
+// GetAssumePolicyInclude is a value of the include parameter of GetAssumePolicy.
+type GetAssumePolicyInclude string
 
-// Values of GetAssumeServiceAccountPolicyInclude.
+// Values of GetAssumePolicyInclude.
 const (
-	GetAssumeServiceAccountPolicyIncludeProvider       GetAssumeServiceAccountPolicyInclude = "provider"
-	GetAssumeServiceAccountPolicyIncludeServiceAccount GetAssumeServiceAccountPolicyInclude = "service-account"
+	GetAssumePolicyIncludeProvider       GetAssumePolicyInclude = "provider"
+	GetAssumePolicyIncludeServiceAccount GetAssumePolicyInclude = "service-account"
 )
 
-// This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
-func (c *Client) GetServiceAccountRaw(ctx context.Context, serviceAccount string, opts *GetServiceAccountOptions) (*client.Response, error) {
-	path := "/service-accounts/{service_account}"
-	if serviceAccount == "" {
-		return nil, fmt.Errorf("serviceAccount must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{service_account}", url.PathEscape(serviceAccount))
-
-	params := url.Values{}
-	if opts != nil {
-		if len(opts.Include) > 0 {
-			params.Set("include", client.JoinValues(opts.Include))
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint returns an [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
-func (c *Client) GetServiceAccount(ctx context.Context, serviceAccount string, opts *GetServiceAccountOptions) (*schemas.ServiceAccount, error) {
-	resp, err := c.GetServiceAccountRaw(ctx, serviceAccount, opts)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data     schemas.ServiceAccount   `json:"data"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
-	}
-	return &result.Data, nil
-}
-
-// GetServiceAccountOptions holds the optional parameters of GetServiceAccount. A nil value is valid.
-type GetServiceAccountOptions struct {
-	// The comma-separated list of relationship paths.
-	Include []GetServiceAccountInclude
-}
-
-// GetServiceAccountInclude is a value of the include parameter of GetServiceAccount.
-type GetServiceAccountInclude string
-
-// Values of GetServiceAccountInclude.
-const (
-	GetServiceAccountIncludeAccount   GetServiceAccountInclude = "account"
-	GetServiceAccountIncludeCreatedBy GetServiceAccountInclude = "created-by"
-)
-
-// getServiceAccountsRaw fetches one page of GetServiceAccounts without decoding it.
-func (c *Client) getServiceAccountsRaw(ctx context.Context, opts *GetServiceAccountsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/service-accounts"
 
 	params := url.Values{}
@@ -400,18 +400,18 @@ func (c *Client) getServiceAccountsRaw(ctx context.Context, opts *GetServiceAcco
 
 // This endpoint returns a list of [IAM](https://docs.scalr.io/docs/identity-and-access-management) service accounts.
 //
-// GetServiceAccounts iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetServiceAccountsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.GetServiceAccounts(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) GetServiceAccounts(ctx context.Context, opts *GetServiceAccountsOptions) iter.Seq2[*schemas.ServiceAccount, error] {
-	var pageOpts GetServiceAccountsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.ServiceAccount, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -421,14 +421,14 @@ func (c *Client) GetServiceAccounts(ctx context.Context, opts *GetServiceAccount
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.ServiceAccount], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.GetServiceAccountsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// GetServiceAccountsPage fetches a single page of results with its pagination metadata.
-// Use GetServiceAccounts to iterate over all results.
-func (c *Client) GetServiceAccountsPage(ctx context.Context, opts *GetServiceAccountsOptions) (*client.Page[schemas.ServiceAccount], error) {
-	resp, err := c.getServiceAccountsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.ServiceAccount], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -459,24 +459,24 @@ func (c *Client) GetServiceAccountsPage(ctx context.Context, opts *GetServiceAcc
 	return page, nil
 }
 
-// GetServiceAccountsOptions holds the optional parameters of GetServiceAccounts. A nil value is valid.
-type GetServiceAccountsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []GetServiceAccountsInclude
+	Include []ListInclude
 	// The comma-separated list of attributes.
-	Sort []GetServiceAccountsSort
+	Sort []ListSort
 	// Query string
 	Query string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter GetServiceAccountsFilter
+	Filter ListFilter
 }
 
-// GetServiceAccountsFilter holds the filters of GetServiceAccounts.
-type GetServiceAccountsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Account sets filter[account]. The account filter.
 	Account string
 	// Email sets filter[email]. The service account email filter.
@@ -491,29 +491,29 @@ type GetServiceAccountsFilter struct {
 	ServiceAccount string
 }
 
-// GetServiceAccountsInclude is a value of the include parameter of GetServiceAccounts.
-type GetServiceAccountsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of GetServiceAccountsInclude.
+// Values of ListInclude.
 const (
-	GetServiceAccountsIncludeAccount   GetServiceAccountsInclude = "account"
-	GetServiceAccountsIncludeCreatedBy GetServiceAccountsInclude = "created-by"
+	ListIncludeAccount   ListInclude = "account"
+	ListIncludeCreatedBy ListInclude = "created-by"
 )
 
-// GetServiceAccountsSort is a value of the sort parameter of GetServiceAccounts.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type GetServiceAccountsSort string
+type ListSort string
 
-// Values of GetServiceAccountsSort.
+// Values of ListSort.
 const (
-	GetServiceAccountsSortDescription GetServiceAccountsSort = "description"
-	GetServiceAccountsSortEmail       GetServiceAccountsSort = "email"
-	GetServiceAccountsSortName        GetServiceAccountsSort = "name"
-	GetServiceAccountsSortStatus      GetServiceAccountsSort = "status"
+	ListSortDescription ListSort = "description"
+	ListSortEmail       ListSort = "email"
+	ListSortName        ListSort = "name"
+	ListSortStatus      ListSort = "status"
 )
 
-// listAssumeServiceAccountPoliciesRaw fetches one page of ListAssumeServiceAccountPolicies without decoding it.
-func (c *Client) listAssumeServiceAccountPoliciesRaw(ctx context.Context, opts *ListAssumeServiceAccountPoliciesOptions) (*client.Response, error) {
+// listAssumePoliciesRaw fetches one page of ListAssumePolicies without decoding it.
+func (c *Client) listAssumePoliciesRaw(ctx context.Context, opts *ListAssumePoliciesOptions) (*client.Response, error) {
 	path := "/assume-service-account-policies"
 
 	params := url.Values{}
@@ -559,18 +559,18 @@ func (c *Client) listAssumeServiceAccountPoliciesRaw(ctx context.Context, opts *
 
 // List service account assume policies.
 //
-// ListAssumeServiceAccountPolicies iterates over all results, fetching pages as needed. Stop early with break.
+// ListAssumePolicies iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListAssumeServiceAccountPoliciesPage to fetch a single page.
+// (default client.MaxPageSize). Use ListAssumePoliciesPage to fetch a single page.
 //
-//	for item, err := range c.ListAssumeServiceAccountPolicies(ctx, opts) {
+//	for item, err := range c.ListAssumePolicies(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListAssumeServiceAccountPolicies(ctx context.Context, opts *ListAssumeServiceAccountPoliciesOptions) iter.Seq2[*schemas.AssumeServiceAccountPolicy, error] {
-	var pageOpts ListAssumeServiceAccountPoliciesOptions
+func (c *Client) ListAssumePolicies(ctx context.Context, opts *ListAssumePoliciesOptions) iter.Seq2[*schemas.AssumeServiceAccountPolicy, error] {
+	var pageOpts ListAssumePoliciesOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -580,14 +580,14 @@ func (c *Client) ListAssumeServiceAccountPolicies(ctx context.Context, opts *Lis
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AssumeServiceAccountPolicy], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListAssumeServiceAccountPoliciesPage(ctx, &o)
+		return c.ListAssumePoliciesPage(ctx, &o)
 	})
 }
 
-// ListAssumeServiceAccountPoliciesPage fetches a single page of results with its pagination metadata.
-// Use ListAssumeServiceAccountPolicies to iterate over all results.
-func (c *Client) ListAssumeServiceAccountPoliciesPage(ctx context.Context, opts *ListAssumeServiceAccountPoliciesOptions) (*client.Page[schemas.AssumeServiceAccountPolicy], error) {
-	resp, err := c.listAssumeServiceAccountPoliciesRaw(ctx, opts)
+// ListAssumePoliciesPage fetches a single page of results with its pagination metadata.
+// Use ListAssumePolicies to iterate over all results.
+func (c *Client) ListAssumePoliciesPage(ctx context.Context, opts *ListAssumePoliciesOptions) (*client.Page[schemas.AssumeServiceAccountPolicy], error) {
+	resp, err := c.listAssumePoliciesRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -618,24 +618,24 @@ func (c *Client) ListAssumeServiceAccountPoliciesPage(ctx context.Context, opts 
 	return page, nil
 }
 
-// ListAssumeServiceAccountPoliciesOptions holds the optional parameters of ListAssumeServiceAccountPolicies. A nil value is valid.
-type ListAssumeServiceAccountPoliciesOptions struct {
+// ListAssumePoliciesOptions holds the optional parameters of ListAssumePolicies. A nil value is valid.
+type ListAssumePoliciesOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []ListAssumeServiceAccountPoliciesInclude
+	Include []ListAssumePoliciesInclude
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListAssumeServiceAccountPoliciesSort
+	Sort []ListAssumePoliciesSort
 	// Query string
 	Query string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListAssumeServiceAccountPoliciesFilter
+	Filter ListAssumePoliciesFilter
 }
 
-// ListAssumeServiceAccountPoliciesFilter holds the filters of ListAssumeServiceAccountPolicies.
-type ListAssumeServiceAccountPoliciesFilter struct {
+// ListAssumePoliciesFilter holds the filters of ListAssumePolicies.
+type ListAssumePoliciesFilter struct {
 	// AssumeServiceAccountPolicy sets filter[assume-service-account-policy]. The ID(s) of assume service account policy(ies).
 	AssumeServiceAccountPolicy string
 	// Name sets filter[name]. The assume service account policy name filter.
@@ -646,27 +646,92 @@ type ListAssumeServiceAccountPoliciesFilter struct {
 	WorkloadIdentityProvider string
 }
 
-// ListAssumeServiceAccountPoliciesInclude is a value of the include parameter of ListAssumeServiceAccountPolicies.
-type ListAssumeServiceAccountPoliciesInclude string
+// ListAssumePoliciesInclude is a value of the include parameter of ListAssumePolicies.
+type ListAssumePoliciesInclude string
 
-// Values of ListAssumeServiceAccountPoliciesInclude.
+// Values of ListAssumePoliciesInclude.
 const (
-	ListAssumeServiceAccountPoliciesIncludeProvider       ListAssumeServiceAccountPoliciesInclude = "provider"
-	ListAssumeServiceAccountPoliciesIncludeServiceAccount ListAssumeServiceAccountPoliciesInclude = "service-account"
+	ListAssumePoliciesIncludeProvider       ListAssumePoliciesInclude = "provider"
+	ListAssumePoliciesIncludeServiceAccount ListAssumePoliciesInclude = "service-account"
 )
 
-// ListAssumeServiceAccountPoliciesSort is a value of the sort parameter of ListAssumeServiceAccountPolicies.
+// ListAssumePoliciesSort is a value of the sort parameter of ListAssumePolicies.
 // Use client.Desc for descending order.
-type ListAssumeServiceAccountPoliciesSort string
+type ListAssumePoliciesSort string
 
-// Values of ListAssumeServiceAccountPoliciesSort.
+// Values of ListAssumePoliciesSort.
 const (
-	ListAssumeServiceAccountPoliciesSortEmail ListAssumeServiceAccountPoliciesSort = "email"
-	ListAssumeServiceAccountPoliciesSortName  ListAssumeServiceAccountPoliciesSort = "name"
+	ListAssumePoliciesSortEmail ListAssumePoliciesSort = "email"
+	ListAssumePoliciesSortName  ListAssumePoliciesSort = "name"
+)
+
+// This endpoint updates [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
+func (c *Client) UpdateRaw(ctx context.Context, serviceAccount string, req *schemas.ServiceAccountRequest, opts *UpdateOptions) (*client.Response, error) {
+	path := "/service-accounts/{service_account}"
+	if serviceAccount == "" {
+		return nil, fmt.Errorf("serviceAccount must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{service_account}", url.PathEscape(serviceAccount))
+
+	params := url.Values{}
+	if opts != nil {
+		if len(opts.Include) > 0 {
+			params.Set("include", client.JoinValues(opts.Include))
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	// Wrap request in JSON:API envelope
+	body := map[string]interface{}{"data": req}
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// This endpoint updates [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
+func (c *Client) Update(ctx context.Context, serviceAccount string, req *schemas.ServiceAccountRequest, opts *UpdateOptions) (*schemas.ServiceAccount, error) {
+	resp, err := c.UpdateRaw(ctx, serviceAccount, req, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data     schemas.ServiceAccount   `json:"data"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	// Populate included resources into relationships
+	if len(result.Included) > 0 {
+		result.Data.Relationships.PopulateIncludes(result.Included)
+	}
+	return &result.Data, nil
+}
+
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
+	// The comma-separated list of relationship paths.
+	Include []UpdateInclude
+}
+
+// UpdateInclude is a value of the include parameter of Update.
+type UpdateInclude string
+
+// Values of UpdateInclude.
+const (
+	UpdateIncludeAccount   UpdateInclude = "account"
+	UpdateIncludeCreatedBy UpdateInclude = "created-by"
 )
 
 // Update an assume service account policy.
-func (c *Client) UpdateAssumeServiceAccountPolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, req *schemas.AssumeServiceAccountPolicyRequest, opts *UpdateAssumeServiceAccountPolicyOptions) (*client.Response, error) {
+func (c *Client) UpdateAssumePolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, req *schemas.AssumeServiceAccountPolicyRequest, opts *UpdateAssumePolicyOptions) (*client.Response, error) {
 	path := "/service-accounts/{service_account}/assume-policies/{assume_service_account_policy}"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -697,8 +762,8 @@ func (c *Client) UpdateAssumeServiceAccountPolicyRaw(ctx context.Context, servic
 }
 
 // Update an assume service account policy.
-func (c *Client) UpdateAssumeServiceAccountPolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, req *schemas.AssumeServiceAccountPolicyRequest, opts *UpdateAssumeServiceAccountPolicyOptions) (*schemas.AssumeServiceAccountPolicy, error) {
-	resp, err := c.UpdateAssumeServiceAccountPolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, req, opts)
+func (c *Client) UpdateAssumePolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, req *schemas.AssumeServiceAccountPolicyRequest, opts *UpdateAssumePolicyOptions) (*schemas.AssumeServiceAccountPolicy, error) {
+	resp, err := c.UpdateAssumePolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -719,82 +784,17 @@ func (c *Client) UpdateAssumeServiceAccountPolicy(ctx context.Context, serviceAc
 	return &result.Data, nil
 }
 
-// UpdateAssumeServiceAccountPolicyOptions holds the optional parameters of UpdateAssumeServiceAccountPolicy. A nil value is valid.
-type UpdateAssumeServiceAccountPolicyOptions struct {
+// UpdateAssumePolicyOptions holds the optional parameters of UpdateAssumePolicy. A nil value is valid.
+type UpdateAssumePolicyOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []UpdateAssumeServiceAccountPolicyInclude
+	Include []UpdateAssumePolicyInclude
 }
 
-// UpdateAssumeServiceAccountPolicyInclude is a value of the include parameter of UpdateAssumeServiceAccountPolicy.
-type UpdateAssumeServiceAccountPolicyInclude string
+// UpdateAssumePolicyInclude is a value of the include parameter of UpdateAssumePolicy.
+type UpdateAssumePolicyInclude string
 
-// Values of UpdateAssumeServiceAccountPolicyInclude.
+// Values of UpdateAssumePolicyInclude.
 const (
-	UpdateAssumeServiceAccountPolicyIncludeProvider       UpdateAssumeServiceAccountPolicyInclude = "provider"
-	UpdateAssumeServiceAccountPolicyIncludeServiceAccount UpdateAssumeServiceAccountPolicyInclude = "service-account"
-)
-
-// This endpoint updates [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
-func (c *Client) UpdateServiceAccountRaw(ctx context.Context, serviceAccount string, req *schemas.ServiceAccountRequest, opts *UpdateServiceAccountOptions) (*client.Response, error) {
-	path := "/service-accounts/{service_account}"
-	if serviceAccount == "" {
-		return nil, fmt.Errorf("serviceAccount must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{service_account}", url.PathEscape(serviceAccount))
-
-	params := url.Values{}
-	if opts != nil {
-		if len(opts.Include) > 0 {
-			params.Set("include", client.JoinValues(opts.Include))
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint updates [IAM](https://docs.scalr.io/docs/identity-and-access-management) service account by ID.
-func (c *Client) UpdateServiceAccount(ctx context.Context, serviceAccount string, req *schemas.ServiceAccountRequest, opts *UpdateServiceAccountOptions) (*schemas.ServiceAccount, error) {
-	resp, err := c.UpdateServiceAccountRaw(ctx, serviceAccount, req, opts)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data     schemas.ServiceAccount   `json:"data"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
-	}
-	return &result.Data, nil
-}
-
-// UpdateServiceAccountOptions holds the optional parameters of UpdateServiceAccount. A nil value is valid.
-type UpdateServiceAccountOptions struct {
-	// The comma-separated list of relationship paths.
-	Include []UpdateServiceAccountInclude
-}
-
-// UpdateServiceAccountInclude is a value of the include parameter of UpdateServiceAccount.
-type UpdateServiceAccountInclude string
-
-// Values of UpdateServiceAccountInclude.
-const (
-	UpdateServiceAccountIncludeAccount   UpdateServiceAccountInclude = "account"
-	UpdateServiceAccountIncludeCreatedBy UpdateServiceAccountInclude = "created-by"
+	UpdateAssumePolicyIncludeProvider       UpdateAssumePolicyInclude = "provider"
+	UpdateAssumePolicyIncludeServiceAccount UpdateAssumePolicyInclude = "service-account"
 )

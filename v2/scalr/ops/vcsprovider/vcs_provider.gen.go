@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new VCS connection between Scalr and a VCS provider. VCS providers are created at the Scalr account. Only VCS providers with `personal_token` auth type, can be created through the API. If you need to set up `oauth2` provider, you should use Scalr [web interface](/docs/github) to do this.
-func (c *Client) CreateVCSProviderRaw(ctx context.Context, req *schemas.VCSProviderRequest, opts *CreateVCSProviderOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.VCSProviderRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/vcs-providers"
 
 	// Wrap request in JSON:API envelope
@@ -39,8 +39,8 @@ func (c *Client) CreateVCSProviderRaw(ctx context.Context, req *schemas.VCSProvi
 }
 
 // Create a new VCS connection between Scalr and a VCS provider. VCS providers are created at the Scalr account. Only VCS providers with `personal_token` auth type, can be created through the API. If you need to set up `oauth2` provider, you should use Scalr [web interface](/docs/github) to do this.
-func (c *Client) CreateVCSProvider(ctx context.Context, req *schemas.VCSProviderRequest, opts *CreateVCSProviderOptions) (*schemas.VCSProvider, error) {
-	resp, err := c.CreateVCSProviderRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.VCSProviderRequest, opts *CreateOptions) (*schemas.VCSProvider, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -61,13 +61,13 @@ func (c *Client) CreateVCSProvider(ctx context.Context, req *schemas.VCSProvider
 	return &result.Data, nil
 }
 
-// CreateVCSProviderOptions holds the optional parameters of CreateVCSProvider. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateVCSProviderOptions struct {
+type CreateOptions struct {
 }
 
 // The endpoint deletes a VCS provider by ID.
-func (c *Client) DeleteVCSProviderRaw(ctx context.Context, vcsProvider string, opts *DeleteVCSProviderOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, vcsProvider string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/vcs-providers/{vcs_provider}"
 	if vcsProvider == "" {
 		return nil, fmt.Errorf("vcsProvider must not be empty")
@@ -82,8 +82,8 @@ func (c *Client) DeleteVCSProviderRaw(ctx context.Context, vcsProvider string, o
 }
 
 // The endpoint deletes a VCS provider by ID.
-func (c *Client) DeleteVCSProvider(ctx context.Context, vcsProvider string, opts *DeleteVCSProviderOptions) error {
-	resp, err := c.DeleteVCSProviderRaw(ctx, vcsProvider, opts)
+func (c *Client) Delete(ctx context.Context, vcsProvider string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, vcsProvider, opts)
 	if err != nil {
 		return err
 	}
@@ -92,13 +92,13 @@ func (c *Client) DeleteVCSProvider(ctx context.Context, vcsProvider string, opts
 	return nil
 }
 
-// DeleteVCSProviderOptions holds the optional parameters of DeleteVCSProvider. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteVCSProviderOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific VCS provider.
-func (c *Client) GetVCSProviderRaw(ctx context.Context, vcsProvider string, opts *GetVCSProviderOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, vcsProvider string, opts *GetOptions) (*client.Response, error) {
 	path := "/vcs-providers/{vcs_provider}"
 	if vcsProvider == "" {
 		return nil, fmt.Errorf("vcsProvider must not be empty")
@@ -126,8 +126,8 @@ func (c *Client) GetVCSProviderRaw(ctx context.Context, vcsProvider string, opts
 }
 
 // Show details of a specific VCS provider.
-func (c *Client) GetVCSProvider(ctx context.Context, vcsProvider string, opts *GetVCSProviderOptions) (*schemas.VCSProvider, error) {
-	resp, err := c.GetVCSProviderRaw(ctx, vcsProvider, opts)
+func (c *Client) Get(ctx context.Context, vcsProvider string, opts *GetOptions) (*schemas.VCSProvider, error) {
+	resp, err := c.GetRaw(ctx, vcsProvider, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -148,24 +148,24 @@ func (c *Client) GetVCSProvider(ctx context.Context, vcsProvider string, opts *G
 	return &result.Data, nil
 }
 
-// GetVCSProviderOptions holds the optional parameters of GetVCSProvider. A nil value is valid.
-type GetVCSProviderOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetVCSProviderInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetVCSProviderInclude is a value of the include parameter of GetVCSProvider.
-type GetVCSProviderInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetVCSProviderInclude.
+// Values of GetInclude.
 const (
-	GetVCSProviderIncludeAgentPool GetVCSProviderInclude = "agent-pool"
+	GetIncludeAgentPool GetInclude = "agent-pool"
 )
 
-// listVCSProvidersRaw fetches one page of ListVCSProviders without decoding it.
-func (c *Client) listVCSProvidersRaw(ctx context.Context, opts *ListVCSProvidersOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/vcs-providers"
 
 	params := url.Values{}
@@ -220,18 +220,18 @@ func (c *Client) listVCSProvidersRaw(ctx context.Context, opts *ListVCSProviders
 
 // This endpoint returns a list of VCS providers by various filters. To list VCS providers accessible from a specific environment - `filter[environment]`, or when from a specific account - `filter[account]` has to be specified. If no `environment` or `account` filters were specified, all VCS providers to which a current user has read access will be returned.
 //
-// ListVCSProviders iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListVCSProvidersPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListVCSProviders(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListVCSProviders(ctx context.Context, opts *ListVCSProvidersOptions) iter.Seq2[*schemas.VCSProvider, error] {
-	var pageOpts ListVCSProvidersOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.VCSProvider, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -241,14 +241,14 @@ func (c *Client) ListVCSProviders(ctx context.Context, opts *ListVCSProvidersOpt
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.VCSProvider], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListVCSProvidersPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListVCSProvidersPage fetches a single page of results with its pagination metadata.
-// Use ListVCSProviders to iterate over all results.
-func (c *Client) ListVCSProvidersPage(ctx context.Context, opts *ListVCSProvidersOptions) (*client.Page[schemas.VCSProvider], error) {
-	resp, err := c.listVCSProvidersRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.VCSProvider], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -279,8 +279,8 @@ func (c *Client) ListVCSProvidersPage(ctx context.Context, opts *ListVCSProvider
 	return page, nil
 }
 
-// ListVCSProvidersOptions holds the optional parameters of ListVCSProviders. A nil value is valid.
-type ListVCSProvidersOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Full text search based on a VCS provider's `name`
 	Query string
 	// Page number
@@ -288,17 +288,17 @@ type ListVCSProvidersOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListVCSProvidersSort
+	Sort []ListSort
 	// The comma-separated list of relationship paths.
-	Include []ListVCSProvidersInclude
+	Include []ListInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListVCSProvidersFilter
+	Filter ListFilter
 }
 
-// ListVCSProvidersFilter holds the filters of ListVCSProviders.
-type ListVCSProvidersFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Account sets filter[account]. The account filter
 	Account string
 	// AgentPool sets filter[agent-pool]. The agent pool filter
@@ -313,26 +313,26 @@ type ListVCSProvidersFilter struct {
 	VCSType string
 }
 
-// ListVCSProvidersSort is a value of the sort parameter of ListVCSProviders.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListVCSProvidersSort string
+type ListSort string
 
-// Values of ListVCSProvidersSort.
+// Values of ListSort.
 const (
-	ListVCSProvidersSortName    ListVCSProvidersSort = "name"
-	ListVCSProvidersSortVCSType ListVCSProvidersSort = "vcs-type"
+	ListSortName    ListSort = "name"
+	ListSortVCSType ListSort = "vcs-type"
 )
 
-// ListVCSProvidersInclude is a value of the include parameter of ListVCSProviders.
-type ListVCSProvidersInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListVCSProvidersInclude.
+// Values of ListInclude.
 const (
-	ListVCSProvidersIncludeAgentPool ListVCSProvidersInclude = "agent-pool"
+	ListIncludeAgentPool ListInclude = "agent-pool"
 )
 
 // This endpoint allows updates to attributes of an existing VCS provider.
-func (c *Client) UpdateVCSProviderRaw(ctx context.Context, vcsProvider string, req *schemas.VCSProviderRequest, opts *UpdateVCSProviderOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, vcsProvider string, req *schemas.VCSProviderRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/vcs-providers/{vcs_provider}"
 	if vcsProvider == "" {
 		return nil, fmt.Errorf("vcsProvider must not be empty")
@@ -349,8 +349,8 @@ func (c *Client) UpdateVCSProviderRaw(ctx context.Context, vcsProvider string, r
 }
 
 // This endpoint allows updates to attributes of an existing VCS provider.
-func (c *Client) UpdateVCSProvider(ctx context.Context, vcsProvider string, req *schemas.VCSProviderRequest, opts *UpdateVCSProviderOptions) (*schemas.VCSProvider, error) {
-	resp, err := c.UpdateVCSProviderRaw(ctx, vcsProvider, req, opts)
+func (c *Client) Update(ctx context.Context, vcsProvider string, req *schemas.VCSProviderRequest, opts *UpdateOptions) (*schemas.VCSProvider, error) {
+	resp, err := c.UpdateRaw(ctx, vcsProvider, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -371,7 +371,7 @@ func (c *Client) UpdateVCSProvider(ctx context.Context, vcsProvider string, req 
 	return &result.Data, nil
 }
 
-// UpdateVCSProviderOptions holds the optional parameters of UpdateVCSProvider. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateVCSProviderOptions struct {
+type UpdateOptions struct {
 }

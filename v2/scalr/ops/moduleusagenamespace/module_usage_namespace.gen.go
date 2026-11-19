@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// listModuleUsageNamespacesRaw fetches one page of ListModuleUsageNamespaces without decoding it.
-func (c *Client) listModuleUsageNamespacesRaw(ctx context.Context, opts *ListModuleUsageNamespacesOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/reports/module-namespaces"
 
 	params := url.Values{}
@@ -66,18 +66,18 @@ func (c *Client) listModuleUsageNamespacesRaw(ctx context.Context, opts *ListMod
 
 // This endpoint lists unique terraform module usage namespaces.
 //
-// ListModuleUsageNamespaces iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListModuleUsageNamespacesPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListModuleUsageNamespaces(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListModuleUsageNamespaces(ctx context.Context, opts *ListModuleUsageNamespacesOptions) iter.Seq2[*schemas.ModuleUsageNamespace, error] {
-	var pageOpts ListModuleUsageNamespacesOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.ModuleUsageNamespace, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -87,14 +87,14 @@ func (c *Client) ListModuleUsageNamespaces(ctx context.Context, opts *ListModule
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.ModuleUsageNamespace], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListModuleUsageNamespacesPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListModuleUsageNamespacesPage fetches a single page of results with its pagination metadata.
-// Use ListModuleUsageNamespaces to iterate over all results.
-func (c *Client) ListModuleUsageNamespacesPage(ctx context.Context, opts *ListModuleUsageNamespacesOptions) (*client.Page[schemas.ModuleUsageNamespace], error) {
-	resp, err := c.listModuleUsageNamespacesRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.ModuleUsageNamespace], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -125,8 +125,8 @@ func (c *Client) ListModuleUsageNamespacesPage(ctx context.Context, opts *ListMo
 	return page, nil
 }
 
-// ListModuleUsageNamespacesOptions holds the optional parameters of ListModuleUsageNamespaces. A nil value is valid.
-type ListModuleUsageNamespacesOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// The search string. Supports search by module source, namespace name or ID.
 	Query string
 	// Page number.
@@ -134,36 +134,36 @@ type ListModuleUsageNamespacesOptions struct {
 	// Page size.
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListModuleUsageNamespacesSort
+	Sort []ListSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// The comma-separated list of relationship paths.
-	Include []ListModuleUsageNamespacesInclude
+	Include []ListInclude
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListModuleUsageNamespacesFilter
+	Filter ListFilter
 }
 
-// ListModuleUsageNamespacesFilter holds the filters of ListModuleUsageNamespaces.
-type ListModuleUsageNamespacesFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// TFModuleNamespace sets filter[tf-module-namespace]. The ID of the module usage namespace.
 	TFModuleNamespace string
 }
 
-// ListModuleUsageNamespacesSort is a value of the sort parameter of ListModuleUsageNamespaces.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListModuleUsageNamespacesSort string
+type ListSort string
 
-// Values of ListModuleUsageNamespacesSort.
+// Values of ListSort.
 const (
-	ListModuleUsageNamespacesSortNamespaceName ListModuleUsageNamespacesSort = "namespace-name"
+	ListSortNamespaceName ListSort = "namespace-name"
 )
 
-// ListModuleUsageNamespacesInclude is a value of the include parameter of ListModuleUsageNamespaces.
-type ListModuleUsageNamespacesInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListModuleUsageNamespacesInclude.
+// Values of ListInclude.
 const (
-	ListModuleUsageNamespacesIncludeAccount              ListModuleUsageNamespacesInclude = "account"
-	ListModuleUsageNamespacesIncludeNamespaceAccount     ListModuleUsageNamespacesInclude = "namespace-account"
-	ListModuleUsageNamespacesIncludeNamespaceEnvironment ListModuleUsageNamespacesInclude = "namespace-environment"
+	ListIncludeAccount              ListInclude = "account"
+	ListIncludeNamespaceAccount     ListInclude = "namespace-account"
+	ListIncludeNamespaceEnvironment ListInclude = "namespace-environment"
 )

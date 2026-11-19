@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Show details of a specific Terraform Apply stage.
-func (c *Client) GetApplyRaw(ctx context.Context, apply string, opts *GetApplyOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, apply string, opts *GetOptions) (*client.Response, error) {
 	path := "/applies/{apply}"
 	if apply == "" {
 		return nil, fmt.Errorf("apply must not be empty")
@@ -41,8 +41,8 @@ func (c *Client) GetApplyRaw(ctx context.Context, apply string, opts *GetApplyOp
 }
 
 // Show details of a specific Terraform Apply stage.
-func (c *Client) GetApply(ctx context.Context, apply string, opts *GetApplyOptions) (*schemas.Apply, error) {
-	resp, err := c.GetApplyRaw(ctx, apply, opts)
+func (c *Client) Get(ctx context.Context, apply string, opts *GetOptions) (*schemas.Apply, error) {
+	resp, err := c.GetRaw(ctx, apply, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -59,13 +59,13 @@ func (c *Client) GetApply(ctx context.Context, apply string, opts *GetApplyOptio
 	return &result.Data, nil
 }
 
-// GetApplyOptions holds the optional parameters of GetApply. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetApplyOptions struct {
+type GetOptions struct {
 }
 
 // Download the raw output of the terraform apply stage.
-func (c *Client) GetApplyLogRaw(ctx context.Context, apply string, opts *GetApplyLogOptions) (*client.Response, error) {
+func (c *Client) GetLogRaw(ctx context.Context, apply string, opts *GetLogOptions) (*client.Response, error) {
 	path := "/applies/{apply}/output"
 	if apply == "" {
 		return nil, fmt.Errorf("apply must not be empty")
@@ -93,8 +93,8 @@ func (c *Client) GetApplyLogRaw(ctx context.Context, apply string, opts *GetAppl
 }
 
 // Download the raw output of the terraform apply stage.
-func (c *Client) GetApplyLog(ctx context.Context, apply string, opts *GetApplyLogOptions) (string, error) {
-	resp, err := c.GetApplyLogRaw(ctx, apply, opts)
+func (c *Client) GetLog(ctx context.Context, apply string, opts *GetLogOptions) (string, error) {
+	resp, err := c.GetLogRaw(ctx, apply, opts)
 	if err != nil {
 		return "", err
 	}
@@ -107,8 +107,8 @@ func (c *Client) GetApplyLog(ctx context.Context, apply string, opts *GetApplyLo
 	return string(bodyBytes), nil
 }
 
-// GetApplyLogOptions holds the optional parameters of GetApplyLog. A nil value is valid.
-type GetApplyLogOptions struct {
+// GetLogOptions holds the optional parameters of GetLog. A nil value is valid.
+type GetLogOptions struct {
 	// Strip ANSI escape codes.
 	Clean *bool
 	// Format of the response.

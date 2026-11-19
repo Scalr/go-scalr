@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Creates a new variable set variable.
-func (c *Client) CreateVarSetVariableRaw(ctx context.Context, req *schemas.VariableSetVariableRequest, opts *CreateVarSetVariableOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.VariableSetVariableRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/var-set-variables"
 
 	params := url.Values{}
@@ -49,8 +49,8 @@ func (c *Client) CreateVarSetVariableRaw(ctx context.Context, req *schemas.Varia
 }
 
 // Creates a new variable set variable.
-func (c *Client) CreateVarSetVariable(ctx context.Context, req *schemas.VariableSetVariableRequest, opts *CreateVarSetVariableOptions) (*schemas.VariableSetVariable, error) {
-	resp, err := c.CreateVarSetVariableRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.VariableSetVariableRequest, opts *CreateOptions) (*schemas.VariableSetVariable, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -71,22 +71,22 @@ func (c *Client) CreateVarSetVariable(ctx context.Context, req *schemas.Variable
 	return &result.Data, nil
 }
 
-// CreateVarSetVariableOptions holds the optional parameters of CreateVarSetVariable. A nil value is valid.
-type CreateVarSetVariableOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []CreateVarSetVariableInclude
+	Include []CreateInclude
 }
 
-// CreateVarSetVariableInclude is a value of the include parameter of CreateVarSetVariable.
-type CreateVarSetVariableInclude string
+// CreateInclude is a value of the include parameter of Create.
+type CreateInclude string
 
-// Values of CreateVarSetVariableInclude.
+// Values of CreateInclude.
 const (
-	CreateVarSetVariableIncludeVarSet CreateVarSetVariableInclude = "var-set"
+	CreateIncludeVarSet CreateInclude = "var-set"
 )
 
 // Deletes a variable set variable.
-func (c *Client) DeleteVarSetVariableRaw(ctx context.Context, vsVar string, opts *DeleteVarSetVariableOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, vsVar string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/var-set-variables/{vs_var}"
 	if vsVar == "" {
 		return nil, fmt.Errorf("vsVar must not be empty")
@@ -101,8 +101,8 @@ func (c *Client) DeleteVarSetVariableRaw(ctx context.Context, vsVar string, opts
 }
 
 // Deletes a variable set variable.
-func (c *Client) DeleteVarSetVariable(ctx context.Context, vsVar string, opts *DeleteVarSetVariableOptions) error {
-	resp, err := c.DeleteVarSetVariableRaw(ctx, vsVar, opts)
+func (c *Client) Delete(ctx context.Context, vsVar string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, vsVar, opts)
 	if err != nil {
 		return err
 	}
@@ -111,12 +111,12 @@ func (c *Client) DeleteVarSetVariable(ctx context.Context, vsVar string, opts *D
 	return nil
 }
 
-// DeleteVarSetVariableOptions holds the optional parameters of DeleteVarSetVariable. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteVarSetVariableOptions struct {
+type DeleteOptions struct {
 }
 
-func (c *Client) GetVarSetVariableRaw(ctx context.Context, vsVar string, opts *GetVarSetVariableOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, vsVar string, opts *GetOptions) (*client.Response, error) {
 	path := "/var-set-variables/{vs_var}"
 	if vsVar == "" {
 		return nil, fmt.Errorf("vsVar must not be empty")
@@ -140,8 +140,8 @@ func (c *Client) GetVarSetVariableRaw(ctx context.Context, vsVar string, opts *G
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) GetVarSetVariable(ctx context.Context, vsVar string, opts *GetVarSetVariableOptions) (*schemas.VariableSetVariable, error) {
-	resp, err := c.GetVarSetVariableRaw(ctx, vsVar, opts)
+func (c *Client) Get(ctx context.Context, vsVar string, opts *GetOptions) (*schemas.VariableSetVariable, error) {
+	resp, err := c.GetRaw(ctx, vsVar, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -162,22 +162,22 @@ func (c *Client) GetVarSetVariable(ctx context.Context, vsVar string, opts *GetV
 	return &result.Data, nil
 }
 
-// GetVarSetVariableOptions holds the optional parameters of GetVarSetVariable. A nil value is valid.
-type GetVarSetVariableOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetVarSetVariableInclude
+	Include []GetInclude
 }
 
-// GetVarSetVariableInclude is a value of the include parameter of GetVarSetVariable.
-type GetVarSetVariableInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetVarSetVariableInclude.
+// Values of GetInclude.
 const (
-	GetVarSetVariableIncludeVarSet GetVarSetVariableInclude = "var-set"
+	GetIncludeVarSet GetInclude = "var-set"
 )
 
-// listVarSetVariablesRaw fetches one page of ListVarSetVariables without decoding it.
-func (c *Client) listVarSetVariablesRaw(ctx context.Context, opts *ListVarSetVariablesOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/var-set-variables"
 
 	params := url.Values{}
@@ -220,18 +220,18 @@ func (c *Client) listVarSetVariablesRaw(ctx context.Context, opts *ListVarSetVar
 
 // Returns a list of variable set variables.
 //
-// ListVarSetVariables iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListVarSetVariablesPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListVarSetVariables(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListVarSetVariables(ctx context.Context, opts *ListVarSetVariablesOptions) iter.Seq2[*schemas.VariableSetVariable, error] {
-	var pageOpts ListVarSetVariablesOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.VariableSetVariable, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -241,14 +241,14 @@ func (c *Client) ListVarSetVariables(ctx context.Context, opts *ListVarSetVariab
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.VariableSetVariable], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListVarSetVariablesPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListVarSetVariablesPage fetches a single page of results with its pagination metadata.
-// Use ListVarSetVariables to iterate over all results.
-func (c *Client) ListVarSetVariablesPage(ctx context.Context, opts *ListVarSetVariablesOptions) (*client.Page[schemas.VariableSetVariable], error) {
-	resp, err := c.listVarSetVariablesRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.VariableSetVariable], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -279,22 +279,22 @@ func (c *Client) ListVarSetVariablesPage(ctx context.Context, opts *ListVarSetVa
 	return page, nil
 }
 
-// ListVarSetVariablesOptions holds the optional parameters of ListVarSetVariables. A nil value is valid.
-type ListVarSetVariablesOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number.
 	PageNumber int
 	// Page size.
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListVarSetVariablesSort
+	Sort []ListSort
 	// The comma-separated list of relationship paths.
-	Include []ListVarSetVariablesInclude
+	Include []ListInclude
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListVarSetVariablesFilter
+	Filter ListFilter
 }
 
-// ListVarSetVariablesFilter holds the filters of ListVarSetVariables.
-type ListVarSetVariablesFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Category sets filter[category]. Filter by variable category.
 	Category string
 	// Key sets filter[key]. Filter by variable key.
@@ -305,26 +305,26 @@ type ListVarSetVariablesFilter struct {
 	VarSetVariable string
 }
 
-// ListVarSetVariablesSort is a value of the sort parameter of ListVarSetVariables.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListVarSetVariablesSort string
+type ListSort string
 
-// Values of ListVarSetVariablesSort.
+// Values of ListSort.
 const (
-	ListVarSetVariablesSortKey       ListVarSetVariablesSort = "key"
-	ListVarSetVariablesSortUpdatedAt ListVarSetVariablesSort = "updated-at"
+	ListSortKey       ListSort = "key"
+	ListSortUpdatedAt ListSort = "updated-at"
 )
 
-// ListVarSetVariablesInclude is a value of the include parameter of ListVarSetVariables.
-type ListVarSetVariablesInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListVarSetVariablesInclude.
+// Values of ListInclude.
 const (
-	ListVarSetVariablesIncludeVarSet ListVarSetVariablesInclude = "var-set"
+	ListIncludeVarSet ListInclude = "var-set"
 )
 
 // Updates attributes of an existing variable set variable.
-func (c *Client) UpdateVarSetVariableRaw(ctx context.Context, vsVar string, req *schemas.VariableSetVariableRequest, opts *UpdateVarSetVariableOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, vsVar string, req *schemas.VariableSetVariableRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/var-set-variables/{vs_var}"
 	if vsVar == "" {
 		return nil, fmt.Errorf("vsVar must not be empty")
@@ -351,8 +351,8 @@ func (c *Client) UpdateVarSetVariableRaw(ctx context.Context, vsVar string, req 
 }
 
 // Updates attributes of an existing variable set variable.
-func (c *Client) UpdateVarSetVariable(ctx context.Context, vsVar string, req *schemas.VariableSetVariableRequest, opts *UpdateVarSetVariableOptions) (*schemas.VariableSetVariable, error) {
-	resp, err := c.UpdateVarSetVariableRaw(ctx, vsVar, req, opts)
+func (c *Client) Update(ctx context.Context, vsVar string, req *schemas.VariableSetVariableRequest, opts *UpdateOptions) (*schemas.VariableSetVariable, error) {
+	resp, err := c.UpdateRaw(ctx, vsVar, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -373,16 +373,16 @@ func (c *Client) UpdateVarSetVariable(ctx context.Context, vsVar string, req *sc
 	return &result.Data, nil
 }
 
-// UpdateVarSetVariableOptions holds the optional parameters of UpdateVarSetVariable. A nil value is valid.
-type UpdateVarSetVariableOptions struct {
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []UpdateVarSetVariableInclude
+	Include []UpdateInclude
 }
 
-// UpdateVarSetVariableInclude is a value of the include parameter of UpdateVarSetVariable.
-type UpdateVarSetVariableInclude string
+// UpdateInclude is a value of the include parameter of Update.
+type UpdateInclude string
 
-// Values of UpdateVarSetVariableInclude.
+// Values of UpdateInclude.
 const (
-	UpdateVarSetVariableIncludeVarSet UpdateVarSetVariableInclude = "var-set"
+	UpdateIncludeVarSet UpdateInclude = "var-set"
 )

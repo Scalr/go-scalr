@@ -4,6 +4,7 @@ package testapi
 
 import (
 	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/client"
+	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/ops/system"
 	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/ops/tag"
 	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/ops/widget"
 )
@@ -14,6 +15,7 @@ import (
 type Client struct {
 	httpClient *client.HTTPClient
 
+	System  *system.Client
 	Tags    *tag.Client
 	Widgets *widget.Client
 }
@@ -33,6 +35,7 @@ func NewClient(hostname string, token string, opts ...client.HTTPClientOption) *
 	httpClient = httpClient.WithHeader("Prefer", "profile=preview")
 	return &Client{
 		httpClient: httpClient,
+		System:     system.New(httpClient),
 		Tags:       tag.New(httpClient),
 		Widgets:    widget.New(httpClient),
 	}

@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Creates a new variable set.
-func (c *Client) CreateVarSetRaw(ctx context.Context, req *schemas.VariableSetRequest, opts *CreateVarSetOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.VariableSetRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/var-sets"
 
 	params := url.Values{}
@@ -52,8 +52,8 @@ func (c *Client) CreateVarSetRaw(ctx context.Context, req *schemas.VariableSetRe
 }
 
 // Creates a new variable set.
-func (c *Client) CreateVarSet(ctx context.Context, req *schemas.VariableSetRequest, opts *CreateVarSetOptions) (*schemas.VariableSet, error) {
-	resp, err := c.CreateVarSetRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.VariableSetRequest, opts *CreateOptions) (*schemas.VariableSet, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -74,26 +74,26 @@ func (c *Client) CreateVarSet(ctx context.Context, req *schemas.VariableSetReque
 	return &result.Data, nil
 }
 
-// CreateVarSetOptions holds the optional parameters of CreateVarSet. A nil value is valid.
-type CreateVarSetOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []CreateVarSetInclude
+	Include []CreateInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// CreateVarSetInclude is a value of the include parameter of CreateVarSet.
-type CreateVarSetInclude string
+// CreateInclude is a value of the include parameter of Create.
+type CreateInclude string
 
-// Values of CreateVarSetInclude.
+// Values of CreateInclude.
 const (
-	CreateVarSetIncludeAccount      CreateVarSetInclude = "account"
-	CreateVarSetIncludeEnvironments CreateVarSetInclude = "environments"
-	CreateVarSetIncludeOwners       CreateVarSetInclude = "owners"
+	CreateIncludeAccount      CreateInclude = "account"
+	CreateIncludeEnvironments CreateInclude = "environments"
+	CreateIncludeOwners       CreateInclude = "owners"
 )
 
 // Deletes a variable set and all its contained variables, environment links, and workspace applications.
-func (c *Client) DeleteVarSetRaw(ctx context.Context, varSet string, opts *DeleteVarSetOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, varSet string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/var-sets/{var_set}"
 	if varSet == "" {
 		return nil, fmt.Errorf("varSet must not be empty")
@@ -108,8 +108,8 @@ func (c *Client) DeleteVarSetRaw(ctx context.Context, varSet string, opts *Delet
 }
 
 // Deletes a variable set and all its contained variables, environment links, and workspace applications.
-func (c *Client) DeleteVarSet(ctx context.Context, varSet string, opts *DeleteVarSetOptions) error {
-	resp, err := c.DeleteVarSetRaw(ctx, varSet, opts)
+func (c *Client) Delete(ctx context.Context, varSet string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, varSet, opts)
 	if err != nil {
 		return err
 	}
@@ -118,13 +118,13 @@ func (c *Client) DeleteVarSet(ctx context.Context, varSet string, opts *DeleteVa
 	return nil
 }
 
-// DeleteVarSetOptions holds the optional parameters of DeleteVarSet. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteVarSetOptions struct {
+type DeleteOptions struct {
 }
 
 // Returns details of a specific variable set.
-func (c *Client) GetVarSetRaw(ctx context.Context, varSet string, opts *GetVarSetOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, varSet string, opts *GetOptions) (*client.Response, error) {
 	path := "/var-sets/{var_set}"
 	if varSet == "" {
 		return nil, fmt.Errorf("varSet must not be empty")
@@ -152,8 +152,8 @@ func (c *Client) GetVarSetRaw(ctx context.Context, varSet string, opts *GetVarSe
 }
 
 // Returns details of a specific variable set.
-func (c *Client) GetVarSet(ctx context.Context, varSet string, opts *GetVarSetOptions) (*schemas.VariableSet, error) {
-	resp, err := c.GetVarSetRaw(ctx, varSet, opts)
+func (c *Client) Get(ctx context.Context, varSet string, opts *GetOptions) (*schemas.VariableSet, error) {
+	resp, err := c.GetRaw(ctx, varSet, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -174,26 +174,26 @@ func (c *Client) GetVarSet(ctx context.Context, varSet string, opts *GetVarSetOp
 	return &result.Data, nil
 }
 
-// GetVarSetOptions holds the optional parameters of GetVarSet. A nil value is valid.
-type GetVarSetOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetVarSetInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetVarSetInclude is a value of the include parameter of GetVarSet.
-type GetVarSetInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetVarSetInclude.
+// Values of GetInclude.
 const (
-	GetVarSetIncludeAccount      GetVarSetInclude = "account"
-	GetVarSetIncludeEnvironments GetVarSetInclude = "environments"
-	GetVarSetIncludeOwners       GetVarSetInclude = "owners"
+	GetIncludeAccount      GetInclude = "account"
+	GetIncludeEnvironments GetInclude = "environments"
+	GetIncludeOwners       GetInclude = "owners"
 )
 
-// listVarSetsRaw fetches one page of ListVarSets without decoding it.
-func (c *Client) listVarSetsRaw(ctx context.Context, opts *ListVarSetsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/var-sets"
 
 	params := url.Values{}
@@ -242,18 +242,18 @@ func (c *Client) listVarSetsRaw(ctx context.Context, opts *ListVarSetsOptions) (
 
 // Returns a list of variable sets.
 //
-// ListVarSets iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListVarSetsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListVarSets(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListVarSets(ctx context.Context, opts *ListVarSetsOptions) iter.Seq2[*schemas.VariableSet, error] {
-	var pageOpts ListVarSetsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.VariableSet, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -263,14 +263,14 @@ func (c *Client) ListVarSets(ctx context.Context, opts *ListVarSetsOptions) iter
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.VariableSet], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListVarSetsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListVarSetsPage fetches a single page of results with its pagination metadata.
-// Use ListVarSets to iterate over all results.
-func (c *Client) ListVarSetsPage(ctx context.Context, opts *ListVarSetsOptions) (*client.Page[schemas.VariableSet], error) {
-	resp, err := c.listVarSetsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.VariableSet], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -301,26 +301,26 @@ func (c *Client) ListVarSetsPage(ctx context.Context, opts *ListVarSetsOptions) 
 	return page, nil
 }
 
-// ListVarSetsOptions holds the optional parameters of ListVarSets. A nil value is valid.
-type ListVarSetsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number.
 	PageNumber int
 	// Page size.
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListVarSetsSort
+	Sort []ListSort
 	// Query string
 	Query string
 	// The comma-separated list of relationship paths.
-	Include []ListVarSetsInclude
+	Include []ListInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListVarSetsFilter
+	Filter ListFilter
 }
 
-// ListVarSetsFilter holds the filters of ListVarSets.
-type ListVarSetsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Environment sets filter[environment]. Filter by environment — returns sets accessible to that environment.
 	Environment string
 	// Name sets filter[name]. Filter by variable set name.
@@ -331,28 +331,28 @@ type ListVarSetsFilter struct {
 	Workspace string
 }
 
-// ListVarSetsSort is a value of the sort parameter of ListVarSets.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListVarSetsSort string
+type ListSort string
 
-// Values of ListVarSetsSort.
+// Values of ListSort.
 const (
-	ListVarSetsSortName      ListVarSetsSort = "name"
-	ListVarSetsSortUpdatedAt ListVarSetsSort = "updated-at"
+	ListSortName      ListSort = "name"
+	ListSortUpdatedAt ListSort = "updated-at"
 )
 
-// ListVarSetsInclude is a value of the include parameter of ListVarSets.
-type ListVarSetsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListVarSetsInclude.
+// Values of ListInclude.
 const (
-	ListVarSetsIncludeAccount      ListVarSetsInclude = "account"
-	ListVarSetsIncludeEnvironments ListVarSetsInclude = "environments"
-	ListVarSetsIncludeOwners       ListVarSetsInclude = "owners"
+	ListIncludeAccount      ListInclude = "account"
+	ListIncludeEnvironments ListInclude = "environments"
+	ListIncludeOwners       ListInclude = "owners"
 )
 
 // Updates attributes of an existing variable set.
-func (c *Client) UpdateVarSetRaw(ctx context.Context, varSet string, req *schemas.VariableSetRequest, opts *UpdateVarSetOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, varSet string, req *schemas.VariableSetRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/var-sets/{var_set}"
 	if varSet == "" {
 		return nil, fmt.Errorf("varSet must not be empty")
@@ -382,8 +382,8 @@ func (c *Client) UpdateVarSetRaw(ctx context.Context, varSet string, req *schema
 }
 
 // Updates attributes of an existing variable set.
-func (c *Client) UpdateVarSet(ctx context.Context, varSet string, req *schemas.VariableSetRequest, opts *UpdateVarSetOptions) (*schemas.VariableSet, error) {
-	resp, err := c.UpdateVarSetRaw(ctx, varSet, req, opts)
+func (c *Client) Update(ctx context.Context, varSet string, req *schemas.VariableSetRequest, opts *UpdateOptions) (*schemas.VariableSet, error) {
+	resp, err := c.UpdateRaw(ctx, varSet, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -404,20 +404,20 @@ func (c *Client) UpdateVarSet(ctx context.Context, varSet string, req *schemas.V
 	return &result.Data, nil
 }
 
-// UpdateVarSetOptions holds the optional parameters of UpdateVarSet. A nil value is valid.
-type UpdateVarSetOptions struct {
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []UpdateVarSetInclude
+	Include []UpdateInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// UpdateVarSetInclude is a value of the include parameter of UpdateVarSet.
-type UpdateVarSetInclude string
+// UpdateInclude is a value of the include parameter of Update.
+type UpdateInclude string
 
-// Values of UpdateVarSetInclude.
+// Values of UpdateInclude.
 const (
-	UpdateVarSetIncludeAccount      UpdateVarSetInclude = "account"
-	UpdateVarSetIncludeEnvironments UpdateVarSetInclude = "environments"
-	UpdateVarSetIncludeOwners       UpdateVarSetInclude = "owners"
+	UpdateIncludeAccount      UpdateInclude = "account"
+	UpdateIncludeEnvironments UpdateInclude = "environments"
+	UpdateIncludeOwners       UpdateInclude = "owners"
 )

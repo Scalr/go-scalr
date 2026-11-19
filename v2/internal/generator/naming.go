@@ -2,6 +2,7 @@ package generator
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -13,10 +14,11 @@ import (
 // namer turns spec names into Go identifiers, spelling configured words as initialisms.
 type namer struct {
 	initialisms map[string]string // lowercase word -> Go spelling, e.g. "oauth" -> "OAuth"
+	cfg         NamingConfig
 }
 
 func newNamer(cfg NamingConfig) namer {
-	n := namer{initialisms: make(map[string]string, len(cfg.Initialisms))}
+	n := namer{initialisms: make(map[string]string, len(cfg.Initialisms)), cfg: cfg}
 	for _, w := range cfg.Initialisms {
 		n.initialisms[strings.ToLower(w)] = w
 	}
@@ -90,17 +92,91 @@ func packageName(resource string) string {
 	return strings.ToLower(resource)
 }
 
+// clientField is the name of a resource's field in the root client: the plural of the
+// resource (Workspaces), unless naming.toml sets another one.
+func (n namer) clientField(resource string) string {
+	if f := n.cfg.Resources[resource].Field; f != "" {
+		return f
+	}
+	return n.plural(resource)
+}
+
+// methodName derives the Go method name of an operation from its CamelCase operation name
+// and its resource. The resource name (or a configured alias, singular or plural) is dropped
+// once, since the method lives in the resource's package, and lists use the verb List:
+// GetWorkspaces → List, AddWorkspaceTags → AddTags, LockWorkspace → Lock, GetRunsQueue → ListQueue.
+func (n namer) methodName(opName, resource string, isList bool) string {
+	words := splitWords(opName)
+	if len(words) < 2 {
+		return opName
+	}
+	verb, rest := words[0], words[1:]
+	if isList && verb == "Get" {
+		verb = "List"
+	}
+	for _, name := range append([]string{resource}, n.cfg.Resources[resource].Aliases...) {
+		// operationIds use regular plurals even for uncountable words (list_terraform_module_usages).
+		if i, l := findForm(rest, englishPlural(name), name); i >= 0 {
+			rest = append(rest[:i:i], rest[i+l:]...)
+			break
+		}
+	}
+	return verb + strings.Join(rest, "")
+}
+
+// findForm returns the position and length (in words) of the first of the given names
+// found in words, or -1 if none occurs.
+func findForm(words []string, names ...string) (int, int) {
+	for _, name := range names {
+		if i, l := findWords(words, splitWords(name)); i >= 0 {
+			return i, l
+		}
+	}
+	return -1, 0
+}
+
+// findWords returns the index of the first occurrence of seq in words and its length,
+// or -1 if seq does not occur.
+func findWords(words, seq []string) (int, int) {
+	for i := 0; i+len(seq) <= len(words); i++ {
+		match := true
+		for j := range seq {
+			if words[i+j] != seq[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return i, len(seq)
+		}
+	}
+	return -1, 0
+}
+
 // plural is the English plural of the last word of a CamelCase name, used for the
-// resource fields of the root client: Workspace → Workspaces, AccessPolicy → AccessPolicies.
-func plural(name string) string {
+// resource fields of the root client: Workspace → Workspaces, AccessPolicy → AccessPolicies,
+// Status → Statuses. Names already ending in "s" (SecurityRules) and uncountable last words
+// (AIUsage) stay as they are.
+func (n namer) plural(name string) string {
+	words := splitWords(name)
+	if len(words) > 0 && slices.Contains(n.cfg.Uncountable, words[len(words)-1]) {
+		return name
+	}
+	return englishPlural(name)
+}
+
+// englishPlural applies the regular English plural rules, ignoring uncountable words.
+func englishPlural(name string) string {
 	lower := strings.ToLower(name)
 	switch {
 	case strings.HasSuffix(lower, "y") && !strings.HasSuffix(lower, "ay") &&
 		!strings.HasSuffix(lower, "ey") && !strings.HasSuffix(lower, "oy"):
 		return name[:len(name)-1] + "ies"
-	case strings.HasSuffix(lower, "s"), strings.HasSuffix(lower, "x"),
+	case strings.HasSuffix(lower, "ss"), strings.HasSuffix(lower, "us"), strings.HasSuffix(lower, "x"),
 		strings.HasSuffix(lower, "sh"), strings.HasSuffix(lower, "ch"):
 		return name + "es"
+	case strings.HasSuffix(lower, "s"):
+		return name
 	default:
 		return name + "s"
 	}

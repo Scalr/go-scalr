@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint returns instance of AI usage.
-func (c *Client) GetAIUsageRaw(ctx context.Context, aiUsage string, opts *GetAIUsageOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, aiUsage string, opts *GetOptions) (*client.Response, error) {
 	path := "/reports/ai-usage/{ai_usage}"
 	if aiUsage == "" {
 		return nil, fmt.Errorf("aiUsage must not be empty")
@@ -54,8 +54,8 @@ func (c *Client) GetAIUsageRaw(ctx context.Context, aiUsage string, opts *GetAIU
 }
 
 // This endpoint returns instance of AI usage.
-func (c *Client) GetAIUsage(ctx context.Context, aiUsage string, opts *GetAIUsageOptions) (*schemas.AIUsage, error) {
-	resp, err := c.GetAIUsageRaw(ctx, aiUsage, opts)
+func (c *Client) Get(ctx context.Context, aiUsage string, opts *GetOptions) (*schemas.AIUsage, error) {
+	resp, err := c.GetRaw(ctx, aiUsage, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -76,24 +76,24 @@ func (c *Client) GetAIUsage(ctx context.Context, aiUsage string, opts *GetAIUsag
 	return &result.Data, nil
 }
 
-// GetAIUsageOptions holds the optional parameters of GetAIUsage. A nil value is valid.
-type GetAIUsageOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetAIUsageInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetAIUsageInclude is a value of the include parameter of GetAIUsage.
-type GetAIUsageInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetAIUsageInclude.
+// Values of GetInclude.
 const (
-	GetAIUsageIncludeRun GetAIUsageInclude = "run"
+	GetIncludeRun GetInclude = "run"
 )
 
-// listAIUsageRaw fetches one page of ListAIUsage without decoding it.
-func (c *Client) listAIUsageRaw(ctx context.Context, opts *ListAIUsageOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/reports/ai-usage"
 
 	params := url.Values{}
@@ -130,18 +130,18 @@ func (c *Client) listAIUsageRaw(ctx context.Context, opts *ListAIUsageOptions) (
 
 // This endpoint returns a list of AI usage for the account.
 //
-// ListAIUsage iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListAIUsagePage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListAIUsage(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListAIUsage(ctx context.Context, opts *ListAIUsageOptions) iter.Seq2[*schemas.AIUsage, error] {
-	var pageOpts ListAIUsageOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.AIUsage, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -151,14 +151,14 @@ func (c *Client) ListAIUsage(ctx context.Context, opts *ListAIUsageOptions) iter
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AIUsage], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListAIUsagePage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListAIUsagePage fetches a single page of results with its pagination metadata.
-// Use ListAIUsage to iterate over all results.
-func (c *Client) ListAIUsagePage(ctx context.Context, opts *ListAIUsageOptions) (*client.Page[schemas.AIUsage], error) {
-	resp, err := c.listAIUsageRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.AIUsage], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -189,8 +189,8 @@ func (c *Client) ListAIUsagePage(ctx context.Context, opts *ListAIUsageOptions) 
 	return page, nil
 }
 
-// ListAIUsageOptions holds the optional parameters of ListAIUsage. A nil value is valid.
-type ListAIUsageOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number.
 	PageNumber int
 	// Page size.
@@ -198,27 +198,27 @@ type ListAIUsageOptions struct {
 	// Query by run id.
 	Query string
 	// The comma-separated list of attributes.
-	Sort []ListAIUsageSort
+	Sort []ListSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// The comma-separated list of relationship paths.
-	Include []ListAIUsageInclude
+	Include []ListInclude
 }
 
-// ListAIUsageSort is a value of the sort parameter of ListAIUsage.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListAIUsageSort string
+type ListSort string
 
-// Values of ListAIUsageSort.
+// Values of ListSort.
 const (
-	ListAIUsageSortRequestedAt      ListAIUsageSort = "requested-at"
-	ListAIUsageSortRequestedByEmail ListAIUsageSort = "requested-by-email"
+	ListSortRequestedAt      ListSort = "requested-at"
+	ListSortRequestedByEmail ListSort = "requested-by-email"
 )
 
-// ListAIUsageInclude is a value of the include parameter of ListAIUsage.
-type ListAIUsageInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListAIUsageInclude.
+// Values of ListInclude.
 const (
-	ListAIUsageIncludeRun ListAIUsageInclude = "run"
+	ListIncludeRun ListInclude = "run"
 )

@@ -31,7 +31,6 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/ops/hookenvironmentlink"
 	"github.com/scalr/go-scalr/v2/scalr/ops/infracostintegration"
 	"github.com/scalr/go-scalr/v2/scalr/ops/mcpconnection"
-	"github.com/scalr/go-scalr/v2/scalr/ops/misc"
 	"github.com/scalr/go-scalr/v2/scalr/ops/module"
 	"github.com/scalr/go-scalr/v2/scalr/ops/modulenamespace"
 	"github.com/scalr/go-scalr/v2/scalr/ops/moduletestproviderconfigurationlink"
@@ -62,6 +61,7 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/ops/sshkey"
 	"github.com/scalr/go-scalr/v2/scalr/ops/stateversion"
 	"github.com/scalr/go-scalr/v2/scalr/ops/storageprofile"
+	"github.com/scalr/go-scalr/v2/scalr/ops/system"
 	"github.com/scalr/go-scalr/v2/scalr/ops/tag"
 	"github.com/scalr/go-scalr/v2/scalr/ops/team"
 	"github.com/scalr/go-scalr/v2/scalr/ops/terraformmoduleusage"
@@ -78,6 +78,7 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/ops/variableset"
 	"github.com/scalr/go-scalr/v2/scalr/ops/variablesetvariable"
 	"github.com/scalr/go-scalr/v2/scalr/ops/vcsprovider"
+	"github.com/scalr/go-scalr/v2/scalr/ops/vcstask"
 	"github.com/scalr/go-scalr/v2/scalr/ops/webhookintegration"
 	"github.com/scalr/go-scalr/v2/scalr/ops/webhookintegrationdelivery"
 	"github.com/scalr/go-scalr/v2/scalr/ops/wizintegration"
@@ -91,17 +92,17 @@ import (
 type Client struct {
 	httpClient *client.HTTPClient
 
-	AIUsages                             *aiusage.Client
+	AIUsage                              *aiusage.Client
 	AWSEventBridgeIntegrations           *awseventbridgeintegration.Client
 	AccessPolicies                       *accesspolicy.Client
 	AccessTokens                         *accesstoken.Client
-	AccessTokenUsages                    *accesstokenusage.Client
+	AccessTokenUsage                     *accesstokenusage.Client
 	Accounts                             *account.Client
 	Agents                               *agent.Client
 	AgentPools                           *agentpool.Client
 	AgentPoolMTLSCertificates            *agentpoolmtlscertificate.Client
 	Applies                              *apply.Client
-	BillingUsages                        *billingusage.Client
+	BillingUsage                         *billingusage.Client
 	CheckovIntegrations                  *checkovintegration.Client
 	ConfigurationVersions                *configurationversion.Client
 	ContainerImages                      *containerimage.Client
@@ -140,7 +141,7 @@ type Client struct {
 	RunTriggers                          *runtrigger.Client
 	SAMLIntegrations                     *samlintegration.Client
 	SSHKeys                              *sshkey.Client
-	SecurityRuleses                      *securityrules.Client
+	SecurityRules                        *securityrules.Client
 	ServiceAccounts                      *serviceaccount.Client
 	SlackConnections                     *slackconnection.Client
 	SlackIntegrations                    *slackintegration.Client
@@ -148,19 +149,21 @@ type Client struct {
 	SplunkIntegrations                   *splunkintegration.Client
 	StateVersions                        *stateversion.Client
 	StorageProfiles                      *storageprofile.Client
+	System                               *system.Client
 	Tags                                 *tag.Client
 	Teams                                *team.Client
-	TerraformModuleUsages                *terraformmoduleusage.Client
-	TerraformModuleVersionUsages         *terraformmoduleversionusage.Client
-	TerraformProviderUsages              *terraformproviderusage.Client
-	TerraformProviderVersionUsages       *terraformproviderversionusage.Client
-	TerraformResourceInstanceUsages      *terraformresourceinstanceusage.Client
-	TerraformResourceUsages              *terraformresourceusage.Client
-	TerraformVersionUsages               *terraformversionusage.Client
+	TerraformModuleUsage                 *terraformmoduleusage.Client
+	TerraformModuleVersionUsage          *terraformmoduleversionusage.Client
+	TerraformProviderUsage               *terraformproviderusage.Client
+	TerraformProviderVersionUsage        *terraformproviderversionusage.Client
+	TerraformResourceInstanceUsage       *terraformresourceinstanceusage.Client
+	TerraformResourceUsage               *terraformresourceusage.Client
+	TerraformVersionUsage                *terraformversionusage.Client
 	TestConfigurations                   *testconfiguration.Client
 	UsageStatistics                      *usagestatistic.Client
 	Users                                *user.Client
 	VCSProviders                         *vcsprovider.Client
+	VCSTasks                             *vcstask.Client
 	Variables                            *variable.Client
 	VariableSets                         *variableset.Client
 	VariableSetVariables                 *variablesetvariable.Client
@@ -169,7 +172,6 @@ type Client struct {
 	WizIntegrations                      *wizintegration.Client
 	WorkloadIdentityProviders            *workloadidentityprovider.Client
 	Workspaces                           *workspace.Client
-	Misc                                 *misc.Client
 }
 
 // Close releases idle connections held by the client's HTTP transport.
@@ -185,17 +187,17 @@ func NewClient(domain string, token string, opts ...client.HTTPClientOption) *Cl
 
 	return &Client{
 		httpClient:                           httpClient,
-		AIUsages:                             aiusage.New(httpClient),
+		AIUsage:                              aiusage.New(httpClient),
 		AWSEventBridgeIntegrations:           awseventbridgeintegration.New(httpClient),
 		AccessPolicies:                       accesspolicy.New(httpClient),
 		AccessTokens:                         accesstoken.New(httpClient),
-		AccessTokenUsages:                    accesstokenusage.New(httpClient),
+		AccessTokenUsage:                     accesstokenusage.New(httpClient),
 		Accounts:                             account.New(httpClient),
 		Agents:                               agent.New(httpClient),
 		AgentPools:                           agentpool.New(httpClient),
 		AgentPoolMTLSCertificates:            agentpoolmtlscertificate.New(httpClient),
 		Applies:                              apply.New(httpClient),
-		BillingUsages:                        billingusage.New(httpClient),
+		BillingUsage:                         billingusage.New(httpClient),
 		CheckovIntegrations:                  checkovintegration.New(httpClient),
 		ConfigurationVersions:                configurationversion.New(httpClient),
 		ContainerImages:                      containerimage.New(httpClient),
@@ -234,7 +236,7 @@ func NewClient(domain string, token string, opts ...client.HTTPClientOption) *Cl
 		RunTriggers:                          runtrigger.New(httpClient),
 		SAMLIntegrations:                     samlintegration.New(httpClient),
 		SSHKeys:                              sshkey.New(httpClient),
-		SecurityRuleses:                      securityrules.New(httpClient),
+		SecurityRules:                        securityrules.New(httpClient),
 		ServiceAccounts:                      serviceaccount.New(httpClient),
 		SlackConnections:                     slackconnection.New(httpClient),
 		SlackIntegrations:                    slackintegration.New(httpClient),
@@ -242,19 +244,21 @@ func NewClient(domain string, token string, opts ...client.HTTPClientOption) *Cl
 		SplunkIntegrations:                   splunkintegration.New(httpClient),
 		StateVersions:                        stateversion.New(httpClient),
 		StorageProfiles:                      storageprofile.New(httpClient),
+		System:                               system.New(httpClient),
 		Tags:                                 tag.New(httpClient),
 		Teams:                                team.New(httpClient),
-		TerraformModuleUsages:                terraformmoduleusage.New(httpClient),
-		TerraformModuleVersionUsages:         terraformmoduleversionusage.New(httpClient),
-		TerraformProviderUsages:              terraformproviderusage.New(httpClient),
-		TerraformProviderVersionUsages:       terraformproviderversionusage.New(httpClient),
-		TerraformResourceInstanceUsages:      terraformresourceinstanceusage.New(httpClient),
-		TerraformResourceUsages:              terraformresourceusage.New(httpClient),
-		TerraformVersionUsages:               terraformversionusage.New(httpClient),
+		TerraformModuleUsage:                 terraformmoduleusage.New(httpClient),
+		TerraformModuleVersionUsage:          terraformmoduleversionusage.New(httpClient),
+		TerraformProviderUsage:               terraformproviderusage.New(httpClient),
+		TerraformProviderVersionUsage:        terraformproviderversionusage.New(httpClient),
+		TerraformResourceInstanceUsage:       terraformresourceinstanceusage.New(httpClient),
+		TerraformResourceUsage:               terraformresourceusage.New(httpClient),
+		TerraformVersionUsage:                terraformversionusage.New(httpClient),
 		TestConfigurations:                   testconfiguration.New(httpClient),
 		UsageStatistics:                      usagestatistic.New(httpClient),
 		Users:                                user.New(httpClient),
 		VCSProviders:                         vcsprovider.New(httpClient),
+		VCSTasks:                             vcstask.New(httpClient),
 		Variables:                            variable.New(httpClient),
 		VariableSets:                         variableset.New(httpClient),
 		VariableSetVariables:                 variablesetvariable.New(httpClient),
@@ -263,6 +267,5 @@ func NewClient(domain string, token string, opts ...client.HTTPClientOption) *Cl
 		WizIntegrations:                      wizintegration.New(httpClient),
 		WorkloadIdentityProviders:            workloadidentityprovider.New(httpClient),
 		Workspaces:                           workspace.New(httpClient),
-		Misc:                                 misc.New(httpClient),
 	}
 }

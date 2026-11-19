@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -181,12 +182,26 @@ func (g *Generator) cleanGeneratedFiles(dir string) error {
 
 // Helper to get resource name from operation
 func (g *Generator) resourceName(op *openapi3.Operation) string {
-	if op.Extensions["x-resource"] != nil {
-		if resource, ok := op.Extensions["x-resource"].(string); ok {
-			return g.names.fixInitialisms(resource)
-		}
+	if g.skipped(op) {
+		return ""
+	}
+	if o, ok := g.names.cfg.Operations[op.OperationID]; ok && o.Resource != "" {
+		return o.Resource
+	}
+	return g.specResourceName(op)
+}
+
+// specResourceName is the operation's x-resource from the spec, with Go initialisms.
+func (g *Generator) specResourceName(op *openapi3.Operation) string {
+	if resource, ok := op.Extensions["x-resource"].(string); ok {
+		return g.names.fixInitialisms(resource)
 	}
 	return ""
+}
+
+// skipped reports whether naming.toml leaves the operation out of the client.
+func (g *Generator) skipped(op *openapi3.Operation) bool {
+	return slices.Contains(g.names.cfg.Skip, op.OperationID)
 }
 
 // IsGoReservedWord checks if a word is a Go reserved keyword

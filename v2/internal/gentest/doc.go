@@ -8,4 +8,4 @@
 // Regenerate after changing the generator or spec.yml with `make generate` (or `go generate ./internal/gentest`).
 package gentest
 
-//go:generate go run ../../cmd/scalr-gen --spec=spec.yml --naming=../../naming.toml --package=testapi --import-path=github.com/scalr/go-scalr/v2/internal/gentest/testapi
+//go:generate go run ../../cmd/scalr-gen --spec=spec.yml --naming=naming.toml --package=testapi --import-path=github.com/scalr/go-scalr/v2/internal/gentest/testapi

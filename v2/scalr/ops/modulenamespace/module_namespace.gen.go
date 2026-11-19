@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new module namespace.
-func (c *Client) CreateModuleNamespaceRaw(ctx context.Context, req *schemas.ModuleNamespaceRequest, opts *CreateModuleNamespaceOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.ModuleNamespaceRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/module-namespaces"
 
 	// Wrap request in JSON:API envelope
@@ -39,8 +39,8 @@ func (c *Client) CreateModuleNamespaceRaw(ctx context.Context, req *schemas.Modu
 }
 
 // Create a new module namespace.
-func (c *Client) CreateModuleNamespace(ctx context.Context, req *schemas.ModuleNamespaceRequest, opts *CreateModuleNamespaceOptions) (*schemas.ModuleNamespace, error) {
-	resp, err := c.CreateModuleNamespaceRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.ModuleNamespaceRequest, opts *CreateOptions) (*schemas.ModuleNamespace, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -61,13 +61,13 @@ func (c *Client) CreateModuleNamespace(ctx context.Context, req *schemas.ModuleN
 	return &result.Data, nil
 }
 
-// CreateModuleNamespaceOptions holds the optional parameters of CreateModuleNamespace. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateModuleNamespaceOptions struct {
+type CreateOptions struct {
 }
 
 // Delete a module namespace.
-func (c *Client) DeleteModuleNamespaceRaw(ctx context.Context, moduleNamespace string, opts *DeleteModuleNamespaceOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, moduleNamespace string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/module-namespaces/{module_namespace}"
 	if moduleNamespace == "" {
 		return nil, fmt.Errorf("moduleNamespace must not be empty")
@@ -82,8 +82,8 @@ func (c *Client) DeleteModuleNamespaceRaw(ctx context.Context, moduleNamespace s
 }
 
 // Delete a module namespace.
-func (c *Client) DeleteModuleNamespace(ctx context.Context, moduleNamespace string, opts *DeleteModuleNamespaceOptions) error {
-	resp, err := c.DeleteModuleNamespaceRaw(ctx, moduleNamespace, opts)
+func (c *Client) Delete(ctx context.Context, moduleNamespace string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, moduleNamespace, opts)
 	if err != nil {
 		return err
 	}
@@ -92,13 +92,13 @@ func (c *Client) DeleteModuleNamespace(ctx context.Context, moduleNamespace stri
 	return nil
 }
 
-// DeleteModuleNamespaceOptions holds the optional parameters of DeleteModuleNamespace. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteModuleNamespaceOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific module namespace.
-func (c *Client) GetModuleNamespaceRaw(ctx context.Context, moduleNamespace string, opts *GetModuleNamespaceOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, moduleNamespace string, opts *GetOptions) (*client.Response, error) {
 	path := "/module-namespaces/{module_namespace}"
 	if moduleNamespace == "" {
 		return nil, fmt.Errorf("moduleNamespace must not be empty")
@@ -113,8 +113,8 @@ func (c *Client) GetModuleNamespaceRaw(ctx context.Context, moduleNamespace stri
 }
 
 // Show details of a specific module namespace.
-func (c *Client) GetModuleNamespace(ctx context.Context, moduleNamespace string, opts *GetModuleNamespaceOptions) (*schemas.ModuleNamespace, error) {
-	resp, err := c.GetModuleNamespaceRaw(ctx, moduleNamespace, opts)
+func (c *Client) Get(ctx context.Context, moduleNamespace string, opts *GetOptions) (*schemas.ModuleNamespace, error) {
+	resp, err := c.GetRaw(ctx, moduleNamespace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -135,13 +135,13 @@ func (c *Client) GetModuleNamespace(ctx context.Context, moduleNamespace string,
 	return &result.Data, nil
 }
 
-// GetModuleNamespaceOptions holds the optional parameters of GetModuleNamespace. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetModuleNamespaceOptions struct {
+type GetOptions struct {
 }
 
-// listModuleNamespacesRaw fetches one page of ListModuleNamespaces without decoding it.
-func (c *Client) listModuleNamespacesRaw(ctx context.Context, opts *ListModuleNamespacesOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/module-namespaces"
 
 	params := url.Values{}
@@ -175,18 +175,18 @@ func (c *Client) listModuleNamespacesRaw(ctx context.Context, opts *ListModuleNa
 
 // This endpoint lists module namespaces by various filters. To list module namespaces accessible from a certain environment, `filter[environment]` has to be specified. Module namespaces from the account which this environment belongs to will be listed as well. To list module namespaces accessible from a certain account, `filter[account]` has to be specified. If no filters were specified, all module namespaces which the user has read access to will be listed.
 //
-// ListModuleNamespaces iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListModuleNamespacesPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListModuleNamespaces(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListModuleNamespaces(ctx context.Context, opts *ListModuleNamespacesOptions) iter.Seq2[*schemas.ModuleNamespace, error] {
-	var pageOpts ListModuleNamespacesOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.ModuleNamespace, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -196,14 +196,14 @@ func (c *Client) ListModuleNamespaces(ctx context.Context, opts *ListModuleNames
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.ModuleNamespace], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListModuleNamespacesPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListModuleNamespacesPage fetches a single page of results with its pagination metadata.
-// Use ListModuleNamespaces to iterate over all results.
-func (c *Client) ListModuleNamespacesPage(ctx context.Context, opts *ListModuleNamespacesOptions) (*client.Page[schemas.ModuleNamespace], error) {
-	resp, err := c.listModuleNamespacesRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.ModuleNamespace], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -234,37 +234,37 @@ func (c *Client) ListModuleNamespacesPage(ctx context.Context, opts *ListModuleN
 	return page, nil
 }
 
-// ListModuleNamespacesOptions holds the optional parameters of ListModuleNamespaces. A nil value is valid.
-type ListModuleNamespacesOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListModuleNamespacesSort
+	Sort []ListSort
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListModuleNamespacesFilter
+	Filter ListFilter
 }
 
-// ListModuleNamespacesFilter holds the filters of ListModuleNamespaces.
-type ListModuleNamespacesFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Environment sets filter[environment]. Filter module namespaces by environment
 	Environment string
 	// Name sets filter[name]. Filter module namespaces by name
 	Name string
 }
 
-// ListModuleNamespacesSort is a value of the sort parameter of ListModuleNamespaces.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListModuleNamespacesSort string
+type ListSort string
 
-// Values of ListModuleNamespacesSort.
+// Values of ListSort.
 const (
-	ListModuleNamespacesSortName ListModuleNamespacesSort = "name"
+	ListSortName ListSort = "name"
 )
 
 // Update an existing module namespace.
-func (c *Client) UpdateModuleNamespaceRaw(ctx context.Context, moduleNamespace string, req *schemas.ModuleNamespaceRequest, opts *UpdateModuleNamespaceOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, moduleNamespace string, req *schemas.ModuleNamespaceRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/module-namespaces/{module_namespace}"
 	if moduleNamespace == "" {
 		return nil, fmt.Errorf("moduleNamespace must not be empty")
@@ -281,8 +281,8 @@ func (c *Client) UpdateModuleNamespaceRaw(ctx context.Context, moduleNamespace s
 }
 
 // Update an existing module namespace.
-func (c *Client) UpdateModuleNamespace(ctx context.Context, moduleNamespace string, req *schemas.ModuleNamespaceRequest, opts *UpdateModuleNamespaceOptions) (*schemas.ModuleNamespace, error) {
-	resp, err := c.UpdateModuleNamespaceRaw(ctx, moduleNamespace, req, opts)
+func (c *Client) Update(ctx context.Context, moduleNamespace string, req *schemas.ModuleNamespaceRequest, opts *UpdateOptions) (*schemas.ModuleNamespace, error) {
+	resp, err := c.UpdateRaw(ctx, moduleNamespace, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +303,7 @@ func (c *Client) UpdateModuleNamespace(ctx context.Context, moduleNamespace stri
 	return &result.Data, nil
 }
 
-// UpdateModuleNamespaceOptions holds the optional parameters of UpdateModuleNamespace. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateModuleNamespaceOptions struct {
+type UpdateOptions struct {
 }

@@ -27,7 +27,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a state version and set it as the current state version for the given workspace.
-func (c *Client) CreateStateVersionRaw(ctx context.Context, req *schemas.StateVersionRequest, opts *CreateStateVersionOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.StateVersionRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/state-versions"
 
 	// Wrap request in JSON:API envelope
@@ -40,8 +40,8 @@ func (c *Client) CreateStateVersionRaw(ctx context.Context, req *schemas.StateVe
 }
 
 // Create a state version and set it as the current state version for the given workspace.
-func (c *Client) CreateStateVersion(ctx context.Context, req *schemas.StateVersionRequest, opts *CreateStateVersionOptions) (*schemas.StateVersion, error) {
-	resp, err := c.CreateStateVersionRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.StateVersionRequest, opts *CreateOptions) (*schemas.StateVersion, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -62,99 +62,13 @@ func (c *Client) CreateStateVersion(ctx context.Context, req *schemas.StateVersi
 	return &result.Data, nil
 }
 
-// CreateStateVersionOptions holds the optional parameters of CreateStateVersion. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateStateVersionOptions struct {
-}
-
-// Fetch the current state version for the given workspace. This state version will be the input state when running terraform operations.
-func (c *Client) GetCurrentStateVersionRaw(ctx context.Context, workspace string, opts *GetCurrentStateVersionOptions) (*client.Response, error) {
-	path := "/workspaces/{workspace}/current-state-version"
-	if workspace == "" {
-		return nil, fmt.Errorf("workspace must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// Fetch the current state version for the given workspace. This state version will be the input state when running terraform operations.
-func (c *Client) GetCurrentStateVersion(ctx context.Context, workspace string, opts *GetCurrentStateVersionOptions) (*schemas.StateVersion, error) {
-	resp, err := c.GetCurrentStateVersionRaw(ctx, workspace, opts)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data     schemas.StateVersion     `json:"data"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
-	}
-	return &result.Data, nil
-}
-
-// GetCurrentStateVersionOptions holds the optional parameters of GetCurrentStateVersion. A nil value is valid.
-// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetCurrentStateVersionOptions struct {
-}
-
-// Show details of a specific state version.
-func (c *Client) GetStateVersionRaw(ctx context.Context, stateVersion string, opts *GetStateVersionOptions) (*client.Response, error) {
-	path := "/state-versions/{state_version}"
-	if stateVersion == "" {
-		return nil, fmt.Errorf("stateVersion must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{state_version}", url.PathEscape(stateVersion))
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// Show details of a specific state version.
-func (c *Client) GetStateVersion(ctx context.Context, stateVersion string, opts *GetStateVersionOptions) (*schemas.StateVersion, error) {
-	resp, err := c.GetStateVersionRaw(ctx, stateVersion, opts)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data     schemas.StateVersion     `json:"data"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
-	}
-	return &result.Data, nil
-}
-
-// GetStateVersionOptions holds the optional parameters of GetStateVersion. A nil value is valid.
-// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetStateVersionOptions struct {
+type CreateOptions struct {
 }
 
 // Download the `terraform.tfstate`
-func (c *Client) GetStateVersionDownloadRaw(ctx context.Context, stateVersion string, opts *GetStateVersionDownloadOptions) (*client.Response, error) {
+func (c *Client) DownloadRaw(ctx context.Context, stateVersion string, opts *DownloadOptions) (*client.Response, error) {
 	path := "/state-versions/{state_version}/download"
 	if stateVersion == "" {
 		return nil, fmt.Errorf("stateVersion must not be empty")
@@ -169,8 +83,8 @@ func (c *Client) GetStateVersionDownloadRaw(ctx context.Context, stateVersion st
 }
 
 // Download the `terraform.tfstate`
-func (c *Client) GetStateVersionDownload(ctx context.Context, stateVersion string, opts *GetStateVersionDownloadOptions) (string, error) {
-	resp, err := c.GetStateVersionDownloadRaw(ctx, stateVersion, opts)
+func (c *Client) Download(ctx context.Context, stateVersion string, opts *DownloadOptions) (string, error) {
+	resp, err := c.DownloadRaw(ctx, stateVersion, opts)
 	if err != nil {
 		return "", err
 	}
@@ -183,13 +97,99 @@ func (c *Client) GetStateVersionDownload(ctx context.Context, stateVersion strin
 	return string(bodyBytes), nil
 }
 
-// GetStateVersionDownloadOptions holds the optional parameters of GetStateVersionDownload. A nil value is valid.
+// DownloadOptions holds the optional parameters of Download. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetStateVersionDownloadOptions struct {
+type DownloadOptions struct {
 }
 
-// listStateVersionsRaw fetches one page of ListStateVersions without decoding it.
-func (c *Client) listStateVersionsRaw(ctx context.Context, opts *ListStateVersionsOptions) (*client.Response, error) {
+// Show details of a specific state version.
+func (c *Client) GetRaw(ctx context.Context, stateVersion string, opts *GetOptions) (*client.Response, error) {
+	path := "/state-versions/{state_version}"
+	if stateVersion == "" {
+		return nil, fmt.Errorf("stateVersion must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{state_version}", url.PathEscape(stateVersion))
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// Show details of a specific state version.
+func (c *Client) Get(ctx context.Context, stateVersion string, opts *GetOptions) (*schemas.StateVersion, error) {
+	resp, err := c.GetRaw(ctx, stateVersion, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data     schemas.StateVersion     `json:"data"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	// Populate included resources into relationships
+	if len(result.Included) > 0 {
+		result.Data.Relationships.PopulateIncludes(result.Included)
+	}
+	return &result.Data, nil
+}
+
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetOptions struct {
+}
+
+// Fetch the current state version for the given workspace. This state version will be the input state when running terraform operations.
+func (c *Client) GetCurrentRaw(ctx context.Context, workspace string, opts *GetCurrentOptions) (*client.Response, error) {
+	path := "/workspaces/{workspace}/current-state-version"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// Fetch the current state version for the given workspace. This state version will be the input state when running terraform operations.
+func (c *Client) GetCurrent(ctx context.Context, workspace string, opts *GetCurrentOptions) (*schemas.StateVersion, error) {
+	resp, err := c.GetCurrentRaw(ctx, workspace, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data     schemas.StateVersion     `json:"data"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	// Populate included resources into relationships
+	if len(result.Included) > 0 {
+		result.Data.Relationships.PopulateIncludes(result.Included)
+	}
+	return &result.Data, nil
+}
+
+// GetCurrentOptions holds the optional parameters of GetCurrent. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetCurrentOptions struct {
+}
+
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/state-versions"
 
 	if opts == nil || opts.Filter.Workspace == "" {
@@ -230,18 +230,18 @@ func (c *Client) listStateVersionsRaw(ctx context.Context, opts *ListStateVersio
 	return &client.Response{Response: httpResp}, nil
 }
 
-// ListStateVersions iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListStateVersionsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListStateVersions(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListStateVersions(ctx context.Context, opts *ListStateVersionsOptions) iter.Seq2[*schemas.StateVersion, error] {
-	var pageOpts ListStateVersionsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.StateVersion, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -251,14 +251,14 @@ func (c *Client) ListStateVersions(ctx context.Context, opts *ListStateVersionsO
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.StateVersion], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListStateVersionsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListStateVersionsPage fetches a single page of results with its pagination metadata.
-// Use ListStateVersions to iterate over all results.
-func (c *Client) ListStateVersionsPage(ctx context.Context, opts *ListStateVersionsOptions) (*client.Page[schemas.StateVersion], error) {
-	resp, err := c.listStateVersionsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.StateVersion], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -289,22 +289,22 @@ func (c *Client) ListStateVersionsPage(ctx context.Context, opts *ListStateVersi
 	return page, nil
 }
 
-// ListStateVersionsOptions holds the optional parameters of ListStateVersions. A nil value is valid.
-type ListStateVersionsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListStateVersionsSort
+	Sort []ListSort
 	// Query string
 	Query string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListStateVersionsFilter
+	Filter ListFilter
 }
 
-// ListStateVersionsFilter holds the filters of ListStateVersions.
-type ListStateVersionsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Run sets filter[run].
 	Run string
 	// Status sets filter[status]. The state version status filter.
@@ -313,11 +313,11 @@ type ListStateVersionsFilter struct {
 	Workspace string
 }
 
-// ListStateVersionsSort is a value of the sort parameter of ListStateVersions.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListStateVersionsSort string
+type ListSort string
 
-// Values of ListStateVersionsSort.
+// Values of ListSort.
 const (
-	ListStateVersionsSortCreatedAt ListStateVersionsSort = "created-at"
+	ListSortCreatedAt ListSort = "created-at"
 )

@@ -27,7 +27,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Add tags to a widget.
-func (c *Client) AddWidgetTagsRaw(ctx context.Context, widget string, req []schemas.Tag, opts *AddWidgetTagsOptions) (*client.Response, error) {
+func (c *Client) AddTagsRaw(ctx context.Context, widget string, req []schemas.Tag, opts *AddTagsOptions) (*client.Response, error) {
 	path := "/widgets/{widget}/relationships/tags"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -51,8 +51,8 @@ func (c *Client) AddWidgetTagsRaw(ctx context.Context, widget string, req []sche
 }
 
 // Add tags to a widget.
-func (c *Client) AddWidgetTags(ctx context.Context, widget string, req []schemas.Tag, opts *AddWidgetTagsOptions) error {
-	resp, err := c.AddWidgetTagsRaw(ctx, widget, req, opts)
+func (c *Client) AddTags(ctx context.Context, widget string, req []schemas.Tag, opts *AddTagsOptions) error {
+	resp, err := c.AddTagsRaw(ctx, widget, req, opts)
 	if err != nil {
 		return err
 	}
@@ -61,13 +61,13 @@ func (c *Client) AddWidgetTags(ctx context.Context, widget string, req []schemas
 	return nil
 }
 
-// AddWidgetTagsOptions holds the optional parameters of AddWidgetTags. A nil value is valid.
+// AddTagsOptions holds the optional parameters of AddTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddWidgetTagsOptions struct {
+type AddTagsOptions struct {
 }
 
 // Configure a widget. Takes a plain JSON (not JSON:API) body.
-func (c *Client) ConfigureWidgetRaw(ctx context.Context, widget string, req *schemas.WidgetConfig, opts *ConfigureWidgetOptions) (*client.Response, error) {
+func (c *Client) ConfigureRaw(ctx context.Context, widget string, req *schemas.WidgetConfig, opts *ConfigureOptions) (*client.Response, error) {
 	path := "/widgets/{widget}/actions/configure"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -84,8 +84,8 @@ func (c *Client) ConfigureWidgetRaw(ctx context.Context, widget string, req *sch
 }
 
 // Configure a widget. Takes a plain JSON (not JSON:API) body.
-func (c *Client) ConfigureWidget(ctx context.Context, widget string, req *schemas.WidgetConfig, opts *ConfigureWidgetOptions) error {
-	resp, err := c.ConfigureWidgetRaw(ctx, widget, req, opts)
+func (c *Client) Configure(ctx context.Context, widget string, req *schemas.WidgetConfig, opts *ConfigureOptions) error {
+	resp, err := c.ConfigureRaw(ctx, widget, req, opts)
 	if err != nil {
 		return err
 	}
@@ -94,13 +94,13 @@ func (c *Client) ConfigureWidget(ctx context.Context, widget string, req *schema
 	return nil
 }
 
-// ConfigureWidgetOptions holds the optional parameters of ConfigureWidget. A nil value is valid.
+// ConfigureOptions holds the optional parameters of Configure. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ConfigureWidgetOptions struct {
+type ConfigureOptions struct {
 }
 
 // Create a widget.
-func (c *Client) CreateWidgetRaw(ctx context.Context, req *schemas.WidgetRequest, opts *CreateWidgetOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.WidgetRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/widgets"
 
 	// Wrap request in JSON:API envelope
@@ -113,8 +113,8 @@ func (c *Client) CreateWidgetRaw(ctx context.Context, req *schemas.WidgetRequest
 }
 
 // Create a widget.
-func (c *Client) CreateWidget(ctx context.Context, req *schemas.WidgetRequest, opts *CreateWidgetOptions) (*schemas.Widget, error) {
-	resp, err := c.CreateWidgetRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.WidgetRequest, opts *CreateOptions) (*schemas.Widget, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -135,13 +135,13 @@ func (c *Client) CreateWidget(ctx context.Context, req *schemas.WidgetRequest, o
 	return &result.Data, nil
 }
 
-// CreateWidgetOptions holds the optional parameters of CreateWidget. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateWidgetOptions struct {
+type CreateOptions struct {
 }
 
 // Delete a widget.
-func (c *Client) DeleteWidgetRaw(ctx context.Context, widget string, opts *DeleteWidgetOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, widget string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/widgets/{widget}"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -156,8 +156,8 @@ func (c *Client) DeleteWidgetRaw(ctx context.Context, widget string, opts *Delet
 }
 
 // Delete a widget.
-func (c *Client) DeleteWidget(ctx context.Context, widget string, opts *DeleteWidgetOptions) error {
-	resp, err := c.DeleteWidgetRaw(ctx, widget, opts)
+func (c *Client) Delete(ctx context.Context, widget string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, widget, opts)
 	if err != nil {
 		return err
 	}
@@ -166,13 +166,13 @@ func (c *Client) DeleteWidget(ctx context.Context, widget string, opts *DeleteWi
 	return nil
 }
 
-// DeleteWidgetOptions holds the optional parameters of DeleteWidget. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteWidgetOptions struct {
+type DeleteOptions struct {
 }
 
 // Remove tags from a widget.
-func (c *Client) DeleteWidgetTagsRaw(ctx context.Context, widget string, req []schemas.Tag, opts *DeleteWidgetTagsOptions) (*client.Response, error) {
+func (c *Client) DeleteTagsRaw(ctx context.Context, widget string, req []schemas.Tag, opts *DeleteTagsOptions) (*client.Response, error) {
 	path := "/widgets/{widget}/relationships/tags"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -196,8 +196,8 @@ func (c *Client) DeleteWidgetTagsRaw(ctx context.Context, widget string, req []s
 }
 
 // Remove tags from a widget.
-func (c *Client) DeleteWidgetTags(ctx context.Context, widget string, req []schemas.Tag, opts *DeleteWidgetTagsOptions) error {
-	resp, err := c.DeleteWidgetTagsRaw(ctx, widget, req, opts)
+func (c *Client) DeleteTags(ctx context.Context, widget string, req []schemas.Tag, opts *DeleteTagsOptions) error {
+	resp, err := c.DeleteTagsRaw(ctx, widget, req, opts)
 	if err != nil {
 		return err
 	}
@@ -206,13 +206,13 @@ func (c *Client) DeleteWidgetTags(ctx context.Context, widget string, req []sche
 	return nil
 }
 
-// DeleteWidgetTagsOptions holds the optional parameters of DeleteWidgetTags. A nil value is valid.
+// DeleteTagsOptions holds the optional parameters of DeleteTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteWidgetTagsOptions struct {
+type DeleteTagsOptions struct {
 }
 
 // Get a widget.
-func (c *Client) GetWidgetRaw(ctx context.Context, widget string, opts *GetWidgetOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, widget string, opts *GetOptions) (*client.Response, error) {
 	path := "/widgets/{widget}"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -237,8 +237,8 @@ func (c *Client) GetWidgetRaw(ctx context.Context, widget string, opts *GetWidge
 }
 
 // Get a widget.
-func (c *Client) GetWidget(ctx context.Context, widget string, opts *GetWidgetOptions) (*schemas.Widget, error) {
-	resp, err := c.GetWidgetRaw(ctx, widget, opts)
+func (c *Client) Get(ctx context.Context, widget string, opts *GetOptions) (*schemas.Widget, error) {
+	resp, err := c.GetRaw(ctx, widget, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -259,22 +259,22 @@ func (c *Client) GetWidget(ctx context.Context, widget string, opts *GetWidgetOp
 	return &result.Data, nil
 }
 
-// GetWidgetOptions holds the optional parameters of GetWidget. A nil value is valid.
-type GetWidgetOptions struct {
-	Include []GetWidgetInclude
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
+	Include []GetInclude
 }
 
-// GetWidgetInclude is a value of the include parameter of GetWidget.
-type GetWidgetInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetWidgetInclude.
+// Values of GetInclude.
 const (
-	GetWidgetIncludeAccount GetWidgetInclude = "account"
-	GetWidgetIncludeTags    GetWidgetInclude = "tags"
+	GetIncludeAccount GetInclude = "account"
+	GetIncludeTags    GetInclude = "tags"
 )
 
 // Get widget logs as plain text.
-func (c *Client) GetWidgetLogsRaw(ctx context.Context, widget string, opts *GetWidgetLogsOptions) (*client.Response, error) {
+func (c *Client) GetLogsRaw(ctx context.Context, widget string, opts *GetLogsOptions) (*client.Response, error) {
 	path := "/widgets/{widget}/logs"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -289,8 +289,8 @@ func (c *Client) GetWidgetLogsRaw(ctx context.Context, widget string, opts *GetW
 }
 
 // Get widget logs as plain text.
-func (c *Client) GetWidgetLogs(ctx context.Context, widget string, opts *GetWidgetLogsOptions) (string, error) {
-	resp, err := c.GetWidgetLogsRaw(ctx, widget, opts)
+func (c *Client) GetLogs(ctx context.Context, widget string, opts *GetLogsOptions) (string, error) {
+	resp, err := c.GetLogsRaw(ctx, widget, opts)
 	if err != nil {
 		return "", err
 	}
@@ -303,59 +303,13 @@ func (c *Client) GetWidgetLogs(ctx context.Context, widget string, opts *GetWidg
 	return string(bodyBytes), nil
 }
 
-// GetWidgetLogsOptions holds the optional parameters of GetWidgetLogs. A nil value is valid.
+// GetLogsOptions holds the optional parameters of GetLogs. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetWidgetLogsOptions struct {
+type GetLogsOptions struct {
 }
 
-// List tags assigned to a widget.
-func (c *Client) ListWidgetTagsRaw(ctx context.Context, widget string, opts *ListWidgetTagsOptions) (*client.Response, error) {
-	path := "/widgets/{widget}/relationships/tags"
-	if widget == "" {
-		return nil, fmt.Errorf("widget must not be empty")
-	}
-	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// List tags assigned to a widget.
-func (c *Client) ListWidgetTags(ctx context.Context, widget string, opts *ListWidgetTagsOptions) ([]*schemas.Tag, error) {
-	resp, err := c.ListWidgetTagsRaw(ctx, widget, opts)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data []schemas.Tag `json:"data"`
-		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
-		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	resources := make([]*schemas.Tag, len(result.Data))
-	for i := range result.Data {
-		resources[i] = &result.Data[i]
-	}
-	return resources, nil
-}
-
-// ListWidgetTagsOptions holds the optional parameters of ListWidgetTags. A nil value is valid.
-// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ListWidgetTagsOptions struct {
-}
-
-// listWidgetsRaw fetches one page of ListWidgets without decoding it.
-func (c *Client) listWidgetsRaw(ctx context.Context, opts *ListWidgetsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/widgets"
 
 	params := url.Values{}
@@ -413,18 +367,18 @@ func (c *Client) listWidgetsRaw(ctx context.Context, opts *ListWidgetsOptions) (
 
 // List widgets.
 //
-// ListWidgets iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListWidgetsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListWidgets(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListWidgets(ctx context.Context, opts *ListWidgetsOptions) iter.Seq2[*schemas.Widget, error] {
-	var pageOpts ListWidgetsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Widget, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -434,14 +388,14 @@ func (c *Client) ListWidgets(ctx context.Context, opts *ListWidgetsOptions) iter
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Widget], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListWidgetsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListWidgetsPage fetches a single page of results with its pagination metadata.
-// Use ListWidgets to iterate over all results.
-func (c *Client) ListWidgetsPage(ctx context.Context, opts *ListWidgetsOptions) (*client.Page[schemas.Widget], error) {
-	resp, err := c.listWidgetsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Widget], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -472,14 +426,14 @@ func (c *Client) ListWidgetsPage(ctx context.Context, opts *ListWidgetsOptions) 
 	return page, nil
 }
 
-// ListWidgetsOptions holds the optional parameters of ListWidgets. A nil value is valid.
-type ListWidgetsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Free-text search.
 	Query string
 	// Include archived widgets.
 	Archived *bool
-	Sort     []ListWidgetsSort
-	Include  []ListWidgetsInclude
+	Sort     []ListSort
+	Include  []ListInclude
 	// Repeated parameter (explode).
 	Tag []string
 	// Integer parameter.
@@ -489,11 +443,11 @@ type ListWidgetsOptions struct {
 	PageNumber int
 	PageSize   int
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListWidgetsFilter
+	Filter ListFilter
 }
 
-// ListWidgetsFilter holds the filters of ListWidgets.
-type ListWidgetsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Account sets filter[account]. Filter by account ID.
 	Account string
 	// Archived sets filter[archived]. Boolean filter.
@@ -504,29 +458,75 @@ type ListWidgetsFilter struct {
 	Name string
 }
 
-// ListWidgetsSort is a value of the sort parameter of ListWidgets.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListWidgetsSort string
+type ListSort string
 
-// Values of ListWidgetsSort.
+// Values of ListSort.
 const (
-	ListWidgetsSortCreatedAt ListWidgetsSort = "created-at"
-	ListWidgetsSortName      ListWidgetsSort = "name"
-	ListWidgetsSortPriority  ListWidgetsSort = "priority"
+	ListSortCreatedAt ListSort = "created-at"
+	ListSortName      ListSort = "name"
+	ListSortPriority  ListSort = "priority"
 )
 
-// ListWidgetsInclude is a value of the include parameter of ListWidgets.
-type ListWidgetsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListWidgetsInclude.
+// Values of ListInclude.
 const (
-	ListWidgetsIncludeAccount      ListWidgetsInclude = "account"
-	ListWidgetsIncludeAccountOwner ListWidgetsInclude = "account.owner"
-	ListWidgetsIncludeTags         ListWidgetsInclude = "tags"
+	ListIncludeAccount      ListInclude = "account"
+	ListIncludeAccountOwner ListInclude = "account.owner"
+	ListIncludeTags         ListInclude = "tags"
 )
+
+// List tags assigned to a widget.
+func (c *Client) ListTagsRaw(ctx context.Context, widget string, opts *ListTagsOptions) (*client.Response, error) {
+	path := "/widgets/{widget}/relationships/tags"
+	if widget == "" {
+		return nil, fmt.Errorf("widget must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// List tags assigned to a widget.
+func (c *Client) ListTags(ctx context.Context, widget string, opts *ListTagsOptions) ([]*schemas.Tag, error) {
+	resp, err := c.ListTagsRaw(ctx, widget, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		Data []schemas.Tag `json:"data"`
+		Meta struct {
+			Pagination *client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []map[string]interface{} `json:"included"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	resources := make([]*schemas.Tag, len(result.Data))
+	for i := range result.Data {
+		resources[i] = &result.Data[i]
+	}
+	return resources, nil
+}
+
+// ListTagsOptions holds the optional parameters of ListTags. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ListTagsOptions struct {
+}
 
 // Lock a widget. An action endpoint with no request body.
-func (c *Client) LockWidgetRaw(ctx context.Context, widget string, opts *LockWidgetOptions) (*client.Response, error) {
+func (c *Client) LockRaw(ctx context.Context, widget string, opts *LockOptions) (*client.Response, error) {
 	path := "/widgets/{widget}/actions/lock"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -541,8 +541,8 @@ func (c *Client) LockWidgetRaw(ctx context.Context, widget string, opts *LockWid
 }
 
 // Lock a widget. An action endpoint with no request body.
-func (c *Client) LockWidget(ctx context.Context, widget string, opts *LockWidgetOptions) error {
-	resp, err := c.LockWidgetRaw(ctx, widget, opts)
+func (c *Client) Lock(ctx context.Context, widget string, opts *LockOptions) error {
+	resp, err := c.LockRaw(ctx, widget, opts)
 	if err != nil {
 		return err
 	}
@@ -551,13 +551,13 @@ func (c *Client) LockWidget(ctx context.Context, widget string, opts *LockWidget
 	return nil
 }
 
-// LockWidgetOptions holds the optional parameters of LockWidget. A nil value is valid.
+// LockOptions holds the optional parameters of Lock. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type LockWidgetOptions struct {
+type LockOptions struct {
 }
 
 // Update a widget.
-func (c *Client) UpdateWidgetRaw(ctx context.Context, widget string, req *schemas.WidgetRequest, opts *UpdateWidgetOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, widget string, req *schemas.WidgetRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/widgets/{widget}"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
@@ -574,8 +574,8 @@ func (c *Client) UpdateWidgetRaw(ctx context.Context, widget string, req *schema
 }
 
 // Update a widget.
-func (c *Client) UpdateWidget(ctx context.Context, widget string, req *schemas.WidgetRequest, opts *UpdateWidgetOptions) (*schemas.Widget, error) {
-	resp, err := c.UpdateWidgetRaw(ctx, widget, req, opts)
+func (c *Client) Update(ctx context.Context, widget string, req *schemas.WidgetRequest, opts *UpdateOptions) (*schemas.Widget, error) {
+	resp, err := c.UpdateRaw(ctx, widget, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -596,7 +596,7 @@ func (c *Client) UpdateWidget(ctx context.Context, widget string, req *schemas.W
 	return &result.Data, nil
 }
 
-// UpdateWidgetOptions holds the optional parameters of UpdateWidget. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateWidgetOptions struct {
+type UpdateOptions struct {
 }

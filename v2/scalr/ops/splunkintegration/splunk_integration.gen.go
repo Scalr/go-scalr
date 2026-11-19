@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint checks the connection and creates a Splunk integration.
-func (c *Client) CreateSplunkIntegrationRaw(ctx context.Context, req *schemas.SplunkIntegrationRequest, opts *CreateSplunkIntegrationOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.SplunkIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/integrations/splunk"
 
 	// Wrap request in JSON:API envelope
@@ -39,8 +39,8 @@ func (c *Client) CreateSplunkIntegrationRaw(ctx context.Context, req *schemas.Sp
 }
 
 // This endpoint checks the connection and creates a Splunk integration.
-func (c *Client) CreateSplunkIntegration(ctx context.Context, req *schemas.SplunkIntegrationRequest, opts *CreateSplunkIntegrationOptions) (*schemas.SplunkIntegration, error) {
-	resp, err := c.CreateSplunkIntegrationRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.SplunkIntegrationRequest, opts *CreateOptions) (*schemas.SplunkIntegration, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -61,12 +61,12 @@ func (c *Client) CreateSplunkIntegration(ctx context.Context, req *schemas.Splun
 	return &result.Data, nil
 }
 
-// CreateSplunkIntegrationOptions holds the optional parameters of CreateSplunkIntegration. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateSplunkIntegrationOptions struct {
+type CreateOptions struct {
 }
 
-func (c *Client) DeleteSplunkIntegrationRaw(ctx context.Context, splunkIntegration string, opts *DeleteSplunkIntegrationOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, splunkIntegration string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/integrations/splunk/{splunk_integration}"
 	if splunkIntegration == "" {
 		return nil, fmt.Errorf("splunkIntegration must not be empty")
@@ -80,8 +80,8 @@ func (c *Client) DeleteSplunkIntegrationRaw(ctx context.Context, splunkIntegrati
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteSplunkIntegration(ctx context.Context, splunkIntegration string, opts *DeleteSplunkIntegrationOptions) error {
-	resp, err := c.DeleteSplunkIntegrationRaw(ctx, splunkIntegration, opts)
+func (c *Client) Delete(ctx context.Context, splunkIntegration string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, splunkIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -90,13 +90,13 @@ func (c *Client) DeleteSplunkIntegration(ctx context.Context, splunkIntegration 
 	return nil
 }
 
-// DeleteSplunkIntegrationOptions holds the optional parameters of DeleteSplunkIntegration. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteSplunkIntegrationOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific Splunk integration.
-func (c *Client) GetSplunkIntegrationRaw(ctx context.Context, splunkIntegration string, opts *GetSplunkIntegrationOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, splunkIntegration string, opts *GetOptions) (*client.Response, error) {
 	path := "/integrations/splunk/{splunk_integration}"
 	if splunkIntegration == "" {
 		return nil, fmt.Errorf("splunkIntegration must not be empty")
@@ -111,8 +111,8 @@ func (c *Client) GetSplunkIntegrationRaw(ctx context.Context, splunkIntegration 
 }
 
 // Show details of a specific Splunk integration.
-func (c *Client) GetSplunkIntegration(ctx context.Context, splunkIntegration string, opts *GetSplunkIntegrationOptions) (*schemas.SplunkIntegration, error) {
-	resp, err := c.GetSplunkIntegrationRaw(ctx, splunkIntegration, opts)
+func (c *Client) Get(ctx context.Context, splunkIntegration string, opts *GetOptions) (*schemas.SplunkIntegration, error) {
+	resp, err := c.GetRaw(ctx, splunkIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -133,13 +133,13 @@ func (c *Client) GetSplunkIntegration(ctx context.Context, splunkIntegration str
 	return &result.Data, nil
 }
 
-// GetSplunkIntegrationOptions holds the optional parameters of GetSplunkIntegration. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetSplunkIntegrationOptions struct {
+type GetOptions struct {
 }
 
-// listSplunkIntegrationsRaw fetches one page of ListSplunkIntegrations without decoding it.
-func (c *Client) listSplunkIntegrationsRaw(ctx context.Context, opts *ListSplunkIntegrationsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/integrations/splunk"
 
 	params := url.Values{}
@@ -170,18 +170,18 @@ func (c *Client) listSplunkIntegrationsRaw(ctx context.Context, opts *ListSplunk
 
 // This endpoint lists Splunk integrations.
 //
-// ListSplunkIntegrations iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListSplunkIntegrationsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListSplunkIntegrations(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListSplunkIntegrations(ctx context.Context, opts *ListSplunkIntegrationsOptions) iter.Seq2[*schemas.SplunkIntegration, error] {
-	var pageOpts ListSplunkIntegrationsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.SplunkIntegration, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -191,14 +191,14 @@ func (c *Client) ListSplunkIntegrations(ctx context.Context, opts *ListSplunkInt
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.SplunkIntegration], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListSplunkIntegrationsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListSplunkIntegrationsPage fetches a single page of results with its pagination metadata.
-// Use ListSplunkIntegrations to iterate over all results.
-func (c *Client) ListSplunkIntegrationsPage(ctx context.Context, opts *ListSplunkIntegrationsOptions) (*client.Page[schemas.SplunkIntegration], error) {
-	resp, err := c.listSplunkIntegrationsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.SplunkIntegration], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -229,35 +229,35 @@ func (c *Client) ListSplunkIntegrationsPage(ctx context.Context, opts *ListSplun
 	return page, nil
 }
 
-// ListSplunkIntegrationsOptions holds the optional parameters of ListSplunkIntegrations. A nil value is valid.
-type ListSplunkIntegrationsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListSplunkIntegrationsSort
+	Sort []ListSort
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListSplunkIntegrationsFilter
+	Filter ListFilter
 }
 
-// ListSplunkIntegrationsFilter holds the filters of ListSplunkIntegrations.
-type ListSplunkIntegrationsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Name sets filter[name]. Filter by Splunk integration name.
 	Name string
 }
 
-// ListSplunkIntegrationsSort is a value of the sort parameter of ListSplunkIntegrations.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListSplunkIntegrationsSort string
+type ListSort string
 
-// Values of ListSplunkIntegrationsSort.
+// Values of ListSort.
 const (
-	ListSplunkIntegrationsSortName ListSplunkIntegrationsSort = "name"
+	ListSortName ListSort = "name"
 )
 
 // This endpoint updates a Splunk integration and checks the connection again unless the integration is disabled.
-func (c *Client) UpdateSplunkIntegrationRaw(ctx context.Context, splunkIntegration string, req *schemas.SplunkIntegrationRequest, opts *UpdateSplunkIntegrationOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, splunkIntegration string, req *schemas.SplunkIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/integrations/splunk/{splunk_integration}"
 	if splunkIntegration == "" {
 		return nil, fmt.Errorf("splunkIntegration must not be empty")
@@ -274,8 +274,8 @@ func (c *Client) UpdateSplunkIntegrationRaw(ctx context.Context, splunkIntegrati
 }
 
 // This endpoint updates a Splunk integration and checks the connection again unless the integration is disabled.
-func (c *Client) UpdateSplunkIntegration(ctx context.Context, splunkIntegration string, req *schemas.SplunkIntegrationRequest, opts *UpdateSplunkIntegrationOptions) (*schemas.SplunkIntegration, error) {
-	resp, err := c.UpdateSplunkIntegrationRaw(ctx, splunkIntegration, req, opts)
+func (c *Client) Update(ctx context.Context, splunkIntegration string, req *schemas.SplunkIntegrationRequest, opts *UpdateOptions) (*schemas.SplunkIntegration, error) {
+	resp, err := c.UpdateRaw(ctx, splunkIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +296,7 @@ func (c *Client) UpdateSplunkIntegration(ctx context.Context, splunkIntegration 
 	return &result.Data, nil
 }
 
-// UpdateSplunkIntegrationOptions holds the optional parameters of UpdateSplunkIntegration. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateSplunkIntegrationOptions struct {
+type UpdateOptions struct {
 }

@@ -24,7 +24,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Get a tag.
-func (c *Client) GetTagRaw(ctx context.Context, tag string, opts *GetTagOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, tag string, opts *GetOptions) (*client.Response, error) {
 	path := "/tags/{tag}"
 	if tag == "" {
 		return nil, fmt.Errorf("tag must not be empty")
@@ -52,8 +52,8 @@ func (c *Client) GetTagRaw(ctx context.Context, tag string, opts *GetTagOptions)
 }
 
 // Get a tag.
-func (c *Client) GetTag(ctx context.Context, tag string, opts *GetTagOptions) (*schemas.Tag, error) {
-	resp, err := c.GetTagRaw(ctx, tag, opts)
+func (c *Client) Get(ctx context.Context, tag string, opts *GetOptions) (*schemas.Tag, error) {
+	resp, err := c.GetRaw(ctx, tag, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -70,14 +70,14 @@ func (c *Client) GetTag(ctx context.Context, tag string, opts *GetTagOptions) (*
 	return &result.Data, nil
 }
 
-// GetTagOptions holds the optional parameters of GetTag. A nil value is valid.
-type GetTagOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// Filter narrows the results. Unset fields are not sent.
-	Filter GetTagFilter
+	Filter GetFilter
 }
 
-// GetTagFilter holds the filters of GetTag.
-type GetTagFilter struct {
+// GetFilter holds the filters of Get.
+type GetFilter struct {
 	// Account sets filter[account]. Required filter. Required.
 	Account string
 }

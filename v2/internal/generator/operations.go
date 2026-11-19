@@ -19,14 +19,17 @@ var operationsTemplate string
 
 // generateOperations generates resource client files
 func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error {
-	// Group operations by x-resource
+	// Group operations by resource
 	resourceOps := make(map[string][]Operation)
-	// Collect operations without x-resource separately
-	var standaloneOps []Operation
+	specOps := make(map[string]bool)
 
 	for path, pathItem := range doc.Paths.Map() {
 		for method, op := range pathItem.Operations() {
 			if op == nil {
+				continue
+			}
+			specOps[op.OperationID] = true
+			if g.skipped(op) {
 				continue
 			}
 			if !isSupportedMethod(method) {
@@ -34,20 +37,28 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 			}
 
 			resource := g.resourceName(op)
-			operation, err := g.parseOperation(path, method, op, doc, resource)
+			if resource == "" {
+				return fmt.Errorf(
+					"operation %s (%s %s) has no x-resource: set operations.%s.resource in naming.toml or add it to skip",
+					op.OperationID,
+					strings.ToUpper(method),
+					path,
+					op.OperationID,
+				)
+			}
+			operation, err := g.parseOperation(path, method, op, doc, g.specResourceName(op), resource)
 			if err != nil {
 				return err
 			}
-			if resource == "" {
-				// No x-resource: add to standalone operations
-				standaloneOps = append(standaloneOps, operation)
-			} else {
-				resourceOps[resource] = append(resourceOps[resource], operation)
-			}
+			resourceOps[resource] = append(resourceOps[resource], operation)
 		}
 	}
 
-	// Each resource operation resides in its own package
+	if err := g.checkNamingConfig(specOps, resourceOps); err != nil {
+		return err
+	}
+
+	// Each resource's operations reside in its own package
 	tmpl, err := template.New("operations").Funcs(template.FuncMap{
 		"trimPrefix": strings.TrimPrefix,
 		"contains":   strings.Contains,
@@ -87,37 +98,6 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 		}
 	}
 
-	// Generate standalone operations (without x-resource)
-	if len(standaloneOps) > 0 {
-		standaloneDir := filepath.Join(outputDir, "misc")
-		if err := os.MkdirAll(standaloneDir, 0755); err != nil {
-			return fmt.Errorf("failed to create misc directory: %w", err)
-		}
-
-		filePath := filepath.Join(standaloneDir, "misc.gen.go")
-
-		// Sort operations by name
-		sort.Slice(standaloneOps, func(i, j int) bool {
-			return standaloneOps[i].Name < standaloneOps[j].Name
-		})
-
-		data := ResourceClientData{
-			PackageName:  "misc",
-			ResourceName: "Misc",
-			ImportPath:   g.importPath,
-			Operations:   standaloneOps,
-		}
-
-		var buf bytes.Buffer
-		if err := tmpl.Execute(&buf, data); err != nil {
-			return fmt.Errorf("failed to execute template for standalone operations: %w", err)
-		}
-
-		if err := os.WriteFile(filePath, buf.Bytes(), 0644); err != nil {
-			return fmt.Errorf("failed to write misc.gen.go: %w", err)
-		}
-	}
-
 	return nil
 }
 
@@ -131,6 +111,7 @@ type ResourceClientData struct {
 
 // Operation represents an API operation
 type Operation struct {
+	OperationID          string
 	Name                 string
 	Method               string
 	Path                 string
@@ -165,10 +146,11 @@ func (g *Generator) parseOperation(
 	path, method string,
 	op *openapi3.Operation,
 	doc *openapi3.T,
-	resourceName string,
+	specResource string, // x-resource from the spec, used to recognize the resource's own schemas
+	resource string, // resource the operation is generated in (may be overridden in naming.toml)
 ) (Operation, error) {
 	operation := Operation{
-		Name:        g.names.goName(op.OperationID),
+		OperationID: op.OperationID,
 		Method:      strings.ToUpper(method),
 		Path:        path,
 		Description: cleanDescription(op.Description),
@@ -190,23 +172,13 @@ func (g *Generator) parseOperation(
 		})
 	}
 
-	qps, filters, err := g.parseQueryParams(operation.Name, op.Parameters)
-	if err != nil {
-		return Operation{}, err
-	}
-	operation.QueryParams = qps
-	operation.Filters = filters
-	if len(filters) > 0 {
-		operation.FilterType = operation.Name + "Filter"
-	}
-
 	// Check if has request body and extract request type
 	if op.RequestBody != nil && op.RequestBody.Value != nil {
 		operation.HasBody = true
 		reqType, isRelationship, usesPlainJSON := g.getRequestBodyType(
 			op.RequestBody.Value,
 			doc,
-			resourceName,
+			specResource,
 			path,
 			method,
 		)
@@ -231,6 +203,23 @@ func (g *Generator) parseOperation(
 		} else if responses.Status(204) != nil {
 			operation.ReturnsData = false
 		}
+	}
+
+	// The method name depends on whether the operation is a list, and the per-operation
+	// types (options, filters, enums) are named after the method.
+	operation.Name = g.names.methodName(g.names.goName(op.OperationID), resource, operation.IsList)
+	if o, ok := g.names.cfg.Operations[op.OperationID]; ok && o.Name != "" {
+		operation.Name = o.Name
+	}
+
+	qps, filters, err := g.parseQueryParams(operation.Name, op.Parameters)
+	if err != nil {
+		return Operation{}, err
+	}
+	operation.QueryParams = qps
+	operation.Filters = filters
+	if len(filters) > 0 {
+		operation.FilterType = operation.Name + "Filter"
 	}
 
 	operation.ItemType = strings.TrimPrefix(operation.Returns, "[]*")
@@ -501,4 +490,42 @@ func isSupportedMethod(method string) bool {
 		return true
 	}
 	return false
+}
+
+// checkNamingConfig fails generation when two operations of a resource get the same method
+// name, or when naming.toml refers to operations or resources that no longer exist, so
+// stale configuration and renames in the spec don't go unnoticed.
+func (g *Generator) checkNamingConfig(specOps map[string]bool, resourceOps map[string][]Operation) error {
+	var problems []string
+	for resource, ops := range resourceOps {
+		byName := make(map[string]string, len(ops))
+		for _, op := range ops {
+			if other, dup := byName[op.Name]; dup {
+				problems = append(problems, fmt.Sprintf(
+					"%s: operations %s and %s are both named %s; set a name for one of them in naming.toml",
+					resource, other, op.OperationID, op.Name))
+			}
+			byName[op.Name] = op.OperationID
+		}
+	}
+	for _, id := range g.names.cfg.Skip {
+		if !specOps[id] {
+			problems = append(problems, fmt.Sprintf("skip: operation %s is not in the spec", id))
+		}
+	}
+	for id := range g.names.cfg.Operations {
+		if !specOps[id] {
+			problems = append(problems, fmt.Sprintf("operations.%s: operation is not in the spec", id))
+		}
+	}
+	for resource := range g.names.cfg.Resources {
+		if _, ok := resourceOps[resource]; !ok {
+			problems = append(problems, fmt.Sprintf("resources.%s: resource has no operations", resource))
+		}
+	}
+	if len(problems) > 0 {
+		sort.Strings(problems)
+		return fmt.Errorf("naming:\n  %s", strings.Join(problems, "\n  "))
+	}
+	return nil
 }

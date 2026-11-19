@@ -23,7 +23,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint returns billing usage statistics for an account within a period of time. Required permission: accounts:billing
-func (c *Client) ListUsageStatisticsRaw(ctx context.Context, opts *ListUsageStatisticsOptions) (*client.Response, error) {
+func (c *Client) ListRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/usage-statistics"
 
 	if opts == nil || opts.Filter.Date == "" {
@@ -56,8 +56,8 @@ func (c *Client) ListUsageStatisticsRaw(ctx context.Context, opts *ListUsageStat
 }
 
 // This endpoint returns billing usage statistics for an account within a period of time. Required permission: accounts:billing
-func (c *Client) ListUsageStatistics(ctx context.Context, opts *ListUsageStatisticsOptions) ([]*schemas.UsageStatistic, error) {
-	resp, err := c.ListUsageStatisticsRaw(ctx, opts)
+func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.UsageStatistic, error) {
+	resp, err := c.ListRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -85,18 +85,18 @@ func (c *Client) ListUsageStatistics(ctx context.Context, opts *ListUsageStatist
 	return resources, nil
 }
 
-// ListUsageStatisticsOptions holds the optional parameters of ListUsageStatistics. A nil value is valid.
-type ListUsageStatisticsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Breakdown by environment or workspace.
 	BreakdownBy string
 	// Summarize usage statistics by the whole period.
 	Total string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListUsageStatisticsFilter
+	Filter ListFilter
 }
 
-// ListUsageStatisticsFilter holds the filters of ListUsageStatistics.
-type ListUsageStatisticsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Account sets filter[account]. Filter data by account. This filter is applicable only for the parent control tower account. Example: `filter[account]=acc-ttpu7uslju6igv8`
 	Account string
 	// Date sets filter[date]. The date filter. Example: `filter[date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z` Required.

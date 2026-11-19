@@ -21,7 +21,7 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-func (c *Client) ListEventDefinitionsRaw(ctx context.Context, opts *ListEventDefinitionsOptions) (*client.Response, error) {
+func (c *Client) ListRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/event-definitions"
 
 	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
@@ -31,8 +31,8 @@ func (c *Client) ListEventDefinitionsRaw(ctx context.Context, opts *ListEventDef
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) ListEventDefinitions(ctx context.Context, opts *ListEventDefinitionsOptions) ([]*schemas.EventDefinition, error) {
-	resp, err := c.ListEventDefinitionsRaw(ctx, opts)
+func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.EventDefinition, error) {
+	resp, err := c.ListRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (c *Client) ListEventDefinitions(ctx context.Context, opts *ListEventDefini
 	return resources, nil
 }
 
-// ListEventDefinitionsOptions holds the optional parameters of ListEventDefinitions. A nil value is valid.
+// ListOptions holds the optional parameters of List. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ListEventDefinitionsOptions struct {
+type ListOptions struct {
 }

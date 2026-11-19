@@ -161,7 +161,7 @@ func TestRequestMethodAndPath(t *testing.T) {
 		{
 			name: "list page",
 			call: func(c *testapi.Client) error {
-				_, err := c.Widgets.ListWidgetsPage(ctx, nil)
+				_, err := c.Widgets.ListPage(ctx, nil)
 				return err
 			},
 			status: http.StatusOK, body: `{"data": []}`,
@@ -170,7 +170,7 @@ func TestRequestMethodAndPath(t *testing.T) {
 		{
 			name: "get",
 			call: func(c *testapi.Client) error {
-				_, err := c.Widgets.GetWidget(ctx, "wg-1", nil)
+				_, err := c.Widgets.Get(ctx, "wg-1", nil)
 				return err
 			},
 			status: http.StatusOK, body: widgetDoc,
@@ -179,7 +179,7 @@ func TestRequestMethodAndPath(t *testing.T) {
 		{
 			name: "create",
 			call: func(c *testapi.Client) error {
-				_, err := c.Widgets.CreateWidget(ctx, &schemas.WidgetRequest{}, nil)
+				_, err := c.Widgets.Create(ctx, &schemas.WidgetRequest{}, nil)
 				return err
 			},
 			status: http.StatusCreated, body: widgetDoc,
@@ -188,7 +188,7 @@ func TestRequestMethodAndPath(t *testing.T) {
 		{
 			name: "update",
 			call: func(c *testapi.Client) error {
-				_, err := c.Widgets.UpdateWidget(ctx, "wg-1", &schemas.WidgetRequest{}, nil)
+				_, err := c.Widgets.Update(ctx, "wg-1", &schemas.WidgetRequest{}, nil)
 				return err
 			},
 			status: http.StatusOK, body: widgetDoc,
@@ -196,20 +196,20 @@ func TestRequestMethodAndPath(t *testing.T) {
 		},
 		{
 			name:       "delete",
-			call:       func(c *testapi.Client) error { return c.Widgets.DeleteWidget(ctx, "wg-1", nil) },
+			call:       func(c *testapi.Client) error { return c.Widgets.Delete(ctx, "wg-1", nil) },
 			status:     http.StatusNoContent,
 			wantMethod: http.MethodDelete, wantPath: "/widgets/wg-1",
 		},
 		{
 			name:       "action without body",
-			call:       func(c *testapi.Client) error { return c.Widgets.LockWidget(ctx, "wg-1", nil) },
+			call:       func(c *testapi.Client) error { return c.Widgets.Lock(ctx, "wg-1", nil) },
 			status:     http.StatusNoContent,
 			wantMethod: http.MethodPost, wantPath: "/widgets/wg-1/actions/lock",
 		},
 		{
 			name: "action with plain JSON body",
 			call: func(c *testapi.Client) error {
-				return c.Widgets.ConfigureWidget(ctx, "wg-1", &schemas.WidgetConfig{}, nil)
+				return c.Widgets.Configure(ctx, "wg-1", &schemas.WidgetConfig{}, nil)
 			},
 			status:     http.StatusNoContent,
 			wantMethod: http.MethodPost, wantPath: "/widgets/wg-1/actions/configure",
@@ -217,7 +217,7 @@ func TestRequestMethodAndPath(t *testing.T) {
 		{
 			name: "plain text response",
 			call: func(c *testapi.Client) error {
-				_, err := c.Widgets.GetWidgetLogs(ctx, "wg-1", nil)
+				_, err := c.Widgets.GetLogs(ctx, "wg-1", nil)
 				return err
 			},
 			status: http.StatusOK, body: "log line",
@@ -226,7 +226,7 @@ func TestRequestMethodAndPath(t *testing.T) {
 		{
 			name: "list relationship",
 			call: func(c *testapi.Client) error {
-				_, err := c.Widgets.ListWidgetTags(ctx, "wg-1", nil)
+				_, err := c.Widgets.ListTags(ctx, "wg-1", nil)
 				return err
 			},
 			status: http.StatusOK, body: `{"data": []}`,
@@ -235,7 +235,7 @@ func TestRequestMethodAndPath(t *testing.T) {
 		{
 			name: "add relationship",
 			call: func(c *testapi.Client) error {
-				return c.Widgets.AddWidgetTags(ctx, "wg-1", []schemas.Tag{{ID: "tag-1"}}, nil)
+				return c.Widgets.AddTags(ctx, "wg-1", []schemas.Tag{{ID: "tag-1"}}, nil)
 			},
 			status:     http.StatusNoContent,
 			wantMethod: http.MethodPost, wantPath: "/widgets/wg-1/relationships/tags",
@@ -243,7 +243,7 @@ func TestRequestMethodAndPath(t *testing.T) {
 		{
 			name: "delete relationship",
 			call: func(c *testapi.Client) error {
-				return c.Widgets.DeleteWidgetTags(ctx, "wg-1", []schemas.Tag{{ID: "tag-1"}}, nil)
+				return c.Widgets.DeleteTags(ctx, "wg-1", []schemas.Tag{{ID: "tag-1"}}, nil)
 			},
 			status:     http.StatusNoContent,
 			wantMethod: http.MethodDelete, wantPath: "/widgets/wg-1/relationships/tags",
@@ -251,7 +251,7 @@ func TestRequestMethodAndPath(t *testing.T) {
 		{
 			name: "escaped path parameter",
 			call: func(c *testapi.Client) error {
-				_, err := c.Tags.GetTag(ctx, "a/b c", &tag.GetTagOptions{Filter: tag.GetTagFilter{Account: "acc-1"}})
+				_, err := c.Tags.Get(ctx, "a/b c", &tag.GetOptions{Filter: tag.GetFilter{Account: "acc-1"}})
 				return err
 			},
 			status: http.StatusOK, body: `{"data": {"type": "tags", "id": "a/b c", "attributes": {"name": "x"}}}`,
@@ -278,7 +278,7 @@ func TestRequestMethodAndPath(t *testing.T) {
 
 func TestEmptyPathParameterIsRejected(t *testing.T) {
 	c, api := newClient(t, respond(http.StatusNoContent, ""))
-	if err := c.Widgets.LockWidget(context.Background(), "", nil); err == nil {
+	if err := c.Widgets.Lock(context.Background(), "", nil); err == nil {
 		t.Fatal("expected an error for an empty path parameter")
 	}
 	if n := len(api.recorded()); n != 0 {
@@ -290,11 +290,11 @@ func TestRequestHeaders(t *testing.T) {
 	ctx := context.Background()
 	c, api := newClient(t, respond(http.StatusNoContent, ""))
 
-	if err := c.Widgets.LockWidget(ctx, "wg-1", nil); err != nil {
-		t.Fatalf("LockWidget: %v", err)
+	if err := c.Widgets.Lock(ctx, "wg-1", nil); err != nil {
+		t.Fatalf("Lock: %v", err)
 	}
-	if err := c.Widgets.ConfigureWidget(ctx, "wg-1", &schemas.WidgetConfig{Mode: "fast"}, nil); err != nil {
-		t.Fatalf("ConfigureWidget: %v", err)
+	if err := c.Widgets.Configure(ctx, "wg-1", &schemas.WidgetConfig{Mode: "fast"}, nil); err != nil {
+		t.Fatalf("Configure: %v", err)
 	}
 	reqs := api.recorded()
 
@@ -320,20 +320,20 @@ func TestRequestHeaders(t *testing.T) {
 func TestQueryParameters(t *testing.T) {
 	c, api := newClient(t, respond(http.StatusOK, `{"data": []}`))
 
-	_, err := c.Widgets.ListWidgetsPage(context.Background(), &widget.ListWidgetsOptions{
+	_, err := c.Widgets.ListPage(context.Background(), &widget.ListOptions{
 		Query:    "needle",
 		Archived: ptr(false),
-		Sort:     []widget.ListWidgetsSort{client.Desc(widget.ListWidgetsSortPriority), widget.ListWidgetsSortName},
-		Include: []widget.ListWidgetsInclude{
-			widget.ListWidgetsIncludeAccount,
-			widget.ListWidgetsIncludeAccountOwner,
+		Sort:     []widget.ListSort{client.Desc(widget.ListSortPriority), widget.ListSortName},
+		Include: []widget.ListInclude{
+			widget.ListIncludeAccount,
+			widget.ListIncludeAccountOwner,
 		},
 		Tag:         []string{"a", "b"},
 		MinPriority: ptr(0),
 		Fields:      map[string][]string{"widgets": {"name", "status"}},
 		PageNumber:  2,
 		PageSize:    50,
-		Filter: widget.ListWidgetsFilter{
+		Filter: widget.ListFilter{
 			Name:            "alpha",
 			Account:         "acc-1",
 			Archived:        ptr(true),
@@ -341,7 +341,7 @@ func TestQueryParameters(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("ListWidgetsPage: %v", err)
+		t.Fatalf("ListPage: %v", err)
 	}
 
 	want := url.Values{
@@ -365,14 +365,14 @@ func TestQueryParameters(t *testing.T) {
 }
 
 func TestUnsetQueryParametersAreNotSent(t *testing.T) {
-	for name, opts := range map[string]*widget.ListWidgetsOptions{
+	for name, opts := range map[string]*widget.ListOptions{
 		"nil options":   nil,
 		"empty options": {},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, api := newClient(t, respond(http.StatusOK, `{"data": []}`))
-			if _, err := c.Widgets.ListWidgetsPage(context.Background(), opts); err != nil {
-				t.Fatalf("ListWidgetsPage: %v", err)
+			if _, err := c.Widgets.ListPage(context.Background(), opts); err != nil {
+				t.Fatalf("ListPage: %v", err)
 			}
 			if q := api.last(t).Query; len(q) != 0 {
 				t.Errorf("query = %v, want none", q)
@@ -387,11 +387,11 @@ func TestRequiredFilter(t *testing.T) {
 		respond(http.StatusOK, `{"data": {"type": "tags", "id": "tag-1", "attributes": {"name": "x"}}}`),
 	)
 
-	for name, opts := range map[string]*tag.GetTagOptions{
+	for name, opts := range map[string]*tag.GetOptions{
 		"nil options":  nil,
 		"filter unset": {},
 	} {
-		if _, err := c.Tags.GetTag(context.Background(), "tag-1", opts); err == nil ||
+		if _, err := c.Tags.Get(context.Background(), "tag-1", opts); err == nil ||
 			!strings.Contains(err.Error(), "filter[account] is required") {
 			t.Errorf("%s: err = %v, want a required-filter error", name, err)
 		}
@@ -400,9 +400,9 @@ func TestRequiredFilter(t *testing.T) {
 		t.Errorf("sent %d requests without the required filter, want 0", n)
 	}
 
-	opts := &tag.GetTagOptions{Filter: tag.GetTagFilter{Account: "acc-1"}}
-	if _, err := c.Tags.GetTag(context.Background(), "tag-1", opts); err != nil {
-		t.Fatalf("GetTag: %v", err)
+	opts := &tag.GetOptions{Filter: tag.GetFilter{Account: "acc-1"}}
+	if _, err := c.Tags.Get(context.Background(), "tag-1", opts); err != nil {
+		t.Fatalf("Get: %v", err)
 	}
 	if got := api.last(t).Query.Get("filter[account]"); got != "acc-1" {
 		t.Errorf("filter[account] = %q, want acc-1", got)
@@ -416,7 +416,7 @@ func TestRequestBodies(t *testing.T) {
 
 	t.Run("JSON:API resource with set, null and unset values", func(t *testing.T) {
 		c, api := newClient(t, respond(http.StatusCreated, widgetDoc))
-		_, err := c.Widgets.CreateWidget(ctx, &schemas.WidgetRequest{
+		_, err := c.Widgets.Create(ctx, &schemas.WidgetRequest{
 			Attributes: schemas.WidgetAttributesRequest{
 				Name:   value.Set("alpha"),
 				Label:  value.Null[string](),
@@ -429,7 +429,7 @@ func TestRequestBodies(t *testing.T) {
 			},
 		}, nil)
 		if err != nil {
-			t.Fatalf("CreateWidget: %v", err)
+			t.Fatalf("Create: %v", err)
 		}
 		assertJSONEqual(t, api.last(t).Body, `{
 		  "data": {
@@ -447,7 +447,7 @@ func TestRequestBodies(t *testing.T) {
 		c, api := newClient(t, respond(http.StatusOK, widgetDoc))
 		priority := value.Set(5)
 		priority.Clear()
-		_, err := c.Widgets.UpdateWidget(ctx, "wg-1", &schemas.WidgetRequest{
+		_, err := c.Widgets.Update(ctx, "wg-1", &schemas.WidgetRequest{
 			Attributes: schemas.WidgetAttributesRequest{
 				Name:     value.Set("alpha"),
 				Label:    &value.Value[string]{},
@@ -458,7 +458,7 @@ func TestRequestBodies(t *testing.T) {
 			},
 		}, nil)
 		if err != nil {
-			t.Fatalf("UpdateWidget: %v", err)
+			t.Fatalf("Update: %v", err)
 		}
 		// A PATCH must not send null for fields the caller left unset: that would clear them.
 		assertJSONEqual(t, api.last(t).Body, `{
@@ -472,8 +472,8 @@ func TestRequestBodies(t *testing.T) {
 
 	t.Run("relationship identifiers", func(t *testing.T) {
 		c, api := newClient(t, respond(http.StatusNoContent, ""))
-		if err := c.Widgets.AddWidgetTags(ctx, "wg-1", []schemas.Tag{{ID: "tag-1"}, {ID: "tag-2"}}, nil); err != nil {
-			t.Fatalf("AddWidgetTags: %v", err)
+		if err := c.Widgets.AddTags(ctx, "wg-1", []schemas.Tag{{ID: "tag-1"}, {ID: "tag-2"}}, nil); err != nil {
+			t.Fatalf("AddTags: %v", err)
 		}
 		assertJSONEqual(
 			t,
@@ -484,16 +484,16 @@ func TestRequestBodies(t *testing.T) {
 
 	t.Run("plain JSON without envelope", func(t *testing.T) {
 		c, api := newClient(t, respond(http.StatusNoContent, ""))
-		if err := c.Widgets.ConfigureWidget(ctx, "wg-1", &schemas.WidgetConfig{Mode: "fast", Retries: 3}, nil); err != nil {
-			t.Fatalf("ConfigureWidget: %v", err)
+		if err := c.Widgets.Configure(ctx, "wg-1", &schemas.WidgetConfig{Mode: "fast", Retries: 3}, nil); err != nil {
+			t.Fatalf("Configure: %v", err)
 		}
 		assertJSONEqual(t, api.last(t).Body, `{"mode": "fast", "retries": 3}`)
 	})
 
 	t.Run("no body", func(t *testing.T) {
 		c, api := newClient(t, respond(http.StatusNoContent, ""))
-		if err := c.Widgets.LockWidget(ctx, "wg-1", nil); err != nil {
-			t.Fatalf("LockWidget: %v", err)
+		if err := c.Widgets.Lock(ctx, "wg-1", nil); err != nil {
+			t.Fatalf("Lock: %v", err)
 		}
 		if body := api.last(t).Body; len(body) != 0 {
 			t.Errorf("body = %q, want empty", body)
@@ -506,15 +506,15 @@ func TestResponseDecoding(t *testing.T) {
 
 	t.Run("resource with includes", func(t *testing.T) {
 		c, _ := newClient(t, respond(http.StatusOK, widgetDoc))
-		w, err := c.Widgets.GetWidget(
+		w, err := c.Widgets.Get(
 			ctx,
 			"wg-1",
-			&widget.GetWidgetOptions{
-				Include: []widget.GetWidgetInclude{widget.GetWidgetIncludeAccount, widget.GetWidgetIncludeTags},
+			&widget.GetOptions{
+				Include: []widget.GetInclude{widget.GetIncludeAccount, widget.GetIncludeTags},
 			},
 		)
 		if err != nil {
-			t.Fatalf("GetWidget: %v", err)
+			t.Fatalf("Get: %v", err)
 		}
 
 		if w.ID != "wg-1" || w.Type != "widgets" {
@@ -549,9 +549,9 @@ func TestResponseDecoding(t *testing.T) {
 			w.Header().Set("Content-Type", "text/plain")
 			_, _ = io.WriteString(w, "line 1\nline 2\n")
 		})
-		got, err := c.Widgets.GetWidgetLogs(ctx, "wg-1", nil)
+		got, err := c.Widgets.GetLogs(ctx, "wg-1", nil)
 		if err != nil {
-			t.Fatalf("GetWidgetLogs: %v", err)
+			t.Fatalf("GetLogs: %v", err)
 		}
 		if got != "line 1\nline 2\n" {
 			t.Errorf("logs = %q", got)
@@ -565,9 +565,9 @@ func TestResponseDecoding(t *testing.T) {
 			ids[i] = "wg-" + strconv.Itoa(i)
 		}
 		c, _ := newClient(t, respond(http.StatusOK, widgetPage(ids, 1, 1, len(ids), len(ids))))
-		widgets, err := client.Collect(c.Widgets.ListWidgets(ctx, nil))
+		widgets, err := client.Collect(c.Widgets.List(ctx, nil))
 		if err != nil {
-			t.Fatalf("ListWidgets: %v", err)
+			t.Fatalf("List: %v", err)
 		}
 		if len(widgets) != len(ids) {
 			t.Errorf("got %d widgets, want %d", len(widgets), len(ids))
@@ -579,9 +579,9 @@ func TestResponseDecoding(t *testing.T) {
 			t,
 			respond(http.StatusOK, `{"data": [{"type": "tags", "id": "tag-1"}, {"type": "tags", "id": "tag-2"}]}`),
 		)
-		tags, err := c.Widgets.ListWidgetTags(ctx, "wg-1", nil)
+		tags, err := c.Widgets.ListTags(ctx, "wg-1", nil)
 		if err != nil {
-			t.Fatalf("ListWidgetTags: %v", err)
+			t.Fatalf("ListTags: %v", err)
 		}
 		var ids []string
 		for _, tg := range tags {
@@ -622,7 +622,7 @@ func TestPagination(t *testing.T) {
 		}
 		respond(http.StatusOK, body)(w, r)
 	}
-	opts := &widget.ListWidgetsOptions{PageSize: 2, Filter: widget.ListWidgetsFilter{Name: "x"}}
+	opts := &widget.ListOptions{PageSize: 2, Filter: widget.ListFilter{Name: "x"}}
 
 	// requests describes each request as number/size/filter.
 	requests := func(api *fakeAPI) []string {
@@ -647,7 +647,7 @@ func TestPagination(t *testing.T) {
 
 	t.Run("iterator", func(t *testing.T) {
 		c, api := newClient(t, handler)
-		if got, want := ids(t, c.Widgets.ListWidgets(context.Background(), opts)), []string{"wg-1", "wg-2", "wg-3"}; !slices.Equal(
+		if got, want := ids(t, c.Widgets.List(context.Background(), opts)), []string{"wg-1", "wg-2", "wg-3"}; !slices.Equal(
 			got,
 			want,
 		) {
@@ -662,7 +662,7 @@ func TestPagination(t *testing.T) {
 		c, api := newClient(t, handler)
 		from2 := *opts
 		from2.PageNumber = 2
-		if got, want := ids(t, c.Widgets.ListWidgets(context.Background(), &from2)), []string{"wg-3"}; !slices.Equal(
+		if got, want := ids(t, c.Widgets.List(context.Background(), &from2)), []string{"wg-3"}; !slices.Equal(
 			got,
 			want,
 		) {
@@ -675,7 +675,7 @@ func TestPagination(t *testing.T) {
 
 	t.Run("iterator defaults to the maximum page size", func(t *testing.T) {
 		c, api := newClient(t, respond(http.StatusOK, widgetPage([]string{"wg-1"}, 1, 1, 100, 1)))
-		ids(t, c.Widgets.ListWidgets(context.Background(), nil))
+		ids(t, c.Widgets.List(context.Background(), nil))
 		if got, want := api.last(t).Query.Get("page[size]"), strconv.Itoa(client.MaxPageSize); got != want {
 			t.Errorf("page[size] = %s, want %s", got, want)
 		}
@@ -683,7 +683,7 @@ func TestPagination(t *testing.T) {
 
 	t.Run("iterator stops on break", func(t *testing.T) {
 		c, api := newClient(t, handler)
-		for range c.Widgets.ListWidgets(context.Background(), opts) {
+		for range c.Widgets.List(context.Background(), opts) {
 			break
 		}
 		if n := len(api.recorded()); n != 1 {
@@ -695,9 +695,9 @@ func TestPagination(t *testing.T) {
 		c, api := newClient(t, handler)
 		first := *opts
 		first.PageNumber = 1
-		page, err := c.Widgets.ListWidgetsPage(context.Background(), &first)
+		page, err := c.Widgets.ListPage(context.Background(), &first)
 		if err != nil {
-			t.Fatalf("ListWidgetsPage: %v", err)
+			t.Fatalf("ListPage: %v", err)
 		}
 		var got []string
 		for _, w := range page.Items {
@@ -772,10 +772,10 @@ func TestErrorResponses(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c, _ := newClient(t, respond(tt.status, tt.body))
-			_, err := c.Widgets.GetWidget(
+			_, err := c.Widgets.Get(
 				ctx,
 				"wg-1",
-				&widget.GetWidgetOptions{Include: []widget.GetWidgetInclude{widget.GetWidgetIncludeAccount}},
+				&widget.GetOptions{Include: []widget.GetInclude{widget.GetIncludeAccount}},
 			)
 
 			var apiErr *client.APIError
@@ -811,7 +811,7 @@ func TestCreateNotRepeatedAfterDroppedConnection(t *testing.T) {
 		_ = conn.Close()
 	}, client.WithRetryMax(2))
 
-	_, err := c.Widgets.CreateWidget(context.Background(), &schemas.WidgetRequest{
+	_, err := c.Widgets.Create(context.Background(), &schemas.WidgetRequest{
 		Attributes: schemas.WidgetAttributesRequest{Name: value.Set("alpha")},
 	}, nil)
 	if err == nil {
@@ -837,7 +837,7 @@ func TestPaginationStopsOnEmptyPage(t *testing.T) {
 			http.Error(w, "iterator did not stop", http.StatusBadRequest)
 		}
 	}
-	opts := &widget.ListWidgetsOptions{PageSize: 1}
+	opts := &widget.ListOptions{PageSize: 1}
 	wantPages := []string{"1", "2"}
 
 	requestedPages := func(api *fakeAPI) []string {
@@ -851,9 +851,9 @@ func TestPaginationStopsOnEmptyPage(t *testing.T) {
 	t.Run("iterator", func(t *testing.T) {
 		c, api := newClient(t, handler)
 		var ids []string
-		for w, err := range c.Widgets.ListWidgets(context.Background(), opts) {
+		for w, err := range c.Widgets.List(context.Background(), opts) {
 			if err != nil {
-				t.Fatalf("ListWidgets: %v", err)
+				t.Fatalf("List: %v", err)
 			}
 			ids = append(ids, w.ID)
 		}
@@ -864,4 +864,22 @@ func TestPaginationStopsOnEmptyPage(t *testing.T) {
 			t.Errorf("requested pages = %v, want %v", got, wantPages)
 		}
 	})
+}
+
+// TestOperationPlacedByNamingConfig checks an operation without x-resource that naming.toml
+// assigns to a resource (System) with a configured client field.
+func TestOperationPlacedByNamingConfig(t *testing.T) {
+	c, api := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "pong")
+	})
+	got, err := c.System.Ping(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("Ping: %v", err)
+	}
+	if got != "pong" {
+		t.Errorf("Ping = %q, want pong", got)
+	}
+	if req := api.last(t); req.Method != http.MethodGet || req.Path != "/ping" {
+		t.Errorf("request = %s %s, want GET /ping", req.Method, req.Path)
+	}
 }

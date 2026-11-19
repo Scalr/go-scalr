@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Attach a Provider configuration to the workspace.
-func (c *Client) CreateProviderConfigurationLinkRaw(ctx context.Context, workspace string, req *schemas.ProviderConfigurationLinkRequest, opts *CreateProviderConfigurationLinkOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, workspace string, req *schemas.ProviderConfigurationLinkRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/provider-configuration-links"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -43,8 +43,8 @@ func (c *Client) CreateProviderConfigurationLinkRaw(ctx context.Context, workspa
 }
 
 // Attach a Provider configuration to the workspace.
-func (c *Client) CreateProviderConfigurationLink(ctx context.Context, workspace string, req *schemas.ProviderConfigurationLinkRequest, opts *CreateProviderConfigurationLinkOptions) (*schemas.ProviderConfigurationLink, error) {
-	resp, err := c.CreateProviderConfigurationLinkRaw(ctx, workspace, req, opts)
+func (c *Client) Create(ctx context.Context, workspace string, req *schemas.ProviderConfigurationLinkRequest, opts *CreateOptions) (*schemas.ProviderConfigurationLink, error) {
+	resp, err := c.CreateRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -65,13 +65,13 @@ func (c *Client) CreateProviderConfigurationLink(ctx context.Context, workspace 
 	return &result.Data, nil
 }
 
-// CreateProviderConfigurationLinkOptions holds the optional parameters of CreateProviderConfigurationLink. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateProviderConfigurationLinkOptions struct {
+type CreateOptions struct {
 }
 
 // The endpoint deletes a Provider configuration workspace link by ID.
-func (c *Client) DeleteProviderConfigurationWorkspaceLinkRaw(ctx context.Context, providerConfigurationLink string, opts *DeleteProviderConfigurationWorkspaceLinkOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, providerConfigurationLink string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/provider-configuration-links/{provider_configuration_link}"
 	if providerConfigurationLink == "" {
 		return nil, fmt.Errorf("providerConfigurationLink must not be empty")
@@ -86,8 +86,8 @@ func (c *Client) DeleteProviderConfigurationWorkspaceLinkRaw(ctx context.Context
 }
 
 // The endpoint deletes a Provider configuration workspace link by ID.
-func (c *Client) DeleteProviderConfigurationWorkspaceLink(ctx context.Context, providerConfigurationLink string, opts *DeleteProviderConfigurationWorkspaceLinkOptions) error {
-	resp, err := c.DeleteProviderConfigurationWorkspaceLinkRaw(ctx, providerConfigurationLink, opts)
+func (c *Client) Delete(ctx context.Context, providerConfigurationLink string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, providerConfigurationLink, opts)
 	if err != nil {
 		return err
 	}
@@ -96,13 +96,13 @@ func (c *Client) DeleteProviderConfigurationWorkspaceLink(ctx context.Context, p
 	return nil
 }
 
-// DeleteProviderConfigurationWorkspaceLinkOptions holds the optional parameters of DeleteProviderConfigurationWorkspaceLink. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteProviderConfigurationWorkspaceLinkOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific Provider configuration link.
-func (c *Client) GetProviderConfigurationLinkRaw(ctx context.Context, providerConfigurationLink string, opts *GetProviderConfigurationLinkOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, providerConfigurationLink string, opts *GetOptions) (*client.Response, error) {
 	path := "/provider-configuration-links/{provider_configuration_link}"
 	if providerConfigurationLink == "" {
 		return nil, fmt.Errorf("providerConfigurationLink must not be empty")
@@ -117,8 +117,8 @@ func (c *Client) GetProviderConfigurationLinkRaw(ctx context.Context, providerCo
 }
 
 // Show details of a specific Provider configuration link.
-func (c *Client) GetProviderConfigurationLink(ctx context.Context, providerConfigurationLink string, opts *GetProviderConfigurationLinkOptions) (*schemas.ProviderConfigurationLink, error) {
-	resp, err := c.GetProviderConfigurationLinkRaw(ctx, providerConfigurationLink, opts)
+func (c *Client) Get(ctx context.Context, providerConfigurationLink string, opts *GetOptions) (*schemas.ProviderConfigurationLink, error) {
+	resp, err := c.GetRaw(ctx, providerConfigurationLink, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -139,13 +139,13 @@ func (c *Client) GetProviderConfigurationLink(ctx context.Context, providerConfi
 	return &result.Data, nil
 }
 
-// GetProviderConfigurationLinkOptions holds the optional parameters of GetProviderConfigurationLink. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetProviderConfigurationLinkOptions struct {
+type GetOptions struct {
 }
 
-// listProviderConfigurationLinksRaw fetches one page of ListProviderConfigurationLinks without decoding it.
-func (c *Client) listProviderConfigurationLinksRaw(ctx context.Context, workspace string, opts *ListProviderConfigurationLinksOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, workspace string, opts *ListOptions) (*client.Response, error) {
 	path := "/workspaces/{workspace}/provider-configuration-links"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
@@ -180,18 +180,18 @@ func (c *Client) listProviderConfigurationLinksRaw(ctx context.Context, workspac
 
 // This endpoint returns a list of Provider configuration links or configurations that are used during the workspace runs.
 //
-// ListProviderConfigurationLinks iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListProviderConfigurationLinksPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListProviderConfigurationLinks(ctx, workspace, opts) {
+//	for item, err := range c.List(ctx, workspace, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListProviderConfigurationLinks(ctx context.Context, workspace string, opts *ListProviderConfigurationLinksOptions) iter.Seq2[*schemas.ProviderConfigurationLink, error] {
-	var pageOpts ListProviderConfigurationLinksOptions
+func (c *Client) List(ctx context.Context, workspace string, opts *ListOptions) iter.Seq2[*schemas.ProviderConfigurationLink, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -201,14 +201,14 @@ func (c *Client) ListProviderConfigurationLinks(ctx context.Context, workspace s
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.ProviderConfigurationLink], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListProviderConfigurationLinksPage(ctx, workspace, &o)
+		return c.ListPage(ctx, workspace, &o)
 	})
 }
 
-// ListProviderConfigurationLinksPage fetches a single page of results with its pagination metadata.
-// Use ListProviderConfigurationLinks to iterate over all results.
-func (c *Client) ListProviderConfigurationLinksPage(ctx context.Context, workspace string, opts *ListProviderConfigurationLinksOptions) (*client.Page[schemas.ProviderConfigurationLink], error) {
-	resp, err := c.listProviderConfigurationLinksRaw(ctx, workspace, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, workspace string, opts *ListOptions) (*client.Page[schemas.ProviderConfigurationLink], error) {
+	resp, err := c.listRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -239,37 +239,37 @@ func (c *Client) ListProviderConfigurationLinksPage(ctx context.Context, workspa
 	return page, nil
 }
 
-// ListProviderConfigurationLinksOptions holds the optional parameters of ListProviderConfigurationLinks. A nil value is valid.
-type ListProviderConfigurationLinksOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListProviderConfigurationLinksSort
+	Sort []ListSort
 	// The comma-separated list of relationship paths.
-	Include []ListProviderConfigurationLinksInclude
+	Include []ListInclude
 }
 
-// ListProviderConfigurationLinksSort is a value of the sort parameter of ListProviderConfigurationLinks.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListProviderConfigurationLinksSort string
+type ListSort string
 
-// Values of ListProviderConfigurationLinksSort.
+// Values of ListSort.
 const (
-	ListProviderConfigurationLinksSortName ListProviderConfigurationLinksSort = "name"
+	ListSortName ListSort = "name"
 )
 
-// ListProviderConfigurationLinksInclude is a value of the include parameter of ListProviderConfigurationLinks.
-type ListProviderConfigurationLinksInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListProviderConfigurationLinksInclude.
+// Values of ListInclude.
 const (
-	ListProviderConfigurationLinksIncludeProviderConfiguration ListProviderConfigurationLinksInclude = "provider-configuration"
+	ListIncludeProviderConfiguration ListInclude = "provider-configuration"
 )
 
 // This endpoint allows updates to attributes of an existing Provider configuration link.
-func (c *Client) UpdateProviderConfigurationLinkRaw(ctx context.Context, providerConfigurationLink string, req *schemas.ProviderConfigurationLinkRequest, opts *UpdateProviderConfigurationLinkOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, providerConfigurationLink string, req *schemas.ProviderConfigurationLinkRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/provider-configuration-links/{provider_configuration_link}"
 	if providerConfigurationLink == "" {
 		return nil, fmt.Errorf("providerConfigurationLink must not be empty")
@@ -286,8 +286,8 @@ func (c *Client) UpdateProviderConfigurationLinkRaw(ctx context.Context, provide
 }
 
 // This endpoint allows updates to attributes of an existing Provider configuration link.
-func (c *Client) UpdateProviderConfigurationLink(ctx context.Context, providerConfigurationLink string, req *schemas.ProviderConfigurationLinkRequest, opts *UpdateProviderConfigurationLinkOptions) (*schemas.ProviderConfigurationLink, error) {
-	resp, err := c.UpdateProviderConfigurationLinkRaw(ctx, providerConfigurationLink, req, opts)
+func (c *Client) Update(ctx context.Context, providerConfigurationLink string, req *schemas.ProviderConfigurationLinkRequest, opts *UpdateOptions) (*schemas.ProviderConfigurationLink, error) {
+	resp, err := c.UpdateRaw(ctx, providerConfigurationLink, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -308,7 +308,7 @@ func (c *Client) UpdateProviderConfigurationLink(ctx context.Context, providerCo
 	return &result.Data, nil
 }
 
-// UpdateProviderConfigurationLinkOptions holds the optional parameters of UpdateProviderConfigurationLink. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateProviderConfigurationLinkOptions struct {
+type UpdateOptions struct {
 }

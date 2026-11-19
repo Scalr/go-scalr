@@ -24,8 +24,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// listBillingUsageRaw fetches one page of ListBillingUsage without decoding it.
-func (c *Client) listBillingUsageRaw(ctx context.Context, opts *ListBillingUsageOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/reports/billing"
 
 	if opts == nil || opts.Filter.Date == "" {
@@ -71,18 +71,18 @@ func (c *Client) listBillingUsageRaw(ctx context.Context, opts *ListBillingUsage
 
 // This endpoint returns billing usage statistics.
 //
-// ListBillingUsage iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListBillingUsagePage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListBillingUsage(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListBillingUsage(ctx context.Context, opts *ListBillingUsageOptions) iter.Seq2[*schemas.BillingUsage, error] {
-	var pageOpts ListBillingUsageOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.BillingUsage, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -92,14 +92,14 @@ func (c *Client) ListBillingUsage(ctx context.Context, opts *ListBillingUsageOpt
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.BillingUsage], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListBillingUsagePage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListBillingUsagePage fetches a single page of results with its pagination metadata.
-// Use ListBillingUsage to iterate over all results.
-func (c *Client) ListBillingUsagePage(ctx context.Context, opts *ListBillingUsageOptions) (*client.Page[schemas.BillingUsage], error) {
-	resp, err := c.listBillingUsageRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.BillingUsage], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -126,8 +126,8 @@ func (c *Client) ListBillingUsagePage(ctx context.Context, opts *ListBillingUsag
 	return page, nil
 }
 
-// ListBillingUsageOptions holds the optional parameters of ListBillingUsage. A nil value is valid.
-type ListBillingUsageOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// Breakdown by account, environment, workspace or both (comma-separated) If the parent control tower account breaks down by workspace and environment shows the values from current account.
@@ -139,29 +139,29 @@ type ListBillingUsageOptions struct {
 	// Page size.
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListBillingUsageSort
+	Sort []ListSort
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListBillingUsageFilter
+	Filter ListFilter
 }
 
-// ListBillingUsageFilter holds the filters of ListBillingUsage.
-type ListBillingUsageFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Account sets filter[account]. Restrict the report to specific accounts within the Control Tower parent's billing group. Honored only for a parent account; each ID must belong to the parent's billing group. Example: `filter[account]=in:acc-xxx,acc-yyy`.
 	Account string
 	// Date sets filter[date]. The date filter. Example: `filter[date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z` Required.
 	Date string
 }
 
-// ListBillingUsageSort is a value of the sort parameter of ListBillingUsage.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListBillingUsageSort string
+type ListSort string
 
-// Values of ListBillingUsageSort.
+// Values of ListSort.
 const (
-	ListBillingUsageSortAccountName     ListBillingUsageSort = "account-name"
-	ListBillingUsageSortEnvironmentName ListBillingUsageSort = "environment-name"
-	ListBillingUsageSortPlanApplyRuns   ListBillingUsageSort = "plan-apply-runs"
-	ListBillingUsageSortPlanOnlyRuns    ListBillingUsageSort = "plan-only-runs"
-	ListBillingUsageSortTotalRuns       ListBillingUsageSort = "total-runs"
-	ListBillingUsageSortWorkspaceName   ListBillingUsageSort = "workspace-name"
+	ListSortAccountName     ListSort = "account-name"
+	ListSortEnvironmentName ListSort = "environment-name"
+	ListSortPlanApplyRuns   ListSort = "plan-apply-runs"
+	ListSortPlanOnlyRuns    ListSort = "plan-only-runs"
+	ListSortTotalRuns       ListSort = "total-runs"
+	ListSortWorkspaceName   ListSort = "workspace-name"
 )

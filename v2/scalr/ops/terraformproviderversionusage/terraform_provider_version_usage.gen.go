@@ -26,8 +26,64 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// listTerraformProviderUsageRaw fetches one page of ListTerraformProviderUsage without decoding it.
-func (c *Client) listTerraformProviderUsageRaw(ctx context.Context, opts *ListTerraformProviderUsageOptions) (*client.Response, error) {
+// This endpoint lists unique terraform provider versions.
+func (c *Client) ListRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
+	path := "/reports/provider-versions-usage"
+
+	if opts == nil || opts.Filter.TFProviderUsage == "" {
+		return nil, fmt.Errorf("query parameter filter[tf-provider-usage] is required")
+	}
+	params := url.Values{}
+	if opts != nil {
+		if opts.Query != "" {
+			params.Set("query", opts.Query)
+		}
+		if opts.Filter.TFProviderUsage != "" {
+			params.Set("filter[tf-provider-usage]", opts.Filter.TFProviderUsage)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// This endpoint lists unique terraform provider versions.
+func (c *Client) List(ctx context.Context, opts *ListOptions) (string, error) {
+	resp, err := c.ListRaw(ctx, opts)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("failed to read response body: %w", err)
+	}
+	return string(bodyBytes), nil
+}
+
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
+	// Query string
+	Query string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListFilter
+}
+
+// ListFilter holds the filters of List.
+type ListFilter struct {
+	// TFProviderUsage sets filter[tf-provider-usage]. Filter by terraform provider usage. Required.
+	TFProviderUsage string
+}
+
+// listProviderUsageRaw fetches one page of ListProviderUsage without decoding it.
+func (c *Client) listProviderUsageRaw(ctx context.Context, opts *ListProviderUsageOptions) (*client.Response, error) {
 	path := "/reports/provider-usage"
 
 	if opts == nil || opts.Filter.TFProviderUsage == "" {
@@ -79,18 +135,18 @@ func (c *Client) listTerraformProviderUsageRaw(ctx context.Context, opts *ListTe
 
 // This endpoint lists terraform provider version usages.
 //
-// ListTerraformProviderUsage iterates over all results, fetching pages as needed. Stop early with break.
+// ListProviderUsage iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListTerraformProviderUsagePage to fetch a single page.
+// (default client.MaxPageSize). Use ListProviderUsagePage to fetch a single page.
 //
-//	for item, err := range c.ListTerraformProviderUsage(ctx, opts) {
+//	for item, err := range c.ListProviderUsage(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListTerraformProviderUsage(ctx context.Context, opts *ListTerraformProviderUsageOptions) iter.Seq2[*schemas.TerraformProviderVersionUsage, error] {
-	var pageOpts ListTerraformProviderUsageOptions
+func (c *Client) ListProviderUsage(ctx context.Context, opts *ListProviderUsageOptions) iter.Seq2[*schemas.TerraformProviderVersionUsage, error] {
+	var pageOpts ListProviderUsageOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -100,14 +156,14 @@ func (c *Client) ListTerraformProviderUsage(ctx context.Context, opts *ListTerra
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.TerraformProviderVersionUsage], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListTerraformProviderUsagePage(ctx, &o)
+		return c.ListProviderUsagePage(ctx, &o)
 	})
 }
 
-// ListTerraformProviderUsagePage fetches a single page of results with its pagination metadata.
-// Use ListTerraformProviderUsage to iterate over all results.
-func (c *Client) ListTerraformProviderUsagePage(ctx context.Context, opts *ListTerraformProviderUsageOptions) (*client.Page[schemas.TerraformProviderVersionUsage], error) {
-	resp, err := c.listTerraformProviderUsageRaw(ctx, opts)
+// ListProviderUsagePage fetches a single page of results with its pagination metadata.
+// Use ListProviderUsage to iterate over all results.
+func (c *Client) ListProviderUsagePage(ctx context.Context, opts *ListProviderUsageOptions) (*client.Page[schemas.TerraformProviderVersionUsage], error) {
+	resp, err := c.listProviderUsageRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -138,8 +194,8 @@ func (c *Client) ListTerraformProviderUsagePage(ctx context.Context, opts *ListT
 	return page, nil
 }
 
-// ListTerraformProviderUsageOptions holds the optional parameters of ListTerraformProviderUsage. A nil value is valid.
-type ListTerraformProviderUsageOptions struct {
+// ListProviderUsageOptions holds the optional parameters of ListProviderUsage. A nil value is valid.
+type ListProviderUsageOptions struct {
 	// The search string. Supports search by workspace name.
 	Query string
 	// Page number.
@@ -149,17 +205,17 @@ type ListTerraformProviderUsageOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// The comma-separated list of attributes.
-	Sort []ListTerraformProviderUsageSort
+	Sort []ListProviderUsageSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// The comma-separated list of relationship paths.
-	Include []ListTerraformProviderUsageInclude
+	Include []ListProviderUsageInclude
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListTerraformProviderUsageFilter
+	Filter ListProviderUsageFilter
 }
 
-// ListTerraformProviderUsageFilter holds the filters of ListTerraformProviderUsage.
-type ListTerraformProviderUsageFilter struct {
+// ListProviderUsageFilter holds the filters of ListProviderUsage.
+type ListProviderUsageFilter struct {
 	// Environment sets filter[environment]. The environment ID to list providers usage for.
 	Environment string
 	// TFProviderUsage sets filter[tf-provider-usage]. Filter by terraform provider usage. Required.
@@ -168,79 +224,23 @@ type ListTerraformProviderUsageFilter struct {
 	Version string
 }
 
-// ListTerraformProviderUsageSort is a value of the sort parameter of ListTerraformProviderUsage.
+// ListProviderUsageSort is a value of the sort parameter of ListProviderUsage.
 // Use client.Desc for descending order.
-type ListTerraformProviderUsageSort string
+type ListProviderUsageSort string
 
-// Values of ListTerraformProviderUsageSort.
+// Values of ListProviderUsageSort.
 const (
-	ListTerraformProviderUsageSortCreatedAt   ListTerraformProviderUsageSort = "created-at"
-	ListTerraformProviderUsageSortEnvironment ListTerraformProviderUsageSort = "environment"
-	ListTerraformProviderUsageSortVersion     ListTerraformProviderUsageSort = "version"
-	ListTerraformProviderUsageSortWorkspace   ListTerraformProviderUsageSort = "workspace"
+	ListProviderUsageSortCreatedAt   ListProviderUsageSort = "created-at"
+	ListProviderUsageSortEnvironment ListProviderUsageSort = "environment"
+	ListProviderUsageSortVersion     ListProviderUsageSort = "version"
+	ListProviderUsageSortWorkspace   ListProviderUsageSort = "workspace"
 )
 
-// ListTerraformProviderUsageInclude is a value of the include parameter of ListTerraformProviderUsage.
-type ListTerraformProviderUsageInclude string
+// ListProviderUsageInclude is a value of the include parameter of ListProviderUsage.
+type ListProviderUsageInclude string
 
-// Values of ListTerraformProviderUsageInclude.
+// Values of ListProviderUsageInclude.
 const (
-	ListTerraformProviderUsageIncludeEnvironment ListTerraformProviderUsageInclude = "environment"
-	ListTerraformProviderUsageIncludeWorkspace   ListTerraformProviderUsageInclude = "workspace"
+	ListProviderUsageIncludeEnvironment ListProviderUsageInclude = "environment"
+	ListProviderUsageIncludeWorkspace   ListProviderUsageInclude = "workspace"
 )
-
-// This endpoint lists unique terraform provider versions.
-func (c *Client) ListTerraformProviderVersionsUsageRaw(ctx context.Context, opts *ListTerraformProviderVersionsUsageOptions) (*client.Response, error) {
-	path := "/reports/provider-versions-usage"
-
-	if opts == nil || opts.Filter.TFProviderUsage == "" {
-		return nil, fmt.Errorf("query parameter filter[tf-provider-usage] is required")
-	}
-	params := url.Values{}
-	if opts != nil {
-		if opts.Query != "" {
-			params.Set("query", opts.Query)
-		}
-		if opts.Filter.TFProviderUsage != "" {
-			params.Set("filter[tf-provider-usage]", opts.Filter.TFProviderUsage)
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint lists unique terraform provider versions.
-func (c *Client) ListTerraformProviderVersionsUsage(ctx context.Context, opts *ListTerraformProviderVersionsUsageOptions) (string, error) {
-	resp, err := c.ListTerraformProviderVersionsUsageRaw(ctx, opts)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
-	}
-	return string(bodyBytes), nil
-}
-
-// ListTerraformProviderVersionsUsageOptions holds the optional parameters of ListTerraformProviderVersionsUsage. A nil value is valid.
-type ListTerraformProviderVersionsUsageOptions struct {
-	// Query string
-	Query string
-	// Filter narrows the results. Unset fields are not sent.
-	Filter ListTerraformProviderVersionsUsageFilter
-}
-
-// ListTerraformProviderVersionsUsageFilter holds the filters of ListTerraformProviderVersionsUsage.
-type ListTerraformProviderVersionsUsageFilter struct {
-	// TFProviderUsage sets filter[tf-provider-usage]. Filter by terraform provider usage. Required.
-	TFProviderUsage string
-}

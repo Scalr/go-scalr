@@ -24,8 +24,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// listAccessTokenUsageRaw fetches one page of ListAccessTokenUsage without decoding it.
-func (c *Client) listAccessTokenUsageRaw(ctx context.Context, opts *ListAccessTokenUsageOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/reports/access-tokens"
 
 	params := url.Values{}
@@ -68,18 +68,18 @@ func (c *Client) listAccessTokenUsageRaw(ctx context.Context, opts *ListAccessTo
 
 // This endpoint returns a list of access token usage on the account.
 //
-// ListAccessTokenUsage iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListAccessTokenUsagePage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListAccessTokenUsage(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListAccessTokenUsage(ctx context.Context, opts *ListAccessTokenUsageOptions) iter.Seq2[*schemas.AccessTokenUsage, error] {
-	var pageOpts ListAccessTokenUsageOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.AccessTokenUsage, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -89,14 +89,14 @@ func (c *Client) ListAccessTokenUsage(ctx context.Context, opts *ListAccessToken
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AccessTokenUsage], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListAccessTokenUsagePage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListAccessTokenUsagePage fetches a single page of results with its pagination metadata.
-// Use ListAccessTokenUsage to iterate over all results.
-func (c *Client) ListAccessTokenUsagePage(ctx context.Context, opts *ListAccessTokenUsageOptions) (*client.Page[schemas.AccessTokenUsage], error) {
-	resp, err := c.listAccessTokenUsageRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.AccessTokenUsage], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -123,8 +123,8 @@ func (c *Client) ListAccessTokenUsagePage(ctx context.Context, opts *ListAccessT
 	return page, nil
 }
 
-// ListAccessTokenUsageOptions holds the optional parameters of ListAccessTokenUsage. A nil value is valid.
-type ListAccessTokenUsageOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// Page number.
@@ -134,13 +134,13 @@ type ListAccessTokenUsageOptions struct {
 	// Query by token and user email
 	Query string
 	// The comma-separated list of attributes.
-	Sort []ListAccessTokenUsageSort
+	Sort []ListSort
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListAccessTokenUsageFilter
+	Filter ListFilter
 }
 
-// ListAccessTokenUsageFilter holds the filters of ListAccessTokenUsage.
-type ListAccessTokenUsageFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// CreatedAt sets filter[created-at]. Filter tokens by creation date.
 	CreatedAt string
 	// IsExpired sets filter[is-expired]. Returns tokens by expiration status
@@ -149,14 +149,14 @@ type ListAccessTokenUsageFilter struct {
 	UserStatus string
 }
 
-// ListAccessTokenUsageSort is a value of the sort parameter of ListAccessTokenUsage.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListAccessTokenUsageSort string
+type ListSort string
 
-// Values of ListAccessTokenUsageSort.
+// Values of ListSort.
 const (
-	ListAccessTokenUsageSortCreatedAt  ListAccessTokenUsageSort = "created-at"
-	ListAccessTokenUsageSortExpiresAt  ListAccessTokenUsageSort = "expires-at"
-	ListAccessTokenUsageSortLastUsedAt ListAccessTokenUsageSort = "last-used-at"
-	ListAccessTokenUsageSortOwnerEmail ListAccessTokenUsageSort = "owner-email"
+	ListSortCreatedAt  ListSort = "created-at"
+	ListSortExpiresAt  ListSort = "expires-at"
+	ListSortLastUsedAt ListSort = "last-used-at"
+	ListSortOwnerEmail ListSort = "owner-email"
 )

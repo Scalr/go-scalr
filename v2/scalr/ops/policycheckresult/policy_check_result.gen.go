@@ -25,8 +25,8 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// getPolicyGroupCheckResultsRaw fetches one page of GetPolicyGroupCheckResults without decoding it.
-func (c *Client) getPolicyGroupCheckResultsRaw(ctx context.Context, policyGroupCheck string, opts *GetPolicyGroupCheckResultsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, policyGroupCheck string, opts *ListOptions) (*client.Response, error) {
 	path := "/policy-group-checks/{policy_group_check}/policy-check-results"
 	if policyGroupCheck == "" {
 		return nil, fmt.Errorf("policyGroupCheck must not be empty")
@@ -88,18 +88,18 @@ func (c *Client) getPolicyGroupCheckResultsRaw(ctx context.Context, policyGroupC
 
 // List policy check results for a specific policy group check. Required permission: policy_groups:read
 //
-// GetPolicyGroupCheckResults iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetPolicyGroupCheckResultsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.GetPolicyGroupCheckResults(ctx, policyGroupCheck, opts) {
+//	for item, err := range c.List(ctx, policyGroupCheck, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) GetPolicyGroupCheckResults(ctx context.Context, policyGroupCheck string, opts *GetPolicyGroupCheckResultsOptions) iter.Seq2[*schemas.PolicyCheckResult, error] {
-	var pageOpts GetPolicyGroupCheckResultsOptions
+func (c *Client) List(ctx context.Context, policyGroupCheck string, opts *ListOptions) iter.Seq2[*schemas.PolicyCheckResult, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -109,14 +109,14 @@ func (c *Client) GetPolicyGroupCheckResults(ctx context.Context, policyGroupChec
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.PolicyCheckResult], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.GetPolicyGroupCheckResultsPage(ctx, policyGroupCheck, &o)
+		return c.ListPage(ctx, policyGroupCheck, &o)
 	})
 }
 
-// GetPolicyGroupCheckResultsPage fetches a single page of results with its pagination metadata.
-// Use GetPolicyGroupCheckResults to iterate over all results.
-func (c *Client) GetPolicyGroupCheckResultsPage(ctx context.Context, policyGroupCheck string, opts *GetPolicyGroupCheckResultsOptions) (*client.Page[schemas.PolicyCheckResult], error) {
-	resp, err := c.getPolicyGroupCheckResultsRaw(ctx, policyGroupCheck, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, policyGroupCheck string, opts *ListOptions) (*client.Page[schemas.PolicyCheckResult], error) {
+	resp, err := c.listRaw(ctx, policyGroupCheck, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -147,14 +147,14 @@ func (c *Client) GetPolicyGroupCheckResultsPage(ctx context.Context, policyGroup
 	return page, nil
 }
 
-// GetPolicyGroupCheckResultsOptions holds the optional parameters of GetPolicyGroupCheckResults. A nil value is valid.
-type GetPolicyGroupCheckResultsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// The query string to search for.
 	Query string
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// The comma-separated list of relationship paths.
-	Include []GetPolicyGroupCheckResultsInclude
+	Include []ListInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Page number
@@ -162,13 +162,13 @@ type GetPolicyGroupCheckResultsOptions struct {
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []GetPolicyGroupCheckResultsSort
+	Sort []ListSort
 	// Filter narrows the results. Unset fields are not sent.
-	Filter GetPolicyGroupCheckResultsFilter
+	Filter ListFilter
 }
 
-// GetPolicyGroupCheckResultsFilter holds the filters of GetPolicyGroupCheckResults.
-type GetPolicyGroupCheckResultsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Date sets filter[date]. The date range filter. Example: `filter[date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z`
 	Date string
 	// Environment sets filter[environment]. The environment ID to list policy check results for. Example: `filter[environment]=env-123456`
@@ -183,20 +183,20 @@ type GetPolicyGroupCheckResultsFilter struct {
 	Workspace string
 }
 
-// GetPolicyGroupCheckResultsInclude is a value of the include parameter of GetPolicyGroupCheckResults.
-type GetPolicyGroupCheckResultsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of GetPolicyGroupCheckResultsInclude.
+// Values of ListInclude.
 const (
-	GetPolicyGroupCheckResultsIncludeEnvironment GetPolicyGroupCheckResultsInclude = "environment"
-	GetPolicyGroupCheckResultsIncludeWorkspace   GetPolicyGroupCheckResultsInclude = "workspace"
+	ListIncludeEnvironment ListInclude = "environment"
+	ListIncludeWorkspace   ListInclude = "workspace"
 )
 
-// GetPolicyGroupCheckResultsSort is a value of the sort parameter of GetPolicyGroupCheckResults.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type GetPolicyGroupCheckResultsSort string
+type ListSort string
 
-// Values of GetPolicyGroupCheckResultsSort.
+// Values of ListSort.
 const (
-	GetPolicyGroupCheckResultsSortName GetPolicyGroupCheckResultsSort = "name"
+	ListSortName ListSort = "name"
 )

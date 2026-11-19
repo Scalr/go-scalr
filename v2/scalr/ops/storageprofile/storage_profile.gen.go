@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new storage profile for storing blobs (source code, terraform state, logs, etc).
-func (c *Client) CreateStorageProfileRaw(ctx context.Context, req *schemas.StorageProfileRequest, opts *CreateStorageProfileOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.StorageProfileRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/storage-profiles"
 
 	// Wrap request in JSON:API envelope
@@ -39,8 +39,8 @@ func (c *Client) CreateStorageProfileRaw(ctx context.Context, req *schemas.Stora
 }
 
 // Create a new storage profile for storing blobs (source code, terraform state, logs, etc).
-func (c *Client) CreateStorageProfile(ctx context.Context, req *schemas.StorageProfileRequest, opts *CreateStorageProfileOptions) (*schemas.StorageProfile, error) {
-	resp, err := c.CreateStorageProfileRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.StorageProfileRequest, opts *CreateOptions) (*schemas.StorageProfile, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -57,13 +57,13 @@ func (c *Client) CreateStorageProfile(ctx context.Context, req *schemas.StorageP
 	return &result.Data, nil
 }
 
-// CreateStorageProfileOptions holds the optional parameters of CreateStorageProfile. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateStorageProfileOptions struct {
+type CreateOptions struct {
 }
 
 // Delete a storage profile. The operation is only allowed if the storage profile is not being used by any blobs and is not set as default.
-func (c *Client) DeleteStorageProfileRaw(ctx context.Context, storageProfile string, opts *DeleteStorageProfileOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, storageProfile string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/storage-profiles/{storage_profile}"
 	if storageProfile == "" {
 		return nil, fmt.Errorf("storageProfile must not be empty")
@@ -78,8 +78,8 @@ func (c *Client) DeleteStorageProfileRaw(ctx context.Context, storageProfile str
 }
 
 // Delete a storage profile. The operation is only allowed if the storage profile is not being used by any blobs and is not set as default.
-func (c *Client) DeleteStorageProfile(ctx context.Context, storageProfile string, opts *DeleteStorageProfileOptions) error {
-	resp, err := c.DeleteStorageProfileRaw(ctx, storageProfile, opts)
+func (c *Client) Delete(ctx context.Context, storageProfile string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, storageProfile, opts)
 	if err != nil {
 		return err
 	}
@@ -88,13 +88,13 @@ func (c *Client) DeleteStorageProfile(ctx context.Context, storageProfile string
 	return nil
 }
 
-// DeleteStorageProfileOptions holds the optional parameters of DeleteStorageProfile. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteStorageProfileOptions struct {
+type DeleteOptions struct {
 }
 
 // Get storage profile by id.
-func (c *Client) GetStorageProfileRaw(ctx context.Context, storageProfile string, opts *GetStorageProfileOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, storageProfile string, opts *GetOptions) (*client.Response, error) {
 	path := "/storage-profiles/{storage_profile}"
 	if storageProfile == "" {
 		return nil, fmt.Errorf("storageProfile must not be empty")
@@ -109,8 +109,8 @@ func (c *Client) GetStorageProfileRaw(ctx context.Context, storageProfile string
 }
 
 // Get storage profile by id.
-func (c *Client) GetStorageProfile(ctx context.Context, storageProfile string, opts *GetStorageProfileOptions) (*schemas.StorageProfile, error) {
-	resp, err := c.GetStorageProfileRaw(ctx, storageProfile, opts)
+func (c *Client) Get(ctx context.Context, storageProfile string, opts *GetOptions) (*schemas.StorageProfile, error) {
+	resp, err := c.GetRaw(ctx, storageProfile, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -127,13 +127,13 @@ func (c *Client) GetStorageProfile(ctx context.Context, storageProfile string, o
 	return &result.Data, nil
 }
 
-// GetStorageProfileOptions holds the optional parameters of GetStorageProfile. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetStorageProfileOptions struct {
+type GetOptions struct {
 }
 
-// listStorageProfilesRaw fetches one page of ListStorageProfiles without decoding it.
-func (c *Client) listStorageProfilesRaw(ctx context.Context, opts *ListStorageProfilesOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/storage-profiles"
 
 	params := url.Values{}
@@ -173,18 +173,18 @@ func (c *Client) listStorageProfilesRaw(ctx context.Context, opts *ListStoragePr
 
 // List all storage profiles.
 //
-// ListStorageProfiles iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListStorageProfilesPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListStorageProfiles(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListStorageProfiles(ctx context.Context, opts *ListStorageProfilesOptions) iter.Seq2[*schemas.StorageProfile, error] {
-	var pageOpts ListStorageProfilesOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.StorageProfile, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -194,14 +194,14 @@ func (c *Client) ListStorageProfiles(ctx context.Context, opts *ListStorageProfi
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.StorageProfile], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListStorageProfilesPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListStorageProfilesPage fetches a single page of results with its pagination metadata.
-// Use ListStorageProfiles to iterate over all results.
-func (c *Client) ListStorageProfilesPage(ctx context.Context, opts *ListStorageProfilesOptions) (*client.Page[schemas.StorageProfile], error) {
-	resp, err := c.listStorageProfilesRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.StorageProfile], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -228,8 +228,8 @@ func (c *Client) ListStorageProfilesPage(ctx context.Context, opts *ListStorageP
 	return page, nil
 }
 
-// ListStorageProfilesOptions holds the optional parameters of ListStorageProfiles. A nil value is valid.
-type ListStorageProfilesOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
@@ -237,13 +237,13 @@ type ListStorageProfilesOptions struct {
 	// Query string
 	Query string
 	// The comma-separated list of attributes.
-	Sort []ListStorageProfilesSort
+	Sort []ListSort
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListStorageProfilesFilter
+	Filter ListFilter
 }
 
-// ListStorageProfilesFilter holds the filters of ListStorageProfiles.
-type ListStorageProfilesFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Default sets filter[default]. Whether the storage profile is set as default.
 	Default string
 	// Name sets filter[name]. The resource storage profile name.
@@ -252,17 +252,17 @@ type ListStorageProfilesFilter struct {
 	StorageProfile string
 }
 
-// ListStorageProfilesSort is a value of the sort parameter of ListStorageProfiles.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListStorageProfilesSort string
+type ListSort string
 
-// Values of ListStorageProfilesSort.
+// Values of ListSort.
 const (
-	ListStorageProfilesSortName ListStorageProfilesSort = "name"
+	ListSortName ListSort = "name"
 )
 
 // Update an existing storage profile. The operation is only allowed if the storage profile is not being used by any blobs.
-func (c *Client) UpdateStorageProfileRaw(ctx context.Context, storageProfile string, req *schemas.StorageProfileRequest, opts *UpdateStorageProfileOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, storageProfile string, req *schemas.StorageProfileRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/storage-profiles/{storage_profile}"
 	if storageProfile == "" {
 		return nil, fmt.Errorf("storageProfile must not be empty")
@@ -279,8 +279,8 @@ func (c *Client) UpdateStorageProfileRaw(ctx context.Context, storageProfile str
 }
 
 // Update an existing storage profile. The operation is only allowed if the storage profile is not being used by any blobs.
-func (c *Client) UpdateStorageProfile(ctx context.Context, storageProfile string, req *schemas.StorageProfileRequest, opts *UpdateStorageProfileOptions) (*schemas.StorageProfile, error) {
-	resp, err := c.UpdateStorageProfileRaw(ctx, storageProfile, req, opts)
+func (c *Client) Update(ctx context.Context, storageProfile string, req *schemas.StorageProfileRequest, opts *UpdateOptions) (*schemas.StorageProfile, error) {
+	resp, err := c.UpdateRaw(ctx, storageProfile, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -297,7 +297,7 @@ func (c *Client) UpdateStorageProfile(ctx context.Context, storageProfile string
 	return &result.Data, nil
 }
 
-// UpdateStorageProfileOptions holds the optional parameters of UpdateStorageProfile. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateStorageProfileOptions struct {
+type UpdateOptions struct {
 }

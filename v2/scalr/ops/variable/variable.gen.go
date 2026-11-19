@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new terraform or ENV variable.
-func (c *Client) CreateVariableRaw(ctx context.Context, req *schemas.VariableRequest, opts *CreateVariableOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.VariableRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/vars"
 
 	params := url.Values{}
@@ -52,8 +52,8 @@ func (c *Client) CreateVariableRaw(ctx context.Context, req *schemas.VariableReq
 }
 
 // Create a new terraform or ENV variable.
-func (c *Client) CreateVariable(ctx context.Context, req *schemas.VariableRequest, opts *CreateVariableOptions) (*schemas.Variable, error) {
-	resp, err := c.CreateVariableRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.VariableRequest, opts *CreateOptions) (*schemas.Variable, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -74,23 +74,23 @@ func (c *Client) CreateVariable(ctx context.Context, req *schemas.VariableReques
 	return &result.Data, nil
 }
 
-// CreateVariableOptions holds the optional parameters of CreateVariable. A nil value is valid.
-type CreateVariableOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// Enables the final variable to override variables from a lower scope.
 	Force *bool
 	// The comma-separated list of relationship paths.
-	Include []CreateVariableInclude
+	Include []CreateInclude
 }
 
-// CreateVariableInclude is a value of the include parameter of CreateVariable.
-type CreateVariableInclude string
+// CreateInclude is a value of the include parameter of Create.
+type CreateInclude string
 
-// Values of CreateVariableInclude.
+// Values of CreateInclude.
 const (
-	CreateVariableIncludeUpdatedBy CreateVariableInclude = "updated-by"
+	CreateIncludeUpdatedBy CreateInclude = "updated-by"
 )
 
-func (c *Client) DeleteVariableRaw(ctx context.Context, var_ string, opts *DeleteVariableOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, var_ string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/vars/{var}"
 	if var_ == "" {
 		return nil, fmt.Errorf("var_ must not be empty")
@@ -104,8 +104,8 @@ func (c *Client) DeleteVariableRaw(ctx context.Context, var_ string, opts *Delet
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteVariable(ctx context.Context, var_ string, opts *DeleteVariableOptions) error {
-	resp, err := c.DeleteVariableRaw(ctx, var_, opts)
+func (c *Client) Delete(ctx context.Context, var_ string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, var_, opts)
 	if err != nil {
 		return err
 	}
@@ -114,13 +114,13 @@ func (c *Client) DeleteVariable(ctx context.Context, var_ string, opts *DeleteVa
 	return nil
 }
 
-// DeleteVariableOptions holds the optional parameters of DeleteVariable. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteVariableOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific variable. For `sensitive: true` variables, their actual `value` is not exposed, and `null` returned instead.
-func (c *Client) GetVariableRaw(ctx context.Context, var_ string, opts *GetVariableOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, var_ string, opts *GetOptions) (*client.Response, error) {
 	path := "/vars/{var}"
 	if var_ == "" {
 		return nil, fmt.Errorf("var_ must not be empty")
@@ -148,8 +148,8 @@ func (c *Client) GetVariableRaw(ctx context.Context, var_ string, opts *GetVaria
 }
 
 // Show details of a specific variable. For `sensitive: true` variables, their actual `value` is not exposed, and `null` returned instead.
-func (c *Client) GetVariable(ctx context.Context, var_ string, opts *GetVariableOptions) (*schemas.Variable, error) {
-	resp, err := c.GetVariableRaw(ctx, var_, opts)
+func (c *Client) Get(ctx context.Context, var_ string, opts *GetOptions) (*schemas.Variable, error) {
+	resp, err := c.GetRaw(ctx, var_, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -170,24 +170,24 @@ func (c *Client) GetVariable(ctx context.Context, var_ string, opts *GetVariable
 	return &result.Data, nil
 }
 
-// GetVariableOptions holds the optional parameters of GetVariable. A nil value is valid.
-type GetVariableOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetVariableInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetVariableInclude is a value of the include parameter of GetVariable.
-type GetVariableInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetVariableInclude.
+// Values of GetInclude.
 const (
-	GetVariableIncludeUpdatedBy GetVariableInclude = "updated-by"
+	GetIncludeUpdatedBy GetInclude = "updated-by"
 )
 
-// getVariablesRaw fetches one page of GetVariables without decoding it.
-func (c *Client) getVariablesRaw(ctx context.Context, opts *GetVariablesOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/vars"
 
 	params := url.Values{}
@@ -233,18 +233,18 @@ func (c *Client) getVariablesRaw(ctx context.Context, opts *GetVariablesOptions)
 
 // This endpoint returns a list of variables. Cloud Credentials are exposed as Terraform ENV Variables if filters are specified.
 //
-// GetVariables iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use GetVariablesPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.GetVariables(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) GetVariables(ctx context.Context, opts *GetVariablesOptions) iter.Seq2[*schemas.Variable, error] {
-	var pageOpts GetVariablesOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Variable, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -254,14 +254,14 @@ func (c *Client) GetVariables(ctx context.Context, opts *GetVariablesOptions) it
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Variable], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.GetVariablesPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// GetVariablesPage fetches a single page of results with its pagination metadata.
-// Use GetVariables to iterate over all results.
-func (c *Client) GetVariablesPage(ctx context.Context, opts *GetVariablesOptions) (*client.Page[schemas.Variable], error) {
-	resp, err := c.getVariablesRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Variable], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -292,22 +292,22 @@ func (c *Client) GetVariablesPage(ctx context.Context, opts *GetVariablesOptions
 	return page, nil
 }
 
-// GetVariablesOptions holds the optional parameters of GetVariables. A nil value is valid.
-type GetVariablesOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []GetVariablesInclude
+	Include []ListInclude
 	// The comma-separated list of attributes.
-	Sort []GetVariablesSort
+	Sort []ListSort
 	// Filter narrows the results. Unset fields are not sent.
-	Filter GetVariablesFilter
+	Filter ListFilter
 }
 
-// GetVariablesFilter holds the filters of GetVariables.
-type GetVariablesFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Category sets filter[category]. The variable category.
 	Category string
 	// Environment sets filter[environment]. The ID of the environment to list variables for.
@@ -320,26 +320,26 @@ type GetVariablesFilter struct {
 	Workspace string
 }
 
-// GetVariablesInclude is a value of the include parameter of GetVariables.
-type GetVariablesInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of GetVariablesInclude.
+// Values of ListInclude.
 const (
-	GetVariablesIncludeUpdatedBy GetVariablesInclude = "updated-by"
+	ListIncludeUpdatedBy ListInclude = "updated-by"
 )
 
-// GetVariablesSort is a value of the sort parameter of GetVariables.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type GetVariablesSort string
+type ListSort string
 
-// Values of GetVariablesSort.
+// Values of ListSort.
 const (
-	GetVariablesSortCategory  GetVariablesSort = "category"
-	GetVariablesSortKey       GetVariablesSort = "key"
-	GetVariablesSortUpdatedAt GetVariablesSort = "updated-at"
+	ListSortCategory  ListSort = "category"
+	ListSortKey       ListSort = "key"
+	ListSortUpdatedAt ListSort = "updated-at"
 )
 
-func (c *Client) UpdateVariableRaw(ctx context.Context, var_ string, req *schemas.VariableRequest, opts *UpdateVariableOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, var_ string, req *schemas.VariableRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/vars/{var}"
 	if var_ == "" {
 		return nil, fmt.Errorf("var_ must not be empty")
@@ -368,8 +368,8 @@ func (c *Client) UpdateVariableRaw(ctx context.Context, var_ string, req *schema
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) UpdateVariable(ctx context.Context, var_ string, req *schemas.VariableRequest, opts *UpdateVariableOptions) (*schemas.Variable, error) {
-	resp, err := c.UpdateVariableRaw(ctx, var_, req, opts)
+func (c *Client) Update(ctx context.Context, var_ string, req *schemas.VariableRequest, opts *UpdateOptions) (*schemas.Variable, error) {
+	resp, err := c.UpdateRaw(ctx, var_, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -390,18 +390,18 @@ func (c *Client) UpdateVariable(ctx context.Context, var_ string, req *schemas.V
 	return &result.Data, nil
 }
 
-// UpdateVariableOptions holds the optional parameters of UpdateVariable. A nil value is valid.
-type UpdateVariableOptions struct {
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
 	// Enables the final variable to override variables from a lower scope
 	Force *bool
 	// The comma-separated list of relationship paths.
-	Include []UpdateVariableInclude
+	Include []UpdateInclude
 }
 
-// UpdateVariableInclude is a value of the include parameter of UpdateVariable.
-type UpdateVariableInclude string
+// UpdateInclude is a value of the include parameter of Update.
+type UpdateInclude string
 
-// Values of UpdateVariableInclude.
+// Values of UpdateInclude.
 const (
-	UpdateVariableIncludeUpdatedBy UpdateVariableInclude = "updated-by"
+	UpdateIncludeUpdatedBy UpdateInclude = "updated-by"
 )

@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Create a new [policy group](/docs/policy-governance#open-policy-agent) in the account.
-func (c *Client) CreatePolicyGroupRaw(ctx context.Context, req *schemas.PolicyGroupRequest, opts *CreatePolicyGroupOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.PolicyGroupRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/policy-groups"
 
 	params := url.Values{}
@@ -49,8 +49,8 @@ func (c *Client) CreatePolicyGroupRaw(ctx context.Context, req *schemas.PolicyGr
 }
 
 // Create a new [policy group](/docs/policy-governance#open-policy-agent) in the account.
-func (c *Client) CreatePolicyGroup(ctx context.Context, req *schemas.PolicyGroupRequest, opts *CreatePolicyGroupOptions) (*schemas.PolicyGroup, error) {
-	resp, err := c.CreatePolicyGroupRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.PolicyGroupRequest, opts *CreateOptions) (*schemas.PolicyGroup, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -71,24 +71,24 @@ func (c *Client) CreatePolicyGroup(ctx context.Context, req *schemas.PolicyGroup
 	return &result.Data, nil
 }
 
-// CreatePolicyGroupOptions holds the optional parameters of CreatePolicyGroup. A nil value is valid.
-type CreatePolicyGroupOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []CreatePolicyGroupInclude
+	Include []CreateInclude
 }
 
-// CreatePolicyGroupInclude is a value of the include parameter of CreatePolicyGroup.
-type CreatePolicyGroupInclude string
+// CreateInclude is a value of the include parameter of Create.
+type CreateInclude string
 
-// Values of CreatePolicyGroupInclude.
+// Values of CreateInclude.
 const (
-	CreatePolicyGroupIncludeAccount     CreatePolicyGroupInclude = "account"
-	CreatePolicyGroupIncludePolicies    CreatePolicyGroupInclude = "policies"
-	CreatePolicyGroupIncludeVCSProvider CreatePolicyGroupInclude = "vcs-provider"
-	CreatePolicyGroupIncludeVCSRevision CreatePolicyGroupInclude = "vcs-revision"
+	CreateIncludeAccount     CreateInclude = "account"
+	CreateIncludePolicies    CreateInclude = "policies"
+	CreateIncludeVCSProvider CreateInclude = "vcs-provider"
+	CreateIncludeVCSRevision CreateInclude = "vcs-revision"
 )
 
-func (c *Client) CreatePolicyGroupEnvironmentsRaw(ctx context.Context, policyGroup string, req []schemas.Environment, opts *CreatePolicyGroupEnvironmentsOptions) (*client.Response, error) {
+func (c *Client) CreateEnvironmentsRaw(ctx context.Context, policyGroup string, req []schemas.Environment, opts *CreateEnvironmentsOptions) (*client.Response, error) {
 	path := "/policy-groups/{policy_group}/relationships/environments"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -111,8 +111,8 @@ func (c *Client) CreatePolicyGroupEnvironmentsRaw(ctx context.Context, policyGro
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) CreatePolicyGroupEnvironments(ctx context.Context, policyGroup string, req []schemas.Environment, opts *CreatePolicyGroupEnvironmentsOptions) error {
-	resp, err := c.CreatePolicyGroupEnvironmentsRaw(ctx, policyGroup, req, opts)
+func (c *Client) CreateEnvironments(ctx context.Context, policyGroup string, req []schemas.Environment, opts *CreateEnvironmentsOptions) error {
+	resp, err := c.CreateEnvironmentsRaw(ctx, policyGroup, req, opts)
 	if err != nil {
 		return err
 	}
@@ -121,13 +121,13 @@ func (c *Client) CreatePolicyGroupEnvironments(ctx context.Context, policyGroup 
 	return nil
 }
 
-// CreatePolicyGroupEnvironmentsOptions holds the optional parameters of CreatePolicyGroupEnvironments. A nil value is valid.
+// CreateEnvironmentsOptions holds the optional parameters of CreateEnvironments. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreatePolicyGroupEnvironmentsOptions struct {
+type CreateEnvironmentsOptions struct {
 }
 
 // This endpoint deletes a [policy group](/docs/policy-governance#open-policy-agent) by ID. Only an unused policy group (that is not linked to any environment) can be removed.
-func (c *Client) DeletePolicyGroupRaw(ctx context.Context, policyGroup string, opts *DeletePolicyGroupOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, policyGroup string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/policy-groups/{policy_group}"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -142,8 +142,8 @@ func (c *Client) DeletePolicyGroupRaw(ctx context.Context, policyGroup string, o
 }
 
 // This endpoint deletes a [policy group](/docs/policy-governance#open-policy-agent) by ID. Only an unused policy group (that is not linked to any environment) can be removed.
-func (c *Client) DeletePolicyGroup(ctx context.Context, policyGroup string, opts *DeletePolicyGroupOptions) error {
-	resp, err := c.DeletePolicyGroupRaw(ctx, policyGroup, opts)
+func (c *Client) Delete(ctx context.Context, policyGroup string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, policyGroup, opts)
 	if err != nil {
 		return err
 	}
@@ -152,12 +152,12 @@ func (c *Client) DeletePolicyGroup(ctx context.Context, policyGroup string, opts
 	return nil
 }
 
-// DeletePolicyGroupOptions holds the optional parameters of DeletePolicyGroup. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeletePolicyGroupOptions struct {
+type DeleteOptions struct {
 }
 
-func (c *Client) DeletePolicyGroupEnvironmentsRaw(ctx context.Context, policyGroup string, environment string, opts *DeletePolicyGroupEnvironmentsOptions) (*client.Response, error) {
+func (c *Client) DeleteEnvironmentsRaw(ctx context.Context, policyGroup string, environment string, opts *DeleteEnvironmentsOptions) (*client.Response, error) {
 	path := "/policy-groups/{policy_group}/relationships/environments/{environment}"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -175,8 +175,8 @@ func (c *Client) DeletePolicyGroupEnvironmentsRaw(ctx context.Context, policyGro
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeletePolicyGroupEnvironments(ctx context.Context, policyGroup string, environment string, opts *DeletePolicyGroupEnvironmentsOptions) error {
-	resp, err := c.DeletePolicyGroupEnvironmentsRaw(ctx, policyGroup, environment, opts)
+func (c *Client) DeleteEnvironments(ctx context.Context, policyGroup string, environment string, opts *DeleteEnvironmentsOptions) error {
+	resp, err := c.DeleteEnvironmentsRaw(ctx, policyGroup, environment, opts)
 	if err != nil {
 		return err
 	}
@@ -185,13 +185,13 @@ func (c *Client) DeletePolicyGroupEnvironments(ctx context.Context, policyGroup 
 	return nil
 }
 
-// DeletePolicyGroupEnvironmentsOptions holds the optional parameters of DeletePolicyGroupEnvironments. A nil value is valid.
+// DeleteEnvironmentsOptions holds the optional parameters of DeleteEnvironments. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeletePolicyGroupEnvironmentsOptions struct {
+type DeleteEnvironmentsOptions struct {
 }
 
 // Show details of a specific [policy group](/docs/policy-governance#open-policy-agent).
-func (c *Client) GetPolicyGroupRaw(ctx context.Context, policyGroup string, opts *GetPolicyGroupOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, policyGroup string, opts *GetOptions) (*client.Response, error) {
 	path := "/policy-groups/{policy_group}"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -216,8 +216,8 @@ func (c *Client) GetPolicyGroupRaw(ctx context.Context, policyGroup string, opts
 }
 
 // Show details of a specific [policy group](/docs/policy-governance#open-policy-agent).
-func (c *Client) GetPolicyGroup(ctx context.Context, policyGroup string, opts *GetPolicyGroupOptions) (*schemas.PolicyGroup, error) {
-	resp, err := c.GetPolicyGroupRaw(ctx, policyGroup, opts)
+func (c *Client) Get(ctx context.Context, policyGroup string, opts *GetOptions) (*schemas.PolicyGroup, error) {
+	resp, err := c.GetRaw(ctx, policyGroup, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -238,25 +238,25 @@ func (c *Client) GetPolicyGroup(ctx context.Context, policyGroup string, opts *G
 	return &result.Data, nil
 }
 
-// GetPolicyGroupOptions holds the optional parameters of GetPolicyGroup. A nil value is valid.
-type GetPolicyGroupOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetPolicyGroupInclude
+	Include []GetInclude
 }
 
-// GetPolicyGroupInclude is a value of the include parameter of GetPolicyGroup.
-type GetPolicyGroupInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetPolicyGroupInclude.
+// Values of GetInclude.
 const (
-	GetPolicyGroupIncludeAccount     GetPolicyGroupInclude = "account"
-	GetPolicyGroupIncludePolicies    GetPolicyGroupInclude = "policies"
-	GetPolicyGroupIncludeVCSProvider GetPolicyGroupInclude = "vcs-provider"
-	GetPolicyGroupIncludeVCSRevision GetPolicyGroupInclude = "vcs-revision"
+	GetIncludeAccount     GetInclude = "account"
+	GetIncludePolicies    GetInclude = "policies"
+	GetIncludeVCSProvider GetInclude = "vcs-provider"
+	GetIncludeVCSRevision GetInclude = "vcs-revision"
 )
 
-// listPolicyGroupsRaw fetches one page of ListPolicyGroups without decoding it.
-func (c *Client) listPolicyGroupsRaw(ctx context.Context, opts *ListPolicyGroupsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/policy-groups"
 
 	params := url.Values{}
@@ -308,18 +308,18 @@ func (c *Client) listPolicyGroupsRaw(ctx context.Context, opts *ListPolicyGroups
 
 // This endpoint returns a list of [policy groups](/docs/policy-governance#open-policy-agent).
 //
-// ListPolicyGroups iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListPolicyGroupsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListPolicyGroups(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListPolicyGroups(ctx context.Context, opts *ListPolicyGroupsOptions) iter.Seq2[*schemas.PolicyGroup, error] {
-	var pageOpts ListPolicyGroupsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.PolicyGroup, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -329,14 +329,14 @@ func (c *Client) ListPolicyGroups(ctx context.Context, opts *ListPolicyGroupsOpt
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.PolicyGroup], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListPolicyGroupsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListPolicyGroupsPage fetches a single page of results with its pagination metadata.
-// Use ListPolicyGroups to iterate over all results.
-func (c *Client) ListPolicyGroupsPage(ctx context.Context, opts *ListPolicyGroupsOptions) (*client.Page[schemas.PolicyGroup], error) {
-	resp, err := c.listPolicyGroupsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.PolicyGroup], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -367,14 +367,14 @@ func (c *Client) ListPolicyGroupsPage(ctx context.Context, opts *ListPolicyGroup
 	return page, nil
 }
 
-// ListPolicyGroupsOptions holds the optional parameters of ListPolicyGroups. A nil value is valid.
-type ListPolicyGroupsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []ListPolicyGroupsInclude
+	Include []ListInclude
 	// Query string
 	Query string
 	// The comma-separated list of attributes.
-	Sort []ListPolicyGroupsSort
+	Sort []ListSort
 	// Page number
 	PageNumber int
 	// Page size
@@ -382,11 +382,11 @@ type ListPolicyGroupsOptions struct {
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListPolicyGroupsFilter
+	Filter ListFilter
 }
 
-// ListPolicyGroupsFilter holds the filters of ListPolicyGroups.
-type ListPolicyGroupsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Environment sets filter[environment]. Environment filter
 	Environment string
 	// Name sets filter[name]. The policy group name filter.
@@ -399,27 +399,27 @@ type ListPolicyGroupsFilter struct {
 	VCSProvider string
 }
 
-// ListPolicyGroupsInclude is a value of the include parameter of ListPolicyGroups.
-type ListPolicyGroupsInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListPolicyGroupsInclude.
+// Values of ListInclude.
 const (
-	ListPolicyGroupsIncludeAccount     ListPolicyGroupsInclude = "account"
-	ListPolicyGroupsIncludePolicies    ListPolicyGroupsInclude = "policies"
-	ListPolicyGroupsIncludeVCSProvider ListPolicyGroupsInclude = "vcs-provider"
-	ListPolicyGroupsIncludeVCSRevision ListPolicyGroupsInclude = "vcs-revision"
+	ListIncludeAccount     ListInclude = "account"
+	ListIncludePolicies    ListInclude = "policies"
+	ListIncludeVCSProvider ListInclude = "vcs-provider"
+	ListIncludeVCSRevision ListInclude = "vcs-revision"
 )
 
-// ListPolicyGroupsSort is a value of the sort parameter of ListPolicyGroups.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListPolicyGroupsSort string
+type ListSort string
 
-// Values of ListPolicyGroupsSort.
+// Values of ListSort.
 const (
-	ListPolicyGroupsSortAccount   ListPolicyGroupsSort = "account"
-	ListPolicyGroupsSortCreatedAt ListPolicyGroupsSort = "created-at"
-	ListPolicyGroupsSortName      ListPolicyGroupsSort = "name"
-	ListPolicyGroupsSortStatus    ListPolicyGroupsSort = "status"
+	ListSortAccount   ListSort = "account"
+	ListSortCreatedAt ListSort = "created-at"
+	ListSortName      ListSort = "name"
+	ListSortStatus    ListSort = "status"
 )
 
 // listPullRequestPolicyCheckResultsRaw fetches one page of ListPullRequestPolicyCheckResults without decoding it.
@@ -594,7 +594,7 @@ const (
 )
 
 // This endpoint resyncs a [policy group](/docs/policy-governance#open-policy-agent).
-func (c *Client) ResyncPolicyGroupRaw(ctx context.Context, policyGroup string, opts *ResyncPolicyGroupOptions) (*client.Response, error) {
+func (c *Client) ResyncRaw(ctx context.Context, policyGroup string, opts *ResyncOptions) (*client.Response, error) {
 	path := "/policy-groups/{policy_group}/actions/resync"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -609,8 +609,8 @@ func (c *Client) ResyncPolicyGroupRaw(ctx context.Context, policyGroup string, o
 }
 
 // This endpoint resyncs a [policy group](/docs/policy-governance#open-policy-agent).
-func (c *Client) ResyncPolicyGroup(ctx context.Context, policyGroup string, opts *ResyncPolicyGroupOptions) error {
-	resp, err := c.ResyncPolicyGroupRaw(ctx, policyGroup, opts)
+func (c *Client) Resync(ctx context.Context, policyGroup string, opts *ResyncOptions) error {
+	resp, err := c.ResyncRaw(ctx, policyGroup, opts)
 	if err != nil {
 		return err
 	}
@@ -619,13 +619,13 @@ func (c *Client) ResyncPolicyGroup(ctx context.Context, policyGroup string, opts
 	return nil
 }
 
-// ResyncPolicyGroupOptions holds the optional parameters of ResyncPolicyGroup. A nil value is valid.
+// ResyncOptions holds the optional parameters of Resync. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ResyncPolicyGroupOptions struct {
+type ResyncOptions struct {
 }
 
 // This endpoint updates a [policy group](/docs/policy-governance#open-policy-agent) by ID.
-func (c *Client) UpdatePolicyGroupRaw(ctx context.Context, policyGroup string, req *schemas.PolicyGroupRequest, opts *UpdatePolicyGroupOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, policyGroup string, req *schemas.PolicyGroupRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/policy-groups/{policy_group}"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -652,8 +652,8 @@ func (c *Client) UpdatePolicyGroupRaw(ctx context.Context, policyGroup string, r
 }
 
 // This endpoint updates a [policy group](/docs/policy-governance#open-policy-agent) by ID.
-func (c *Client) UpdatePolicyGroup(ctx context.Context, policyGroup string, req *schemas.PolicyGroupRequest, opts *UpdatePolicyGroupOptions) (*schemas.PolicyGroup, error) {
-	resp, err := c.UpdatePolicyGroupRaw(ctx, policyGroup, req, opts)
+func (c *Client) Update(ctx context.Context, policyGroup string, req *schemas.PolicyGroupRequest, opts *UpdateOptions) (*schemas.PolicyGroup, error) {
+	resp, err := c.UpdateRaw(ctx, policyGroup, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -674,24 +674,24 @@ func (c *Client) UpdatePolicyGroup(ctx context.Context, policyGroup string, req 
 	return &result.Data, nil
 }
 
-// UpdatePolicyGroupOptions holds the optional parameters of UpdatePolicyGroup. A nil value is valid.
-type UpdatePolicyGroupOptions struct {
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []UpdatePolicyGroupInclude
+	Include []UpdateInclude
 }
 
-// UpdatePolicyGroupInclude is a value of the include parameter of UpdatePolicyGroup.
-type UpdatePolicyGroupInclude string
+// UpdateInclude is a value of the include parameter of Update.
+type UpdateInclude string
 
-// Values of UpdatePolicyGroupInclude.
+// Values of UpdateInclude.
 const (
-	UpdatePolicyGroupIncludeAccount     UpdatePolicyGroupInclude = "account"
-	UpdatePolicyGroupIncludePolicies    UpdatePolicyGroupInclude = "policies"
-	UpdatePolicyGroupIncludeVCSProvider UpdatePolicyGroupInclude = "vcs-provider"
-	UpdatePolicyGroupIncludeVCSRevision UpdatePolicyGroupInclude = "vcs-revision"
+	UpdateIncludeAccount     UpdateInclude = "account"
+	UpdateIncludePolicies    UpdateInclude = "policies"
+	UpdateIncludeVCSProvider UpdateInclude = "vcs-provider"
+	UpdateIncludeVCSRevision UpdateInclude = "vcs-revision"
 )
 
-func (c *Client) UpdatePolicyGroupEnvironmentsRaw(ctx context.Context, policyGroup string, req []schemas.Environment, opts *UpdatePolicyGroupEnvironmentsOptions) (*client.Response, error) {
+func (c *Client) UpdateEnvironmentsRaw(ctx context.Context, policyGroup string, req []schemas.Environment, opts *UpdateEnvironmentsOptions) (*client.Response, error) {
 	path := "/policy-groups/{policy_group}/relationships/environments"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -714,8 +714,8 @@ func (c *Client) UpdatePolicyGroupEnvironmentsRaw(ctx context.Context, policyGro
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) UpdatePolicyGroupEnvironments(ctx context.Context, policyGroup string, req []schemas.Environment, opts *UpdatePolicyGroupEnvironmentsOptions) error {
-	resp, err := c.UpdatePolicyGroupEnvironmentsRaw(ctx, policyGroup, req, opts)
+func (c *Client) UpdateEnvironments(ctx context.Context, policyGroup string, req []schemas.Environment, opts *UpdateEnvironmentsOptions) error {
+	resp, err := c.UpdateEnvironmentsRaw(ctx, policyGroup, req, opts)
 	if err != nil {
 		return err
 	}
@@ -724,7 +724,7 @@ func (c *Client) UpdatePolicyGroupEnvironments(ctx context.Context, policyGroup 
 	return nil
 }
 
-// UpdatePolicyGroupEnvironmentsOptions holds the optional parameters of UpdatePolicyGroupEnvironments. A nil value is valid.
+// UpdateEnvironmentsOptions holds the optional parameters of UpdateEnvironments. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdatePolicyGroupEnvironmentsOptions struct {
+type UpdateEnvironmentsOptions struct {
 }

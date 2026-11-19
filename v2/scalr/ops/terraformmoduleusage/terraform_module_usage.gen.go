@@ -27,7 +27,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint returns instance of module usage.
-func (c *Client) GetModuleUsageRaw(ctx context.Context, moduleUsage string, opts *GetModuleUsageOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, moduleUsage string, opts *GetOptions) (*client.Response, error) {
 	path := "/reports/modules/{module_usage}"
 	if moduleUsage == "" {
 		return nil, fmt.Errorf("moduleUsage must not be empty")
@@ -55,8 +55,8 @@ func (c *Client) GetModuleUsageRaw(ctx context.Context, moduleUsage string, opts
 }
 
 // This endpoint returns instance of module usage.
-func (c *Client) GetModuleUsage(ctx context.Context, moduleUsage string, opts *GetModuleUsageOptions) (*schemas.TerraformModuleUsage, error) {
-	resp, err := c.GetModuleUsageRaw(ctx, moduleUsage, opts)
+func (c *Client) Get(ctx context.Context, moduleUsage string, opts *GetOptions) (*schemas.TerraformModuleUsage, error) {
+	resp, err := c.GetRaw(ctx, moduleUsage, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -77,76 +77,24 @@ func (c *Client) GetModuleUsage(ctx context.Context, moduleUsage string, opts *G
 	return &result.Data, nil
 }
 
-// GetModuleUsageOptions holds the optional parameters of GetModuleUsage. A nil value is valid.
-type GetModuleUsageOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []GetModuleUsageInclude
+	Include []GetInclude
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 }
 
-// GetModuleUsageInclude is a value of the include parameter of GetModuleUsage.
-type GetModuleUsageInclude string
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-// Values of GetModuleUsageInclude.
+// Values of GetInclude.
 const (
-	GetModuleUsageIncludeNamespace GetModuleUsageInclude = "namespace"
+	GetIncludeNamespace GetInclude = "namespace"
 )
 
-// This endpoint lists unique terraform module sources.
-func (c *Client) ListTerraformModuleSourcesRaw(ctx context.Context, opts *ListTerraformModuleSourcesOptions) (*client.Response, error) {
-	path := "/reports/module-sources"
-
-	params := url.Values{}
-	if opts != nil {
-		if opts.Query != "" {
-			params.Set("query", opts.Query)
-		}
-		if opts.PageNumber > 0 {
-			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
-		}
-		if opts.PageSize > 0 {
-			params.Set("page[size]", strconv.Itoa(opts.PageSize))
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint lists unique terraform module sources.
-func (c *Client) ListTerraformModuleSources(ctx context.Context, opts *ListTerraformModuleSourcesOptions) (string, error) {
-	resp, err := c.ListTerraformModuleSourcesRaw(ctx, opts)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
-	}
-	return string(bodyBytes), nil
-}
-
-// ListTerraformModuleSourcesOptions holds the optional parameters of ListTerraformModuleSources. A nil value is valid.
-type ListTerraformModuleSourcesOptions struct {
-	// The search string. Supports search by module source.
-	Query string
-	// Page number.
-	PageNumber int
-	// Page size.
-	PageSize int
-}
-
-// listTerraformModuleUsagesRaw fetches one page of ListTerraformModuleUsages without decoding it.
-func (c *Client) listTerraformModuleUsagesRaw(ctx context.Context, opts *ListTerraformModuleUsagesOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/reports/modules"
 
 	params := url.Values{}
@@ -198,18 +146,18 @@ func (c *Client) listTerraformModuleUsagesRaw(ctx context.Context, opts *ListTer
 
 // This endpoint lists terraform module usages.
 //
-// ListTerraformModuleUsages iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListTerraformModuleUsagesPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListTerraformModuleUsages(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListTerraformModuleUsages(ctx context.Context, opts *ListTerraformModuleUsagesOptions) iter.Seq2[*schemas.TerraformModuleUsage, error] {
-	var pageOpts ListTerraformModuleUsagesOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.TerraformModuleUsage, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -219,14 +167,14 @@ func (c *Client) ListTerraformModuleUsages(ctx context.Context, opts *ListTerraf
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.TerraformModuleUsage], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListTerraformModuleUsagesPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListTerraformModuleUsagesPage fetches a single page of results with its pagination metadata.
-// Use ListTerraformModuleUsages to iterate over all results.
-func (c *Client) ListTerraformModuleUsagesPage(ctx context.Context, opts *ListTerraformModuleUsagesOptions) (*client.Page[schemas.TerraformModuleUsage], error) {
-	resp, err := c.listTerraformModuleUsagesRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.TerraformModuleUsage], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -257,8 +205,8 @@ func (c *Client) ListTerraformModuleUsagesPage(ctx context.Context, opts *ListTe
 	return page, nil
 }
 
-// ListTerraformModuleUsagesOptions holds the optional parameters of ListTerraformModuleUsages. A nil value is valid.
-type ListTerraformModuleUsagesOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// The search string. Supports search by module name or parent module name.
 	Query string
 	// Page number.
@@ -268,17 +216,17 @@ type ListTerraformModuleUsagesOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
 	// The comma-separated list of attributes.
-	Sort []ListTerraformModuleUsagesSort
+	Sort []ListSort
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
 	// The comma-separated list of relationship paths.
-	Include []ListTerraformModuleUsagesInclude
+	Include []ListInclude
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListTerraformModuleUsagesFilter
+	Filter ListFilter
 }
 
-// ListTerraformModuleUsagesFilter holds the filters of ListTerraformModuleUsages.
-type ListTerraformModuleUsagesFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Environment sets filter[environment]. The environment ID to list modules usage for.
 	Environment string
 	// Source sets filter[source]. Filter modules by source.
@@ -289,24 +237,76 @@ type ListTerraformModuleUsagesFilter struct {
 	Workspace string
 }
 
-// ListTerraformModuleUsagesSort is a value of the sort parameter of ListTerraformModuleUsages.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListTerraformModuleUsagesSort string
+type ListSort string
 
-// Values of ListTerraformModuleUsagesSort.
+// Values of ListSort.
 const (
-	ListTerraformModuleUsagesSortModule            ListTerraformModuleUsagesSort = "module"
-	ListTerraformModuleUsagesSortNamespace         ListTerraformModuleUsagesSort = "namespace"
-	ListTerraformModuleUsagesSortParentModule      ListTerraformModuleUsagesSort = "parent-module"
-	ListTerraformModuleUsagesSortSource            ListTerraformModuleUsagesSort = "source"
-	ListTerraformModuleUsagesSortVersionsUsedCount ListTerraformModuleUsagesSort = "versions-used-count"
-	ListTerraformModuleUsagesSortWorkspacesCount   ListTerraformModuleUsagesSort = "workspaces-count"
+	ListSortModule            ListSort = "module"
+	ListSortNamespace         ListSort = "namespace"
+	ListSortParentModule      ListSort = "parent-module"
+	ListSortSource            ListSort = "source"
+	ListSortVersionsUsedCount ListSort = "versions-used-count"
+	ListSortWorkspacesCount   ListSort = "workspaces-count"
 )
 
-// ListTerraformModuleUsagesInclude is a value of the include parameter of ListTerraformModuleUsages.
-type ListTerraformModuleUsagesInclude string
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
 
-// Values of ListTerraformModuleUsagesInclude.
+// Values of ListInclude.
 const (
-	ListTerraformModuleUsagesIncludeNamespace ListTerraformModuleUsagesInclude = "namespace"
+	ListIncludeNamespace ListInclude = "namespace"
 )
+
+// This endpoint lists unique terraform module sources.
+func (c *Client) ListSourcesRaw(ctx context.Context, opts *ListSourcesOptions) (*client.Response, error) {
+	path := "/reports/module-sources"
+
+	params := url.Values{}
+	if opts != nil {
+		if opts.Query != "" {
+			params.Set("query", opts.Query)
+		}
+		if opts.PageNumber > 0 {
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
+		}
+		if opts.PageSize > 0 {
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &client.Response{Response: httpResp}, nil
+}
+
+// This endpoint lists unique terraform module sources.
+func (c *Client) ListSources(ctx context.Context, opts *ListSourcesOptions) (string, error) {
+	resp, err := c.ListSourcesRaw(ctx, opts)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("failed to read response body: %w", err)
+	}
+	return string(bodyBytes), nil
+}
+
+// ListSourcesOptions holds the optional parameters of ListSources. A nil value is valid.
+type ListSourcesOptions struct {
+	// The search string. Supports search by module source.
+	Query string
+	// Page number.
+	PageNumber int
+	// Page size.
+	PageSize int
+}

@@ -25,7 +25,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // Show details of a specific Cost Estimate phase.
-func (c *Client) GetCostEstimateRaw(ctx context.Context, costEstimate string, opts *GetCostEstimateOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, costEstimate string, opts *GetOptions) (*client.Response, error) {
 	path := "/cost-estimates/{cost_estimate}"
 	if costEstimate == "" {
 		return nil, fmt.Errorf("costEstimate must not be empty")
@@ -40,8 +40,8 @@ func (c *Client) GetCostEstimateRaw(ctx context.Context, costEstimate string, op
 }
 
 // Show details of a specific Cost Estimate phase.
-func (c *Client) GetCostEstimate(ctx context.Context, costEstimate string, opts *GetCostEstimateOptions) (*schemas.CostEstimate, error) {
-	resp, err := c.GetCostEstimateRaw(ctx, costEstimate, opts)
+func (c *Client) Get(ctx context.Context, costEstimate string, opts *GetOptions) (*schemas.CostEstimate, error) {
+	resp, err := c.GetRaw(ctx, costEstimate, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -58,13 +58,13 @@ func (c *Client) GetCostEstimate(ctx context.Context, costEstimate string, opts 
 	return &result.Data, nil
 }
 
-// GetCostEstimateOptions holds the optional parameters of GetCostEstimate. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetCostEstimateOptions struct {
+type GetOptions struct {
 }
 
 // This endpoint generates a temporary public URL, that can be used to download a [JSON formatted cost breakdown](https://www.infracost.io/docs/multi_project/report/#examples).
-func (c *Client) GetCostEstimateBreakdownRaw(ctx context.Context, costEstimate string, opts *GetCostEstimateBreakdownOptions) (*client.Response, error) {
+func (c *Client) GetBreakdownRaw(ctx context.Context, costEstimate string, opts *GetBreakdownOptions) (*client.Response, error) {
 	path := "/cost-estimates/{cost_estimate}/breakdown"
 	if costEstimate == "" {
 		return nil, fmt.Errorf("costEstimate must not be empty")
@@ -79,8 +79,8 @@ func (c *Client) GetCostEstimateBreakdownRaw(ctx context.Context, costEstimate s
 }
 
 // This endpoint generates a temporary public URL, that can be used to download a [JSON formatted cost breakdown](https://www.infracost.io/docs/multi_project/report/#examples).
-func (c *Client) GetCostEstimateBreakdown(ctx context.Context, costEstimate string, opts *GetCostEstimateBreakdownOptions) error {
-	resp, err := c.GetCostEstimateBreakdownRaw(ctx, costEstimate, opts)
+func (c *Client) GetBreakdown(ctx context.Context, costEstimate string, opts *GetBreakdownOptions) error {
+	resp, err := c.GetBreakdownRaw(ctx, costEstimate, opts)
 	if err != nil {
 		return err
 	}
@@ -89,13 +89,13 @@ func (c *Client) GetCostEstimateBreakdown(ctx context.Context, costEstimate stri
 	return nil
 }
 
-// GetCostEstimateBreakdownOptions holds the optional parameters of GetCostEstimateBreakdown. A nil value is valid.
+// GetBreakdownOptions holds the optional parameters of GetBreakdown. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetCostEstimateBreakdownOptions struct {
+type GetBreakdownOptions struct {
 }
 
 // This endpoint generates a temporary public URL, that can be used to download a raw `text/plan` output of the cost estimation.
-func (c *Client) GetCostEstimateLogRaw(ctx context.Context, costEstimate string, opts *GetCostEstimateLogOptions) (*client.Response, error) {
+func (c *Client) GetLogRaw(ctx context.Context, costEstimate string, opts *GetLogOptions) (*client.Response, error) {
 	path := "/cost-estimates/{cost_estimate}/output"
 	if costEstimate == "" {
 		return nil, fmt.Errorf("costEstimate must not be empty")
@@ -110,8 +110,8 @@ func (c *Client) GetCostEstimateLogRaw(ctx context.Context, costEstimate string,
 }
 
 // This endpoint generates a temporary public URL, that can be used to download a raw `text/plan` output of the cost estimation.
-func (c *Client) GetCostEstimateLog(ctx context.Context, costEstimate string, opts *GetCostEstimateLogOptions) (string, error) {
-	resp, err := c.GetCostEstimateLogRaw(ctx, costEstimate, opts)
+func (c *Client) GetLog(ctx context.Context, costEstimate string, opts *GetLogOptions) (string, error) {
+	resp, err := c.GetLogRaw(ctx, costEstimate, opts)
 	if err != nil {
 		return "", err
 	}
@@ -124,7 +124,7 @@ func (c *Client) GetCostEstimateLog(ctx context.Context, costEstimate string, op
 	return string(bodyBytes), nil
 }
 
-// GetCostEstimateLogOptions holds the optional parameters of GetCostEstimateLog. A nil value is valid.
+// GetLogOptions holds the optional parameters of GetLog. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetCostEstimateLogOptions struct {
+type GetLogOptions struct {
 }

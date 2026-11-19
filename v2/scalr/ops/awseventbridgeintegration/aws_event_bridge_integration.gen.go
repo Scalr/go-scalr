@@ -26,7 +26,7 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // This endpoint creates AWS EventBridge integration.
-func (c *Client) CreateAWSEventBridgeIntegrationRaw(ctx context.Context, req *schemas.AWSEventBridgeIntegrationRequest, opts *CreateAWSEventBridgeIntegrationOptions) (*client.Response, error) {
+func (c *Client) CreateRaw(ctx context.Context, req *schemas.AWSEventBridgeIntegrationRequest, opts *CreateOptions) (*client.Response, error) {
 	path := "/integrations/aws-event-bridge"
 
 	// Wrap request in JSON:API envelope
@@ -39,8 +39,8 @@ func (c *Client) CreateAWSEventBridgeIntegrationRaw(ctx context.Context, req *sc
 }
 
 // This endpoint creates AWS EventBridge integration.
-func (c *Client) CreateAWSEventBridgeIntegration(ctx context.Context, req *schemas.AWSEventBridgeIntegrationRequest, opts *CreateAWSEventBridgeIntegrationOptions) (*schemas.AWSEventBridgeIntegration, error) {
-	resp, err := c.CreateAWSEventBridgeIntegrationRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.AWSEventBridgeIntegrationRequest, opts *CreateOptions) (*schemas.AWSEventBridgeIntegration, error) {
+	resp, err := c.CreateRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -61,12 +61,12 @@ func (c *Client) CreateAWSEventBridgeIntegration(ctx context.Context, req *schem
 	return &result.Data, nil
 }
 
-// CreateAWSEventBridgeIntegrationOptions holds the optional parameters of CreateAWSEventBridgeIntegration. A nil value is valid.
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateAWSEventBridgeIntegrationOptions struct {
+type CreateOptions struct {
 }
 
-func (c *Client) DeleteAWSEventBridgeIntegrationRaw(ctx context.Context, awsEventBridgeIntegration string, opts *DeleteAWSEventBridgeIntegrationOptions) (*client.Response, error) {
+func (c *Client) DeleteRaw(ctx context.Context, awsEventBridgeIntegration string, opts *DeleteOptions) (*client.Response, error) {
 	path := "/integrations/aws-event-bridge/{aws_event_bridge_integration}"
 	if awsEventBridgeIntegration == "" {
 		return nil, fmt.Errorf("awsEventBridgeIntegration must not be empty")
@@ -80,8 +80,8 @@ func (c *Client) DeleteAWSEventBridgeIntegrationRaw(ctx context.Context, awsEven
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) DeleteAWSEventBridgeIntegration(ctx context.Context, awsEventBridgeIntegration string, opts *DeleteAWSEventBridgeIntegrationOptions) error {
-	resp, err := c.DeleteAWSEventBridgeIntegrationRaw(ctx, awsEventBridgeIntegration, opts)
+func (c *Client) Delete(ctx context.Context, awsEventBridgeIntegration string, opts *DeleteOptions) error {
+	resp, err := c.DeleteRaw(ctx, awsEventBridgeIntegration, opts)
 	if err != nil {
 		return err
 	}
@@ -90,13 +90,13 @@ func (c *Client) DeleteAWSEventBridgeIntegration(ctx context.Context, awsEventBr
 	return nil
 }
 
-// DeleteAWSEventBridgeIntegrationOptions holds the optional parameters of DeleteAWSEventBridgeIntegration. A nil value is valid.
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteAWSEventBridgeIntegrationOptions struct {
+type DeleteOptions struct {
 }
 
 // Show details of a specific AWS EventBridge integration.
-func (c *Client) GetAWSEventBridgeIntegrationRaw(ctx context.Context, awsEventBridgeIntegration string, opts *GetAWSEventBridgeIntegrationOptions) (*client.Response, error) {
+func (c *Client) GetRaw(ctx context.Context, awsEventBridgeIntegration string, opts *GetOptions) (*client.Response, error) {
 	path := "/integrations/aws-event-bridge/{aws_event_bridge_integration}"
 	if awsEventBridgeIntegration == "" {
 		return nil, fmt.Errorf("awsEventBridgeIntegration must not be empty")
@@ -111,8 +111,8 @@ func (c *Client) GetAWSEventBridgeIntegrationRaw(ctx context.Context, awsEventBr
 }
 
 // Show details of a specific AWS EventBridge integration.
-func (c *Client) GetAWSEventBridgeIntegration(ctx context.Context, awsEventBridgeIntegration string, opts *GetAWSEventBridgeIntegrationOptions) (*schemas.AWSEventBridgeIntegration, error) {
-	resp, err := c.GetAWSEventBridgeIntegrationRaw(ctx, awsEventBridgeIntegration, opts)
+func (c *Client) Get(ctx context.Context, awsEventBridgeIntegration string, opts *GetOptions) (*schemas.AWSEventBridgeIntegration, error) {
+	resp, err := c.GetRaw(ctx, awsEventBridgeIntegration, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -133,13 +133,13 @@ func (c *Client) GetAWSEventBridgeIntegration(ctx context.Context, awsEventBridg
 	return &result.Data, nil
 }
 
-// GetAWSEventBridgeIntegrationOptions holds the optional parameters of GetAWSEventBridgeIntegration. A nil value is valid.
+// GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetAWSEventBridgeIntegrationOptions struct {
+type GetOptions struct {
 }
 
-// listAWSEventBridgeIntegrationsRaw fetches one page of ListAWSEventBridgeIntegrations without decoding it.
-func (c *Client) listAWSEventBridgeIntegrationsRaw(ctx context.Context, opts *ListAWSEventBridgeIntegrationsOptions) (*client.Response, error) {
+// listRaw fetches one page of List without decoding it.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*client.Response, error) {
 	path := "/integrations/aws-event-bridge"
 
 	params := url.Values{}
@@ -170,18 +170,18 @@ func (c *Client) listAWSEventBridgeIntegrationsRaw(ctx context.Context, opts *Li
 
 // This endpoint returns a list of AWS EventBridge integrations.
 //
-// ListAWSEventBridgeIntegrations iterates over all results, fetching pages as needed. Stop early with break.
+// List iterates over all results, fetching pages as needed. Stop early with break.
 // Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
-// (default client.MaxPageSize). Use ListAWSEventBridgeIntegrationsPage to fetch a single page.
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
 //
-//	for item, err := range c.ListAWSEventBridgeIntegrations(ctx, opts) {
+//	for item, err := range c.List(ctx, opts) {
 //		if err != nil {
 //			return err
 //		}
 //		// use item
 //	}
-func (c *Client) ListAWSEventBridgeIntegrations(ctx context.Context, opts *ListAWSEventBridgeIntegrationsOptions) iter.Seq2[*schemas.AWSEventBridgeIntegration, error] {
-	var pageOpts ListAWSEventBridgeIntegrationsOptions
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.AWSEventBridgeIntegration, error] {
+	var pageOpts ListOptions
 	if opts != nil {
 		pageOpts = *opts
 	}
@@ -191,14 +191,14 @@ func (c *Client) ListAWSEventBridgeIntegrations(ctx context.Context, opts *ListA
 	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.AWSEventBridgeIntegration], error) {
 		o := pageOpts
 		o.PageNumber = page
-		return c.ListAWSEventBridgeIntegrationsPage(ctx, &o)
+		return c.ListPage(ctx, &o)
 	})
 }
 
-// ListAWSEventBridgeIntegrationsPage fetches a single page of results with its pagination metadata.
-// Use ListAWSEventBridgeIntegrations to iterate over all results.
-func (c *Client) ListAWSEventBridgeIntegrationsPage(ctx context.Context, opts *ListAWSEventBridgeIntegrationsOptions) (*client.Page[schemas.AWSEventBridgeIntegration], error) {
-	resp, err := c.listAWSEventBridgeIntegrationsRaw(ctx, opts)
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.AWSEventBridgeIntegration], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -229,35 +229,35 @@ func (c *Client) ListAWSEventBridgeIntegrationsPage(ctx context.Context, opts *L
 	return page, nil
 }
 
-// ListAWSEventBridgeIntegrationsOptions holds the optional parameters of ListAWSEventBridgeIntegrations. A nil value is valid.
-type ListAWSEventBridgeIntegrationsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of attributes.
-	Sort []ListAWSEventBridgeIntegrationsSort
+	Sort []ListSort
 	// Filter narrows the results. Unset fields are not sent.
-	Filter ListAWSEventBridgeIntegrationsFilter
+	Filter ListFilter
 }
 
-// ListAWSEventBridgeIntegrationsFilter holds the filters of ListAWSEventBridgeIntegrations.
-type ListAWSEventBridgeIntegrationsFilter struct {
+// ListFilter holds the filters of List.
+type ListFilter struct {
 	// Name sets filter[name]. Filter by Event Bridge integration name
 	Name string
 }
 
-// ListAWSEventBridgeIntegrationsSort is a value of the sort parameter of ListAWSEventBridgeIntegrations.
+// ListSort is a value of the sort parameter of List.
 // Use client.Desc for descending order.
-type ListAWSEventBridgeIntegrationsSort string
+type ListSort string
 
-// Values of ListAWSEventBridgeIntegrationsSort.
+// Values of ListSort.
 const (
-	ListAWSEventBridgeIntegrationsSortName ListAWSEventBridgeIntegrationsSort = "name"
+	ListSortName ListSort = "name"
 )
 
 // This endpoint updates AWS EventBridge integrations.
-func (c *Client) UpdateAWSEventBridgeIntegrationRaw(ctx context.Context, awsEventBridgeIntegration string, req *schemas.AWSEventBridgeIntegrationRequest, opts *UpdateAWSEventBridgeIntegrationOptions) (*client.Response, error) {
+func (c *Client) UpdateRaw(ctx context.Context, awsEventBridgeIntegration string, req *schemas.AWSEventBridgeIntegrationRequest, opts *UpdateOptions) (*client.Response, error) {
 	path := "/integrations/aws-event-bridge/{aws_event_bridge_integration}"
 	if awsEventBridgeIntegration == "" {
 		return nil, fmt.Errorf("awsEventBridgeIntegration must not be empty")
@@ -274,8 +274,8 @@ func (c *Client) UpdateAWSEventBridgeIntegrationRaw(ctx context.Context, awsEven
 }
 
 // This endpoint updates AWS EventBridge integrations.
-func (c *Client) UpdateAWSEventBridgeIntegration(ctx context.Context, awsEventBridgeIntegration string, req *schemas.AWSEventBridgeIntegrationRequest, opts *UpdateAWSEventBridgeIntegrationOptions) (*schemas.AWSEventBridgeIntegration, error) {
-	resp, err := c.UpdateAWSEventBridgeIntegrationRaw(ctx, awsEventBridgeIntegration, req, opts)
+func (c *Client) Update(ctx context.Context, awsEventBridgeIntegration string, req *schemas.AWSEventBridgeIntegrationRequest, opts *UpdateOptions) (*schemas.AWSEventBridgeIntegration, error) {
+	resp, err := c.UpdateRaw(ctx, awsEventBridgeIntegration, req, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +296,7 @@ func (c *Client) UpdateAWSEventBridgeIntegration(ctx context.Context, awsEventBr
 	return &result.Data, nil
 }
 
-// UpdateAWSEventBridgeIntegrationOptions holds the optional parameters of UpdateAWSEventBridgeIntegration. A nil value is valid.
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateAWSEventBridgeIntegrationOptions struct {
+type UpdateOptions struct {
 }

@@ -291,6 +291,26 @@ paths:
         "204":
           description: No content.
 
+  /ping:
+    get:
+      operationId: ping
+      description: Operation without x-resource, placed by naming.toml.
+      responses:
+        "200":
+          description: OK
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /login:
+    get:
+      operationId: login
+      description: Browser flow, skipped by naming.toml.
+      responses:
+        "302":
+          description: Redirect.
+
   /tags/{tag}:
     get:
       operationId: get_tag
