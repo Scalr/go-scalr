@@ -58,6 +58,9 @@ func (c *Client) Get(ctx context.Context, moduleVersion string, opts *GetOptions
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ModuleVersion    `json:"data"`
 		Included []map[string]interface{} `json:"included"`

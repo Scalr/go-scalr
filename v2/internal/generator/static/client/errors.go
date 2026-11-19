@@ -40,6 +40,10 @@ var (
 	ErrServerError = errors.New("server error")
 )
 
+// ErrNoContent is returned by operations that return content when the server answered
+// 204 No Content instead, e.g. a run log that isn't available yet.
+var ErrNoContent = errors.New("no content")
+
 // APIError is returned for any non-2xx response from the API.
 //
 // Use errors.Is with the sentinels above to check the kind of error, and errors.As to

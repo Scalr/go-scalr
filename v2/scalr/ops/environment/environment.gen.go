@@ -127,6 +127,9 @@ func (c *Client) AddToFavorites(ctx context.Context, environment string, opts *A
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -178,6 +181,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.EnvironmentRequest, op
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -348,6 +354,9 @@ func (c *Client) Get(ctx context.Context, environment string, opts *GetOptions) 
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -937,6 +946,9 @@ func (c *Client) Lock(ctx context.Context, environment string, req *schemas.EnvL
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -980,6 +992,9 @@ func (c *Client) RemoveFromFavorites(ctx context.Context, environment string, op
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -1102,6 +1117,9 @@ func (c *Client) Unlock(ctx context.Context, environment string, opts *UnlockOpt
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -1156,6 +1174,9 @@ func (c *Client) Update(ctx context.Context, environment string, req *schemas.En
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Environment      `json:"data"`
 		Included []map[string]interface{} `json:"included"`

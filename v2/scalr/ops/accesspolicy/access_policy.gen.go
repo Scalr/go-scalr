@@ -56,6 +56,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.AccessPolicyRequest, o
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AccessPolicy     `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -154,6 +157,9 @@ func (c *Client) Get(ctx context.Context, accessPolicy string, opts *GetOptions)
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AccessPolicy     `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -410,6 +416,9 @@ func (c *Client) Update(ctx context.Context, accessPolicy string, req *schemas.A
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AccessPolicy     `json:"data"`
 		Included []map[string]interface{} `json:"included"`

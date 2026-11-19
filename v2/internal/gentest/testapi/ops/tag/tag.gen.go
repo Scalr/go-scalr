@@ -59,6 +59,9 @@ func (c *Client) Get(ctx context.Context, tag string, opts *GetOptions) (*schema
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Tag              `json:"data"`
 		Included []map[string]interface{} `json:"included"`

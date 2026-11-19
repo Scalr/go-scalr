@@ -59,6 +59,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.VariableSetRequest, op
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.VariableSet      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -159,6 +162,9 @@ func (c *Client) Get(ctx context.Context, varSet string, opts *GetOptions) (*sch
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.VariableSet      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -389,6 +395,9 @@ func (c *Client) Update(ctx context.Context, varSet string, req *schemas.Variabl
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.VariableSet      `json:"data"`
 		Included []map[string]interface{} `json:"included"`

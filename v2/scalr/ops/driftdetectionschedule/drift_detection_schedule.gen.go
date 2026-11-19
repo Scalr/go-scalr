@@ -54,6 +54,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.DriftDetectionSchedule
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.DriftDetectionSchedule `json:"data"`
 		Included []map[string]interface{}       `json:"included"`
@@ -127,6 +130,9 @@ func (c *Client) Get(ctx context.Context, driftDetectionSchedule string, opts *G
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.DriftDetectionSchedule `json:"data"`
 		Included []map[string]interface{}       `json:"included"`
@@ -171,6 +177,9 @@ func (c *Client) Update(ctx context.Context, driftDetectionSchedule string, req 
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.DriftDetectionSchedule `json:"data"`
 		Included []map[string]interface{}       `json:"included"`

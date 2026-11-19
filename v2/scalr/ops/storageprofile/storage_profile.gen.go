@@ -46,6 +46,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.StorageProfileRequest,
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.StorageProfile   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -116,6 +119,9 @@ func (c *Client) Get(ctx context.Context, storageProfile string, opts *GetOption
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.StorageProfile   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -286,6 +292,9 @@ func (c *Client) Update(ctx context.Context, storageProfile string, req *schemas
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.StorageProfile   `json:"data"`
 		Included []map[string]interface{} `json:"included"`

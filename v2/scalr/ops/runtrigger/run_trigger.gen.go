@@ -44,6 +44,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.RunTriggerRequest, opt
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.RunTrigger       `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -127,6 +130,9 @@ func (c *Client) Get(ctx context.Context, runTrigger string, opts *GetOptions) (
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.RunTrigger       `json:"data"`
 		Included []map[string]interface{} `json:"included"`

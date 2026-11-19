@@ -5,6 +5,7 @@ package policycheck
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -47,6 +48,9 @@ func (c *Client) Get(ctx context.Context, policyCheck string, opts *GetOptions) 
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.PolicyCheck      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -89,14 +93,20 @@ func (c *Client) getLogRaw(ctx context.Context, policyCheck string, opts *GetLog
 }
 
 // Download the raw output of the OPA policy check stage.
-func (c *Client) GetLog(ctx context.Context, policyCheck string, opts *GetLogOptions) error {
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetLog(ctx context.Context, policyCheck string, opts *GetLogOptions) (io.ReadCloser, error) {
 	resp, err := c.getLogRaw(ctx, policyCheck, opts)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	return nil
+	if resp.StatusCode == http.StatusNoContent {
+		_ = resp.Body.Close()
+		return nil, client.ErrNoContent
+	}
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
 // GetLogOptions holds the optional parameters of GetLog. A nil value is valid.
@@ -128,6 +138,9 @@ func (c *Client) List(ctx context.Context, run string, opts *ListOptions) ([]*sc
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data []schemas.PolicyCheck `json:"data"`
 		Meta struct {
@@ -174,6 +187,9 @@ func (c *Client) Override(ctx context.Context, policyCheck string, opts *Overrid
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.PolicyCheck      `json:"data"`
 		Included []map[string]interface{} `json:"included"`

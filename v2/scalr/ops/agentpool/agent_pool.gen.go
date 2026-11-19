@@ -56,6 +56,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.AgentPoolRequest, opts
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AgentPool        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -156,6 +159,9 @@ func (c *Client) Get(ctx context.Context, agentPool string, opts *GetOptions) (*
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AgentPool        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -405,6 +411,9 @@ func (c *Client) Update(ctx context.Context, agentPool string, req *schemas.Agen
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AgentPool        `json:"data"`
 		Included []map[string]interface{} `json:"included"`

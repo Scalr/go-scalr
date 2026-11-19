@@ -56,6 +56,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.ServiceAccountRequest,
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ServiceAccount   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -121,6 +124,9 @@ func (c *Client) CreateAssumePolicy(ctx context.Context, serviceAccount string, 
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AssumeServiceAccountPolicy `json:"data"`
 		Included []map[string]interface{}           `json:"included"`
@@ -250,6 +256,9 @@ func (c *Client) Get(ctx context.Context, serviceAccount string, opts *GetOption
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ServiceAccount   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -317,6 +326,9 @@ func (c *Client) GetAssumePolicy(ctx context.Context, serviceAccount string, ass
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AssumeServiceAccountPolicy `json:"data"`
 		Included []map[string]interface{}           `json:"included"`
@@ -700,6 +712,9 @@ func (c *Client) Update(ctx context.Context, serviceAccount string, req *schemas
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ServiceAccount   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -769,6 +784,9 @@ func (c *Client) UpdateAssumePolicy(ctx context.Context, serviceAccount string, 
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AssumeServiceAccountPolicy `json:"data"`
 		Included []map[string]interface{}           `json:"included"`

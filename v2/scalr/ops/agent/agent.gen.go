@@ -89,6 +89,9 @@ func (c *Client) Get(ctx context.Context, agent string, opts *GetOptions) (*sche
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Agent            `json:"data"`
 		Included []map[string]interface{} `json:"included"`

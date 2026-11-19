@@ -46,6 +46,9 @@ func (c *Client) AssumeServiceAccount(ctx context.Context, req *schemas.AssumeSe
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result schemas.ServiceAccountTemporaryToken
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -89,6 +92,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.AccessTokenRequest, op
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AccessToken      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -153,6 +159,9 @@ func (c *Client) CreateAgentPoolToken(ctx context.Context, agentPool string, req
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AccessToken      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -217,6 +226,9 @@ func (c *Client) CreateServiceAccountToken(ctx context.Context, serviceAccount s
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AccessToken      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -310,6 +322,9 @@ func (c *Client) Get(ctx context.Context, accessToken string, opts *GetOptions) 
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AccessToken      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -789,6 +804,9 @@ func (c *Client) Update(ctx context.Context, accessToken string, req *schemas.Ac
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AccessToken      `json:"data"`
 		Included []map[string]interface{} `json:"included"`

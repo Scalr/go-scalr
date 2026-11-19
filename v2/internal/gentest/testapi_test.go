@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -217,7 +218,10 @@ func TestRequestMethodAndPath(t *testing.T) {
 		{
 			name: "plain text response",
 			call: func(c *testapi.Client) error {
-				_, err := c.Widgets.GetLogs(ctx, "wg-1", nil)
+				body, err := c.Widgets.GetLogs(ctx, "wg-1", nil)
+				if err == nil {
+					_ = body.Close()
+				}
 				return err
 			},
 			status: http.StatusOK, body: "log line",
@@ -544,20 +548,35 @@ func TestResponseDecoding(t *testing.T) {
 		}
 	})
 
-	t.Run("plain text", func(t *testing.T) {
+	t.Run("plain text stream", func(t *testing.T) {
 		c, _ := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "text/plain")
 			_, _ = io.WriteString(w, "line 1\nline 2\n")
 		})
-		got, err := c.Widgets.GetLogs(ctx, "wg-1", nil)
+		body, err := c.Widgets.GetLogs(ctx, "wg-1", nil)
 		if err != nil {
 			t.Fatalf("GetLogs: %v", err)
 		}
-		if got != "line 1\nline 2\n" {
+		defer func() { _ = body.Close() }()
+		got, err := io.ReadAll(body)
+		if err != nil {
+			t.Fatalf("read logs: %v", err)
+		}
+		if string(got) != "line 1\nline 2\n" {
 			t.Errorf("logs = %q", got)
 		}
 	})
 
+	t.Run("no content yet", func(t *testing.T) {
+		c, _ := newClient(t, respond(http.StatusNoContent, ""))
+		body, err := c.Widgets.GetLogs(ctx, "wg-1", nil)
+		if !errors.Is(err, client.ErrNoContent) {
+			t.Errorf("err = %v, want client.ErrNoContent", err)
+		}
+		if body != nil {
+			t.Error("body is not nil")
+		}
+	})
 	t.Run("large listing", func(t *testing.T) {
 		// Larger than the transport's buffers, so decoding reads the body after Do has returned.
 		ids := make([]string, 5000)
@@ -872,11 +891,12 @@ func TestOperationPlacedByNamingConfig(t *testing.T) {
 	c, api := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "pong")
 	})
-	got, err := c.System.Ping(context.Background(), nil)
+	body, err := c.System.Ping(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("Ping: %v", err)
 	}
-	if got != "pong" {
+	defer func() { _ = body.Close() }()
+	if got, _ := io.ReadAll(body); string(got) != "pong" {
 		t.Errorf("Ping = %q, want pong", got)
 	}
 	if req := api.last(t); req.Method != http.MethodGet || req.Path != "/ping" {
@@ -975,5 +995,43 @@ func TestUnexpectedContentType(t *testing.T) {
 	_, err := c.Widgets.Get(context.Background(), "wg-1", nil)
 	if err == nil || !strings.Contains(err.Error(), `unexpected response content type "text/csv"`) {
 		t.Errorf("err = %v, want an unexpected content type error", err)
+	}
+}
+
+// TestRedirectedDownload checks a redirect-only operation: the client follows the redirect
+// to another host and streams the file, without sending the API token there.
+func TestRedirectedDownload(t *testing.T) {
+	const content = "\x1f\x8b binary content"
+	var blobAuth atomic.Value
+	blob := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		blobAuth.Store(r.Header.Get("Authorization"))
+		_, _ = io.WriteString(w, content)
+	}))
+	t.Cleanup(blob.Close)
+	// Both servers listen on 127.0.0.1. Go drops the token only when redirecting to another
+	// host name (ports don't count), so address the blob server as localhost, like the
+	// separate storage host it stands for.
+	blobURL := strings.Replace(blob.URL, "127.0.0.1", "localhost", 1)
+
+	c, api := newClient(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, blobURL+"/files/wg-1.tar.gz", http.StatusFound)
+	})
+	body, err := c.Widgets.Download(context.Background(), "wg-1", nil)
+	if err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+	defer func() { _ = body.Close() }()
+	got, err := io.ReadAll(body)
+	if err != nil {
+		t.Fatalf("read download: %v", err)
+	}
+	if string(got) != content {
+		t.Errorf("content = %q, want %q", got, content)
+	}
+	if auth := api.last(t).Header.Get("Authorization"); auth == "" {
+		t.Error("the API request carried no token")
+	}
+	if auth, _ := blobAuth.Load().(string); auth != "" {
+		t.Errorf("the token was forwarded to the redirect target: %q", auth)
 	}
 }

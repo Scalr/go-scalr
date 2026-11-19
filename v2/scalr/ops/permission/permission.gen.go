@@ -46,6 +46,9 @@ func (c *Client) Get(ctx context.Context, permission string, opts *GetOptions) (
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Permission       `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -81,6 +84,9 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.Permis
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data []schemas.Permission `json:"data"`
 		Meta struct {

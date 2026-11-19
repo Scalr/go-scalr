@@ -50,6 +50,9 @@ func (c *Client) Create(ctx context.Context, workspace string, req *schemas.Prov
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ProviderConfigurationLink `json:"data"`
 		Included []map[string]interface{}          `json:"included"`
@@ -124,6 +127,9 @@ func (c *Client) Get(ctx context.Context, providerConfigurationLink string, opts
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ProviderConfigurationLink `json:"data"`
 		Included []map[string]interface{}          `json:"included"`
@@ -293,6 +299,9 @@ func (c *Client) Update(ctx context.Context, providerConfigurationLink string, r
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ProviderConfigurationLink `json:"data"`
 		Included []map[string]interface{}          `json:"included"`

@@ -39,6 +39,9 @@ func (c *Client) Get(ctx context.Context, opts *GetOptions) (*schemas.SecurityRu
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SecurityRules    `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -76,6 +79,9 @@ func (c *Client) Update(ctx context.Context, req *schemas.SecurityRulesRequest, 
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SecurityRules    `json:"data"`
 		Included []map[string]interface{} `json:"included"`

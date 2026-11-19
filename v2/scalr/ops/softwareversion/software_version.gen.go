@@ -48,6 +48,9 @@ func (c *Client) Get(ctx context.Context, softwareVersion string, opts *GetOptio
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SoftwareVersion  `json:"data"`
 		Included []map[string]interface{} `json:"included"`

@@ -126,7 +126,7 @@ type Operation struct {
 	IsList               bool          // Is this a listing operation
 	HasBody              bool          // Has request body
 	ReturnsData          bool          // Returns data (vs void)
-	ReturnsText          bool          // Returns plain text (not JSON)
+	ReturnsStream        bool          // Returns the response body as a stream (no JSON schema): io.ReadCloser
 	ReturnsRelationships bool          // Whether the return type has relationships field
 	UsesPlainJSON        bool          // True if request body is plain JSON (not JSON:API)
 	Unwrapped            bool          // Plain JSON response without a "data" envelope: decoded directly into the return type
@@ -190,17 +190,21 @@ func (g *Generator) parseOperation(
 
 	// Determine return type from response
 	if responses := op.Responses; responses != nil {
-		resp := successResponse(responses)
-		if resp != nil && resp.Value != nil {
+		switch resp := successResponse(responses); {
+		case resp != nil && resp.Value != nil:
 			operation.ReturnsData = true
-			returnType, isText, unwrapped := g.getResponseType(resp.Value, doc, path, method)
+			returnType, isStream, unwrapped := g.getResponseType(resp.Value, doc, path, method)
 			operation.Returns = returnType
-			operation.ReturnsText = isText
+			operation.ReturnsStream = isStream
 			operation.Unwrapped = unwrapped
 			operation.IsList = strings.Contains(operation.Returns, "[]")
 			operation.ReturnsRelationships = g.schemaHasRelationships(resp.Value, doc)
-		} else if responses.Status(204) != nil {
-			operation.ReturnsData = false
+		case hasRedirect(responses):
+			// Only a redirect, e.g. to a file in blob storage: the HTTP client follows it,
+			// and the content is returned as a stream.
+			operation.ReturnsData = true
+			operation.ReturnsStream = true
+			operation.Returns = "io.ReadCloser"
 		}
 	}
 
@@ -363,13 +367,13 @@ func (g *Generator) getResponseType(
 	// If no JSON:API content is found, assume it's plain text
 	if len(resp.Content) > 0 {
 		// Has content but not JSON:API - likely plain text or binary
-		return "string", true, false
+		return "io.ReadCloser", true, false
 	}
 
 	// No content schema defined at all in OpenAPI spec
 	// This typically means it returns plain text or binary data (like logs, files, etc.)
 	// Common for endpoints that stream logs or download files
-	return "string", true, false
+	return "io.ReadCloser", true, false
 }
 
 // getRequestBodyType extracts the request body type from a request body
@@ -591,4 +595,14 @@ func plainRequestName(schema string) string {
 		return schema
 	}
 	return schema + "Request"
+}
+
+// hasRedirect reports whether the responses declare a redirect status.
+func hasRedirect(responses *openapi3.Responses) bool {
+	for _, code := range []int{301, 302, 303, 307, 308} {
+		if responses.Status(code) != nil {
+			return true
+		}
+	}
+	return false
 }

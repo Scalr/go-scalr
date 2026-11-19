@@ -46,6 +46,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.VCSProviderRequest, op
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.VCSProvider      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -133,6 +136,9 @@ func (c *Client) Get(ctx context.Context, vcsProvider string, opts *GetOptions) 
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.VCSProvider      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -356,6 +362,9 @@ func (c *Client) Update(ctx context.Context, vcsProvider string, req *schemas.VC
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.VCSProvider      `json:"data"`
 		Included []map[string]interface{} `json:"included"`

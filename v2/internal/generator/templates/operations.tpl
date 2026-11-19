@@ -143,21 +143,32 @@ func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{
 {{if not .Paginated -}}
 {{if .Description}}// {{ .Description }}
 {{end -}}
+{{if .ReturnsStream -}}
+{{if .Description}}//
+{{end -}}
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+{{end -}}
 func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}, opts *{{ .Name }}Options) ({{if .ReturnsData}}{{.Returns}}, {{end}}error) {
 	resp, err := c.{{ .RawName }}(ctx{{range .PathParameters}}, {{.GoName}}{{end}}{{if .HasBody}}, req{{end}}, opts)
 	if err != nil {
-		return {{if .ReturnsData}}{{if .ReturnsText}}"", {{else}}nil, {{end}}{{end}}err
+		return {{if .ReturnsData}}nil, {{end}}err
 	}
+	{{if .ReturnsStream -}}
+	if resp.StatusCode == http.StatusNoContent {
+		_ = resp.Body.Close()
+		return nil, client.ErrNoContent
+	}
+	// The caller reads and closes the body.
+	return resp.Body, nil
+	{{else -}}
 	defer resp.Body.Close()
-	
+
 	{{if .ReturnsData -}}
-	{{if .ReturnsText -}}
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
-	{{else if .Unwrapped -}}
+	{{if .Unwrapped -}}
 	var result {{trimPrefix .Returns "*"}}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -208,6 +219,7 @@ func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.Go
 	{{end -}}
 	{{else -}}
 	return nil
+	{{end -}}
 	{{end -}}
 }
 {{end -}}

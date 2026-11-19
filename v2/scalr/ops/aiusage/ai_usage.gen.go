@@ -61,6 +61,9 @@ func (c *Client) Get(ctx context.Context, aiUsage string, opts *GetOptions) (*sc
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AIUsage          `json:"data"`
 		Included []map[string]interface{} `json:"included"`

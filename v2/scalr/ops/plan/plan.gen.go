@@ -48,6 +48,9 @@ func (c *Client) Get(ctx context.Context, plan string, opts *GetOptions) (*schem
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Plan             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -90,18 +93,20 @@ func (c *Client) getJSONOutputRaw(ctx context.Context, plan string, opts *GetJSO
 }
 
 // Download JSON formatted execution plan.
-func (c *Client) GetJSONOutput(ctx context.Context, plan string, opts *GetJSONOutputOptions) (string, error) {
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetJSONOutput(ctx context.Context, plan string, opts *GetJSONOutputOptions) (io.ReadCloser, error) {
 	resp, err := c.getJSONOutputRaw(ctx, plan, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		_ = resp.Body.Close()
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
 // GetJSONOutputOptions holds the optional parameters of GetJSONOutput. A nil value is valid.
@@ -139,18 +144,20 @@ func (c *Client) getLogRaw(ctx context.Context, plan string, opts *GetLogOptions
 }
 
 // Download the raw output of the terraform plan stage.
-func (c *Client) GetLog(ctx context.Context, plan string, opts *GetLogOptions) (string, error) {
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetLog(ctx context.Context, plan string, opts *GetLogOptions) (io.ReadCloser, error) {
 	resp, err := c.getLogRaw(ctx, plan, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		_ = resp.Body.Close()
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
 // GetLogOptions holds the optional parameters of GetLog. A nil value is valid.
@@ -187,18 +194,20 @@ func (c *Client) getSanitizedJSONOutputRaw(ctx context.Context, plan string, opt
 }
 
 // Download plan file in machine-readable format with sanitized sensitive values.
-func (c *Client) GetSanitizedJSONOutput(ctx context.Context, plan string, opts *GetSanitizedJSONOutputOptions) (string, error) {
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetSanitizedJSONOutput(ctx context.Context, plan string, opts *GetSanitizedJSONOutputOptions) (io.ReadCloser, error) {
 	resp, err := c.getSanitizedJSONOutputRaw(ctx, plan, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		_ = resp.Body.Close()
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
 // GetSanitizedJSONOutputOptions holds the optional parameters of GetSanitizedJSONOutput. A nil value is valid.

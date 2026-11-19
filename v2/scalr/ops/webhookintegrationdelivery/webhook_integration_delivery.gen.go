@@ -61,6 +61,9 @@ func (c *Client) Get(ctx context.Context, webhookDelivery string, opts *GetOptio
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.WebhookIntegrationDelivery `json:"data"`
 		Included []map[string]interface{}           `json:"included"`

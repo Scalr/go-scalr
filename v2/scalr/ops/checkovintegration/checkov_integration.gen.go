@@ -56,6 +56,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.CheckovIntegrationRequ
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.CheckovIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
@@ -149,6 +152,9 @@ func (c *Client) Get(ctx context.Context, integration string, opts *GetOptions) 
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.CheckovIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
@@ -381,6 +387,9 @@ func (c *Client) Update(ctx context.Context, integration string, req *schemas.Ch
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.CheckovIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`

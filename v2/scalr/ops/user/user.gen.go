@@ -56,6 +56,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.CreateUserRequest, opt
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.CreateUser       `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -149,6 +152,9 @@ func (c *Client) Get(ctx context.Context, user string, opts *GetOptions) (*schem
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.User             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -214,6 +220,9 @@ func (c *Client) InviteToAccount(ctx context.Context, account string, req *schem
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.AccountUser      `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -633,6 +642,9 @@ func (c *Client) Update(ctx context.Context, user string, req *schemas.UserReque
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.User             `json:"data"`
 		Included []map[string]interface{} `json:"included"`

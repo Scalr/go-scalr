@@ -46,6 +46,9 @@ func (c *Client) Get(ctx context.Context, policy string, opts *GetOptions) (*sch
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Policy           `json:"data"`
 		Included []map[string]interface{} `json:"included"`

@@ -46,6 +46,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.SAMLIntegrationRequest
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SAMLIntegration  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -120,6 +123,9 @@ func (c *Client) Get(ctx context.Context, samlIntegration string, opts *GetOptio
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SAMLIntegration  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -291,6 +297,9 @@ func (c *Client) Update(ctx context.Context, samlIntegration string, req *schema
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SAMLIntegration  `json:"data"`
 		Included []map[string]interface{} `json:"included"`

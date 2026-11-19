@@ -47,6 +47,9 @@ func (c *Client) Get(ctx context.Context, costEstimate string, opts *GetOptions)
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.CostEstimate     `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -79,14 +82,20 @@ func (c *Client) getBreakdownRaw(ctx context.Context, costEstimate string, opts 
 }
 
 // This endpoint generates a temporary public URL, that can be used to download a [JSON formatted cost breakdown](https://www.infracost.io/docs/multi_project/report/#examples).
-func (c *Client) GetBreakdown(ctx context.Context, costEstimate string, opts *GetBreakdownOptions) error {
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetBreakdown(ctx context.Context, costEstimate string, opts *GetBreakdownOptions) (io.ReadCloser, error) {
 	resp, err := c.getBreakdownRaw(ctx, costEstimate, opts)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	return nil
+	if resp.StatusCode == http.StatusNoContent {
+		_ = resp.Body.Close()
+		return nil, client.ErrNoContent
+	}
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
 // GetBreakdownOptions holds the optional parameters of GetBreakdown. A nil value is valid.
@@ -110,18 +119,20 @@ func (c *Client) getLogRaw(ctx context.Context, costEstimate string, opts *GetLo
 }
 
 // This endpoint generates a temporary public URL, that can be used to download a raw `text/plan` output of the cost estimation.
-func (c *Client) GetLog(ctx context.Context, costEstimate string, opts *GetLogOptions) (string, error) {
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetLog(ctx context.Context, costEstimate string, opts *GetLogOptions) (io.ReadCloser, error) {
 	resp, err := c.getLogRaw(ctx, costEstimate, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		_ = resp.Body.Close()
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
 // GetLogOptions holds the optional parameters of GetLog. A nil value is valid.

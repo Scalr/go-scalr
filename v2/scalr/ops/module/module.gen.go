@@ -47,6 +47,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.ModuleRequest, opts *C
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Module           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -131,6 +134,9 @@ func (c *Client) Get(ctx context.Context, module string, opts *GetOptions) (*sch
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Module           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -182,18 +188,20 @@ func (c *Client) getChangelogRaw(ctx context.Context, module string, opts *GetCh
 }
 
 // Returns the changelog content for the module.
-func (c *Client) GetChangelog(ctx context.Context, module string, opts *GetChangelogOptions) (string, error) {
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetChangelog(ctx context.Context, module string, opts *GetChangelogOptions) (io.ReadCloser, error) {
 	resp, err := c.getChangelogRaw(ctx, module, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		_ = resp.Body.Close()
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
 // GetChangelogOptions holds the optional parameters of GetChangelog. A nil value is valid.

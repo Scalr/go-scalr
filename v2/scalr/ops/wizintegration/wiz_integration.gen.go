@@ -56,6 +56,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.WizIntegrationRequest,
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.WizIntegration   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -148,6 +151,9 @@ func (c *Client) Get(ctx context.Context, wizIntegration string, opts *GetOption
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.WizIntegration   `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -332,6 +338,9 @@ func (c *Client) Update(ctx context.Context, wizIntegration string, req *schemas
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.WizIntegration   `json:"data"`
 		Included []map[string]interface{} `json:"included"`

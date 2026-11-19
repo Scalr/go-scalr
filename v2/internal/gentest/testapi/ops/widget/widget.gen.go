@@ -120,6 +120,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.WidgetRequest, opts *C
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Widget           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -211,6 +214,43 @@ func (c *Client) DeleteTags(ctx context.Context, widget string, req []schemas.Ta
 type DeleteTagsOptions struct {
 }
 
+// downloadRaw sends the Download request and returns the undecoded response; the caller closes its body.
+func (c *Client) downloadRaw(ctx context.Context, widget string, opts *DownloadOptions) (*http.Response, error) {
+	path := "/widgets/{widget}/download"
+	if widget == "" {
+		return nil, fmt.Errorf("widget must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// Redirect-only download, e.g. to blob storage.
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) Download(ctx context.Context, widget string, opts *DownloadOptions) (io.ReadCloser, error) {
+	resp, err := c.downloadRaw(ctx, widget, opts)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode == http.StatusNoContent {
+		_ = resp.Body.Close()
+		return nil, client.ErrNoContent
+	}
+	// The caller reads and closes the body.
+	return resp.Body, nil
+}
+
+// DownloadOptions holds the optional parameters of Download. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DownloadOptions struct {
+}
+
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, widget string, opts *GetOptions) (*http.Response, error) {
 	path := "/widgets/{widget}"
@@ -244,6 +284,9 @@ func (c *Client) Get(ctx context.Context, widget string, opts *GetOptions) (*sch
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Widget           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -289,18 +332,20 @@ func (c *Client) getLogsRaw(ctx context.Context, widget string, opts *GetLogsOpt
 }
 
 // Get widget logs as plain text.
-func (c *Client) GetLogs(ctx context.Context, widget string, opts *GetLogsOptions) (string, error) {
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetLogs(ctx context.Context, widget string, opts *GetLogsOptions) (io.ReadCloser, error) {
 	resp, err := c.getLogsRaw(ctx, widget, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		_ = resp.Body.Close()
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
 // GetLogsOptions holds the optional parameters of GetLogs. A nil value is valid.
@@ -331,6 +376,9 @@ func (c *Client) GetStats(ctx context.Context, widget string, opts *GetStatsOpti
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result schemas.WidgetStats
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -537,6 +585,9 @@ func (c *Client) ListOutputs(ctx context.Context, widget string, opts *ListOutpu
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data []schemas.WidgetOutput `json:"data"`
 		Meta struct {
@@ -583,6 +634,9 @@ func (c *Client) ListTags(ctx context.Context, widget string, opts *ListTagsOpti
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data []schemas.Tag `json:"data"`
 		Meta struct {
@@ -660,6 +714,9 @@ func (c *Client) Refresh(ctx context.Context, widget string, opts *RefreshOption
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Widget           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -705,6 +762,9 @@ func (c *Client) Update(ctx context.Context, widget string, req *schemas.WidgetR
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Widget           `json:"data"`
 		Included []map[string]interface{} `json:"included"`

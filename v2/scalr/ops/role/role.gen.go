@@ -56,6 +56,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.RoleRequest, opts *Cre
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Role             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -150,6 +153,9 @@ func (c *Client) Get(ctx context.Context, role string, opts *GetOptions) (*schem
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Role             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -362,6 +368,9 @@ func (c *Client) Update(ctx context.Context, role string, req *schemas.RoleReque
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Role             `json:"data"`
 		Included []map[string]interface{} `json:"included"`

@@ -63,6 +63,9 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.UsageS
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data []schemas.UsageStatistic `json:"data"`
 		Meta struct {

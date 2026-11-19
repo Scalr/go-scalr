@@ -58,6 +58,9 @@ func (c *Client) Get(ctx context.Context, providerUsage string, opts *GetOptions
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.TerraformProviderUsage `json:"data"`
 		Included []map[string]interface{}       `json:"included"`
@@ -236,6 +239,9 @@ func (c *Client) ListSources(ctx context.Context, opts *ListSourcesOptions) ([]*
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data []schemas.TerraformProviderUsageSource `json:"data"`
 		Meta struct {

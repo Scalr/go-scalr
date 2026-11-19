@@ -46,6 +46,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.SplunkIntegrationReque
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SplunkIntegration `json:"data"`
 		Included []map[string]interface{}  `json:"included"`
@@ -119,6 +122,9 @@ func (c *Client) Get(ctx context.Context, splunkIntegration string, opts *GetOpt
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SplunkIntegration `json:"data"`
 		Included []map[string]interface{}  `json:"included"`
@@ -282,6 +288,9 @@ func (c *Client) Update(ctx context.Context, splunkIntegration string, req *sche
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SplunkIntegration `json:"data"`
 		Included []map[string]interface{}  `json:"included"`

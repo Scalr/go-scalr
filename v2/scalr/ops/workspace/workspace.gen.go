@@ -128,6 +128,9 @@ func (c *Client) AddToFavorites(ctx context.Context, workspace string, opts *Add
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -209,6 +212,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.WorkspaceRequest, opts
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -254,6 +260,9 @@ func (c *Client) CreateSSHKeyLink(ctx context.Context, workspace string, req *sc
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -491,6 +500,9 @@ func (c *Client) Get(ctx context.Context, workspace string, opts *GetOptions) (*
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -870,6 +882,9 @@ func (c *Client) ListOutputs(ctx context.Context, workspace string, opts *ListOu
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data []schemas.WorkspaceOutput `json:"data"`
 		Meta struct {
@@ -1197,6 +1212,9 @@ func (c *Client) Lock(ctx context.Context, workspace string, req *schemas.Reason
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -1240,6 +1258,9 @@ func (c *Client) RemoveFromFavorites(ctx context.Context, workspace string, opts
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -1433,6 +1454,9 @@ func (c *Client) Resync(ctx context.Context, workspace string, opts *ResyncOptio
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ConfigurationVersion `json:"data"`
 		Included []map[string]interface{}     `json:"included"`
@@ -1478,6 +1502,9 @@ func (c *Client) SetSchedule(ctx context.Context, workspace string, req *schemas
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -1521,6 +1548,9 @@ func (c *Client) Unlock(ctx context.Context, workspace string, opts *UnlockOptio
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -1565,6 +1595,9 @@ func (c *Client) Update(ctx context.Context, workspace string, req *schemas.Work
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Workspace        `json:"data"`
 		Included []map[string]interface{} `json:"included"`

@@ -281,6 +281,9 @@ func (c *Client) SignCSR(ctx context.Context, agentPool string, req *schemas.Cer
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result schemas.CertificateSigningResponse
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err

@@ -46,6 +46,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.WorkloadIdentityProvid
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.WorkloadIdentityProvider `json:"data"`
 		Included []map[string]interface{}         `json:"included"`
@@ -120,6 +123,9 @@ func (c *Client) Get(ctx context.Context, workloadIdentityProvider string, opts 
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.WorkloadIdentityProvider `json:"data"`
 		Included []map[string]interface{}         `json:"included"`
@@ -299,6 +305,9 @@ func (c *Client) Update(ctx context.Context, workloadIdentityProvider string, re
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.WorkloadIdentityProvider `json:"data"`
 		Included []map[string]interface{}         `json:"included"`

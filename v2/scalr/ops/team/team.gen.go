@@ -56,6 +56,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.TeamRequest, opts *Cre
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Team             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -151,6 +154,9 @@ func (c *Client) Get(ctx context.Context, team string, opts *GetOptions) (*schem
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Team             `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -371,6 +377,9 @@ func (c *Client) Update(ctx context.Context, team string, req *schemas.TeamReque
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Team             `json:"data"`
 		Included []map[string]interface{} `json:"included"`

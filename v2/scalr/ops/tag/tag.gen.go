@@ -46,6 +46,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.TagRequest, opts *Crea
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Tag              `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -120,6 +123,9 @@ func (c *Client) Get(ctx context.Context, tag string, opts *GetOptions) (*schema
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Tag              `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -303,6 +309,9 @@ func (c *Client) Update(ctx context.Context, tag string, req *schemas.TagRequest
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.Tag              `json:"data"`
 		Included []map[string]interface{} `json:"included"`

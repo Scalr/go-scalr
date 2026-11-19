@@ -58,6 +58,9 @@ func (c *Client) Get(ctx context.Context, resourceUsage string, opts *GetOptions
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.TerraformResourceUsage `json:"data"`
 		Included []map[string]interface{}       `json:"included"`
@@ -241,6 +244,9 @@ func (c *Client) ListProviders(ctx context.Context, opts *ListProvidersOptions) 
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data []schemas.TerraformResourceUsageProviderType `json:"data"`
 		Meta struct {

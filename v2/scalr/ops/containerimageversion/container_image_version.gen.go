@@ -61,6 +61,9 @@ func (c *Client) Get(ctx context.Context, containerImageVersion string, opts *Ge
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ContainerImageVersion `json:"data"`
 		Included []map[string]interface{}      `json:"included"`

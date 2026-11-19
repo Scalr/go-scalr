@@ -47,6 +47,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.ConfigurationVersionRe
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ConfigurationVersion `json:"data"`
 		Included []map[string]interface{}     `json:"included"`
@@ -83,18 +86,20 @@ func (c *Client) downloadRaw(ctx context.Context, configurationVersion string, o
 }
 
 // Download tar.gz archive with terraform configuration templates.
-func (c *Client) Download(ctx context.Context, configurationVersion string, opts *DownloadOptions) (string, error) {
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) Download(ctx context.Context, configurationVersion string, opts *DownloadOptions) (io.ReadCloser, error) {
 	resp, err := c.downloadRaw(ctx, configurationVersion, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		_ = resp.Body.Close()
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
 // DownloadOptions holds the optional parameters of Download. A nil value is valid.
@@ -135,6 +140,9 @@ func (c *Client) Get(ctx context.Context, configurationVersion string, opts *Get
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ConfigurationVersion `json:"data"`
 		Included []map[string]interface{}     `json:"included"`

@@ -290,6 +290,23 @@ paths:
             text/plain:
               schema:
                 type: string
+        "204":
+          description: The logs are not available yet.
+
+  /widgets/{widget}/download:
+    get:
+      operationId: download_widget
+      x-resource: Widget
+      description: Redirect-only download, e.g. to blob storage.
+      parameters:
+        - name: widget
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect to the file.
 
   /widgets/{widget}/relationships/tags:
     get:

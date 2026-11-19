@@ -56,6 +56,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.WebhookIntegrationRequ
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.WebhookIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
@@ -141,6 +144,9 @@ func (c *Client) Get(ctx context.Context, webhook string, opts *GetOptions) (*sc
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.WebhookIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`
@@ -343,6 +349,9 @@ func (c *Client) Update(ctx context.Context, webhook string, req *schemas.Webhoo
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.WebhookIntegration `json:"data"`
 		Included []map[string]interface{}   `json:"included"`

@@ -4,7 +4,6 @@ package system
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"net/http"
 
@@ -33,18 +32,20 @@ func (c *Client) pingRaw(ctx context.Context, opts *PingOptions) (*http.Response
 }
 
 // Operation without x-resource, placed by naming.toml.
-func (c *Client) Ping(ctx context.Context, opts *PingOptions) (string, error) {
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) Ping(ctx context.Context, opts *PingOptions) (io.ReadCloser, error) {
 	resp, err := c.pingRaw(ctx, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		_ = resp.Body.Close()
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
 // PingOptions holds the optional parameters of Ping. A nil value is valid.

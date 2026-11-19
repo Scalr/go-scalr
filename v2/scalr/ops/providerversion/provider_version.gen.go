@@ -46,6 +46,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.ProviderVersionRequest
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ProviderVersion  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -133,6 +136,9 @@ func (c *Client) Get(ctx context.Context, providerVersion string, opts *GetOptio
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ProviderVersion  `json:"data"`
 		Included []map[string]interface{} `json:"included"`

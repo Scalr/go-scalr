@@ -79,6 +79,9 @@ func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*sc
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SlackConnection  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -126,6 +129,9 @@ func (c *Client) GetChannel(ctx context.Context, account string, channelID strin
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result schemas.SlackChannel
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err

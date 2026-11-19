@@ -56,6 +56,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.InfracostIntegrationRe
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.InfracostIntegration `json:"data"`
 		Included []map[string]interface{}     `json:"included"`
@@ -148,6 +151,9 @@ func (c *Client) Get(ctx context.Context, infracostIntegration string, opts *Get
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.InfracostIntegration `json:"data"`
 		Included []map[string]interface{}     `json:"included"`
@@ -348,6 +354,9 @@ func (c *Client) Update(ctx context.Context, infracostIntegration string, req *s
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.InfracostIntegration `json:"data"`
 		Included []map[string]interface{}     `json:"included"`

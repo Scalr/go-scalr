@@ -50,6 +50,9 @@ func (c *Client) Create(ctx context.Context, testConfiguration string, req *sche
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ModuleTestProviderConfigurationLink `json:"data"`
 		Included []map[string]interface{}                    `json:"included"`
@@ -134,6 +137,9 @@ func (c *Client) Get(ctx context.Context, moduleTestProviderConfigurationLink st
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ModuleTestProviderConfigurationLink `json:"data"`
 		Included []map[string]interface{}                    `json:"included"`
@@ -298,6 +304,9 @@ func (c *Client) Update(ctx context.Context, moduleTestProviderConfigurationLink
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ModuleTestProviderConfigurationLink `json:"data"`
 		Included []map[string]interface{}                    `json:"included"`

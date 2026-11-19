@@ -60,6 +60,9 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.Terraf
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data []schemas.TerraformModuleUsageVersion `json:"data"`
 		Meta struct {

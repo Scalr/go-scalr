@@ -56,6 +56,9 @@ func (c *Client) Get(ctx context.Context, testConfiguration string, opts *GetOpt
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.TestConfiguration `json:"data"`
 		Included []map[string]interface{}  `json:"included"`
@@ -110,6 +113,9 @@ func (c *Client) Update(ctx context.Context, module string, req *schemas.TestCon
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.TestConfiguration `json:"data"`
 		Included []map[string]interface{}  `json:"included"`

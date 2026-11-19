@@ -38,6 +38,9 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.EventD
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data []schemas.EventDefinition `json:"data"`
 		Meta struct {

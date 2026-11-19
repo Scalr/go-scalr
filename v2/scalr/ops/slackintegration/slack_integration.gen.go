@@ -46,6 +46,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.SlackIntegrationReques
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SlackIntegration `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -130,6 +133,9 @@ func (c *Client) Get(ctx context.Context, slackIntegration string, opts *GetOpti
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SlackIntegration `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -320,6 +326,9 @@ func (c *Client) Update(ctx context.Context, slackIntegration string, req *schem
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SlackIntegration `json:"data"`
 		Included []map[string]interface{} `json:"included"`

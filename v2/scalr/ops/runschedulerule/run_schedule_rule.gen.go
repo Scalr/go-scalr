@@ -46,6 +46,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.RunScheduleRuleRequest
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.RunScheduleRule  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -129,6 +132,9 @@ func (c *Client) Get(ctx context.Context, runScheduleRule string, opts *GetOptio
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.RunScheduleRule  `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -308,6 +314,9 @@ func (c *Client) Update(ctx context.Context, runScheduleRule string, req *schema
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.RunScheduleRule  `json:"data"`
 		Included []map[string]interface{} `json:"included"`

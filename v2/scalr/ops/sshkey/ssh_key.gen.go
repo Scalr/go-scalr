@@ -46,6 +46,9 @@ func (c *Client) Create(ctx context.Context, req *schemas.SSHKeyRequest, opts *C
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SSHKey           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -120,6 +123,9 @@ func (c *Client) Get(ctx context.Context, accountSSHKey string, opts *GetOptions
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SSHKey           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
@@ -309,6 +315,9 @@ func (c *Client) Update(ctx context.Context, accountSSHKey string, req *schemas.
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.SSHKey           `json:"data"`
 		Included []map[string]interface{} `json:"included"`
