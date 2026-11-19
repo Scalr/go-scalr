@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -26,19 +27,6 @@ type TestConfiguration struct {
 	Attributes    TestConfigurationAttributes    `json:"attributes"`
 	Relationships TestConfigurationRelationships `json:"relationships"`
 	Links         *TestConfigurationLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TestConfiguration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TestConfiguration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "test-configurations"
 }
 
 // TestConfigurationAttributes holds the attributes for TestConfiguration (response)
@@ -108,49 +96,6 @@ func (r *TestConfigurationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *TestConfigurationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Module
-	if r.Module != nil && r.Module.ID != "" {
-		key := r.Module.Type + ":" + r.Module.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Module
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Module = &full
-			}
-		}
-	}
-	// Populate to-one relationship: SoftwareVersion
-	if r.SoftwareVersion != nil && r.SoftwareVersion.ID != "" {
-		key := r.SoftwareVersion.Type + ":" + r.SoftwareVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full SoftwareVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.SoftwareVersion = &full
-			}
-		}
-	}
-}
-
 // TestConfigurationLinks holds the resource links for TestConfiguration (response only).
 type TestConfigurationLinks struct {
 	Self string `json:"self"`
@@ -174,16 +119,6 @@ func (r TestConfigurationRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TestConfigurationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TestConfigurationRequest) GetResourceType() string {
-	return "test-configurations"
-}
-
 // TestConfigurationAttributesRequest holds the attributes for TestConfiguration (request)
 type TestConfigurationAttributesRequest struct {
 	// Indicates whether the test configuration is enabled.
@@ -199,5 +134,14 @@ type TestConfigurationAttributesRequest struct {
 // TestConfigurationRelationshipsRequest holds the relationships for TestConfiguration (request)
 type TestConfigurationRelationshipsRequest struct {
 	// The software version this test configuration belongs to.
-	SoftwareVersion *value.Value[SoftwareVersion] `json:"software-version,omitzero"`
+	SoftwareVersion *value.Value[string] `json:"software-version,omitzero"` // ID of the related software-versions
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r TestConfigurationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.SoftwareVersion.IsSet() {
+		rels["software-version"] = jsonapi.ToOne("software-versions", r.SoftwareVersion)
+	}
+	return json.Marshal(rels)
 }

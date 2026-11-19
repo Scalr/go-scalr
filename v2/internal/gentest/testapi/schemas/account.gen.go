@@ -16,19 +16,6 @@ type Account struct {
 	Attributes AccountAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Account) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Account) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "accounts"
-}
-
 // AccountAttributes holds the attributes for Account (response)
 type AccountAttributes struct {
 	Name string `json:"name"`
@@ -49,16 +36,6 @@ func (r AccountRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "accounts"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AccountRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AccountRequest) GetResourceType() string {
-	return "accounts"
 }
 
 // AccountAttributesRequest holds the attributes for Account (request)

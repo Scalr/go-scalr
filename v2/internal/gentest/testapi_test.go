@@ -239,7 +239,7 @@ func TestRequestMethodAndPath(t *testing.T) {
 		{
 			name: "add relationship",
 			call: func(c *testapi.Client) error {
-				return c.Widgets.AddTags(ctx, "wg-1", []schemas.Tag{{ID: "tag-1"}}, nil)
+				return c.Widgets.AddTags(ctx, "wg-1", []string{"tag-1"}, nil)
 			},
 			status:     http.StatusNoContent,
 			wantMethod: http.MethodPost, wantPath: "/widgets/wg-1/relationships/tags",
@@ -247,7 +247,7 @@ func TestRequestMethodAndPath(t *testing.T) {
 		{
 			name: "delete relationship",
 			call: func(c *testapi.Client) error {
-				return c.Widgets.DeleteTags(ctx, "wg-1", []schemas.Tag{{ID: "tag-1"}}, nil)
+				return c.Widgets.DeleteTags(ctx, "wg-1", []string{"tag-1"}, nil)
 			},
 			status:     http.StatusNoContent,
 			wantMethod: http.MethodDelete, wantPath: "/widgets/wg-1/relationships/tags",
@@ -428,8 +428,8 @@ func TestRequestBodies(t *testing.T) {
 				// Priority and Kind are left unset and must not be sent.
 			},
 			Relationships: schemas.WidgetRelationshipsRequest{
-				Account: value.Set(schemas.Account{ID: "acc-1"}),
-				Tags:    value.Set([]schemas.Tag{{ID: "tag-1"}, {ID: "tag-2"}}),
+				Account: value.Set("acc-1"),
+				Tags:    value.Set([]string{"tag-1", "tag-2"}),
 			},
 		}, nil)
 		if err != nil {
@@ -458,7 +458,7 @@ func TestRequestBodies(t *testing.T) {
 				Priority: priority,
 			},
 			Relationships: schemas.WidgetRelationshipsRequest{
-				Account: &value.Value[schemas.Account]{},
+				Account: &value.Value[string]{},
 			},
 		}, nil)
 		if err != nil {
@@ -476,7 +476,7 @@ func TestRequestBodies(t *testing.T) {
 
 	t.Run("relationship identifiers", func(t *testing.T) {
 		c, api := newClient(t, respond(http.StatusNoContent, ""))
-		if err := c.Widgets.AddTags(ctx, "wg-1", []schemas.Tag{{ID: "tag-1"}, {ID: "tag-2"}}, nil); err != nil {
+		if err := c.Widgets.AddTags(ctx, "wg-1", []string{"tag-1", "tag-2"}, nil); err != nil {
 			t.Fatalf("AddTags: %v", err)
 		}
 		assertJSONEqual(
@@ -1083,4 +1083,19 @@ func TestNestedObjects(t *testing.T) {
 			"labels": {"team": "core"}
 		}, "relationships": {}}}`)
 	})
+}
+
+func TestClearRelationships(t *testing.T) {
+	c, api := newClient(t, respond(http.StatusOK, widgetDoc))
+	_, err := c.Widgets.Update(context.Background(), "wg-1", &schemas.WidgetRequest{
+		Relationships: schemas.WidgetRelationshipsRequest{
+			Account: value.Null[string](),
+			Tags:    value.Null[[]string](),
+		},
+	}, nil)
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	assertJSONEqual(t, api.last(t).Body, `{"data": {"type": "widgets", "attributes": {},
+		"relationships": {"account": {"data": null}, "tags": {"data": []}}}}`)
 }

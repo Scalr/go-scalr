@@ -4,6 +4,7 @@ package gpgkey
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"iter"
 	"net/http"
@@ -30,7 +31,7 @@ func (c *Client) createRaw(ctx context.Context, req *schemas.GPGKeyRequest, opts
 	path := "/gpg-keys"
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -50,8 +51,8 @@ func (c *Client) Create(ctx context.Context, req *schemas.GPGKeyRequest, opts *C
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.GPGKey           `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.GPGKey    `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -133,8 +134,8 @@ func (c *Client) Get(ctx context.Context, gpgKey string, opts *GetOptions) (*sch
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.GPGKey           `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.GPGKey    `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -223,7 +224,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -272,7 +273,7 @@ func (c *Client) updateRaw(ctx context.Context, gpgKey string, req *schemas.GPGK
 	path = strings.ReplaceAll(path, "{gpg_key}", url.PathEscape(gpgKey))
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -292,8 +293,8 @@ func (c *Client) Update(ctx context.Context, gpgKey string, req *schemas.GPGKeyR
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.GPGKey           `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.GPGKey    `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err

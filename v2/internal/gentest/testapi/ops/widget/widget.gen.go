@@ -4,6 +4,7 @@ package widget
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"iter"
@@ -13,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/client"
+	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/schemas"
 )
 
@@ -27,22 +29,14 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // addTagsRaw sends the AddTags request and returns the undecoded response; the caller closes its body.
-func (c *Client) addTagsRaw(ctx context.Context, widget string, req []schemas.Tag, opts *AddTagsOptions) (*http.Response, error) {
+func (c *Client) addTagsRaw(ctx context.Context, widget string, ids []string, opts *AddTagsOptions) (*http.Response, error) {
 	path := "/widgets/{widget}/relationships/tags"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("tags", ids)
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -51,8 +45,8 @@ func (c *Client) addTagsRaw(ctx context.Context, widget string, req []schemas.Ta
 }
 
 // Add tags to a widget.
-func (c *Client) AddTags(ctx context.Context, widget string, req []schemas.Tag, opts *AddTagsOptions) error {
-	resp, err := c.addTagsRaw(ctx, widget, req, opts)
+func (c *Client) AddTags(ctx context.Context, widget string, ids []string, opts *AddTagsOptions) error {
+	resp, err := c.addTagsRaw(ctx, widget, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -104,7 +98,7 @@ func (c *Client) createRaw(ctx context.Context, req *schemas.WidgetRequest, opts
 	path := "/widgets"
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -124,16 +118,15 @@ func (c *Client) Create(ctx context.Context, req *schemas.WidgetRequest, opts *C
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Widget           `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Widget    `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -175,22 +168,14 @@ type DeleteOptions struct {
 }
 
 // deleteTagsRaw sends the DeleteTags request and returns the undecoded response; the caller closes its body.
-func (c *Client) deleteTagsRaw(ctx context.Context, widget string, req []schemas.Tag, opts *DeleteTagsOptions) (*http.Response, error) {
+func (c *Client) deleteTagsRaw(ctx context.Context, widget string, ids []string, opts *DeleteTagsOptions) (*http.Response, error) {
 	path := "/widgets/{widget}/relationships/tags"
 	if widget == "" {
 		return nil, fmt.Errorf("widget must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("tags", ids)
 	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -199,8 +184,8 @@ func (c *Client) deleteTagsRaw(ctx context.Context, widget string, req []schemas
 }
 
 // Remove tags from a widget.
-func (c *Client) DeleteTags(ctx context.Context, widget string, req []schemas.Tag, opts *DeleteTagsOptions) error {
-	resp, err := c.deleteTagsRaw(ctx, widget, req, opts)
+func (c *Client) DeleteTags(ctx context.Context, widget string, ids []string, opts *DeleteTagsOptions) error {
+	resp, err := c.deleteTagsRaw(ctx, widget, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -288,16 +273,15 @@ func (c *Client) Get(ctx context.Context, widget string, opts *GetOptions) (*sch
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Widget           `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Widget    `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -489,7 +473,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -500,9 +484,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Pagination: result.Meta.Pagination,
 	}
 	for i := range result.Data {
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 		page.Items[i] = &result.Data[i]
 	}
@@ -593,7 +576,7 @@ func (c *Client) ListOutputs(ctx context.Context, widget string, opts *ListOutpu
 		Meta struct {
 			Pagination *client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -642,7 +625,7 @@ func (c *Client) ListTags(ctx context.Context, widget string, opts *ListTagsOpti
 		Meta struct {
 			Pagination *client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -718,16 +701,15 @@ func (c *Client) Refresh(ctx context.Context, widget string, opts *RefreshOption
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Widget           `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Widget    `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -746,7 +728,7 @@ func (c *Client) updateRaw(ctx context.Context, widget string, req *schemas.Widg
 	path = strings.ReplaceAll(path, "{widget}", url.PathEscape(widget))
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -766,16 +748,15 @@ func (c *Client) Update(ctx context.Context, widget string, req *schemas.WidgetR
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Widget           `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Widget    `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }

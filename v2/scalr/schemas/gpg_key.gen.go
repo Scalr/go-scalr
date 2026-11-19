@@ -17,19 +17,6 @@ type GPGKey struct {
 	Attributes GPGKeyAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r GPGKey) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r GPGKey) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "gpg-keys"
-}
-
 // GPGKeyAttributes holds the attributes for GPGKey (response)
 type GPGKeyAttributes struct {
 	// The full ASCII-armored public GPG key.
@@ -61,16 +48,6 @@ func (r GPGKeyRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "gpg-keys"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r GPGKeyRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r GPGKeyRequest) GetResourceType() string {
-	return "gpg-keys"
 }
 
 // GPGKeyAttributesRequest holds the attributes for GPGKey (request)

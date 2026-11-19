@@ -41,19 +41,6 @@ type ContainerImage struct {
 	Links         *ContainerImageLinks        `json:"links,omitempty"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ContainerImage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ContainerImage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "container-images"
-}
-
 // ContainerImageAttributes holds the attributes for ContainerImage (response)
 type ContainerImageAttributes struct {
 	// The resource creation timestamp.
@@ -111,37 +98,6 @@ func (r *ContainerImageRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ContainerImageRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: LatestVersion
-	if r.LatestVersion != nil && r.LatestVersion.ID != "" {
-		key := r.LatestVersion.Type + ":" + r.LatestVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ContainerImageVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.LatestVersion = &full
-			}
-		}
-	}
-}
-
 // ContainerImageLinks holds the resource links for ContainerImage (response only).
 type ContainerImageLinks struct {
 	Self string `json:"self"`
@@ -165,16 +121,6 @@ func (r ContainerImageRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ContainerImageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ContainerImageRequest) GetResourceType() string {
-	return "container-images"
-}
-
 // ContainerImageAttributesRequest holds the attributes for ContainerImage (request)
 type ContainerImageAttributesRequest struct {
 	// Public OCI registry URL. Defaults to Docker Hub when omitted and cannot be changed after registration.
@@ -185,4 +131,10 @@ type ContainerImageAttributesRequest struct {
 
 // ContainerImageRelationshipsRequest holds the relationships for ContainerImage (request)
 type ContainerImageRelationshipsRequest struct {
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ContainerImageRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

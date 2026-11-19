@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -17,19 +18,6 @@ type ContainerImageVersion struct {
 	Attributes    ContainerImageVersionAttributes    `json:"attributes"`
 	Relationships ContainerImageVersionRelationships `json:"relationships"`
 	Links         *ContainerImageVersionLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ContainerImageVersion) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ContainerImageVersion) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "container-image-versions"
 }
 
 // ContainerImageVersionAttributes holds the attributes for ContainerImageVersion (response)
@@ -81,37 +69,6 @@ func (r *ContainerImageVersionRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ContainerImageVersionRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: ContainerImage
-	if r.ContainerImage != nil && r.ContainerImage.ID != "" {
-		key := r.ContainerImage.Type + ":" + r.ContainerImage.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ContainerImage
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ContainerImage = &full
-			}
-		}
-	}
-}
-
 // ContainerImageVersionLinks holds the resource links for ContainerImageVersion (response only).
 type ContainerImageVersionLinks struct {
 	Self string `json:"self"`
@@ -135,16 +92,6 @@ func (r ContainerImageVersionRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ContainerImageVersionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ContainerImageVersionRequest) GetResourceType() string {
-	return "container-image-versions"
-}
-
 // ContainerImageVersionAttributesRequest holds the attributes for ContainerImageVersion (request)
 type ContainerImageVersionAttributesRequest struct {
 	// Whether the version can be selected and used. Always true for system image versions.
@@ -162,5 +109,14 @@ type ContainerImageVersionAttributesRequest struct {
 // ContainerImageVersionRelationshipsRequest holds the relationships for ContainerImageVersion (request)
 type ContainerImageVersionRelationshipsRequest struct {
 	// The container image this version belongs to.
-	ContainerImage *value.Value[ContainerImage] `json:"container-image,omitzero"`
+	ContainerImage *value.Value[string] `json:"container-image,omitzero"` // ID of the related container-images
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ContainerImageVersionRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.ContainerImage.IsSet() {
+		rels["container-image"] = jsonapi.ToOne("container-images", r.ContainerImage)
+	}
+	return json.Marshal(rels)
 }

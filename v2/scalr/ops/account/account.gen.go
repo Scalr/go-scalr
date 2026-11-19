@@ -4,6 +4,7 @@ package account
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"iter"
@@ -13,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -27,22 +29,14 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // addSSOBypassUsersRaw sends the AddSSOBypassUsers request and returns the undecoded response; the caller closes its body.
-func (c *Client) addSSOBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *AddSSOBypassUsersOptions) (*http.Response, error) {
+func (c *Client) addSSOBypassUsersRaw(ctx context.Context, account string, ids []string, opts *AddSSOBypassUsersOptions) (*http.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("users", ids)
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -51,8 +45,8 @@ func (c *Client) addSSOBypassUsersRaw(ctx context.Context, account string, req [
 }
 
 // This endpoint adds provided [users](users.html#the-user-resource) to those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) AddSSOBypassUsers(ctx context.Context, account string, req []schemas.User, opts *AddSSOBypassUsersOptions) error {
-	resp, err := c.addSSOBypassUsersRaw(ctx, account, req, opts)
+func (c *Client) AddSSOBypassUsers(ctx context.Context, account string, ids []string, opts *AddSSOBypassUsersOptions) error {
+	resp, err := c.addSSOBypassUsersRaw(ctx, account, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -67,22 +61,14 @@ type AddSSOBypassUsersOptions struct {
 }
 
 // deleteSSOBypassUsersRaw sends the DeleteSSOBypassUsers request and returns the undecoded response; the caller closes its body.
-func (c *Client) deleteSSOBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *DeleteSSOBypassUsersOptions) (*http.Response, error) {
+func (c *Client) deleteSSOBypassUsersRaw(ctx context.Context, account string, ids []string, opts *DeleteSSOBypassUsersOptions) (*http.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("users", ids)
 	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -91,8 +77,8 @@ func (c *Client) deleteSSOBypassUsersRaw(ctx context.Context, account string, re
 }
 
 // This endpoint removes given [users](users.html#the-user-resource) from the list of those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) DeleteSSOBypassUsers(ctx context.Context, account string, req []schemas.User, opts *DeleteSSOBypassUsersOptions) error {
-	resp, err := c.deleteSSOBypassUsersRaw(ctx, account, req, opts)
+func (c *Client) DeleteSSOBypassUsers(ctx context.Context, account string, ids []string, opts *DeleteSSOBypassUsersOptions) error {
+	resp, err := c.deleteSSOBypassUsersRaw(ctx, account, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -143,16 +129,15 @@ func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*sc
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Account          `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Account   `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -314,7 +299,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -325,9 +310,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Pagination: result.Meta.Pagination,
 	}
 	for i := range result.Data {
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 		page.Items[i] = &result.Data[i]
 	}
@@ -434,7 +418,7 @@ func (c *Client) ListSSOBypassUsersPage(ctx context.Context, account string, opt
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -459,22 +443,14 @@ type ListSSOBypassUsersOptions struct {
 }
 
 // replaceSSOBypassUsersRaw sends the ReplaceSSOBypassUsers request and returns the undecoded response; the caller closes its body.
-func (c *Client) replaceSSOBypassUsersRaw(ctx context.Context, account string, req []schemas.User, opts *ReplaceSSOBypassUsersOptions) (*http.Response, error) {
+func (c *Client) replaceSSOBypassUsersRaw(ctx context.Context, account string, ids []string, opts *ReplaceSSOBypassUsersOptions) (*http.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("users", ids)
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -483,8 +459,8 @@ func (c *Client) replaceSSOBypassUsersRaw(ctx context.Context, account string, r
 }
 
 // This endpoint completely replaces the list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced, with a provided list.
-func (c *Client) ReplaceSSOBypassUsers(ctx context.Context, account string, req []schemas.User, opts *ReplaceSSOBypassUsersOptions) error {
-	resp, err := c.replaceSSOBypassUsersRaw(ctx, account, req, opts)
+func (c *Client) ReplaceSSOBypassUsers(ctx context.Context, account string, ids []string, opts *ReplaceSSOBypassUsersOptions) error {
+	resp, err := c.replaceSSOBypassUsersRaw(ctx, account, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -507,7 +483,7 @@ func (c *Client) updateRaw(ctx context.Context, account string, req *schemas.Acc
 	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -526,16 +502,15 @@ func (c *Client) Update(ctx context.Context, account string, req *schemas.Accoun
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Account          `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Account   `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }

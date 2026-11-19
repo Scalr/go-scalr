@@ -425,7 +425,7 @@ func responseError(method, path string, resp *http.Response) *APIError {
 	// A failed read still leaves the bytes read so far; the status is what matters most.
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 
-	var doc JSONAPIDocument
+	var doc jsonapiDocument
 	if err := json.Unmarshal(body, &doc); err == nil && len(doc.Errors) > 0 {
 		apiErr.Errors = make([]JSONAPIError, 0, len(doc.Errors))
 		for _, e := range doc.Errors {

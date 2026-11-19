@@ -36,19 +36,6 @@ type PolicyCheck struct {
 	Links *PolicyCheckLinks `json:"links,omitempty"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r PolicyCheck) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r PolicyCheck) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "policy-checks"
-}
-
 // PolicyCheckAttributes holds the attributes for PolicyCheck (response)
 type PolicyCheckAttributes struct {
 	Permissions map[string]any `json:"permissions"`
@@ -81,16 +68,6 @@ func (r PolicyCheckRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "policy-checks"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r PolicyCheckRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r PolicyCheckRequest) GetResourceType() string {
-	return "policy-checks"
 }
 
 // PolicyCheckAttributesRequest holds the attributes for PolicyCheck (request)

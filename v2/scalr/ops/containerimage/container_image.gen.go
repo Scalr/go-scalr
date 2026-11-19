@@ -4,6 +4,7 @@ package containerimage
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"iter"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -30,7 +32,7 @@ func (c *Client) createRaw(ctx context.Context, req *schemas.ContainerImageReque
 	path := "/container-images"
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -50,16 +52,15 @@ func (c *Client) Create(ctx context.Context, req *schemas.ContainerImageRequest,
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.ContainerImage   `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.ContainerImage `json:"data"`
+		Included []json.RawMessage      `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -140,16 +141,15 @@ func (c *Client) Get(ctx context.Context, containerImage string, opts *GetOption
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.ContainerImage   `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.ContainerImage `json:"data"`
+		Included []json.RawMessage      `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -250,7 +250,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -261,9 +261,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Pagination: result.Meta.Pagination,
 	}
 	for i := range result.Data {
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 		page.Items[i] = &result.Data[i]
 	}
@@ -339,16 +338,15 @@ func (c *Client) Sync(ctx context.Context, containerImage string, opts *SyncOpti
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.ContainerImage   `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.ContainerImage `json:"data"`
+		Included []json.RawMessage      `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }

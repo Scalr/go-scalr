@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -77,19 +78,6 @@ type Workspace struct {
 	Attributes    WorkspaceAttributes    `json:"attributes"`
 	Relationships WorkspaceRelationships `json:"relationships"`
 	Links         *WorkspaceLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Workspace) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Workspace) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "workspaces"
 }
 
 // WorkspaceAttributes holds the attributes for Workspace (response)
@@ -537,245 +525,6 @@ func (r *WorkspaceRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *WorkspaceRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: AgentPool
-	if r.AgentPool != nil && r.AgentPool.ID != "" {
-		key := r.AgentPool.Type + ":" + r.AgentPool.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full AgentPool
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.AgentPool = &full
-			}
-		}
-	}
-	// Populate to-one relationship: ConfigurationVersion
-	if r.ConfigurationVersion != nil && r.ConfigurationVersion.ID != "" {
-		key := r.ConfigurationVersion.Type + ":" + r.ConfigurationVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ConfigurationVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ConfigurationVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: CreatedBy
-	if r.CreatedBy != nil && r.CreatedBy.ID != "" {
-		key := r.CreatedBy.Type + ":" + r.CreatedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.CreatedBy = &full
-			}
-		}
-	}
-	// Populate to-one relationship: CurrentRun
-	if r.CurrentRun != nil && r.CurrentRun.ID != "" {
-		key := r.CurrentRun.Type + ":" + r.CurrentRun.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.CurrentRun = &full
-			}
-		}
-	}
-	// Populate to-one relationship: DriftReport
-	if r.DriftReport != nil && r.DriftReport.ID != "" {
-		key := r.DriftReport.Type + ":" + r.DriftReport.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full DriftReport
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.DriftReport = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-	// Populate to-one relationship: LatestConfigurationVersion
-	if r.LatestConfigurationVersion != nil && r.LatestConfigurationVersion.ID != "" {
-		key := r.LatestConfigurationVersion.Type + ":" + r.LatestConfigurationVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ConfigurationVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.LatestConfigurationVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: LatestRun
-	if r.LatestRun != nil && r.LatestRun.ID != "" {
-		key := r.LatestRun.Type + ":" + r.LatestRun.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.LatestRun = &full
-			}
-		}
-	}
-	// Populate to-one relationship: LockedBy
-	if r.LockedBy != nil && r.LockedBy.ID != "" {
-		key := r.LockedBy.Type + ":" + r.LockedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.LockedBy = &full
-			}
-		}
-	}
-	// Populate to-one relationship: LockedByRun
-	if r.LockedByRun != nil && r.LockedByRun.ID != "" {
-		key := r.LockedByRun.Type + ":" + r.LockedByRun.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.LockedByRun = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Module
-	if r.Module != nil && r.Module.ID != "" {
-		key := r.Module.Type + ":" + r.Module.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Module
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Module = &full
-			}
-		}
-	}
-	// Populate to-one relationship: ModuleVersion
-	if r.ModuleVersion != nil && r.ModuleVersion.ID != "" {
-		key := r.ModuleVersion.Type + ":" + r.ModuleVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ModuleVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ModuleVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: ReadmeID
-	if r.ReadmeID != nil && r.ReadmeID.ID != "" {
-		key := r.ReadmeID.Type + ":" + r.ReadmeID.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full WorkspaceReadme
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ReadmeID = &full
-			}
-		}
-	}
-	// Populate to-one relationship: RunnerImageVersion
-	if r.RunnerImageVersion != nil && r.RunnerImageVersion.ID != "" {
-		key := r.RunnerImageVersion.Type + ":" + r.RunnerImageVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ContainerImageVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.RunnerImageVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: SSHKey
-	if r.SSHKey != nil && r.SSHKey.ID != "" {
-		key := r.SSHKey.Type + ":" + r.SSHKey.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full SSHKey
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.SSHKey = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Tags
-	if r.Tags != nil {
-		for i, resource := range r.Tags {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Tag
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Tags[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: UpdatedBy
-	if r.UpdatedBy != nil && r.UpdatedBy.ID != "" {
-		key := r.UpdatedBy.Type + ":" + r.UpdatedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.UpdatedBy = &full
-			}
-		}
-	}
-	// Populate to-one relationship: VCSProvider
-	if r.VCSProvider != nil && r.VCSProvider.ID != "" {
-		key := r.VCSProvider.Type + ":" + r.VCSProvider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VCSProvider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VCSProvider = &full
-			}
-		}
-	}
-}
-
 // WorkspaceLinks holds the resource links for Workspace (response only).
 type WorkspaceLinks struct {
 	Self string `json:"self"`
@@ -797,16 +546,6 @@ func (r WorkspaceRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "workspaces"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WorkspaceRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WorkspaceRequest) GetResourceType() string {
-	return "workspaces"
 }
 
 // WorkspaceAttributesRequest holds the attributes for Workspace (request)
@@ -851,16 +590,40 @@ type WorkspaceAttributesRequest struct {
 // WorkspaceRelationshipsRequest holds the relationships for Workspace (request)
 type WorkspaceRelationshipsRequest struct {
 	// The ID of the agent pool used to execute run stages. Overrides the default account-level and environment-level pools.
-	AgentPool *value.Value[AgentPool] `json:"agent-pool,omitzero"`
+	AgentPool *value.Value[string] `json:"agent-pool,omitzero"` // ID of the related agent-pools
 	// The environment this workspace belongs to.
-	Environment *value.Value[Environment] `json:"environment,omitzero"`
+	Environment *value.Value[string] `json:"environment,omitzero"` // ID of the related environments
 	// The ID of the module version.
-	ModuleVersion *value.Value[ModuleVersion] `json:"module-version,omitzero"`
+	ModuleVersion *value.Value[string] `json:"module-version,omitzero"` // ID of the related module-versions
 	// Workspace runner image version for Scalr-managed agent pools.
-	RunnerImageVersion *value.Value[ContainerImageVersion] `json:"runner-image-version,omitzero"`
-	Tags               *value.Value[[]Tag]                 `json:"tags,omitzero"`
+	RunnerImageVersion *value.Value[string]   `json:"runner-image-version,omitzero"` // ID of the related container-image-versions
+	Tags               *value.Value[[]string] `json:"tags,omitzero"`                 // IDs of the related tags
 	// VCS provider of the Run's workspace
-	VCSProvider *value.Value[VCSProvider] `json:"vcs-provider,omitzero"`
+	VCSProvider *value.Value[string] `json:"vcs-provider,omitzero"` // ID of the related vcs-providers
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r WorkspaceRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.AgentPool.IsSet() {
+		rels["agent-pool"] = jsonapi.ToOne("agent-pools", r.AgentPool)
+	}
+	if r.Environment.IsSet() {
+		rels["environment"] = jsonapi.ToOne("environments", r.Environment)
+	}
+	if r.ModuleVersion.IsSet() {
+		rels["module-version"] = jsonapi.ToOne("module-versions", r.ModuleVersion)
+	}
+	if r.RunnerImageVersion.IsSet() {
+		rels["runner-image-version"] = jsonapi.ToOne("container-image-versions", r.RunnerImageVersion)
+	}
+	if r.Tags.IsSet() {
+		rels["tags"] = jsonapi.ToMany("tags", r.Tags)
+	}
+	if r.VCSProvider.IsSet() {
+		rels["vcs-provider"] = jsonapi.ToOne("vcs-providers", r.VCSProvider)
+	}
+	return json.Marshal(rels)
 }
 
 type WorkspaceHooks struct {

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -33,19 +34,6 @@ type DriftReport struct {
 	Type          string                   `json:"type"`
 	Attributes    DriftReportAttributes    `json:"attributes"`
 	Relationships DriftReportRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r DriftReport) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r DriftReport) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "drift-reports"
 }
 
 // DriftReportAttributes holds the attributes for DriftReport (response)
@@ -99,37 +87,6 @@ func (r *DriftReportRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *DriftReportRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Run
-	if r.Run != nil && r.Run.ID != "" {
-		key := r.Run.Type + ":" + r.Run.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Run = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 
 type DriftReportRequest struct {
@@ -146,16 +103,6 @@ func (r DriftReportRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "drift-reports"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r DriftReportRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r DriftReportRequest) GetResourceType() string {
-	return "drift-reports"
 }
 
 // DriftReportAttributesRequest holds the attributes for DriftReport (request)
@@ -177,5 +124,14 @@ type DriftReportAttributesRequest struct {
 // DriftReportRelationshipsRequest holds the relationships for DriftReport (request)
 type DriftReportRelationshipsRequest struct {
 	// The run this drift report belongs to.
-	Run *value.Value[Run] `json:"run,omitzero"`
+	Run *value.Value[string] `json:"run,omitzero"` // ID of the related runs
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r DriftReportRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Run.IsSet() {
+		rels["run"] = jsonapi.ToOne("runs", r.Run)
+	}
+	return json.Marshal(rels)
 }

@@ -32,19 +32,6 @@ type WorkloadIdentityProvider struct {
 	Relationships WorkloadIdentityProviderRelationships `json:"relationships"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WorkloadIdentityProvider) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WorkloadIdentityProvider) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "workload-identity-providers"
-}
-
 // WorkloadIdentityProviderAttributes holds the attributes for WorkloadIdentityProvider (response)
 type WorkloadIdentityProviderAttributes struct {
 	// A list of audiences allowed for the IdP tokens.
@@ -98,41 +85,6 @@ func (r *WorkloadIdentityProviderRelationships) UnmarshalJSON(data []byte) error
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *WorkloadIdentityProviderRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-many relationship: AssumeServiceAccountPolicies
-	if r.AssumeServiceAccountPolicies != nil {
-		for i, resource := range r.AssumeServiceAccountPolicies {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full AssumeServiceAccountPolicy
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.AssumeServiceAccountPolicies[i] = &full
-					}
-				}
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // External OpenID Connect 1.0 compliant identity provider. (for requests)
 type WorkloadIdentityProviderRequest struct {
@@ -151,16 +103,6 @@ func (r WorkloadIdentityProviderRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WorkloadIdentityProviderRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WorkloadIdentityProviderRequest) GetResourceType() string {
-	return "workload-identity-providers"
-}
-
 // WorkloadIdentityProviderAttributesRequest holds the attributes for WorkloadIdentityProvider (request)
 type WorkloadIdentityProviderAttributesRequest struct {
 	// A list of audiences allowed for the IdP tokens.
@@ -173,4 +115,10 @@ type WorkloadIdentityProviderAttributesRequest struct {
 
 // WorkloadIdentityProviderRelationshipsRequest holds the relationships for WorkloadIdentityProvider (request)
 type WorkloadIdentityProviderRelationshipsRequest struct {
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r WorkloadIdentityProviderRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

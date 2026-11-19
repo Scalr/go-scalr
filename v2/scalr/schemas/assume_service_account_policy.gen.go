@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -16,19 +17,6 @@ type AssumeServiceAccountPolicy struct {
 	Type          string                                  `json:"type"`
 	Attributes    AssumeServiceAccountPolicyAttributes    `json:"attributes"`
 	Relationships AssumeServiceAccountPolicyRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AssumeServiceAccountPolicy) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AssumeServiceAccountPolicy) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "assume-service-account-policies"
 }
 
 // AssumeServiceAccountPolicyAttributes holds the attributes for AssumeServiceAccountPolicy (response)
@@ -98,49 +86,6 @@ func (r *AssumeServiceAccountPolicyRelationships) UnmarshalJSON(data []byte) err
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *AssumeServiceAccountPolicyRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Provider
-	if r.Provider != nil && r.Provider.ID != "" {
-		key := r.Provider.Type + ":" + r.Provider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full WorkloadIdentityProvider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Provider = &full
-			}
-		}
-	}
-	// Populate to-one relationship: ServiceAccount
-	if r.ServiceAccount != nil && r.ServiceAccount.ID != "" {
-		key := r.ServiceAccount.Type + ":" + r.ServiceAccount.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ServiceAccount
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ServiceAccount = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // A trust configuration that maps authenticated workload identities to specific service account. (for requests)
 type AssumeServiceAccountPolicyRequest struct {
@@ -159,16 +104,6 @@ func (r AssumeServiceAccountPolicyRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AssumeServiceAccountPolicyRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AssumeServiceAccountPolicyRequest) GetResourceType() string {
-	return "assume-service-account-policies"
-}
-
 // AssumeServiceAccountPolicyAttributesRequest holds the attributes for AssumeServiceAccountPolicy (request)
 type AssumeServiceAccountPolicyAttributesRequest struct {
 	// A claim mapping, defining the conditions under which the workload identity can impersonate the service account..
@@ -181,7 +116,16 @@ type AssumeServiceAccountPolicyAttributesRequest struct {
 
 // AssumeServiceAccountPolicyRelationshipsRequest holds the relationships for AssumeServiceAccountPolicy (request)
 type AssumeServiceAccountPolicyRelationshipsRequest struct {
-	Provider *value.Value[WorkloadIdentityProvider] `json:"provider,omitzero"`
+	Provider *value.Value[string] `json:"provider,omitzero"` // ID of the related workload-identity-providers
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r AssumeServiceAccountPolicyRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Provider.IsSet() {
+		rels["provider"] = jsonapi.ToOne("workload-identity-providers", r.Provider)
+	}
+	return json.Marshal(rels)
 }
 
 // AssumeServiceAccountPolicyClaimConditionOperator represents the type for AssumeServiceAccountPolicyClaimConditionOperator

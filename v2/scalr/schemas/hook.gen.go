@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -28,19 +29,6 @@ type Hook struct {
 	Attributes    HookAttributes    `json:"attributes"`
 	Relationships HookRelationships `json:"relationships"`
 	Links         *HookLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Hook) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Hook) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "hooks"
 }
 
 // HookAttributes holds the attributes for Hook (response)
@@ -203,101 +191,6 @@ func (r *HookRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *HookRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: Readme
-	if r.Readme != nil && r.Readme.ID != "" {
-		key := r.Readme.Type + ":" + r.Readme.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full HookReadme
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Readme = &full
-			}
-		}
-	}
-	// Populate to-one relationship: UpdatedBy
-	if r.UpdatedBy != nil && r.UpdatedBy.ID != "" {
-		key := r.UpdatedBy.Type + ":" + r.UpdatedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.UpdatedBy = &full
-			}
-		}
-	}
-	// Populate to-one relationship: VCSProvider
-	if r.VCSProvider != nil && r.VCSProvider.ID != "" {
-		key := r.VCSProvider.Type + ":" + r.VCSProvider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VCSProvider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VCSProvider = &full
-			}
-		}
-	}
-	// Populate to-one relationship: VCSRevision
-	if r.VCSRevision != nil && r.VCSRevision.ID != "" {
-		key := r.VCSRevision.Type + ":" + r.VCSRevision.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VCSRevision
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VCSRevision = &full
-			}
-		}
-	}
-}
-
 // HookLinks holds the resource links for Hook (response only).
 type HookLinks struct {
 	Self string `json:"self"`
@@ -321,16 +214,6 @@ func (r HookRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r HookRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r HookRequest) GetResourceType() string {
-	return "hooks"
-}
-
 // HookAttributesRequest holds the attributes for Hook (request)
 type HookAttributesRequest struct {
 	// Brief description of the hook's purpose.
@@ -348,7 +231,16 @@ type HookAttributesRequest struct {
 // HookRelationshipsRequest holds the relationships for Hook (request)
 type HookRelationshipsRequest struct {
 	// The VCS provider associated with the hook.
-	VCSProvider *value.Value[VCSProvider] `json:"vcs-provider,omitzero"`
+	VCSProvider *value.Value[string] `json:"vcs-provider,omitzero"` // ID of the related vcs-providers
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r HookRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.VCSProvider.IsSet() {
+		rels["vcs-provider"] = jsonapi.ToOne("vcs-providers", r.VCSProvider)
+	}
+	return json.Marshal(rels)
 }
 
 // A reference to the VCS repository for the hook.

@@ -16,19 +16,6 @@ type SecurityRules struct {
 	Attributes SecurityRulesAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SecurityRules) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SecurityRules) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "security-rules"
-}
-
 // SecurityRulesAttributes holds the attributes for SecurityRules (response)
 type SecurityRulesAttributes struct {
 	// Whether to require a self-hosted agent pool when creating workspaces.
@@ -62,16 +49,6 @@ func (r SecurityRulesRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "security-rules"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SecurityRulesRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SecurityRulesRequest) GetResourceType() string {
-	return "security-rules"
 }
 
 // SecurityRulesAttributesRequest holds the attributes for SecurityRules (request)

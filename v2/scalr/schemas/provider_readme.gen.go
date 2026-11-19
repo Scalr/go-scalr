@@ -17,19 +17,6 @@ type ProviderReadme struct {
 	Attributes ProviderReadmeAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderReadme) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderReadme) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "provider-readme"
-}
-
 // ProviderReadmeAttributes holds the attributes for ProviderReadme (response)
 type ProviderReadmeAttributes struct {
 	// The content of the README file.
@@ -53,16 +40,6 @@ func (r ProviderReadmeRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "provider-readme"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderReadmeRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderReadmeRequest) GetResourceType() string {
-	return "provider-readme"
 }
 
 // ProviderReadmeAttributesRequest holds the attributes for ProviderReadme (request)

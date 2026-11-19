@@ -16,19 +16,6 @@ type TerraformProviderUsage struct {
 	Attributes TerraformProviderUsageAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformProviderUsage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformProviderUsage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "tf-provider-usages"
-}
-
 // TerraformProviderUsageAttributes holds the attributes for TerraformProviderUsage (response)
 type TerraformProviderUsageAttributes struct {
 	Provider          string `json:"provider"`
@@ -52,16 +39,6 @@ func (r TerraformProviderUsageRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "tf-provider-usages"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformProviderUsageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformProviderUsageRequest) GetResourceType() string {
-	return "tf-provider-usages"
 }
 
 // TerraformProviderUsageAttributesRequest holds the attributes for TerraformProviderUsage (request)

@@ -29,19 +29,6 @@ type Policy struct {
 	Links         *PolicyLinks        `json:"links,omitempty"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Policy) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Policy) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "policies"
-}
-
 // PolicyAttributes holds the attributes for Policy (response)
 type PolicyAttributes struct {
 	// If set to `false`, the policy will not be evaluated during a run.
@@ -87,37 +74,6 @@ func (r *PolicyRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *PolicyRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: PolicyGroup
-	if r.PolicyGroup != nil && r.PolicyGroup.ID != "" {
-		key := r.PolicyGroup.Type + ":" + r.PolicyGroup.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full PolicyGroup
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.PolicyGroup = &full
-			}
-		}
-	}
-}
-
 // PolicyLinks holds the resource links for Policy (response only).
 type PolicyLinks struct {
 	Self string `json:"self"`
@@ -141,16 +97,6 @@ func (r PolicyRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r PolicyRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r PolicyRequest) GetResourceType() string {
-	return "policies"
-}
-
 // PolicyAttributesRequest holds the attributes for Policy (request)
 type PolicyAttributesRequest struct {
 	// The name of the policy.
@@ -159,4 +105,10 @@ type PolicyAttributesRequest struct {
 
 // PolicyRelationshipsRequest holds the relationships for Policy (request)
 type PolicyRelationshipsRequest struct {
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r PolicyRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

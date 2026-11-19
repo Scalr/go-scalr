@@ -27,19 +27,6 @@ type Permission struct {
 	Attributes PermissionAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Permission) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Permission) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "permissions"
-}
-
 // PermissionAttributes holds the attributes for Permission (response)
 type PermissionAttributes struct {
 	// Scope identities, this permission could be applied to in an [access policy](access-policies.html).
@@ -63,16 +50,6 @@ func (r PermissionRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "permissions"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r PermissionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r PermissionRequest) GetResourceType() string {
-	return "permissions"
 }
 
 // PermissionAttributesRequest holds the attributes for Permission (request)

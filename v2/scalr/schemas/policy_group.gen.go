@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -38,19 +39,6 @@ type PolicyGroup struct {
 	Attributes    PolicyGroupAttributes    `json:"attributes"`
 	Relationships PolicyGroupRelationships `json:"relationships"`
 	Links         *PolicyGroupLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r PolicyGroup) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r PolicyGroup) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "policy-groups"
 }
 
 // PolicyGroupAttributes holds the attributes for PolicyGroup (response)
@@ -195,93 +183,6 @@ func (r *PolicyGroupRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *PolicyGroupRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Policies
-	if r.Policies != nil {
-		for i, resource := range r.Policies {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Policy
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Policies[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: VCSProvider
-	if r.VCSProvider != nil && r.VCSProvider.ID != "" {
-		key := r.VCSProvider.Type + ":" + r.VCSProvider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VCSProvider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VCSProvider = &full
-			}
-		}
-	}
-	// Populate to-one relationship: VCSRevision
-	if r.VCSRevision != nil && r.VCSRevision.ID != "" {
-		key := r.VCSRevision.Type + ":" + r.VCSRevision.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VCSRevision
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VCSRevision = &full
-			}
-		}
-	}
-}
-
 // PolicyGroupLinks holds the resource links for PolicyGroup (response only).
 type PolicyGroupLinks struct {
 	Self string `json:"self"`
@@ -305,16 +206,6 @@ func (r PolicyGroupRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r PolicyGroupRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r PolicyGroupRequest) GetResourceType() string {
-	return "policy-groups"
-}
-
 // PolicyGroupAttributesRequest holds the attributes for PolicyGroup (request)
 type PolicyGroupAttributesRequest struct {
 	// An absolute path from the repository root to the folder that contains common rego functions.
@@ -333,9 +224,21 @@ type PolicyGroupAttributesRequest struct {
 // PolicyGroupRelationshipsRequest holds the relationships for PolicyGroup (request)
 type PolicyGroupRelationshipsRequest struct {
 	// The account this policy group belongs to.
-	Account *value.Value[Account] `json:"account,omitzero"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
 	// The policy group's VCS provider.
-	VCSProvider *value.Value[VCSProvider] `json:"vcs-provider,omitzero"`
+	VCSProvider *value.Value[string] `json:"vcs-provider,omitzero"` // ID of the related vcs-providers
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r PolicyGroupRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.VCSProvider.IsSet() {
+		rels["vcs-provider"] = jsonapi.ToOne("vcs-providers", r.VCSProvider)
+	}
+	return json.Marshal(rels)
 }
 
 type PolicyGroupVCSRepo struct {

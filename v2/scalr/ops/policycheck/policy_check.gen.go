@@ -4,6 +4,7 @@ package policycheck
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -52,8 +53,8 @@ func (c *Client) Get(ctx context.Context, policyCheck string, opts *GetOptions) 
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.PolicyCheck      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.PolicyCheck `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -146,7 +147,7 @@ func (c *Client) List(ctx context.Context, run string, opts *ListOptions) ([]*sc
 		Meta struct {
 			Pagination *client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -191,8 +192,8 @@ func (c *Client) Override(ctx context.Context, policyCheck string, opts *Overrid
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.PolicyCheck      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.PolicyCheck `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err

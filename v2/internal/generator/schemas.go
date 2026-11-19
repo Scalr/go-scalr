@@ -19,12 +19,6 @@ import (
 //go:embed templates/schema.tpl
 var schemaTemplate string
 
-//go:embed templates/simple_schema.tpl
-var simpleSchemaTemplate string
-
-//go:embed templates/document_schema.tpl
-var documentSchemaTemplate string
-
 //go:embed templates/plain_schema.tpl
 var plainSchemaTemplate string
 
@@ -81,30 +75,21 @@ func (g *Generator) generateSchemas(doc *openapi3.T, outputDir string) error {
 		}
 	}
 
-	// Collect schema names used in request bodies
-	requestBodySchemas := make(map[string]bool)
-	plainRequestSchemas := make(map[string]bool) // plain JSON (not JSON:API) request bodies
+	// Collect the plain JSON (not JSON:API) request bodies. JSON:API request bodies need
+	// no types of their own: resources use their …Request structs, relationships plain IDs.
+	plainRequestSchemas := make(map[string]bool)
 	for _, pathItem := range doc.Paths.Map() {
 		for _, op := range pathItem.Operations() {
 			if op == nil || op.RequestBody == nil || op.RequestBody.Value == nil {
 				continue
 			}
 
-			// Check JSON:API content
-			content := op.RequestBody.Value.Content.Get("application/vnd.api+json")
-			plain := false
-			if content == nil {
-				content = op.RequestBody.Value.Content.Get("application/json")
-				plain = true
+			if op.RequestBody.Value.Content.Get("application/vnd.api+json") != nil {
+				continue
 			}
-
+			content := op.RequestBody.Value.Content.Get("application/json")
 			if content != nil && content.Schema != nil && content.Schema.Ref != "" {
-				schemaName := refName(content.Schema.Ref)
-				if plain {
-					plainRequestSchemas[schemaName] = true
-				} else {
-					requestBodySchemas[schemaName] = true
-				}
+				plainRequestSchemas[refName(content.Schema.Ref)] = true
 			}
 		}
 	}
@@ -132,62 +117,6 @@ func (g *Generator) generateSchemas(doc *openapi3.T, outputDir string) error {
 
 		if err := os.WriteFile(filePath, buf.Bytes(), 0644); err != nil {
 			return fmt.Errorf("failed to write %s: %w", fileName, err)
-		}
-	}
-
-	// Collect all schemas referenced by Document schemas
-	referencedSchemas := make(map[string]bool)
-	for name := range requestBodySchemas {
-		schemaRef := doc.Components.Schemas[name]
-		if schemaRef == nil || schemaRef.Value == nil {
-			continue
-		}
-
-		// Collect schemas referenced in the data field
-		if dataProp := schemaRef.Value.Properties["data"]; dataProp != nil {
-			if dataProp.Ref != "" {
-				parts := strings.Split(dataProp.Ref, "/")
-				referencedSchemas[parts[len(parts)-1]] = true
-			} else if dataProp.Value != nil && dataProp.Value.Items != nil && dataProp.Value.Items.Ref != "" {
-				parts := strings.Split(dataProp.Value.Items.Ref, "/")
-				referencedSchemas[parts[len(parts)-1]] = true
-			}
-		}
-	}
-
-	// Generate Document schemas used in request bodies
-	for name := range requestBodySchemas {
-		schemaRef := doc.Components.Schemas[name]
-		if schemaRef == nil || schemaRef.Value == nil {
-			continue
-		}
-
-		// Skip if already generated (it's a resource schema)
-		if isResourceSchema(schemaRef.Value) {
-			continue
-		}
-
-		// Generate Document schema
-		if err := g.generateDocumentSchema(name, schemaRef.Value, outputDir); err != nil {
-			return fmt.Errorf("failed to generate document schema %s: %w", name, err)
-		}
-	}
-
-	// Generate referenced schemas (like TagRelationship)
-	for name := range referencedSchemas {
-		schemaRef := doc.Components.Schemas[name]
-		if schemaRef == nil || schemaRef.Value == nil {
-			continue
-		}
-
-		// Skip if already generated
-		if isResourceSchema(schemaRef.Value) {
-			continue
-		}
-
-		// Generate simple schema
-		if err := g.generateSimpleSchema(name, schemaRef.Value, outputDir); err != nil {
-			return fmt.Errorf("failed to generate simple schema %s: %w", name, err)
 		}
 	}
 
@@ -390,12 +319,13 @@ type NestedField struct {
 
 // Relationship represents a schema relationship
 type Relationship struct {
-	Name        string
-	JSONName    string
-	Type        string // The target schema type
-	Description string
-	ToMany      bool
-	ReadOnly    bool // If true, only include in response, not in request
+	Name         string
+	JSONName     string
+	Type         string // The target schema type
+	ResourceType string // The target's JSON:API type, e.g. "environments"
+	Description  string
+	ToMany       bool
+	ReadOnly     bool // If true, only include in response, not in request
 }
 
 // buildSchemaData builds template data from OpenAPI schema
@@ -825,6 +755,7 @@ func (g *Generator) parseRelationship(name string, schema *openapi3.Schema) Rela
 			if typeEnum := dataSchema.Value.Items.Value.Properties["type"]; typeEnum != nil && typeEnum.Value != nil {
 				if len(typeEnum.Value.Enum) > 0 {
 					resourceType := fmt.Sprintf("%v", typeEnum.Value.Enum[0])
+					rel.ResourceType = resourceType
 					// Look up the schema name from the JSON:API type
 					if schemaName, ok := g.typeToSchemaMap[resourceType]; ok {
 						rel.Type = schemaName
@@ -842,6 +773,7 @@ func (g *Generator) parseRelationship(name string, schema *openapi3.Schema) Rela
 		if typeEnum := dataSchema.Value.Properties["type"]; typeEnum != nil && typeEnum.Value != nil {
 			if len(typeEnum.Value.Enum) > 0 {
 				resourceType := fmt.Sprintf("%v", typeEnum.Value.Enum[0])
+				rel.ResourceType = resourceType
 				// Look up the schema name from the JSON:API type
 				if schemaName, ok := g.typeToSchemaMap[resourceType]; ok {
 					rel.Type = schemaName
@@ -970,185 +902,6 @@ func (g *Generator) schemaToGoType(schema *openapi3.Schema) string {
 	}
 
 	return baseType
-}
-
-// generateDocumentSchema generates a simple Document schema (e.g., TagRelationshipFieldsetsListingDocument)
-// These are wrapper types used in request/response bodies, or plain schemas (like Reason)
-func (g *Generator) generateDocumentSchema(name string, schema *openapi3.Schema, outputDir string) error {
-	fileName := strcase.ToSnake(name) + ".gen.go"
-	filePath := filepath.Join(outputDir, fileName)
-
-	// Build the struct
-	var fields []string
-	isJSONAPIDocument := false
-
-	// Check if has data field (indicates JSON:API document)
-	if dataProp := schema.Properties["data"]; dataProp != nil && dataProp.Value != nil {
-		dataType := g.schemaToGoType(dataProp.Value)
-		fields = append(fields, fmt.Sprintf("\tData %s `json:\"data,omitempty\"`", dataType))
-		isJSONAPIDocument = true
-	}
-
-	// Add other common JSON:API document fields
-	if _, ok := schema.Properties["included"]; ok {
-		fields = append(fields, "\tIncluded []map[string]interface{} `json:\"included,omitempty\"`")
-		isJSONAPIDocument = true
-	}
-
-	if _, ok := schema.Properties["links"]; ok {
-		fields = append(fields, "\tLinks map[string]string `json:\"links,omitempty\"`")
-		isJSONAPIDocument = true
-	}
-
-	if _, ok := schema.Properties["meta"]; ok {
-		fields = append(fields, "\tMeta map[string]interface{} `json:\"meta,omitempty\"`")
-		isJSONAPIDocument = true
-	}
-
-	// If not a JSON:API document, generate all properties (plain schema)
-	if !isJSONAPIDocument {
-		// Get all property names and sort them for consistent output
-		propertyNames := make([]string, 0, len(schema.Properties))
-		for fieldName := range schema.Properties {
-			propertyNames = append(propertyNames, fieldName)
-		}
-		sort.Strings(propertyNames)
-
-		for _, fieldName := range propertyNames {
-			propRef := schema.Properties[fieldName]
-			if propRef == nil || propRef.Value == nil {
-				continue
-			}
-
-			goFieldName := g.names.goName(fieldName)
-			fieldType := g.schemaToGoType(propRef.Value)
-			jsonTag := fmt.Sprintf("`json:\"%s,omitempty\"`", fieldName)
-			field := fmt.Sprintf("\t%s %s %s", goFieldName, fieldType, jsonTag)
-			fields = append(fields, field)
-		}
-	}
-
-	// Generate the file using template
-	tmpl, err := template.New("document").Parse(documentSchemaTemplate)
-	if err != nil {
-		return fmt.Errorf("failed to parse document template: %w", err)
-	}
-
-	data := struct {
-		Name        string
-		Description string
-		Fields      []string
-	}{
-		Name:        name,
-		Description: cleanDescription(schema.Description),
-		Fields:      fields,
-	}
-
-	var buf bytes.Buffer
-	if err := tmpl.Execute(&buf, data); err != nil {
-		return fmt.Errorf("failed to execute document template: %w", err)
-	}
-
-	return os.WriteFile(filePath, buf.Bytes(), 0644)
-}
-
-// generateSimpleSchema generates a simple schema (e.g., TagRelationship, resource identifiers)
-// These are basic structs with a few fields, not full JSON:API resources
-func (g *Generator) generateSimpleSchema(name string, schema *openapi3.Schema, outputDir string) error {
-	fileName := strcase.ToSnake(name) + ".gen.go"
-	filePath := filepath.Join(outputDir, fileName)
-
-	// Build the struct fields
-	fields := make([]string, 0, len(schema.Properties))
-	hasID := false
-	hasType := false
-	var typeEnum string
-
-	// Get all property names and sort them for consistent output
-	// Exception: for JSON:API resources, put 'type' before 'id' (conventional order)
-	propertyNames := make([]string, 0, len(schema.Properties))
-	for fieldName := range schema.Properties {
-		propertyNames = append(propertyNames, fieldName)
-	}
-
-	// Sort with custom comparator: type first, id second, rest alphabetically
-	sort.Slice(propertyNames, func(i, j int) bool {
-		a, b := propertyNames[i], propertyNames[j]
-
-		// 'type' always comes first
-		if a == "type" {
-			return true
-		}
-		if b == "type" {
-			return false
-		}
-
-		// 'id' comes second (after type)
-		if a == "id" {
-			return true
-		}
-		if b == "id" {
-			return false
-		}
-
-		// Everything else alphabetically
-		return a < b
-	})
-
-	for _, fieldName := range propertyNames {
-		propRef := schema.Properties[fieldName]
-		if propRef == nil || propRef.Value == nil {
-			continue
-		}
-
-		goFieldName := g.names.goName(g.sanitizeGoName(fieldName))
-		fieldType := g.schemaToGoType(propRef.Value)
-		jsonTag := fmt.Sprintf("`json:\"%s,omitempty\"`", fieldName)
-
-		field := fmt.Sprintf("\t%s %s %s", goFieldName, fieldType, jsonTag)
-		fields = append(fields, field)
-
-		// Track if this is a resource-like schema (has id and type)
-		if fieldName == "id" {
-			hasID = true
-		}
-		if fieldName == "type" {
-			hasType = true
-			// Extract type enum value if available
-			if len(propRef.Value.Enum) > 0 {
-				if typeVal, ok := propRef.Value.Enum[0].(string); ok {
-					typeEnum = typeVal
-				}
-			}
-		}
-	}
-
-	// Generate the file using template
-	tmpl, err := template.New("simple").Parse(simpleSchemaTemplate)
-	if err != nil {
-		return fmt.Errorf("failed to parse simple schema template: %w", err)
-	}
-
-	data := struct {
-		Name                   string
-		Description            string
-		Fields                 []string
-		HasResourceLikeMethods bool
-		TypeEnum               string
-	}{
-		Name:                   name,
-		Description:            cleanDescription(schema.Description),
-		Fields:                 fields,
-		HasResourceLikeMethods: hasID && hasType,
-		TypeEnum:               typeEnum,
-	}
-
-	var buf bytes.Buffer
-	if err := tmpl.Execute(&buf, data); err != nil {
-		return fmt.Errorf("failed to execute simple schema template: %w", err)
-	}
-
-	return os.WriteFile(filePath, buf.Bytes(), 0644)
 }
 
 // omitOption returns the JSON tag option that leaves an unset field out of a request.

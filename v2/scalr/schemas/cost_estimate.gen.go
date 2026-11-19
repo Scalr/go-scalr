@@ -33,19 +33,6 @@ type CostEstimate struct {
 	Links *CostEstimateLinks `json:"links,omitempty"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r CostEstimate) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r CostEstimate) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "cost-estimates"
-}
-
 // CostEstimateAttributes holds the attributes for CostEstimate (response)
 type CostEstimateAttributes struct {
 	// The change in the estimated cost ($) from the previous run (if any).
@@ -92,16 +79,6 @@ func (r CostEstimateRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "cost-estimates"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r CostEstimateRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r CostEstimateRequest) GetResourceType() string {
-	return "cost-estimates"
 }
 
 // CostEstimateAttributesRequest holds the attributes for CostEstimate (request)

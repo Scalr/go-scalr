@@ -4,6 +4,7 @@ package accesstokenusage
 
 import (
 	"context"
+	"encoding/json"
 	"iter"
 	"net/http"
 	"net/url"
@@ -106,7 +107,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err

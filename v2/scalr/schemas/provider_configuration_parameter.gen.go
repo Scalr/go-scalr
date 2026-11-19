@@ -17,19 +17,6 @@ type ProviderConfigurationParameter struct {
 	Relationships ProviderConfigurationParameterRelationships `json:"relationships"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderConfigurationParameter) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderConfigurationParameter) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "provider-configuration-parameters"
-}
-
 // ProviderConfigurationParameterAttributes holds the attributes for ProviderConfigurationParameter (response)
 type ProviderConfigurationParameterAttributes struct {
 	// Variable description.
@@ -78,37 +65,6 @@ func (r *ProviderConfigurationParameterRelationships) UnmarshalJSON(data []byte)
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ProviderConfigurationParameterRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: ProviderConfiguration
-	if r.ProviderConfiguration != nil && r.ProviderConfiguration.ID != "" {
-		key := r.ProviderConfiguration.Type + ":" + r.ProviderConfiguration.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ProviderConfiguration
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ProviderConfiguration = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // The argument of the provider configuration. (for requests)
 type ProviderConfigurationParameterRequest struct {
@@ -127,16 +83,6 @@ func (r ProviderConfigurationParameterRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderConfigurationParameterRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderConfigurationParameterRequest) GetResourceType() string {
-	return "provider-configuration-parameters"
-}
-
 // ProviderConfigurationParameterAttributesRequest holds the attributes for ProviderConfigurationParameter (request)
 type ProviderConfigurationParameterAttributesRequest struct {
 	// Variable description.
@@ -153,4 +99,10 @@ type ProviderConfigurationParameterAttributesRequest struct {
 
 // ProviderConfigurationParameterRelationshipsRequest holds the relationships for ProviderConfigurationParameter (request)
 type ProviderConfigurationParameterRelationshipsRequest struct {
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ProviderConfigurationParameterRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

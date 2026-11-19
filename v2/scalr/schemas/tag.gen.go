@@ -18,19 +18,6 @@ type Tag struct {
 	Links         *TagLinks        `json:"links,omitempty"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Tag) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Tag) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "tags"
-}
-
 // TagAttributes holds the attributes for Tag (response)
 type TagAttributes struct {
 	// Whether the tag is used by any resource.
@@ -74,37 +61,6 @@ func (r *TagRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *TagRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-}
-
 // TagLinks holds the resource links for Tag (response only).
 type TagLinks struct {
 	Self string `json:"self"`
@@ -128,16 +84,6 @@ func (r TagRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TagRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TagRequest) GetResourceType() string {
-	return "tags"
-}
-
 // TagAttributesRequest holds the attributes for Tag (request)
 type TagAttributesRequest struct {
 	// The name of the tag. It must be unique within the account.
@@ -146,4 +92,10 @@ type TagAttributesRequest struct {
 
 // TagRelationshipsRequest holds the relationships for Tag (request)
 type TagRelationshipsRequest struct {
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r TagRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

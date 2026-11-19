@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -16,19 +17,6 @@ type ModuleTestProviderConfigurationLink struct {
 
 	Relationships ModuleTestProviderConfigurationLinkRelationships `json:"relationships"`
 	Links         *ModuleTestProviderConfigurationLinkLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ModuleTestProviderConfigurationLink) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ModuleTestProviderConfigurationLink) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "module-test-provider-configuration-links"
 }
 
 // ModuleTestProviderConfigurationLinkRelationships holds the relationships for ModuleTestProviderConfigurationLink (response)
@@ -84,49 +72,6 @@ func (r *ModuleTestProviderConfigurationLinkRelationships) UnmarshalJSON(data []
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ModuleTestProviderConfigurationLinkRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: ProviderConfiguration
-	if r.ProviderConfiguration != nil && r.ProviderConfiguration.ID != "" {
-		key := r.ProviderConfiguration.Type + ":" + r.ProviderConfiguration.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ProviderConfiguration
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ProviderConfiguration = &full
-			}
-		}
-	}
-	// Populate to-one relationship: TestConfiguration
-	if r.TestConfiguration != nil && r.TestConfiguration.ID != "" {
-		key := r.TestConfiguration.Type + ":" + r.TestConfiguration.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full TestConfiguration
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.TestConfiguration = &full
-			}
-		}
-	}
-}
-
 // ModuleTestProviderConfigurationLinkLinks holds the resource links for ModuleTestProviderConfigurationLink (response only).
 type ModuleTestProviderConfigurationLinkLinks struct {
 	Self string `json:"self"`
@@ -150,17 +95,16 @@ func (r ModuleTestProviderConfigurationLinkRequest) MarshalJSON() ([]byte, error
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ModuleTestProviderConfigurationLinkRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ModuleTestProviderConfigurationLinkRequest) GetResourceType() string {
-	return "module-test-provider-configuration-links"
-}
-
 // ModuleTestProviderConfigurationLinkRelationshipsRequest holds the relationships for ModuleTestProviderConfigurationLink (request)
 type ModuleTestProviderConfigurationLinkRelationshipsRequest struct {
-	ProviderConfiguration *value.Value[ProviderConfiguration] `json:"provider-configuration,omitzero"`
+	ProviderConfiguration *value.Value[string] `json:"provider-configuration,omitzero"` // ID of the related provider-configurations
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ModuleTestProviderConfigurationLinkRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.ProviderConfiguration.IsSet() {
+		rels["provider-configuration"] = jsonapi.ToOne("provider-configurations", r.ProviderConfiguration)
+	}
+	return json.Marshal(rels)
 }

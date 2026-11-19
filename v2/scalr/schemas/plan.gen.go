@@ -34,19 +34,6 @@ type Plan struct {
 	Links *PlanLinks `json:"links,omitempty"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Plan) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Plan) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "plans"
-}
-
 // PlanAttributes holds the attributes for Plan (response)
 type PlanAttributes struct {
 	// Plan execution details.
@@ -89,16 +76,6 @@ func (r PlanRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "plans"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r PlanRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r PlanRequest) GetResourceType() string {
-	return "plans"
 }
 
 // PlanAttributesRequest holds the attributes for Plan (request)

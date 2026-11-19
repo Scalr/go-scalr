@@ -38,19 +38,6 @@ type AccessTokenUsage struct {
 	Attributes AccessTokenUsageAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AccessTokenUsage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AccessTokenUsage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "access-token-usages"
-}
-
 // AccessTokenUsageAttributes holds the attributes for AccessTokenUsage (response)
 type AccessTokenUsageAttributes struct {
 	// The time when the token was created.
@@ -85,16 +72,6 @@ func (r AccessTokenUsageRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "access-token-usages"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AccessTokenUsageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AccessTokenUsageRequest) GetResourceType() string {
-	return "access-token-usages"
 }
 
 // AccessTokenUsageAttributesRequest holds the attributes for AccessTokenUsage (request)

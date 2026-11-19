@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 	
+	"{{ .ImportPath }}/internal/jsonapi"
 	"{{ .ImportPath }}/value"
 )
 
@@ -37,19 +38,6 @@ type {{ .Name }} struct {
 	{{if .Attributes}}Attributes    {{ .Name }}Attributes     `json:"attributes"`{{end}}
 	{{if .Relationships}}Relationships {{ .Name }}Relationships `json:"relationships"`{{end}}
 	{{if .LinksFields}}Links *{{ .Name }}Links `json:"links,omitempty"`{{else if .LinksIsMap}}Links map[string]string `json:"links,omitempty"`{{end}}
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r {{ .Name }}) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r {{ .Name }}) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "{{ .TypeName }}"
 }
 
 {{if .Attributes}}
@@ -130,58 +118,6 @@ func (r *{{ .Name }}Relationships) UnmarshalJSON(data []byte) error {
 
 	return nil
 }
-
-// PopulateIncludes merges included resources into the relationships
-func (r *{{ .Name }}Relationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	{{range .Relationships -}}
-	{{if .ToMany -}}
-	// Populate to-many relationship: {{.Name}}
-	if r.{{.Name}} != nil {
-		for i, resource := range r.{{.Name}} {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full {{ .Type }}
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.{{.Name}}[i] = &full
-					}
-				}
-			}
-		}
-	}
-	{{else -}}
-	// Populate to-one relationship: {{.Name}}
-	if r.{{.Name}} != nil && r.{{.Name}}.ID != "" {
-		key := r.{{.Name}}.Type + ":" + r.{{.Name}}.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full {{ .Type }}
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.{{.Name}} = &full
-			}
-		}
-	}
-	{{end -}}
-	{{end -}}
-}
 {{end}}
 
 {{if .LinksFields}}
@@ -212,16 +148,6 @@ func (r {{ .Name }}Request) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r {{ .Name }}Request) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r {{ .Name }}Request) GetResourceType() string {
-	return "{{ .TypeName }}"
-}
-
 {{if .Attributes}}
 // {{ .Name }}AttributesRequest holds the attributes for {{ .Name }} (request)
 type {{ .Name }}AttributesRequest struct {
@@ -243,12 +169,25 @@ type {{ .Name }}RelationshipsRequest struct {
 	{{if .Description}}// {{ .Description }}
 	{{end -}}
 	{{if .ToMany -}}
-		{{.Name}} *value.Value[[]{{ .Type }}] `json:"{{.JSONName}},omitzero"`
+		{{.Name}} *value.Value[[]string] `json:"{{.JSONName}},omitzero"` // IDs of the related {{ .ResourceType }}
 	{{else -}}
-		{{.Name}} *value.Value[{{ .Type }}] `json:"{{.JSONName}},omitzero"`
+		{{.Name}} *value.Value[string] `json:"{{.JSONName}},omitzero"` // ID of the related {{ .ResourceType }}
 	{{end -}}
 	{{end -}}
 {{end -}}
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r {{ .Name }}RelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	{{range .Relationships -}}
+	{{if not .ReadOnly -}}
+	if r.{{.Name}}.IsSet() {
+		rels["{{.JSONName}}"] = jsonapi.{{if .ToMany}}ToMany{{else}}ToOne{{end}}("{{.ResourceType}}", r.{{.Name}})
+	}
+	{{end -}}
+	{{end -}}
+	return json.Marshal(rels)
 }
 {{end}}
 

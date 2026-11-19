@@ -4,6 +4,7 @@ package securityrules
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -43,8 +44,8 @@ func (c *Client) Get(ctx context.Context, opts *GetOptions) (*schemas.SecurityRu
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.SecurityRules    `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.SecurityRules `json:"data"`
+		Included []json.RawMessage     `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -63,7 +64,7 @@ func (c *Client) updateRaw(ctx context.Context, req *schemas.SecurityRulesReques
 	path := "/security-rules"
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -83,8 +84,8 @@ func (c *Client) Update(ctx context.Context, req *schemas.SecurityRulesRequest, 
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.SecurityRules    `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.SecurityRules `json:"data"`
+		Included []json.RawMessage     `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err

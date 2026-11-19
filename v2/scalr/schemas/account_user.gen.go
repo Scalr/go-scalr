@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -27,19 +28,6 @@ type AccountUser struct {
 	Type          string                   `json:"type"`
 	Attributes    AccountUserAttributes    `json:"attributes"`
 	Relationships AccountUserRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AccountUser) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AccountUser) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "account-users"
 }
 
 // AccountUserAttributes holds the attributes for AccountUser (response)
@@ -125,65 +113,6 @@ func (r *AccountUserRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *AccountUserRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Teams
-	if r.Teams != nil {
-		for i, resource := range r.Teams {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Team
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Teams[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: User
-	if r.User != nil && r.User.ID != "" {
-		key := r.User.Type + ":" + r.User.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.User = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // Represents an account-user relation. (for requests)
 type AccountUserRequest struct {
@@ -202,16 +131,6 @@ func (r AccountUserRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AccountUserRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AccountUserRequest) GetResourceType() string {
-	return "account-users"
-}
-
 // AccountUserAttributesRequest holds the attributes for AccountUser (request)
 type AccountUserAttributesRequest struct {
 	// The UTC timestamp when the user logged in to the account.
@@ -222,7 +141,22 @@ type AccountUserAttributesRequest struct {
 
 // AccountUserRelationshipsRequest holds the relationships for AccountUser (request)
 type AccountUserRelationshipsRequest struct {
-	Account *value.Value[Account] `json:"account,omitzero"`
-	Teams   *value.Value[[]Team]  `json:"teams,omitzero"`
-	User    *value.Value[User]    `json:"user,omitzero"`
+	Account *value.Value[string]   `json:"account,omitzero"` // ID of the related accounts
+	Teams   *value.Value[[]string] `json:"teams,omitzero"`   // IDs of the related teams
+	User    *value.Value[string]   `json:"user,omitzero"`    // ID of the related users
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r AccountUserRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.Teams.IsSet() {
+		rels["teams"] = jsonapi.ToMany("teams", r.Teams)
+	}
+	if r.User.IsSet() {
+		rels["user"] = jsonapi.ToOne("users", r.User)
+	}
+	return json.Marshal(rels)
 }

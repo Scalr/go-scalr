@@ -4,6 +4,7 @@ package permission
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -50,8 +51,8 @@ func (c *Client) Get(ctx context.Context, permission string, opts *GetOptions) (
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Permission       `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Permission `json:"data"`
+		Included []json.RawMessage  `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -92,7 +93,7 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.Permis
 		Meta struct {
 			Pagination *client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err

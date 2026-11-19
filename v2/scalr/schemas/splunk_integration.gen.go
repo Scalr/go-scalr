@@ -29,19 +29,6 @@ type SplunkIntegration struct {
 	Links         *SplunkIntegrationLinks        `json:"links,omitempty"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SplunkIntegration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SplunkIntegration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "splunk-integrations"
-}
-
 // SplunkIntegrationAttributes holds the attributes for SplunkIntegration (response)
 type SplunkIntegrationAttributes struct {
 	// Base HTTP Event Collector URL.
@@ -93,37 +80,6 @@ func (r *SplunkIntegrationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *SplunkIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-}
-
 // SplunkIntegrationLinks holds the resource links for SplunkIntegration (response only).
 type SplunkIntegrationLinks struct {
 	Self string `json:"self"`
@@ -147,16 +103,6 @@ func (r SplunkIntegrationRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SplunkIntegrationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SplunkIntegrationRequest) GetResourceType() string {
-	return "splunk-integrations"
-}
-
 // SplunkIntegrationAttributesRequest holds the attributes for SplunkIntegration (request)
 type SplunkIntegrationAttributesRequest struct {
 	// Base HTTP Event Collector URL.
@@ -173,4 +119,10 @@ type SplunkIntegrationAttributesRequest struct {
 
 // SplunkIntegrationRelationshipsRequest holds the relationships for SplunkIntegration (request)
 type SplunkIntegrationRelationshipsRequest struct {
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r SplunkIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

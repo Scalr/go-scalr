@@ -4,11 +4,13 @@ package usagestatistic
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -71,7 +73,7 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.UsageS
 		Meta struct {
 			Pagination *client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -80,9 +82,8 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.UsageS
 	resources := make([]*schemas.UsageStatistic, len(result.Data))
 	for i := range result.Data {
 		resources[i] = &result.Data[i]
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&resources[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 	}
 	return resources, nil

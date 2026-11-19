@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -15,19 +16,6 @@ type ModuleNamespace struct {
 	Type          string                       `json:"type"`
 	Attributes    ModuleNamespaceAttributes    `json:"attributes"`
 	Relationships ModuleNamespaceRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ModuleNamespace) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ModuleNamespace) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "module-namespaces"
 }
 
 // ModuleNamespaceAttributes holds the attributes for ModuleNamespace (response)
@@ -122,73 +110,6 @@ func (r *ModuleNamespaceRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ModuleNamespaceRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Modules
-	if r.Modules != nil {
-		for i, resource := range r.Modules {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Module
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Modules[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Owners
-	if r.Owners != nil {
-		for i, resource := range r.Owners {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Team
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Owners[i] = &full
-					}
-				}
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // A terraform module namespace in the [Private Module Registry](../../module.html). (for requests)
 type ModuleNamespaceRequest struct {
@@ -207,16 +128,6 @@ func (r ModuleNamespaceRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ModuleNamespaceRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ModuleNamespaceRequest) GetResourceType() string {
-	return "module-namespaces"
-}
-
 // ModuleNamespaceAttributesRequest holds the attributes for ModuleNamespace (request)
 type ModuleNamespaceAttributesRequest struct {
 	// Whether the module namespace is shared across all current and future environments.
@@ -228,7 +139,19 @@ type ModuleNamespaceAttributesRequest struct {
 // ModuleNamespaceRelationshipsRequest holds the relationships for ModuleNamespace (request)
 type ModuleNamespaceRelationshipsRequest struct {
 	// The environments in which the namespace modules can be used.
-	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
 	// The teams, the module namespace belongs to.
-	Owners *value.Value[[]Team] `json:"owners,omitzero"`
+	Owners *value.Value[[]string] `json:"owners,omitzero"` // IDs of the related teams
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ModuleNamespaceRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	if r.Owners.IsSet() {
+		rels["owners"] = jsonapi.ToMany("teams", r.Owners)
+	}
+	return json.Marshal(rels)
 }

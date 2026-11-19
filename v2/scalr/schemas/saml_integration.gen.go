@@ -74,19 +74,6 @@ type SAMLIntegration struct {
 	Links         *SAMLIntegrationLinks        `json:"links,omitempty"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SAMLIntegration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SAMLIntegration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "saml-integration"
-}
-
 // SAMLIntegrationAttributes holds the attributes for SAMLIntegration (response)
 type SAMLIntegrationAttributes struct {
 	// If enabled, user will be redirected to IdP's login page.
@@ -230,37 +217,6 @@ func (r *SAMLIntegrationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *SAMLIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-}
-
 // SAMLIntegrationLinks holds the resource links for SAMLIntegration (response only).
 type SAMLIntegrationLinks struct {
 	Self string `json:"self"`
@@ -282,16 +238,6 @@ func (r SAMLIntegrationRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "saml-integration"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SAMLIntegrationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SAMLIntegrationRequest) GetResourceType() string {
-	return "saml-integration"
 }
 
 // SAMLIntegrationAttributesRequest holds the attributes for SAMLIntegration (request)
@@ -397,4 +343,10 @@ type SAMLIntegrationAttributesRequest struct {
 
 // SAMLIntegrationRelationshipsRequest holds the relationships for SAMLIntegration (request)
 type SAMLIntegrationRelationshipsRequest struct {
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r SAMLIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

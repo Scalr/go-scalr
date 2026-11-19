@@ -4,6 +4,7 @@ package terraformmoduleversionusage
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"iter"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -68,7 +70,7 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.Terraf
 		Meta struct {
 			Pagination *client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -190,7 +192,7 @@ func (c *Client) ListModuleUsagePage(ctx context.Context, opts *ListModuleUsageO
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -201,9 +203,8 @@ func (c *Client) ListModuleUsagePage(ctx context.Context, opts *ListModuleUsageO
 		Pagination: result.Meta.Pagination,
 	}
 	for i := range result.Data {
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 		page.Items[i] = &result.Data[i]
 	}

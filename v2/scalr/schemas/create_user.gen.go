@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -28,19 +29,6 @@ type CreateUser struct {
 	Attributes    CreateUserAttributes    `json:"attributes"`
 	Relationships CreateUserRelationships `json:"relationships"`
 	Links         *CreateUserLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r CreateUser) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r CreateUser) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "users"
 }
 
 // CreateUserAttributes holds the attributes for CreateUser (response)
@@ -93,41 +81,6 @@ func (r *CreateUserRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *CreateUserRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-many relationship: IdentityProviders
-	if r.IdentityProviders != nil {
-		for i, resource := range r.IdentityProviders {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full IdentityProvider
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.IdentityProviders[i] = &full
-					}
-				}
-			}
-		}
-	}
-}
-
 // CreateUserLinks holds the resource links for CreateUser (response only).
 type CreateUserLinks struct {
 	Self string `json:"self"`
@@ -151,16 +104,6 @@ func (r CreateUserRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r CreateUserRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r CreateUserRequest) GetResourceType() string {
-	return "users"
-}
-
 // CreateUserAttributesRequest holds the attributes for CreateUser (request)
 type CreateUserAttributesRequest struct {
 	// If set to `true`, the user will be asked to change the temporary password on the first sign in.
@@ -176,5 +119,14 @@ type CreateUserAttributesRequest struct {
 
 // CreateUserRelationshipsRequest holds the relationships for CreateUser (request)
 type CreateUserRelationshipsRequest struct {
-	IdentityProviders *value.Value[[]IdentityProvider] `json:"identity-providers,omitzero"`
+	IdentityProviders *value.Value[[]string] `json:"identity-providers,omitzero"` // IDs of the related identity-providers
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r CreateUserRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.IdentityProviders.IsSet() {
+		rels["identity-providers"] = jsonapi.ToMany("identity-providers", r.IdentityProviders)
+	}
+	return json.Marshal(rels)
 }

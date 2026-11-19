@@ -17,19 +17,6 @@ type HookReadme struct {
 	Attributes HookReadmeAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r HookReadme) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r HookReadme) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "hook-readme"
-}
-
 // HookReadmeAttributes holds the attributes for HookReadme (response)
 type HookReadmeAttributes struct {
 	// The content of the readme file.
@@ -53,16 +40,6 @@ func (r HookReadmeRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "hook-readme"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r HookReadmeRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r HookReadmeRequest) GetResourceType() string {
-	return "hook-readme"
 }
 
 // HookReadmeAttributesRequest holds the attributes for HookReadme (request)

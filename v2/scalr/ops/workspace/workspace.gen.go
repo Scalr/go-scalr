@@ -4,6 +4,7 @@ package workspace
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"iter"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -26,22 +28,14 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // addRemoteStateConsumersRaw sends the AddRemoteStateConsumers request and returns the undecoded response; the caller closes its body.
-func (c *Client) addRemoteStateConsumersRaw(ctx context.Context, workspace string, req []schemas.Workspace, opts *AddRemoteStateConsumersOptions) (*http.Response, error) {
+func (c *Client) addRemoteStateConsumersRaw(ctx context.Context, workspace string, ids []string, opts *AddRemoteStateConsumersOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/remote-state-consumers"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("workspaces", ids)
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -50,8 +44,8 @@ func (c *Client) addRemoteStateConsumersRaw(ctx context.Context, workspace strin
 }
 
 // This endpoint adds provided workspaces to a list of allowed remote state consumers for a given workspace.
-func (c *Client) AddRemoteStateConsumers(ctx context.Context, workspace string, req []schemas.Workspace, opts *AddRemoteStateConsumersOptions) error {
-	resp, err := c.addRemoteStateConsumersRaw(ctx, workspace, req, opts)
+func (c *Client) AddRemoteStateConsumers(ctx context.Context, workspace string, ids []string, opts *AddRemoteStateConsumersOptions) error {
+	resp, err := c.addRemoteStateConsumersRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -66,22 +60,14 @@ type AddRemoteStateConsumersOptions struct {
 }
 
 // addTagsRaw sends the AddTags request and returns the undecoded response; the caller closes its body.
-func (c *Client) addTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *AddTagsOptions) (*http.Response, error) {
+func (c *Client) addTagsRaw(ctx context.Context, workspace string, ids []string, opts *AddTagsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("tags", ids)
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -90,8 +76,8 @@ func (c *Client) addTagsRaw(ctx context.Context, workspace string, req []schemas
 }
 
 // This endpoint assigns the list of [tags](tags.html#the-tag-resource) to the workspace.
-func (c *Client) AddTags(ctx context.Context, workspace string, req []schemas.Tag, opts *AddTagsOptions) error {
-	resp, err := c.addTagsRaw(ctx, workspace, req, opts)
+func (c *Client) AddTags(ctx context.Context, workspace string, ids []string, opts *AddTagsOptions) error {
+	resp, err := c.addTagsRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -132,16 +118,15 @@ func (c *Client) AddToFavorites(ctx context.Context, workspace string, opts *Add
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -152,22 +137,14 @@ type AddToFavoritesOptions struct {
 }
 
 // addVariableSetsRaw sends the AddVariableSets request and returns the undecoded response; the caller closes its body.
-func (c *Client) addVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *AddVariableSetsOptions) (*http.Response, error) {
+func (c *Client) addVariableSetsRaw(ctx context.Context, workspace string, ids []string, opts *AddVariableSetsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("var-sets", ids)
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -176,8 +153,8 @@ func (c *Client) addVariableSetsRaw(ctx context.Context, workspace string, req [
 }
 
 // This endpoint adds provided variable sets to the workspace.
-func (c *Client) AddVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet, opts *AddVariableSetsOptions) error {
-	resp, err := c.addVariableSetsRaw(ctx, workspace, req, opts)
+func (c *Client) AddVariableSets(ctx context.Context, workspace string, ids []string, opts *AddVariableSetsOptions) error {
+	resp, err := c.addVariableSetsRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -196,7 +173,7 @@ func (c *Client) createRaw(ctx context.Context, req *schemas.WorkspaceRequest, o
 	path := "/workspaces"
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -216,16 +193,15 @@ func (c *Client) Create(ctx context.Context, req *schemas.WorkspaceRequest, opts
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -264,16 +240,15 @@ func (c *Client) CreateSSHKeyLink(ctx context.Context, workspace string, req *sc
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -314,22 +289,14 @@ type DeleteOptions struct {
 }
 
 // deleteRemoteStateConsumersRaw sends the DeleteRemoteStateConsumers request and returns the undecoded response; the caller closes its body.
-func (c *Client) deleteRemoteStateConsumersRaw(ctx context.Context, workspace string, req []schemas.Workspace, opts *DeleteRemoteStateConsumersOptions) (*http.Response, error) {
+func (c *Client) deleteRemoteStateConsumersRaw(ctx context.Context, workspace string, ids []string, opts *DeleteRemoteStateConsumersOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/remote-state-consumers"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("workspaces", ids)
 	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -338,8 +305,8 @@ func (c *Client) deleteRemoteStateConsumersRaw(ctx context.Context, workspace st
 }
 
 // This endpoint removes provided workspaces from a list of allowed remote state consumers for a given workspace.
-func (c *Client) DeleteRemoteStateConsumers(ctx context.Context, workspace string, req []schemas.Workspace, opts *DeleteRemoteStateConsumersOptions) error {
-	resp, err := c.deleteRemoteStateConsumersRaw(ctx, workspace, req, opts)
+func (c *Client) DeleteRemoteStateConsumers(ctx context.Context, workspace string, ids []string, opts *DeleteRemoteStateConsumersOptions) error {
+	resp, err := c.deleteRemoteStateConsumersRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -385,22 +352,14 @@ type DeleteSSHKeyLinkOptions struct {
 }
 
 // deleteTagsRaw sends the DeleteTags request and returns the undecoded response; the caller closes its body.
-func (c *Client) deleteTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *DeleteTagsOptions) (*http.Response, error) {
+func (c *Client) deleteTagsRaw(ctx context.Context, workspace string, ids []string, opts *DeleteTagsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("tags", ids)
 	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -409,8 +368,8 @@ func (c *Client) deleteTagsRaw(ctx context.Context, workspace string, req []sche
 }
 
 // This endpoint removes given [tags](tags.html#the-tag-resource) from the workspace.
-func (c *Client) DeleteTags(ctx context.Context, workspace string, req []schemas.Tag, opts *DeleteTagsOptions) error {
-	resp, err := c.deleteTagsRaw(ctx, workspace, req, opts)
+func (c *Client) DeleteTags(ctx context.Context, workspace string, ids []string, opts *DeleteTagsOptions) error {
+	resp, err := c.deleteTagsRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -425,22 +384,14 @@ type DeleteTagsOptions struct {
 }
 
 // deleteVariableSetsRaw sends the DeleteVariableSets request and returns the undecoded response; the caller closes its body.
-func (c *Client) deleteVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *DeleteVariableSetsOptions) (*http.Response, error) {
+func (c *Client) deleteVariableSetsRaw(ctx context.Context, workspace string, ids []string, opts *DeleteVariableSetsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("var-sets", ids)
 	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -449,8 +400,8 @@ func (c *Client) deleteVariableSetsRaw(ctx context.Context, workspace string, re
 }
 
 // This endpoint removes provided variable sets from the workspace. Variable sets that are not applied to the workspace are ignored.
-func (c *Client) DeleteVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet, opts *DeleteVariableSetsOptions) error {
-	resp, err := c.deleteVariableSetsRaw(ctx, workspace, req, opts)
+func (c *Client) DeleteVariableSets(ctx context.Context, workspace string, ids []string, opts *DeleteVariableSetsOptions) error {
+	resp, err := c.deleteVariableSetsRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -504,16 +455,15 @@ func (c *Client) Get(ctx context.Context, workspace string, opts *GetOptions) (*
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -712,7 +662,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -723,9 +673,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Pagination: result.Meta.Pagination,
 	}
 	for i := range result.Data {
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 		page.Items[i] = &result.Data[i]
 	}
@@ -890,7 +839,7 @@ func (c *Client) ListOutputs(ctx context.Context, workspace string, opts *ListOu
 		Meta struct {
 			Pagination *client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -977,7 +926,7 @@ func (c *Client) ListRemoteStateConsumersPage(ctx context.Context, workspace str
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -1070,7 +1019,7 @@ func (c *Client) ListTagsPage(ctx context.Context, workspace string, opts *ListT
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -1163,7 +1112,7 @@ func (c *Client) ListVariableSetsPage(ctx context.Context, workspace string, opt
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -1216,16 +1165,15 @@ func (c *Client) Lock(ctx context.Context, workspace string, req *schemas.Reason
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -1262,16 +1210,15 @@ func (c *Client) RemoveFromFavorites(ctx context.Context, workspace string, opts
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -1282,22 +1229,14 @@ type RemoveFromFavoritesOptions struct {
 }
 
 // replaceRemoteStateConsumersRaw sends the ReplaceRemoteStateConsumers request and returns the undecoded response; the caller closes its body.
-func (c *Client) replaceRemoteStateConsumersRaw(ctx context.Context, workspace string, req []schemas.Workspace, opts *ReplaceRemoteStateConsumersOptions) (*http.Response, error) {
+func (c *Client) replaceRemoteStateConsumersRaw(ctx context.Context, workspace string, ids []string, opts *ReplaceRemoteStateConsumersOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/remote-state-consumers"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("workspaces", ids)
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -1306,8 +1245,8 @@ func (c *Client) replaceRemoteStateConsumersRaw(ctx context.Context, workspace s
 }
 
 // This endpoint replaces a list of allowed remote state consumers for a given workspace.
-func (c *Client) ReplaceRemoteStateConsumers(ctx context.Context, workspace string, req []schemas.Workspace, opts *ReplaceRemoteStateConsumersOptions) error {
-	resp, err := c.replaceRemoteStateConsumersRaw(ctx, workspace, req, opts)
+func (c *Client) ReplaceRemoteStateConsumers(ctx context.Context, workspace string, ids []string, opts *ReplaceRemoteStateConsumersOptions) error {
+	resp, err := c.replaceRemoteStateConsumersRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -1322,22 +1261,14 @@ type ReplaceRemoteStateConsumersOptions struct {
 }
 
 // replaceTagsRaw sends the ReplaceTags request and returns the undecoded response; the caller closes its body.
-func (c *Client) replaceTagsRaw(ctx context.Context, workspace string, req []schemas.Tag, opts *ReplaceTagsOptions) (*http.Response, error) {
+func (c *Client) replaceTagsRaw(ctx context.Context, workspace string, ids []string, opts *ReplaceTagsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("tags", ids)
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -1346,8 +1277,8 @@ func (c *Client) replaceTagsRaw(ctx context.Context, workspace string, req []sch
 }
 
 // This endpoint completely replaces workspace's tags with provided list.
-func (c *Client) ReplaceTags(ctx context.Context, workspace string, req []schemas.Tag, opts *ReplaceTagsOptions) error {
-	resp, err := c.replaceTagsRaw(ctx, workspace, req, opts)
+func (c *Client) ReplaceTags(ctx context.Context, workspace string, ids []string, opts *ReplaceTagsOptions) error {
+	resp, err := c.replaceTagsRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -1362,22 +1293,14 @@ type ReplaceTagsOptions struct {
 }
 
 // replaceVariableSetsRaw sends the ReplaceVariableSets request and returns the undecoded response; the caller closes its body.
-func (c *Client) replaceVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet, opts *ReplaceVariableSetsOptions) (*http.Response, error) {
+func (c *Client) replaceVariableSetsRaw(ctx context.Context, workspace string, ids []string, opts *ReplaceVariableSetsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
 	if workspace == "" {
 		return nil, fmt.Errorf("workspace must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("var-sets", ids)
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -1386,8 +1309,8 @@ func (c *Client) replaceVariableSetsRaw(ctx context.Context, workspace string, r
 }
 
 // This endpoint replaces variable sets on the workspace with the provided values.
-func (c *Client) ReplaceVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet, opts *ReplaceVariableSetsOptions) error {
-	resp, err := c.replaceVariableSetsRaw(ctx, workspace, req, opts)
+func (c *Client) ReplaceVariableSets(ctx context.Context, workspace string, ids []string, opts *ReplaceVariableSetsOptions) error {
+	resp, err := c.replaceVariableSetsRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -1459,15 +1382,14 @@ func (c *Client) Resync(ctx context.Context, workspace string, opts *ResyncOptio
 	}
 	var result struct {
 		Data     schemas.ConfigurationVersion `json:"data"`
-		Included []map[string]interface{}     `json:"included"`
+		Included []json.RawMessage            `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -1506,16 +1428,15 @@ func (c *Client) SetSchedule(ctx context.Context, workspace string, req *schemas
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -1552,16 +1473,15 @@ func (c *Client) Unlock(ctx context.Context, workspace string, opts *UnlockOptio
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -1580,7 +1500,7 @@ func (c *Client) updateRaw(ctx context.Context, workspace string, req *schemas.W
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -1599,16 +1519,15 @@ func (c *Client) Update(ctx context.Context, workspace string, req *schemas.Work
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }

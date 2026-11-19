@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -17,19 +18,6 @@ type StateVersion struct {
 	Attributes    StateVersionAttributes    `json:"attributes"`
 	Relationships StateVersionRelationships `json:"relationships"`
 	Links         *StateVersionLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r StateVersion) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r StateVersion) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "state-versions"
 }
 
 // StateVersionAttributes holds the attributes for StateVersion (response)
@@ -156,73 +144,6 @@ func (r *StateVersionRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *StateVersionRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: NextStateVersion
-	if r.NextStateVersion != nil && r.NextStateVersion.ID != "" {
-		key := r.NextStateVersion.Type + ":" + r.NextStateVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full StateVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.NextStateVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: PreviousStateVersion
-	if r.PreviousStateVersion != nil && r.PreviousStateVersion.ID != "" {
-		key := r.PreviousStateVersion.Type + ":" + r.PreviousStateVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full StateVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.PreviousStateVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Run
-	if r.Run != nil && r.Run.ID != "" {
-		key := r.Run.Type + ":" + r.Run.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Run = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Workspace
-	if r.Workspace != nil && r.Workspace.ID != "" {
-		key := r.Workspace.Type + ":" + r.Workspace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Workspace = &full
-			}
-		}
-	}
-}
-
 // StateVersionLinks holds the resource links for StateVersion (response only).
 type StateVersionLinks struct {
 	// The URL to download the `terraform.tfstate`.
@@ -248,16 +169,6 @@ func (r StateVersionRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r StateVersionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r StateVersionRequest) GetResourceType() string {
-	return "state-versions"
-}
-
 // StateVersionAttributesRequest holds the attributes for StateVersion (request)
 type StateVersionAttributesRequest struct {
 	Force *value.Value[bool] `json:"force,omitzero"`
@@ -274,9 +185,21 @@ type StateVersionAttributesRequest struct {
 // StateVersionRelationshipsRequest holds the relationships for StateVersion (request)
 type StateVersionRelationshipsRequest struct {
 	// The optional run associated with the state version.
-	Run *value.Value[Run] `json:"run,omitzero"`
+	Run *value.Value[string] `json:"run,omitzero"` // ID of the related runs
 	// The workspace, this state version belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
+	Workspace *value.Value[string] `json:"workspace,omitzero"` // ID of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r StateVersionRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Run.IsSet() {
+		rels["run"] = jsonapi.ToOne("runs", r.Run)
+	}
+	if r.Workspace.IsSet() {
+		rels["workspace"] = jsonapi.ToOne("workspaces", r.Workspace)
+	}
+	return json.Marshal(rels)
 }
 
 type StateVersionOutput struct {

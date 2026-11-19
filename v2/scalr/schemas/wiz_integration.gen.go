@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -39,19 +40,6 @@ type WizIntegration struct {
 	Attributes    WizIntegrationAttributes    `json:"attributes"`
 	Relationships WizIntegrationRelationships `json:"relationships"`
 	Links         *WizIntegrationLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WizIntegration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WizIntegration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "wiz-integrations"
 }
 
 // WizIntegrationAttributes holds the attributes for WizIntegration (response)
@@ -116,41 +104,6 @@ func (r *WizIntegrationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *WizIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-}
-
 // WizIntegrationLinks holds the resource links for WizIntegration (response only).
 type WizIntegrationLinks struct {
 	Self string `json:"self"`
@@ -172,16 +125,6 @@ func (r WizIntegrationRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "wiz-integrations"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WizIntegrationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WizIntegrationRequest) GetResourceType() string {
-	return "wiz-integrations"
 }
 
 // WizIntegrationAttributesRequest holds the attributes for WizIntegration (request)
@@ -209,5 +152,14 @@ type WizIntegrationAttributesRequest struct {
 // WizIntegrationRelationshipsRequest holds the relationships for WizIntegration (request)
 type WizIntegrationRelationshipsRequest struct {
 	// The list of environments this integration is linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r WizIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	return json.Marshal(rels)
 }

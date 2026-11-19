@@ -4,6 +4,7 @@ package costestimate
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -51,8 +52,8 @@ func (c *Client) Get(ctx context.Context, costEstimate string, opts *GetOptions)
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.CostEstimate     `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.CostEstimate `json:"data"`
+		Included []json.RawMessage    `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err

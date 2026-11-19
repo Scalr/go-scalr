@@ -14,6 +14,7 @@ import (
 	"strings"
 	
 	"{{ .ImportPath }}/client"
+	"{{ .ImportPath }}/internal/jsonapi"
 	"{{ .ImportPath }}/schemas"
 )
 
@@ -29,7 +30,7 @@ func New(httpClient *client.HTTPClient) *Client {
 
 {{range .Operations -}}
 // {{ .RawName }} sends the {{ .Name }} request and returns the undecoded response; the caller closes its body.
-func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}, opts *{{ .Name }}Options) (*http.Response, error) {
+func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, {{ .BodyName }} {{.RequestType}}{{end}}, opts *{{ .Name }}Options) (*http.Response, error) {
 	path := "{{ .Path }}"
 	{{range .PathParameters -}}
 	if {{.GoName}} == "" {
@@ -116,19 +117,11 @@ func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{
 	headers := map[string]string{"Content-Type": "application/json"}
 	httpResp, err := c.httpClient.Do(ctx, "{{ .Method }}", path, req, headers)
 	{{else if .IsRelationshipOp -}}
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("{{ .RelationshipType }}", {{ .BodyName }})
 	httpResp, err := c.httpClient.Do(ctx, "{{ .Method }}", path, body, nil)
 	{{else -}}
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "{{ .Method }}", path, body, nil)
 	{{end -}}
 	{{else -}}
@@ -149,8 +142,8 @@ func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{
 // The returned body streams the response content; the caller must close it.
 // It returns client.ErrNoContent if the server has no content (yet).
 {{end -}}
-func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}, opts *{{ .Name }}Options) ({{if .ReturnsData}}{{.Returns}}, {{end}}error) {
-	resp, err := c.{{ .RawName }}(ctx{{range .PathParameters}}, {{.GoName}}{{end}}{{if .HasBody}}, req{{end}}, opts)
+func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, {{ .BodyName }} {{.RequestType}}{{end}}, opts *{{ .Name }}Options) ({{if .ReturnsData}}{{.Returns}}, {{end}}error) {
+	resp, err := c.{{ .RawName }}(ctx{{range .PathParameters}}, {{.GoName}}{{end}}{{if .HasBody}}, {{ .BodyName }}{{end}}, opts)
 	if err != nil {
 		return {{if .ReturnsData}}nil, {{end}}err
 	}
@@ -182,12 +175,12 @@ func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.Go
 		Meta struct {
 			Pagination *client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	{{else -}}
 	var result struct {
 		Data {{trimPrefix .Returns "*"}} `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	{{end -}}
 	
@@ -200,18 +193,16 @@ func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.Go
 	for i := range result.Data {
 		resources[i] = &result.Data[i]
 		{{if .ReturnsRelationships -}}
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&resources[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 		{{end -}}
 	}
 	return resources, nil
 	{{else -}}
 	{{if .ReturnsRelationships -}}
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	{{end -}}
 	return &result.Data, nil
@@ -267,7 +258,7 @@ func (c *Client) {{ .Name }}Page(ctx context.Context{{range .PathParameters}}, {
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -279,9 +270,8 @@ func (c *Client) {{ .Name }}Page(ctx context.Context{{range .PathParameters}}, {
 	}
 	for i := range result.Data {
 		{{if .ReturnsRelationships -}}
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 		{{end -}}
 		page.Items[i] = &result.Data[i]

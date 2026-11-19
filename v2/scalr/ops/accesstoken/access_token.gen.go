@@ -4,6 +4,7 @@ package accesstoken
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"iter"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -76,7 +78,7 @@ func (c *Client) createRaw(ctx context.Context, req *schemas.AccessTokenRequest,
 	}
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -96,16 +98,15 @@ func (c *Client) Create(ctx context.Context, req *schemas.AccessTokenRequest, op
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.AccessToken      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.AccessToken `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -143,7 +144,7 @@ func (c *Client) createAgentPoolTokenRaw(ctx context.Context, agentPool string, 
 	}
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -163,16 +164,15 @@ func (c *Client) CreateAgentPoolToken(ctx context.Context, agentPool string, req
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.AccessToken      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.AccessToken `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -210,7 +210,7 @@ func (c *Client) createServiceAccountTokenRaw(ctx context.Context, serviceAccoun
 	}
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -230,16 +230,15 @@ func (c *Client) CreateServiceAccountToken(ctx context.Context, serviceAccount s
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.AccessToken      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.AccessToken `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -326,16 +325,15 @@ func (c *Client) Get(ctx context.Context, accessToken string, opts *GetOptions) 
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.AccessToken      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.AccessToken `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -431,7 +429,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -442,9 +440,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Pagination: result.Meta.Pagination,
 	}
 	for i := range result.Data {
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 		page.Items[i] = &result.Data[i]
 	}
@@ -570,7 +567,7 @@ func (c *Client) ListAgentPoolTokensPage(ctx context.Context, agentPool string, 
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -581,9 +578,8 @@ func (c *Client) ListAgentPoolTokensPage(ctx context.Context, agentPool string, 
 		Pagination: result.Meta.Pagination,
 	}
 	for i := range result.Data {
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 		page.Items[i] = &result.Data[i]
 	}
@@ -706,7 +702,7 @@ func (c *Client) ListServiceAccountTokensPage(ctx context.Context, serviceAccoun
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -717,9 +713,8 @@ func (c *Client) ListServiceAccountTokensPage(ctx context.Context, serviceAccoun
 		Pagination: result.Meta.Pagination,
 	}
 	for i := range result.Data {
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 		page.Items[i] = &result.Data[i]
 	}
@@ -788,7 +783,7 @@ func (c *Client) updateRaw(ctx context.Context, accessToken string, req *schemas
 	}
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -808,16 +803,15 @@ func (c *Client) Update(ctx context.Context, accessToken string, req *schemas.Ac
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.AccessToken      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.AccessToken `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }

@@ -90,19 +90,6 @@ type Agent struct {
 	Links         *AgentLinks        `json:"links,omitempty"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Agent) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Agent) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "agents"
-}
-
 // AgentAttributes holds the attributes for Agent (response)
 type AgentAttributes struct {
 	// The agent's CPU platform. The default value is `linux_amd64`.
@@ -168,37 +155,6 @@ func (r *AgentRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *AgentRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Pool
-	if r.Pool != nil && r.Pool.ID != "" {
-		key := r.Pool.Type + ":" + r.Pool.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full AgentPool
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Pool = &full
-			}
-		}
-	}
-}
-
 // AgentLinks holds the resource links for Agent (response only).
 type AgentLinks struct {
 	Self string `json:"self"`
@@ -222,16 +178,6 @@ func (r AgentRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AgentRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AgentRequest) GetResourceType() string {
-	return "agents"
-}
-
 // AgentAttributesRequest holds the attributes for Agent (request)
 type AgentAttributesRequest struct {
 	// The agent's CPU platform. The default value is `linux_amd64`.
@@ -252,4 +198,10 @@ type AgentAttributesRequest struct {
 
 // AgentRelationshipsRequest holds the relationships for Agent (request)
 type AgentRelationshipsRequest struct {
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r AgentRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

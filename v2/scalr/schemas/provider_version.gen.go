@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -28,19 +29,6 @@ type ProviderVersion struct {
 	Attributes    ProviderVersionAttributes    `json:"attributes"`
 	Relationships ProviderVersionRelationships `json:"relationships"`
 	Links         *ProviderVersionLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderVersion) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderVersion) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "provider-versions"
 }
 
 // ProviderVersionAttributes holds the attributes for ProviderVersion (response)
@@ -134,61 +122,6 @@ func (r *ProviderVersionRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ProviderVersionRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: GPGKey
-	if r.GPGKey != nil && r.GPGKey.ID != "" {
-		key := r.GPGKey.Type + ":" + r.GPGKey.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full GPGKey
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.GPGKey = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Provider
-	if r.Provider != nil && r.Provider.ID != "" {
-		key := r.Provider.Type + ":" + r.Provider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Provider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Provider = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Readme
-	if r.Readme != nil && r.Readme.ID != "" {
-		key := r.Readme.Type + ":" + r.Readme.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ProviderReadme
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Readme = &full
-			}
-		}
-	}
-}
-
 // ProviderVersionLinks holds the resource links for ProviderVersion (response only).
 type ProviderVersionLinks struct {
 	Self string `json:"self"`
@@ -214,16 +147,6 @@ func (r ProviderVersionRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderVersionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderVersionRequest) GetResourceType() string {
-	return "provider-versions"
-}
-
 // ProviderVersionAttributesRequest holds the attributes for ProviderVersion (request)
 type ProviderVersionAttributesRequest struct {
 	// Semantic version.
@@ -233,7 +156,19 @@ type ProviderVersionAttributesRequest struct {
 // ProviderVersionRelationshipsRequest holds the relationships for ProviderVersion (request)
 type ProviderVersionRelationshipsRequest struct {
 	// The GPG key used to verify the signature of the provider version.
-	GPGKey *value.Value[GPGKey] `json:"gpg-key,omitzero"`
+	GPGKey *value.Value[string] `json:"gpg-key,omitzero"` // ID of the related gpg-keys
 	// The provider that the provider version belongs to.
-	Provider *value.Value[Provider] `json:"provider,omitzero"`
+	Provider *value.Value[string] `json:"provider,omitzero"` // ID of the related providers
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ProviderVersionRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.GPGKey.IsSet() {
+		rels["gpg-key"] = jsonapi.ToOne("gpg-keys", r.GPGKey)
+	}
+	if r.Provider.IsSet() {
+		rels["provider"] = jsonapi.ToOne("providers", r.Provider)
+	}
+	return json.Marshal(rels)
 }

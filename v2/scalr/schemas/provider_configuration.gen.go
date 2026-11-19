@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -108,19 +109,6 @@ type ProviderConfiguration struct {
 	Attributes    ProviderConfigurationAttributes    `json:"attributes"`
 	Relationships ProviderConfigurationRelationships `json:"relationships"`
 	Links         *ProviderConfigurationLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderConfiguration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderConfiguration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "provider-configurations"
 }
 
 // ProviderConfigurationAttributes holds the attributes for ProviderConfiguration (response)
@@ -333,101 +321,6 @@ func (r *ProviderConfigurationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ProviderConfigurationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Owners
-	if r.Owners != nil {
-		for i, resource := range r.Owners {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Team
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Owners[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Parameters
-	if r.Parameters != nil {
-		for i, resource := range r.Parameters {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full ProviderConfigurationParameter
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Parameters[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Tags
-	if r.Tags != nil {
-		for i, resource := range r.Tags {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Tag
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Tags[i] = &full
-					}
-				}
-			}
-		}
-	}
-}
-
 // ProviderConfigurationLinks holds the resource links for ProviderConfiguration (response only).
 type ProviderConfigurationLinks struct {
 	Self string `json:"self"`
@@ -449,16 +342,6 @@ func (r ProviderConfigurationRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "provider-configurations"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderConfigurationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderConfigurationRequest) GetResourceType() string {
-	return "provider-configurations"
 }
 
 // ProviderConfigurationAttributesRequest holds the attributes for ProviderConfiguration (request)
@@ -540,10 +423,28 @@ type ProviderConfigurationAttributesRequest struct {
 // ProviderConfigurationRelationshipsRequest holds the relationships for ProviderConfiguration (request)
 type ProviderConfigurationRelationshipsRequest struct {
 	// The account this provider configuration belongs to.
-	Account *value.Value[Account] `json:"account,omitzero"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
 	// The list of environments attached to the provider configuration. Can be used to bulk link/unlink environments.
-	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
 	// The teams, the provider configuration belongs to.
-	Owners *value.Value[[]Team] `json:"owners,omitzero"`
-	Tags   *value.Value[[]Tag]  `json:"tags,omitzero"`
+	Owners *value.Value[[]string] `json:"owners,omitzero"` // IDs of the related teams
+	Tags   *value.Value[[]string] `json:"tags,omitzero"`   // IDs of the related tags
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ProviderConfigurationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	if r.Owners.IsSet() {
+		rels["owners"] = jsonapi.ToMany("teams", r.Owners)
+	}
+	if r.Tags.IsSet() {
+		rels["tags"] = jsonapi.ToMany("tags", r.Tags)
+	}
+	return json.Marshal(rels)
 }

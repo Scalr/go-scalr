@@ -4,6 +4,7 @@ package apply
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -52,8 +53,8 @@ func (c *Client) Get(ctx context.Context, apply string, opts *GetOptions) (*sche
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Apply            `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Apply     `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err

@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -49,19 +50,6 @@ type DriftDetectionSchedule struct {
 	Type          string                              `json:"type"`
 	Attributes    DriftDetectionScheduleAttributes    `json:"attributes"`
 	Relationships DriftDetectionScheduleRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r DriftDetectionSchedule) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r DriftDetectionSchedule) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "drift-detection-schedule"
 }
 
 // DriftDetectionScheduleAttributes holds the attributes for DriftDetectionSchedule (response)
@@ -111,37 +99,6 @@ func (r *DriftDetectionScheduleRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *DriftDetectionScheduleRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 
 type DriftDetectionScheduleRequest struct {
@@ -160,16 +117,6 @@ func (r DriftDetectionScheduleRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r DriftDetectionScheduleRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r DriftDetectionScheduleRequest) GetResourceType() string {
-	return "drift-detection-schedule"
-}
-
 // DriftDetectionScheduleAttributesRequest holds the attributes for DriftDetectionSchedule (request)
 type DriftDetectionScheduleAttributesRequest struct {
 	// The run mode of the drift detection.
@@ -185,7 +132,16 @@ type DriftDetectionScheduleAttributesRequest struct {
 // DriftDetectionScheduleRelationshipsRequest holds the relationships for DriftDetectionSchedule (request)
 type DriftDetectionScheduleRelationshipsRequest struct {
 	// The environment this drift detection schedule belongs to.
-	Environment *value.Value[Environment] `json:"environment,omitzero"`
+	Environment *value.Value[string] `json:"environment,omitzero"` // ID of the related environments
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r DriftDetectionScheduleRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environment.IsSet() {
+		rels["environment"] = jsonapi.ToOne("environments", r.Environment)
+	}
+	return json.Marshal(rels)
 }
 
 // DriftDetectionScheduleWorkspaceFiltersEnvironmentType represents the type for DriftDetectionScheduleWorkspaceFiltersEnvironmentType

@@ -16,19 +16,6 @@ type BillingUsage struct {
 	Attributes BillingUsageAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r BillingUsage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r BillingUsage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "billing-usages"
-}
-
 // BillingUsageAttributes holds the attributes for BillingUsage (response)
 type BillingUsageAttributes struct {
 	// The ID of the account.
@@ -66,16 +53,6 @@ func (r BillingUsageRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "billing-usages"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r BillingUsageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r BillingUsageRequest) GetResourceType() string {
-	return "billing-usages"
 }
 
 // BillingUsageAttributesRequest holds the attributes for BillingUsage (request)

@@ -16,19 +16,6 @@ type Tag struct {
 	Attributes TagAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Tag) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Tag) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "tags"
-}
-
 // TagAttributes holds the attributes for Tag (response)
 type TagAttributes struct {
 	Name string `json:"name"`
@@ -49,16 +36,6 @@ func (r TagRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "tags"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TagRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TagRequest) GetResourceType() string {
-	return "tags"
 }
 
 // TagAttributesRequest holds the attributes for Tag (request)

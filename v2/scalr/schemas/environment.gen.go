@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -17,19 +18,6 @@ type Environment struct {
 	Attributes    EnvironmentAttributes    `json:"attributes"`
 	Relationships EnvironmentRelationships `json:"relationships"`
 	Links         *EnvironmentLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Environment) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Environment) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "environments"
 }
 
 // EnvironmentAttributes holds the attributes for Environment (response)
@@ -307,177 +295,6 @@ func (r *EnvironmentRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *EnvironmentRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-one relationship: CreatedBy
-	if r.CreatedBy != nil && r.CreatedBy.ID != "" {
-		key := r.CreatedBy.Type + ":" + r.CreatedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.CreatedBy = &full
-			}
-		}
-	}
-	// Populate to-many relationship: DefaultProviderConfigurations
-	if r.DefaultProviderConfigurations != nil {
-		for i, resource := range r.DefaultProviderConfigurations {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full ProviderConfiguration
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.DefaultProviderConfigurations[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: DefaultWorkspaceAgentPool
-	if r.DefaultWorkspaceAgentPool != nil && r.DefaultWorkspaceAgentPool.ID != "" {
-		key := r.DefaultWorkspaceAgentPool.Type + ":" + r.DefaultWorkspaceAgentPool.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full AgentPool
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.DefaultWorkspaceAgentPool = &full
-			}
-		}
-	}
-	// Populate to-many relationship: DriftDetectionSchedules
-	if r.DriftDetectionSchedules != nil {
-		for i, resource := range r.DriftDetectionSchedules {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full DriftDetectionSchedule
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.DriftDetectionSchedules[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: LockedBy
-	if r.LockedBy != nil && r.LockedBy.ID != "" {
-		key := r.LockedBy.Type + ":" + r.LockedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.LockedBy = &full
-			}
-		}
-	}
-	// Populate to-many relationship: PolicyGroups
-	if r.PolicyGroups != nil {
-		for i, resource := range r.PolicyGroups {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full PolicyGroup
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.PolicyGroups[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: ProviderConfigurations
-	if r.ProviderConfigurations != nil {
-		for i, resource := range r.ProviderConfigurations {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full ProviderConfiguration
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.ProviderConfigurations[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: StorageProfile
-	if r.StorageProfile != nil && r.StorageProfile.ID != "" {
-		key := r.StorageProfile.Type + ":" + r.StorageProfile.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full StorageProfile
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.StorageProfile = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Tags
-	if r.Tags != nil {
-		for i, resource := range r.Tags {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Tag
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Tags[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: UpdatedBy
-	if r.UpdatedBy != nil && r.UpdatedBy.ID != "" {
-		key := r.UpdatedBy.Type + ":" + r.UpdatedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.UpdatedBy = &full
-			}
-		}
-	}
-}
-
 // EnvironmentLinks holds the resource links for Environment (response only).
 type EnvironmentLinks struct {
 	Self string `json:"self"`
@@ -501,16 +318,6 @@ func (r EnvironmentRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r EnvironmentRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r EnvironmentRequest) GetResourceType() string {
-	return "environments"
-}
-
 // EnvironmentAttributesRequest holds the attributes for Environment (request)
 type EnvironmentAttributesRequest struct {
 	// Allow all current and future environments to have access to this environment.
@@ -528,10 +335,28 @@ type EnvironmentAttributesRequest struct {
 // EnvironmentRelationshipsRequest holds the relationships for Environment (request)
 type EnvironmentRelationshipsRequest struct {
 	// Provider configurations used in the environment workspaces by default.
-	DefaultProviderConfigurations *value.Value[[]ProviderConfiguration] `json:"default-provider-configurations,omitzero"`
+	DefaultProviderConfigurations *value.Value[[]string] `json:"default-provider-configurations,omitzero"` // IDs of the related provider-configurations
 	// Default agent pool that will be set for the entire environment. It will be used by a workspace if no other pool is explicitly linked.
-	DefaultWorkspaceAgentPool *value.Value[AgentPool] `json:"default-workspace-agent-pool,omitzero"`
+	DefaultWorkspaceAgentPool *value.Value[string] `json:"default-workspace-agent-pool,omitzero"` // ID of the related agent-pools
 	// The storage profile for this environment. If not set, the account's default storage profile will be used.
-	StorageProfile *value.Value[StorageProfile] `json:"storage-profile,omitzero"`
-	Tags           *value.Value[[]Tag]          `json:"tags,omitzero"`
+	StorageProfile *value.Value[string]   `json:"storage-profile,omitzero"` // ID of the related storage-profiles
+	Tags           *value.Value[[]string] `json:"tags,omitzero"`            // IDs of the related tags
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r EnvironmentRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.DefaultProviderConfigurations.IsSet() {
+		rels["default-provider-configurations"] = jsonapi.ToMany("provider-configurations", r.DefaultProviderConfigurations)
+	}
+	if r.DefaultWorkspaceAgentPool.IsSet() {
+		rels["default-workspace-agent-pool"] = jsonapi.ToOne("agent-pools", r.DefaultWorkspaceAgentPool)
+	}
+	if r.StorageProfile.IsSet() {
+		rels["storage-profile"] = jsonapi.ToOne("storage-profiles", r.StorageProfile)
+	}
+	if r.Tags.IsSet() {
+		rels["tags"] = jsonapi.ToMany("tags", r.Tags)
+	}
+	return json.Marshal(rels)
 }

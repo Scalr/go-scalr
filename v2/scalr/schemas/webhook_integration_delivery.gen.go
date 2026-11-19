@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -16,19 +17,6 @@ type WebhookIntegrationDelivery struct {
 	Type          string                                  `json:"type"`
 	Attributes    WebhookIntegrationDeliveryAttributes    `json:"attributes"`
 	Relationships WebhookIntegrationDeliveryRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WebhookIntegrationDelivery) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WebhookIntegrationDelivery) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "webhook-integration-deliveries"
 }
 
 // WebhookIntegrationDeliveryAttributes holds the attributes for WebhookIntegrationDelivery (response)
@@ -190,97 +178,6 @@ func (r *WebhookIntegrationDeliveryRelationships) UnmarshalJSON(data []byte) err
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *WebhookIntegrationDeliveryRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Event
-	if r.Event != nil && r.Event.ID != "" {
-		key := r.Event.Type + ":" + r.Event.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full EventDefinition
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Event = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Run
-	if r.Run != nil && r.Run.ID != "" {
-		key := r.Run.Type + ":" + r.Run.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Run = &full
-			}
-		}
-	}
-	// Populate to-one relationship: TriggeredBy
-	if r.TriggeredBy != nil && r.TriggeredBy.ID != "" {
-		key := r.TriggeredBy.Type + ":" + r.TriggeredBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.TriggeredBy = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Webhook
-	if r.Webhook != nil && r.Webhook.ID != "" {
-		key := r.Webhook.Type + ":" + r.Webhook.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full WebhookIntegration
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Webhook = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Workspace
-	if r.Workspace != nil && r.Workspace.ID != "" {
-		key := r.Workspace.Type + ":" + r.Workspace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Workspace = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // Represents an IaCP Webhook integration delivery. (for requests)
 type WebhookIntegrationDeliveryRequest struct {
@@ -297,16 +194,6 @@ func (r WebhookIntegrationDeliveryRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "webhook-integration-deliveries"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WebhookIntegrationDeliveryRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WebhookIntegrationDeliveryRequest) GetResourceType() string {
-	return "webhook-integration-deliveries"
 }
 
 // WebhookIntegrationDeliveryAttributesRequest holds the attributes for WebhookIntegrationDelivery (request)
@@ -336,15 +223,39 @@ type WebhookIntegrationDeliveryAttributesRequest struct {
 // WebhookIntegrationDeliveryRelationshipsRequest holds the relationships for WebhookIntegrationDelivery (request)
 type WebhookIntegrationDeliveryRelationshipsRequest struct {
 	// The environment related to the webhook delivery.
-	Environment *value.Value[Environment] `json:"environment,omitzero"`
+	Environment *value.Value[string] `json:"environment,omitzero"` // ID of the related environments
 	// The specific event that triggered this webhook delivery.
-	Event *value.Value[EventDefinition] `json:"event,omitzero"`
+	Event *value.Value[string] `json:"event,omitzero"` // ID of the related event-definitions
 	// The optional run associated with the webhook delivery.
-	Run *value.Value[Run] `json:"run,omitzero"`
+	Run *value.Value[string] `json:"run,omitzero"` // ID of the related runs
 	// The user who triggered the webhook.
-	TriggeredBy *value.Value[User] `json:"triggered-by,omitzero"`
+	TriggeredBy *value.Value[string] `json:"triggered-by,omitzero"` // ID of the related users
 	// The webhook this delivery belongs to.
-	Webhook *value.Value[WebhookIntegration] `json:"webhook,omitzero"`
+	Webhook *value.Value[string] `json:"webhook,omitzero"` // ID of the related webhook-integrations
 	// The workspace related to the webhook delivery.
-	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
+	Workspace *value.Value[string] `json:"workspace,omitzero"` // ID of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r WebhookIntegrationDeliveryRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environment.IsSet() {
+		rels["environment"] = jsonapi.ToOne("environments", r.Environment)
+	}
+	if r.Event.IsSet() {
+		rels["event"] = jsonapi.ToOne("event-definitions", r.Event)
+	}
+	if r.Run.IsSet() {
+		rels["run"] = jsonapi.ToOne("runs", r.Run)
+	}
+	if r.TriggeredBy.IsSet() {
+		rels["triggered-by"] = jsonapi.ToOne("users", r.TriggeredBy)
+	}
+	if r.Webhook.IsSet() {
+		rels["webhook"] = jsonapi.ToOne("webhook-integrations", r.Webhook)
+	}
+	if r.Workspace.IsSet() {
+		rels["workspace"] = jsonapi.ToOne("workspaces", r.Workspace)
+	}
+	return json.Marshal(rels)
 }

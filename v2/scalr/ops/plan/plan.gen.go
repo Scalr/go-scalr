@@ -4,6 +4,7 @@ package plan
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -52,8 +53,8 @@ func (c *Client) Get(ctx context.Context, plan string, opts *GetOptions) (*schem
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Plan             `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Plan      `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err

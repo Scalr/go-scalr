@@ -123,6 +123,8 @@ type Operation struct {
 	Returns              string        // Return type
 	RequestType          string        // Request body type (schemas.WorkspaceRequest, schemas.TagRelationshipFieldsetsListingDocument, etc.)
 	IsRelationshipOp     bool          // Is this a relationship operation (needs special handling)
+	RelationshipType     string        // JSON:API type of the IDs a relationship operation sends, e.g. "tags"
+	BodyName             string        // Name of the request body parameter: "ids" for relationship operations, else "req"
 	IsList               bool          // Is this a listing operation
 	HasBody              bool          // Has request body
 	ReturnsData          bool          // Returns data (vs void)
@@ -186,6 +188,17 @@ func (g *Generator) parseOperation(
 		operation.RequestType = reqType
 		operation.IsRelationshipOp = isRelationship
 		operation.UsesPlainJSON = usesPlainJSON
+		operation.BodyName = "req"
+		if isRelationship {
+			operation.BodyName = "ids"
+			operation.RelationshipType = relationshipResourceType(op.RequestBody.Value, doc)
+			if operation.RelationshipType == "" {
+				return Operation{}, fmt.Errorf(
+					"%s: cannot determine the JSON:API type of the relationship",
+					op.OperationID,
+				)
+			}
+		}
 	}
 
 	// Determine return type from response
@@ -416,8 +429,8 @@ func (g *Generator) getRequestBodyType(
 			// Extract the inner type from the Document schema
 			itemType := g.extractRelationshipItemType(doc, schemaName)
 			if itemType != "" {
-				// Return the item type as the user-facing type
-				return "[]schemas." + itemType, true, usesPlainJSON
+				// The caller passes the IDs of the related resources
+				return "[]string", true, usesPlainJSON
 			}
 			// Fallback: try schema name-based detection for edge cases
 			if strings.Contains(schemaName, "Relationship") || strings.Contains(schemaName, "Fieldsets") {
@@ -605,4 +618,28 @@ func hasRedirect(responses *openapi3.Responses) bool {
 		}
 	}
 	return false
+}
+
+// relationshipResourceType returns the JSON:API type of the resource identifiers in a
+// relationship request body ({"data": [{"type": ..., "id": ...}]}), from the type enum of
+// the identifier schema.
+func relationshipResourceType(body *openapi3.RequestBody, doc *openapi3.T) string {
+	content := body.Content.Get("application/vnd.api+json")
+	if content == nil || content.Schema == nil || content.Schema.Ref == "" {
+		return ""
+	}
+	document := doc.Components.Schemas[refName(content.Schema.Ref)]
+	if document == nil || document.Value == nil {
+		return ""
+	}
+	data := document.Value.Properties["data"]
+	if data == nil || data.Value == nil || data.Value.Items == nil || data.Value.Items.Value == nil {
+		return ""
+	}
+	typeProp := data.Value.Items.Value.Properties["type"]
+	if typeProp == nil || typeProp.Value == nil || len(typeProp.Value.Enum) == 0 {
+		return ""
+	}
+	t, _ := typeProp.Value.Enum[0].(string)
+	return t
 }

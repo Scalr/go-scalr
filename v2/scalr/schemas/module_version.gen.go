@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -39,19 +40,6 @@ type ModuleVersion struct {
 	Attributes    ModuleVersionAttributes    `json:"attributes"`
 	Relationships ModuleVersionRelationships `json:"relationships"`
 	Links         *ModuleVersionLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ModuleVersion) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ModuleVersion) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "module-versions"
 }
 
 // ModuleVersionAttributes holds the attributes for ModuleVersion (response)
@@ -137,49 +125,6 @@ func (r *ModuleVersionRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ModuleVersionRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Module
-	if r.Module != nil && r.Module.ID != "" {
-		key := r.Module.Type + ":" + r.Module.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Module
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Module = &full
-			}
-		}
-	}
-	// Populate to-one relationship: VCSRevision
-	if r.VCSRevision != nil && r.VCSRevision.ID != "" {
-		key := r.VCSRevision.Type + ":" + r.VCSRevision.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VCSRevision
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VCSRevision = &full
-			}
-		}
-	}
-}
-
 // ModuleVersionLinks holds the resource links for ModuleVersion (response only).
 type ModuleVersionLinks struct {
 	// The URL to download the tar.gz archive with module version source code.
@@ -205,16 +150,6 @@ func (r ModuleVersionRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ModuleVersionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ModuleVersionRequest) GetResourceType() string {
-	return "module-versions"
-}
-
 // ModuleVersionAttributesRequest holds the attributes for ModuleVersion (request)
 type ModuleVersionAttributesRequest struct {
 	// Semantic Version.
@@ -224,7 +159,16 @@ type ModuleVersionAttributesRequest struct {
 // ModuleVersionRelationshipsRequest holds the relationships for ModuleVersion (request)
 type ModuleVersionRelationshipsRequest struct {
 	// The module this version belongs to.
-	Module *value.Value[Module] `json:"module,omitzero"`
+	Module *value.Value[string] `json:"module,omitzero"` // ID of the related modules
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ModuleVersionRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Module.IsSet() {
+		rels["module"] = jsonapi.ToOne("modules", r.Module)
+	}
+	return json.Marshal(rels)
 }
 
 type ModuleVersionOutput struct {

@@ -28,19 +28,6 @@ type StorageProfile struct {
 	Attributes StorageProfileAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r StorageProfile) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r StorageProfile) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "storage-profiles"
-}
-
 // StorageProfileAttributes holds the attributes for StorageProfile (response)
 type StorageProfileAttributes struct {
 	// The value of the aud claim for the identity token.
@@ -100,16 +87,6 @@ func (r StorageProfileRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "storage-profiles"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r StorageProfileRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r StorageProfileRequest) GetResourceType() string {
-	return "storage-profiles"
 }
 
 // StorageProfileAttributesRequest holds the attributes for StorageProfile (request)

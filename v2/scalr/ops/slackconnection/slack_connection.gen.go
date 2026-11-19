@@ -4,6 +4,7 @@ package slackconnection
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"iter"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -83,16 +85,15 @@ func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*sc
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.SlackConnection  `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.SlackConnection `json:"data"`
+		Included []json.RawMessage       `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -219,7 +220,7 @@ func (c *Client) ListChannelsPage(ctx context.Context, account string, opts *Lis
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err

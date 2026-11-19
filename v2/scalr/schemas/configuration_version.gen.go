@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -28,19 +29,6 @@ type ConfigurationVersion struct {
 	Attributes    ConfigurationVersionAttributes    `json:"attributes"`
 	Relationships ConfigurationVersionRelationships `json:"relationships"`
 	Links         *ConfigurationVersionLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ConfigurationVersion) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ConfigurationVersion) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "configuration-versions"
 }
 
 // ConfigurationVersionAttributes holds the attributes for ConfigurationVersion (response)
@@ -120,49 +108,6 @@ func (r *ConfigurationVersionRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ConfigurationVersionRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: VCSRevision
-	if r.VCSRevision != nil && r.VCSRevision.ID != "" {
-		key := r.VCSRevision.Type + ":" + r.VCSRevision.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VCSRevision
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VCSRevision = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Workspace
-	if r.Workspace != nil && r.Workspace.ID != "" {
-		key := r.Workspace.Type + ":" + r.Workspace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Workspace = &full
-			}
-		}
-	}
-}
-
 // ConfigurationVersionLinks holds the resource links for ConfigurationVersion (response only).
 type ConfigurationVersionLinks struct {
 	Self string `json:"self"`
@@ -188,16 +133,6 @@ func (r ConfigurationVersionRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ConfigurationVersionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ConfigurationVersionRequest) GetResourceType() string {
-	return "configuration-versions"
-}
-
 // ConfigurationVersionAttributesRequest holds the attributes for ConfigurationVersion (request)
 type ConfigurationVersionAttributesRequest struct {
 	// Indicates if a run should automatically be queued when the configuration has been uploaded.
@@ -209,5 +144,14 @@ type ConfigurationVersionAttributesRequest struct {
 // ConfigurationVersionRelationshipsRequest holds the relationships for ConfigurationVersion (request)
 type ConfigurationVersionRelationshipsRequest struct {
 	// The workspace the configuration version belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
+	Workspace *value.Value[string] `json:"workspace,omitzero"` // ID of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ConfigurationVersionRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Workspace.IsSet() {
+		rels["workspace"] = jsonapi.ToOne("workspaces", r.Workspace)
+	}
+	return json.Marshal(rels)
 }

@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -38,19 +39,6 @@ type CheckovIntegration struct {
 	Attributes    CheckovIntegrationAttributes    `json:"attributes"`
 	Relationships CheckovIntegrationRelationships `json:"relationships"`
 	Links         *CheckovIntegrationLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r CheckovIntegration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r CheckovIntegration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "checkov-integrations"
 }
 
 // CheckovIntegrationAttributes holds the attributes for CheckovIntegration (response)
@@ -132,53 +120,6 @@ func (r *CheckovIntegrationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *CheckovIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: VCSProvider
-	if r.VCSProvider != nil && r.VCSProvider.ID != "" {
-		key := r.VCSProvider.Type + ":" + r.VCSProvider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VCSProvider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VCSProvider = &full
-			}
-		}
-	}
-}
-
 // CheckovIntegrationLinks holds the resource links for CheckovIntegration (response only).
 type CheckovIntegrationLinks struct {
 	Self string `json:"self"`
@@ -200,16 +141,6 @@ func (r CheckovIntegrationRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "checkov-integrations"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r CheckovIntegrationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r CheckovIntegrationRequest) GetResourceType() string {
-	return "checkov-integrations"
 }
 
 // CheckovIntegrationAttributesRequest holds the attributes for CheckovIntegration (request)
@@ -234,9 +165,21 @@ type CheckovIntegrationAttributesRequest struct {
 // CheckovIntegrationRelationshipsRequest holds the relationships for CheckovIntegration (request)
 type CheckovIntegrationRelationshipsRequest struct {
 	// The list of environments this integration is linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
 	// The external checks VCS provider.
-	VCSProvider *value.Value[VCSProvider] `json:"vcs-provider,omitzero"`
+	VCSProvider *value.Value[string] `json:"vcs-provider,omitzero"` // ID of the related vcs-providers
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r CheckovIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	if r.VCSProvider.IsSet() {
+		rels["vcs-provider"] = jsonapi.ToOne("vcs-providers", r.VCSProvider)
+	}
+	return json.Marshal(rels)
 }
 
 type CheckovIntegrationVCSRepo struct {

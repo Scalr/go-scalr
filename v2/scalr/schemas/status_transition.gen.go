@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -16,19 +17,6 @@ type StatusTransition struct {
 	Type          string                        `json:"type"`
 	Attributes    StatusTransitionAttributes    `json:"attributes"`
 	Relationships StatusTransitionRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r StatusTransition) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r StatusTransition) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "status-transitions"
 }
 
 // StatusTransitionAttributes holds the attributes for StatusTransition (response)
@@ -72,37 +60,6 @@ func (r *StatusTransitionRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *StatusTransitionRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: User
-	if r.User != nil && r.User.ID != "" {
-		key := r.User.Type + ":" + r.User.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.User = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // Status transition of entity. (for requests)
 type StatusTransitionRequest struct {
@@ -121,16 +78,6 @@ func (r StatusTransitionRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r StatusTransitionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r StatusTransitionRequest) GetResourceType() string {
-	return "status-transitions"
-}
-
 // StatusTransitionAttributesRequest holds the attributes for StatusTransition (request)
 type StatusTransitionAttributesRequest struct {
 	OccurredAt *value.Value[time.Time] `json:"occurred-at,omitzero"`
@@ -140,5 +87,14 @@ type StatusTransitionAttributesRequest struct {
 
 // StatusTransitionRelationshipsRequest holds the relationships for StatusTransition (request)
 type StatusTransitionRelationshipsRequest struct {
-	User *value.Value[User] `json:"user,omitzero"`
+	User *value.Value[string] `json:"user,omitzero"` // ID of the related users
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r StatusTransitionRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.User.IsSet() {
+		rels["user"] = jsonapi.ToOne("users", r.User)
+	}
+	return json.Marshal(rels)
 }

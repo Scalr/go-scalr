@@ -44,19 +44,6 @@ type SoftwareVersion struct {
 	Attributes SoftwareVersionAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SoftwareVersion) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SoftwareVersion) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "software-versions"
-}
-
 // SoftwareVersionAttributes holds the attributes for SoftwareVersion (response)
 type SoftwareVersionAttributes struct {
 	// The resource creation timestamp.
@@ -96,16 +83,6 @@ func (r SoftwareVersionRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "software-versions"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SoftwareVersionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SoftwareVersionRequest) GetResourceType() string {
-	return "software-versions"
 }
 
 // SoftwareVersionAttributesRequest holds the attributes for SoftwareVersion (request)

@@ -4,6 +4,7 @@ package providerconfiguration
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"iter"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -26,22 +28,14 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // addTagsRaw sends the AddTags request and returns the undecoded response; the caller closes its body.
-func (c *Client) addTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *AddTagsOptions) (*http.Response, error) {
+func (c *Client) addTagsRaw(ctx context.Context, providerConfiguration string, ids []string, opts *AddTagsOptions) (*http.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/relationships/tags"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{provider_configuration}", url.PathEscape(providerConfiguration))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("tags", ids)
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -50,8 +44,8 @@ func (c *Client) addTagsRaw(ctx context.Context, providerConfiguration string, r
 }
 
 // This endpoint assigns the list of [tags](/docs/tags-1) to the provider configuration.
-func (c *Client) AddTags(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *AddTagsOptions) error {
-	resp, err := c.addTagsRaw(ctx, providerConfiguration, req, opts)
+func (c *Client) AddTags(ctx context.Context, providerConfiguration string, ids []string, opts *AddTagsOptions) error {
+	resp, err := c.addTagsRaw(ctx, providerConfiguration, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -70,7 +64,7 @@ func (c *Client) createRaw(ctx context.Context, req *schemas.ProviderConfigurati
 	path := "/provider-configurations"
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -91,15 +85,14 @@ func (c *Client) Create(ctx context.Context, req *schemas.ProviderConfigurationR
 	}
 	var result struct {
 		Data     schemas.ProviderConfiguration `json:"data"`
-		Included []map[string]interface{}      `json:"included"`
+		Included []json.RawMessage             `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -141,22 +134,14 @@ type DeleteOptions struct {
 }
 
 // deleteTagsRaw sends the DeleteTags request and returns the undecoded response; the caller closes its body.
-func (c *Client) deleteTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *DeleteTagsOptions) (*http.Response, error) {
+func (c *Client) deleteTagsRaw(ctx context.Context, providerConfiguration string, ids []string, opts *DeleteTagsOptions) (*http.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/relationships/tags"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{provider_configuration}", url.PathEscape(providerConfiguration))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("tags", ids)
 	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -165,8 +150,8 @@ func (c *Client) deleteTagsRaw(ctx context.Context, providerConfiguration string
 }
 
 // This endpoint removes given [tags](/docs/tags-1) from the provider configuration.
-func (c *Client) DeleteTags(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *DeleteTagsOptions) error {
-	resp, err := c.deleteTagsRaw(ctx, providerConfiguration, req, opts)
+func (c *Client) DeleteTags(ctx context.Context, providerConfiguration string, ids []string, opts *DeleteTagsOptions) error {
+	resp, err := c.deleteTagsRaw(ctx, providerConfiguration, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -218,15 +203,14 @@ func (c *Client) Get(ctx context.Context, providerConfiguration string, opts *Ge
 	}
 	var result struct {
 		Data     schemas.ProviderConfiguration `json:"data"`
-		Included []map[string]interface{}      `json:"included"`
+		Included []json.RawMessage             `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -348,7 +332,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -359,9 +343,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Pagination: result.Meta.Pagination,
 	}
 	for i := range result.Data {
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 		page.Items[i] = &result.Data[i]
 	}
@@ -494,7 +477,7 @@ func (c *Client) ListTagsPage(ctx context.Context, providerConfiguration string,
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -596,7 +579,7 @@ func (c *Client) ListWorkspaceUsagePage(ctx context.Context, providerConfigurati
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -643,22 +626,14 @@ const (
 )
 
 // replaceTagsRaw sends the ReplaceTags request and returns the undecoded response; the caller closes its body.
-func (c *Client) replaceTagsRaw(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *ReplaceTagsOptions) (*http.Response, error) {
+func (c *Client) replaceTagsRaw(ctx context.Context, providerConfiguration string, ids []string, opts *ReplaceTagsOptions) (*http.Response, error) {
 	path := "/provider-configurations/{provider_configuration}/relationships/tags"
 	if providerConfiguration == "" {
 		return nil, fmt.Errorf("providerConfiguration must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{provider_configuration}", url.PathEscape(providerConfiguration))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("tags", ids)
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -667,8 +642,8 @@ func (c *Client) replaceTagsRaw(ctx context.Context, providerConfiguration strin
 }
 
 // This endpoint completely replaces provider configuration's tags with provided list.
-func (c *Client) ReplaceTags(ctx context.Context, providerConfiguration string, req []schemas.Tag, opts *ReplaceTagsOptions) error {
-	resp, err := c.replaceTagsRaw(ctx, providerConfiguration, req, opts)
+func (c *Client) ReplaceTags(ctx context.Context, providerConfiguration string, ids []string, opts *ReplaceTagsOptions) error {
+	resp, err := c.replaceTagsRaw(ctx, providerConfiguration, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -691,7 +666,7 @@ func (c *Client) updateRaw(ctx context.Context, providerConfiguration string, re
 	path = strings.ReplaceAll(path, "{provider_configuration}", url.PathEscape(providerConfiguration))
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -712,15 +687,14 @@ func (c *Client) Update(ctx context.Context, providerConfiguration string, req *
 	}
 	var result struct {
 		Data     schemas.ProviderConfiguration `json:"data"`
-		Included []map[string]interface{}      `json:"included"`
+		Included []json.RawMessage             `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }

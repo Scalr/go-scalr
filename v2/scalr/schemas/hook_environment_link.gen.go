@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -29,19 +30,6 @@ type HookEnvironmentLink struct {
 	Attributes    HookEnvironmentLinkAttributes    `json:"attributes"`
 	Relationships HookEnvironmentLinkRelationships `json:"relationships"`
 	Links         *HookEnvironmentLinkLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r HookEnvironmentLink) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r HookEnvironmentLink) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "hook-environment-links"
 }
 
 // HookEnvironmentLinkAttributes holds the attributes for HookEnvironmentLink (response)
@@ -145,73 +133,6 @@ func (r *HookEnvironmentLinkRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *HookEnvironmentLinkRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Hook
-	if r.Hook != nil && r.Hook.ID != "" {
-		key := r.Hook.Type + ":" + r.Hook.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Hook
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Hook = &full
-			}
-		}
-	}
-	// Populate to-one relationship: VCSProvider
-	if r.VCSProvider != nil && r.VCSProvider.ID != "" {
-		key := r.VCSProvider.Type + ":" + r.VCSProvider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VCSProvider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VCSProvider = &full
-			}
-		}
-	}
-	// Populate to-one relationship: VCSRevision
-	if r.VCSRevision != nil && r.VCSRevision.ID != "" {
-		key := r.VCSRevision.Type + ":" + r.VCSRevision.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VCSRevision
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VCSRevision = &full
-			}
-		}
-	}
-}
-
 // HookEnvironmentLinkLinks holds the resource links for HookEnvironmentLink (response only).
 type HookEnvironmentLinkLinks struct {
 	Self string `json:"self"`
@@ -235,16 +156,6 @@ func (r HookEnvironmentLinkRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r HookEnvironmentLinkRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r HookEnvironmentLinkRequest) GetResourceType() string {
-	return "hook-environment-links"
-}
-
 // HookEnvironmentLinkAttributesRequest holds the attributes for HookEnvironmentLink (request)
 type HookEnvironmentLinkAttributesRequest struct {
 	// The list of events the hook is enabled for.
@@ -254,7 +165,19 @@ type HookEnvironmentLinkAttributesRequest struct {
 // HookEnvironmentLinkRelationshipsRequest holds the relationships for HookEnvironmentLink (request)
 type HookEnvironmentLinkRelationshipsRequest struct {
 	// The environment associated with this link.
-	Environment *value.Value[Environment] `json:"environment,omitzero"`
+	Environment *value.Value[string] `json:"environment,omitzero"` // ID of the related environments
 	// The hook associated with this link.
-	Hook *value.Value[Hook] `json:"hook,omitzero"`
+	Hook *value.Value[string] `json:"hook,omitzero"` // ID of the related hooks
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r HookEnvironmentLinkRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environment.IsSet() {
+		rels["environment"] = jsonapi.ToOne("environments", r.Environment)
+	}
+	if r.Hook.IsSet() {
+		rels["hook"] = jsonapi.ToOne("hooks", r.Hook)
+	}
+	return json.Marshal(rels)
 }

@@ -4,6 +4,7 @@ package providerconfigurationlink
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"iter"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -34,7 +36,7 @@ func (c *Client) createRaw(ctx context.Context, workspace string, req *schemas.P
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -55,15 +57,14 @@ func (c *Client) Create(ctx context.Context, workspace string, req *schemas.Prov
 	}
 	var result struct {
 		Data     schemas.ProviderConfigurationLink `json:"data"`
-		Included []map[string]interface{}          `json:"included"`
+		Included []json.RawMessage                 `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -132,15 +133,14 @@ func (c *Client) Get(ctx context.Context, providerConfigurationLink string, opts
 	}
 	var result struct {
 		Data     schemas.ProviderConfigurationLink `json:"data"`
-		Included []map[string]interface{}          `json:"included"`
+		Included []json.RawMessage                 `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -225,7 +225,7 @@ func (c *Client) ListPage(ctx context.Context, workspace string, opts *ListOptio
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -236,9 +236,8 @@ func (c *Client) ListPage(ctx context.Context, workspace string, opts *ListOptio
 		Pagination: result.Meta.Pagination,
 	}
 	for i := range result.Data {
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 		page.Items[i] = &result.Data[i]
 	}
@@ -283,7 +282,7 @@ func (c *Client) updateRaw(ctx context.Context, providerConfigurationLink string
 	path = strings.ReplaceAll(path, "{provider_configuration_link}", url.PathEscape(providerConfigurationLink))
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -304,15 +303,14 @@ func (c *Client) Update(ctx context.Context, providerConfigurationLink string, r
 	}
 	var result struct {
 		Data     schemas.ProviderConfigurationLink `json:"data"`
-		Included []map[string]interface{}          `json:"included"`
+		Included []json.RawMessage                 `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }

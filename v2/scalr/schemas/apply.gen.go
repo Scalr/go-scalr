@@ -34,19 +34,6 @@ type Apply struct {
 	Links *ApplyLinks `json:"links,omitempty"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Apply) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Apply) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "applies"
-}
-
 // ApplyAttributes holds the attributes for Apply (response)
 type ApplyAttributes struct {
 	// Apply execution details.
@@ -89,16 +76,6 @@ func (r ApplyRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "applies"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ApplyRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ApplyRequest) GetResourceType() string {
-	return "applies"
 }
 
 // ApplyAttributesRequest holds the attributes for Apply (request)

@@ -89,12 +89,12 @@ func TestJSONAPIDocumentParsing(t *testing.T) {
 		name    string
 		json    string
 		wantErr bool
-		check   func(t *testing.T, doc *JSONAPIDocument)
+		check   func(t *testing.T, doc *jsonapiDocument)
 	}{
 		{
 			name: "success response with data",
 			json: `{"data": {"type": "workspaces", "id": "ws-123"}}`,
-			check: func(t *testing.T, doc *JSONAPIDocument) {
+			check: func(t *testing.T, doc *jsonapiDocument) {
 				if doc.Data == nil {
 					t.Error("Data should not be nil")
 				}
@@ -106,7 +106,7 @@ func TestJSONAPIDocumentParsing(t *testing.T) {
 		{
 			name: "error response",
 			json: `{"errors": [{"title": "Not Found", "status": "404"}]}`,
-			check: func(t *testing.T, doc *JSONAPIDocument) {
+			check: func(t *testing.T, doc *jsonapiDocument) {
 				if len(doc.Errors) != 1 {
 					t.Errorf("Expected 1 error, got %d", len(doc.Errors))
 				}
@@ -121,7 +121,7 @@ func TestJSONAPIDocumentParsing(t *testing.T) {
 		{
 			name: "response with included",
 			json: `{"data": {}, "included": [{"type": "users", "id": "user-123"}]}`,
-			check: func(t *testing.T, doc *JSONAPIDocument) {
+			check: func(t *testing.T, doc *jsonapiDocument) {
 				if len(doc.Included) != 1 {
 					t.Errorf("Expected 1 included resource, got %d", len(doc.Included))
 				}
@@ -130,7 +130,7 @@ func TestJSONAPIDocumentParsing(t *testing.T) {
 		{
 			name: "response with meta",
 			json: `{"data": {}, "meta": {"pagination": {"total-count": 10}}}`,
-			check: func(t *testing.T, doc *JSONAPIDocument) {
+			check: func(t *testing.T, doc *jsonapiDocument) {
 				if doc.Meta == nil {
 					t.Error("Meta should not be nil")
 				}
@@ -140,7 +140,7 @@ func TestJSONAPIDocumentParsing(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var doc JSONAPIDocument
+			var doc jsonapiDocument
 			err := json.Unmarshal([]byte(tt.json), &doc)
 
 			if (err != nil) != tt.wantErr {
@@ -232,55 +232,6 @@ func TestListingMetaLastPage(t *testing.T) {
 	}
 }
 
-// TestResourceIdentifier tests the ResourceIdentifier type
-func TestResourceIdentifier(t *testing.T) {
-	identifier := ResourceIdentifier{
-		ID:   "ws-123",
-		Type: "workspaces",
-	}
-
-	if identifier.ID != "ws-123" {
-		t.Errorf("ID = %q, want %q", identifier.ID, "ws-123")
-	}
-
-	if identifier.Type != "workspaces" {
-		t.Errorf("Type = %q, want %q", identifier.Type, "workspaces")
-	}
-}
-
-// TestResourceIdentifierMarshaling tests JSON marshaling of resource identifiers
-func TestResourceIdentifierMarshaling(t *testing.T) {
-	identifier := ResourceIdentifier{
-		ID:   "tag-456",
-		Type: "tags",
-	}
-
-	data, err := json.Marshal(identifier)
-	if err != nil {
-		t.Fatalf("Failed to marshal: %v", err)
-	}
-
-	expected := `{"id":"tag-456","type":"tags"}`
-	if string(data) != expected {
-		t.Errorf("Marshal() = %q, want %q", string(data), expected)
-	}
-
-	// Test unmarshaling
-	var decoded ResourceIdentifier
-	err = json.Unmarshal(data, &decoded)
-	if err != nil {
-		t.Fatalf("Failed to unmarshal: %v", err)
-	}
-
-	if decoded.ID != identifier.ID {
-		t.Errorf("Unmarshaled ID = %q, want %q", decoded.ID, identifier.ID)
-	}
-
-	if decoded.Type != identifier.Type {
-		t.Errorf("Unmarshaled Type = %q, want %q", decoded.Type, identifier.Type)
-	}
-}
-
 // TestPaginationMarshaling tests JSON marshaling of Pagination
 func TestPaginationMarshaling(t *testing.T) {
 	nextPage := 2
@@ -310,38 +261,5 @@ func TestPaginationMarshaling(t *testing.T) {
 
 	if decoded.NextPage == nil || *decoded.NextPage != *pagination.NextPage {
 		t.Error("NextPage mismatch")
-	}
-}
-
-// Mock type implementing ResourceLike for testing
-type MockResource struct {
-	ID   string
-	Type string
-}
-
-func (m MockResource) GetID() string {
-	return m.ID
-}
-
-func (m MockResource) GetResourceType() string {
-	return m.Type
-}
-
-// TestResourceLikeInterface tests that ResourceLike interface works
-func TestResourceLikeInterface(t *testing.T) {
-	resource := MockResource{
-		ID:   "mock-123",
-		Type: "mock-resources",
-	}
-
-	// Test that MockResource implements ResourceLike
-	var _ ResourceLike = resource
-
-	if resource.GetID() != "mock-123" {
-		t.Errorf("GetID() = %q, want %q", resource.GetID(), "mock-123")
-	}
-
-	if resource.GetResourceType() != "mock-resources" {
-		t.Errorf("GetResourceType() = %q, want %q", resource.GetResourceType(), "mock-resources")
 	}
 }

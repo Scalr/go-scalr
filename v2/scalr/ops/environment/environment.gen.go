@@ -4,6 +4,7 @@ package environment
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"iter"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -26,22 +28,14 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 // addFederatedRaw sends the AddFederated request and returns the undecoded response; the caller closes its body.
-func (c *Client) addFederatedRaw(ctx context.Context, environment string, req []schemas.Environment, opts *AddFederatedOptions) (*http.Response, error) {
+func (c *Client) addFederatedRaw(ctx context.Context, environment string, ids []string, opts *AddFederatedOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/federated-environments"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("environments", ids)
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -49,8 +43,8 @@ func (c *Client) addFederatedRaw(ctx context.Context, environment string, req []
 	return httpResp, nil
 }
 
-func (c *Client) AddFederated(ctx context.Context, environment string, req []schemas.Environment, opts *AddFederatedOptions) error {
-	resp, err := c.addFederatedRaw(ctx, environment, req, opts)
+func (c *Client) AddFederated(ctx context.Context, environment string, ids []string, opts *AddFederatedOptions) error {
+	resp, err := c.addFederatedRaw(ctx, environment, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -65,22 +59,14 @@ type AddFederatedOptions struct {
 }
 
 // addTagsRaw sends the AddTags request and returns the undecoded response; the caller closes its body.
-func (c *Client) addTagsRaw(ctx context.Context, environment string, req []schemas.Tag, opts *AddTagsOptions) (*http.Response, error) {
+func (c *Client) addTagsRaw(ctx context.Context, environment string, ids []string, opts *AddTagsOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/tags"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("tags", ids)
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -89,8 +75,8 @@ func (c *Client) addTagsRaw(ctx context.Context, environment string, req []schem
 }
 
 // This endpoint assigns the list of [tags](/docs/tags-1) to the environment.
-func (c *Client) AddTags(ctx context.Context, environment string, req []schemas.Tag, opts *AddTagsOptions) error {
-	resp, err := c.addTagsRaw(ctx, environment, req, opts)
+func (c *Client) AddTags(ctx context.Context, environment string, ids []string, opts *AddTagsOptions) error {
+	resp, err := c.addTagsRaw(ctx, environment, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -131,16 +117,15 @@ func (c *Client) AddToFavorites(ctx context.Context, environment string, opts *A
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -165,7 +150,7 @@ func (c *Client) createRaw(ctx context.Context, req *schemas.EnvironmentRequest,
 	}
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -185,16 +170,15 @@ func (c *Client) Create(ctx context.Context, req *schemas.EnvironmentRequest, op
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -236,22 +220,14 @@ type DeleteOptions struct {
 }
 
 // deleteFederatedRaw sends the DeleteFederated request and returns the undecoded response; the caller closes its body.
-func (c *Client) deleteFederatedRaw(ctx context.Context, environment string, req []schemas.Environment, opts *DeleteFederatedOptions) (*http.Response, error) {
+func (c *Client) deleteFederatedRaw(ctx context.Context, environment string, ids []string, opts *DeleteFederatedOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/federated-environments"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("environments", ids)
 	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -260,8 +236,8 @@ func (c *Client) deleteFederatedRaw(ctx context.Context, environment string, req
 }
 
 // This endpoint removes provided environments from a list of federated one for a given environment.
-func (c *Client) DeleteFederated(ctx context.Context, environment string, req []schemas.Environment, opts *DeleteFederatedOptions) error {
-	resp, err := c.deleteFederatedRaw(ctx, environment, req, opts)
+func (c *Client) DeleteFederated(ctx context.Context, environment string, ids []string, opts *DeleteFederatedOptions) error {
+	resp, err := c.deleteFederatedRaw(ctx, environment, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -276,22 +252,14 @@ type DeleteFederatedOptions struct {
 }
 
 // deleteTagsRaw sends the DeleteTags request and returns the undecoded response; the caller closes its body.
-func (c *Client) deleteTagsRaw(ctx context.Context, environment string, req []schemas.Tag, opts *DeleteTagsOptions) (*http.Response, error) {
+func (c *Client) deleteTagsRaw(ctx context.Context, environment string, ids []string, opts *DeleteTagsOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/tags"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("tags", ids)
 	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -300,8 +268,8 @@ func (c *Client) deleteTagsRaw(ctx context.Context, environment string, req []sc
 }
 
 // This endpoint removes given [tags](/docs/tags-1) from the environment.
-func (c *Client) DeleteTags(ctx context.Context, environment string, req []schemas.Tag, opts *DeleteTagsOptions) error {
-	resp, err := c.deleteTagsRaw(ctx, environment, req, opts)
+func (c *Client) DeleteTags(ctx context.Context, environment string, ids []string, opts *DeleteTagsOptions) error {
+	resp, err := c.deleteTagsRaw(ctx, environment, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -358,16 +326,15 @@ func (c *Client) Get(ctx context.Context, environment string, opts *GetOptions) 
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -503,7 +470,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -514,9 +481,8 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Pagination: result.Meta.Pagination,
 	}
 	for i := range result.Data {
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			result.Data[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
 		page.Items[i] = &result.Data[i]
 	}
@@ -682,7 +648,7 @@ func (c *Client) ListDriftedWorkspacesPage(ctx context.Context, environment stri
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -804,7 +770,7 @@ func (c *Client) ListFederatedPage(ctx context.Context, environment string, opts
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -897,7 +863,7 @@ func (c *Client) ListTagsPage(ctx context.Context, environment string, opts *Lis
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -950,16 +916,15 @@ func (c *Client) Lock(ctx context.Context, environment string, req *schemas.EnvL
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -996,16 +961,15 @@ func (c *Client) RemoveFromFavorites(ctx context.Context, environment string, op
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -1016,22 +980,14 @@ type RemoveFromFavoritesOptions struct {
 }
 
 // replaceFederatedRaw sends the ReplaceFederated request and returns the undecoded response; the caller closes its body.
-func (c *Client) replaceFederatedRaw(ctx context.Context, environment string, req []schemas.Environment, opts *ReplaceFederatedOptions) (*http.Response, error) {
+func (c *Client) replaceFederatedRaw(ctx context.Context, environment string, ids []string, opts *ReplaceFederatedOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/federated-environments"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("environments", ids)
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -1039,8 +995,8 @@ func (c *Client) replaceFederatedRaw(ctx context.Context, environment string, re
 	return httpResp, nil
 }
 
-func (c *Client) ReplaceFederated(ctx context.Context, environment string, req []schemas.Environment, opts *ReplaceFederatedOptions) error {
-	resp, err := c.replaceFederatedRaw(ctx, environment, req, opts)
+func (c *Client) ReplaceFederated(ctx context.Context, environment string, ids []string, opts *ReplaceFederatedOptions) error {
+	resp, err := c.replaceFederatedRaw(ctx, environment, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -1055,22 +1011,14 @@ type ReplaceFederatedOptions struct {
 }
 
 // replaceTagsRaw sends the ReplaceTags request and returns the undecoded response; the caller closes its body.
-func (c *Client) replaceTagsRaw(ctx context.Context, environment string, req []schemas.Tag, opts *ReplaceTagsOptions) (*http.Response, error) {
+func (c *Client) replaceTagsRaw(ctx context.Context, environment string, ids []string, opts *ReplaceTagsOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/tags"
 	if environment == "" {
 		return nil, fmt.Errorf("environment must not be empty")
 	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
+	body := jsonapi.Identifiers("tags", ids)
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -1079,8 +1027,8 @@ func (c *Client) replaceTagsRaw(ctx context.Context, environment string, req []s
 }
 
 // This endpoint completely replaces environment's tags with provided list.
-func (c *Client) ReplaceTags(ctx context.Context, environment string, req []schemas.Tag, opts *ReplaceTagsOptions) error {
-	resp, err := c.replaceTagsRaw(ctx, environment, req, opts)
+func (c *Client) ReplaceTags(ctx context.Context, environment string, ids []string, opts *ReplaceTagsOptions) error {
+	resp, err := c.replaceTagsRaw(ctx, environment, ids, opts)
 	if err != nil {
 		return err
 	}
@@ -1121,16 +1069,15 @@ func (c *Client) Unlock(ctx context.Context, environment string, opts *UnlockOpt
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
@@ -1159,7 +1106,7 @@ func (c *Client) updateRaw(ctx context.Context, environment string, req *schemas
 	}
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
+	body := map[string]any{"data": req}
 	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
@@ -1178,16 +1125,15 @@ func (c *Client) Update(ctx context.Context, environment string, req *schemas.En
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }

@@ -18,19 +18,6 @@ type VCSRevision struct {
 	Links *VCSRevisionLinks `json:"links,omitempty"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r VCSRevision) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r VCSRevision) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "vcs-revisions"
-}
-
 // VCSRevisionAttributes holds the attributes for VCSRevision (response)
 type VCSRevisionAttributes struct {
 	Branch         *string `json:"branch"`
@@ -62,16 +49,6 @@ func (r VCSRevisionRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "vcs-revisions"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r VCSRevisionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r VCSRevisionRequest) GetResourceType() string {
-	return "vcs-revisions"
 }
 
 // VCSRevisionAttributesRequest holds the attributes for VCSRevision (request)

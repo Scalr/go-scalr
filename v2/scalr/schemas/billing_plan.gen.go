@@ -27,19 +27,6 @@ type BillingPlan struct {
 	Attributes BillingPlanAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r BillingPlan) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r BillingPlan) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "billing-plans"
-}
-
 // BillingPlanAttributes holds the attributes for BillingPlan (response)
 type BillingPlanAttributes struct {
 	AddonsNumber    int                 `json:"addons-number"`
@@ -66,16 +53,6 @@ func (r BillingPlanRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "billing-plans"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r BillingPlanRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r BillingPlanRequest) GetResourceType() string {
-	return "billing-plans"
 }
 
 // BillingPlanAttributesRequest holds the attributes for BillingPlan (request)

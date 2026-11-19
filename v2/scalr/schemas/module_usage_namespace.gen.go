@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -15,19 +16,6 @@ type ModuleUsageNamespace struct {
 	Type          string                            `json:"type"`
 	Attributes    ModuleUsageNamespaceAttributes    `json:"attributes"`
 	Relationships ModuleUsageNamespaceRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ModuleUsageNamespace) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ModuleUsageNamespace) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "tf-module-namespaces"
 }
 
 // ModuleUsageNamespaceAttributes holds the attributes for ModuleUsageNamespace (response)
@@ -112,61 +100,6 @@ func (r *ModuleUsageNamespaceRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ModuleUsageNamespaceRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-one relationship: NamespaceAccount
-	if r.NamespaceAccount != nil && r.NamespaceAccount.ID != "" {
-		key := r.NamespaceAccount.Type + ":" + r.NamespaceAccount.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.NamespaceAccount = &full
-			}
-		}
-	}
-	// Populate to-one relationship: NamespaceEnvironment
-	if r.NamespaceEnvironment != nil && r.NamespaceEnvironment.ID != "" {
-		key := r.NamespaceEnvironment.Type + ":" + r.NamespaceEnvironment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.NamespaceEnvironment = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // Represents terraform module usage namespace instance. (for requests)
 type ModuleUsageNamespaceRequest struct {
@@ -185,16 +118,6 @@ func (r ModuleUsageNamespaceRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ModuleUsageNamespaceRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ModuleUsageNamespaceRequest) GetResourceType() string {
-	return "tf-module-namespaces"
-}
-
 // ModuleUsageNamespaceAttributesRequest holds the attributes for ModuleUsageNamespace (request)
 type ModuleUsageNamespaceAttributesRequest struct {
 	// Name of the namespace
@@ -205,9 +128,24 @@ type ModuleUsageNamespaceAttributesRequest struct {
 // ModuleUsageNamespaceRelationshipsRequest holds the relationships for ModuleUsageNamespace (request)
 type ModuleUsageNamespaceRelationshipsRequest struct {
 	// The account this usage instance belongs to.
-	Account *value.Value[Account] `json:"account,omitzero"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
 	// The attribute is deprecated. Namespaces are always created on the account level and can't be created on the environment level.
-	NamespaceAccount *value.Value[Account] `json:"namespace-account,omitzero"`
+	NamespaceAccount *value.Value[string] `json:"namespace-account,omitzero"` // ID of the related accounts
 	// The attribute is deprecated. Namespaces are always created on the account level and can't be created on the environment level.
-	NamespaceEnvironment *value.Value[Environment] `json:"namespace-environment,omitzero"`
+	NamespaceEnvironment *value.Value[string] `json:"namespace-environment,omitzero"` // ID of the related environments
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ModuleUsageNamespaceRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.NamespaceAccount.IsSet() {
+		rels["namespace-account"] = jsonapi.ToOne("accounts", r.NamespaceAccount)
+	}
+	if r.NamespaceEnvironment.IsSet() {
+		rels["namespace-environment"] = jsonapi.ToOne("environments", r.NamespaceEnvironment)
+	}
+	return json.Marshal(rels)
 }

@@ -4,6 +4,7 @@ package softwareversion
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"iter"
 	"net/http"
@@ -52,8 +53,8 @@ func (c *Client) Get(ctx context.Context, softwareVersion string, opts *GetOptio
 		return nil, client.ErrNoContent
 	}
 	var result struct {
-		Data     schemas.SoftwareVersion  `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.SoftwareVersion `json:"data"`
+		Included []json.RawMessage       `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
@@ -159,7 +160,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 		Meta struct {
 			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err

@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -15,19 +16,6 @@ type TerraformModuleUsage struct {
 	Type          string                            `json:"type"`
 	Attributes    TerraformModuleUsageAttributes    `json:"attributes"`
 	Relationships TerraformModuleUsageRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformModuleUsage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformModuleUsage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "tf-module-usages"
 }
 
 // TerraformModuleUsageAttributes holds the attributes for TerraformModuleUsage (response)
@@ -76,37 +64,6 @@ func (r *TerraformModuleUsageRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *TerraformModuleUsageRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Namespace
-	if r.Namespace != nil && r.Namespace.ID != "" {
-		key := r.Namespace.Type + ":" + r.Namespace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ModuleUsageNamespace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Namespace = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // Represents terraform module usage instance. (for requests)
 type TerraformModuleUsageRequest struct {
@@ -125,16 +82,6 @@ func (r TerraformModuleUsageRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformModuleUsageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformModuleUsageRequest) GetResourceType() string {
-	return "tf-module-usages"
-}
-
 // TerraformModuleUsageAttributesRequest holds the attributes for TerraformModuleUsage (request)
 type TerraformModuleUsageAttributesRequest struct {
 	Module       *value.Value[string] `json:"module,omitzero"`
@@ -149,5 +96,14 @@ type TerraformModuleUsageAttributesRequest struct {
 // TerraformModuleUsageRelationshipsRequest holds the relationships for TerraformModuleUsage (request)
 type TerraformModuleUsageRelationshipsRequest struct {
 	// The namespace this usage instance belongs to.
-	Namespace *value.Value[ModuleUsageNamespace] `json:"namespace,omitzero"`
+	Namespace *value.Value[string] `json:"namespace,omitzero"` // ID of the related tf-module-namespaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r TerraformModuleUsageRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Namespace.IsSet() {
+		rels["namespace"] = jsonapi.ToOne("tf-module-namespaces", r.Namespace)
+	}
+	return json.Marshal(rels)
 }

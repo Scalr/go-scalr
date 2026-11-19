@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -27,19 +28,6 @@ type PolicyCheckResult struct {
 	Type          string                         `json:"type"`
 	Attributes    PolicyCheckResultAttributes    `json:"attributes"`
 	Relationships PolicyCheckResultRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r PolicyCheckResult) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r PolicyCheckResult) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "policy-check-results"
 }
 
 // PolicyCheckResultAttributes holds the attributes for PolicyCheckResult (response)
@@ -153,73 +141,6 @@ func (r *PolicyCheckResultRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *PolicyCheckResultRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-	// Populate to-one relationship: PolicyCheck
-	if r.PolicyCheck != nil && r.PolicyCheck.ID != "" {
-		key := r.PolicyCheck.Type + ":" + r.PolicyCheck.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full PolicyCheck
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.PolicyCheck = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Run
-	if r.Run != nil && r.Run.ID != "" {
-		key := r.Run.Type + ":" + r.Run.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Run = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Workspace
-	if r.Workspace != nil && r.Workspace.ID != "" {
-		key := r.Workspace.Type + ":" + r.Workspace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Workspace = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // Represents a terraform policy check result. (for requests)
 type PolicyCheckResultRequest struct {
@@ -236,16 +157,6 @@ func (r PolicyCheckResultRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "policy-check-results"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r PolicyCheckResultRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r PolicyCheckResultRequest) GetResourceType() string {
-	return "policy-check-results"
 }
 
 // PolicyCheckResultAttributesRequest holds the attributes for PolicyCheckResult (request)
@@ -267,11 +178,29 @@ type PolicyCheckResultAttributesRequest struct {
 // PolicyCheckResultRelationshipsRequest holds the relationships for PolicyCheckResult (request)
 type PolicyCheckResultRelationshipsRequest struct {
 	// The environment associated with this policy check result.
-	Environment *value.Value[Environment] `json:"environment,omitzero"`
+	Environment *value.Value[string] `json:"environment,omitzero"` // ID of the related environments
 	// The policy check this result belongs to.
-	PolicyCheck *value.Value[PolicyCheck] `json:"policy-check,omitzero"`
+	PolicyCheck *value.Value[string] `json:"policy-check,omitzero"` // ID of the related policy-checks
 	// The run associated with this policy check result.
-	Run *value.Value[Run] `json:"run,omitzero"`
+	Run *value.Value[string] `json:"run,omitzero"` // ID of the related runs
 	// The workspace associated with this policy check result.
-	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
+	Workspace *value.Value[string] `json:"workspace,omitzero"` // ID of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r PolicyCheckResultRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environment.IsSet() {
+		rels["environment"] = jsonapi.ToOne("environments", r.Environment)
+	}
+	if r.PolicyCheck.IsSet() {
+		rels["policy-check"] = jsonapi.ToOne("policy-checks", r.PolicyCheck)
+	}
+	if r.Run.IsSet() {
+		rels["run"] = jsonapi.ToOne("runs", r.Run)
+	}
+	if r.Workspace.IsSet() {
+		rels["workspace"] = jsonapi.ToOne("workspaces", r.Workspace)
+	}
+	return json.Marshal(rels)
 }

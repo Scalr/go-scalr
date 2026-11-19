@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -26,19 +27,6 @@ type AgentPool struct {
 	Attributes    AgentPoolAttributes    `json:"attributes"`
 	Relationships AgentPoolRelationships `json:"relationships"`
 	Links         *AgentPoolLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AgentPool) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AgentPool) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "agent-pools"
 }
 
 // AgentPoolAttributes holds the attributes for AgentPool (response)
@@ -228,113 +216,6 @@ func (r *AgentPoolRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *AgentPoolRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Agents
-	if r.Agents != nil {
-		for i, resource := range r.Agents {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Agent
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Agents[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: DefaultEnvironments
-	if r.DefaultEnvironments != nil {
-		for i, resource := range r.DefaultEnvironments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.DefaultEnvironments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Workspaces
-	if r.Workspaces != nil {
-		for i, resource := range r.Workspaces {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Workspace
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Workspaces[i] = &full
-					}
-				}
-			}
-		}
-	}
-}
-
 // AgentPoolLinks holds the resource links for AgentPool (response only).
 type AgentPoolLinks struct {
 	Self string `json:"self"`
@@ -356,16 +237,6 @@ func (r AgentPoolRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "agent-pools"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AgentPoolRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AgentPoolRequest) GetResourceType() string {
-	return "agent-pools"
 }
 
 // AgentPoolAttributesRequest holds the attributes for AgentPool (request)
@@ -395,11 +266,26 @@ type AgentPoolAttributesRequest struct {
 // AgentPoolRelationshipsRequest holds the relationships for AgentPool (request)
 type AgentPoolRelationshipsRequest struct {
 	// The environment the agent pool belongs to. This relationship is deprecated.
-	Environment *value.Value[Environment] `json:"environment,omitzero"`
+	Environment *value.Value[string] `json:"environment,omitzero"` // ID of the related environments
 	// The list of environments this pool is directly linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
 	// The list of workspaces attached to the pool. Can be used to bulk link/unlink workspaces.
-	Workspaces *value.Value[[]Workspace] `json:"workspaces,omitzero"`
+	Workspaces *value.Value[[]string] `json:"workspaces,omitzero"` // IDs of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r AgentPoolRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environment.IsSet() {
+		rels["environment"] = jsonapi.ToOne("environments", r.Environment)
+	}
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	if r.Workspaces.IsSet() {
+		rels["workspaces"] = jsonapi.ToMany("workspaces", r.Workspaces)
+	}
+	return json.Marshal(rels)
 }
 
 // The identity of `webhook-client-certificate`, parsed when it was saved. `null` when the pool has no client certificate.

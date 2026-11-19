@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/internal/gentest/testapi/value"
 )
 
@@ -26,19 +27,6 @@ type Widget struct {
 	Type          string              `json:"type"`
 	Attributes    WidgetAttributes    `json:"attributes"`
 	Relationships WidgetRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Widget) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Widget) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "widgets"
 }
 
 // WidgetAttributes holds the attributes for Widget (response)
@@ -118,53 +106,6 @@ func (r *WidgetRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *WidgetRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Tags
-	if r.Tags != nil {
-		for i, resource := range r.Tags {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Tag
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Tags[i] = &full
-					}
-				}
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // A widget resource. (for requests)
 type WidgetRequest struct {
@@ -181,16 +122,6 @@ func (r WidgetRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "widgets"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WidgetRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WidgetRequest) GetResourceType() string {
-	return "widgets"
 }
 
 // WidgetAttributesRequest holds the attributes for Widget (request)
@@ -215,8 +146,20 @@ type WidgetAttributesRequest struct {
 
 // WidgetRelationshipsRequest holds the relationships for Widget (request)
 type WidgetRelationshipsRequest struct {
-	Account *value.Value[Account] `json:"account,omitzero"`
-	Tags    *value.Value[[]Tag]   `json:"tags,omitzero"`
+	Account *value.Value[string]   `json:"account,omitzero"` // ID of the related accounts
+	Tags    *value.Value[[]string] `json:"tags,omitzero"`    // IDs of the related tags
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r WidgetRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.Tags.IsSet() {
+		rels["tags"] = jsonapi.ToMany("tags", r.Tags)
+	}
+	return json.Marshal(rels)
 }
 
 type WidgetLimit struct {

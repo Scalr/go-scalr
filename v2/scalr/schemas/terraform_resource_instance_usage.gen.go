@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -16,19 +17,6 @@ type TerraformResourceInstanceUsage struct {
 	Type          string                                      `json:"type"`
 	Attributes    TerraformResourceInstanceUsageAttributes    `json:"attributes"`
 	Relationships TerraformResourceInstanceUsageRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformResourceInstanceUsage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformResourceInstanceUsage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "tf-resource-instance-usages"
 }
 
 // TerraformResourceInstanceUsageAttributes holds the attributes for TerraformResourceInstanceUsage (response)
@@ -166,85 +154,6 @@ func (r *TerraformResourceInstanceUsageRelationships) UnmarshalJSON(data []byte)
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *TerraformResourceInstanceUsageRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Resource
-	if r.Resource != nil && r.Resource.ID != "" {
-		key := r.Resource.Type + ":" + r.Resource.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full TerraformResourceUsage
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Resource = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Run
-	if r.Run != nil && r.Run.ID != "" {
-		key := r.Run.Type + ":" + r.Run.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Run = &full
-			}
-		}
-	}
-	// Populate to-one relationship: StateVersion
-	if r.StateVersion != nil && r.StateVersion.ID != "" {
-		key := r.StateVersion.Type + ":" + r.StateVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full StateVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.StateVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Workspace
-	if r.Workspace != nil && r.Workspace.ID != "" {
-		key := r.Workspace.Type + ":" + r.Workspace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Workspace = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // Represents terraform resource instance usage (for requests)
 type TerraformResourceInstanceUsageRequest struct {
@@ -261,16 +170,6 @@ func (r TerraformResourceInstanceUsageRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "tf-resource-instance-usages"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformResourceInstanceUsageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformResourceInstanceUsageRequest) GetResourceType() string {
-	return "tf-resource-instance-usages"
 }
 
 // TerraformResourceInstanceUsageAttributesRequest holds the attributes for TerraformResourceInstanceUsage (request)
@@ -296,13 +195,34 @@ type TerraformResourceInstanceUsageAttributesRequest struct {
 // TerraformResourceInstanceUsageRelationshipsRequest holds the relationships for TerraformResourceInstanceUsage (request)
 type TerraformResourceInstanceUsageRelationshipsRequest struct {
 	// The environment this resource instance belongs to.
-	Environment *value.Value[Environment] `json:"environment,omitzero"`
+	Environment *value.Value[string] `json:"environment,omitzero"` // ID of the related environments
 	// The resource this instance belongs to.
-	Resource *value.Value[TerraformResourceUsage] `json:"resource,omitzero"`
+	Resource *value.Value[string] `json:"resource,omitzero"` // ID of the related tf-resource-usages
 	// The run which created or updated this resource instance.
-	Run *value.Value[Run] `json:"run,omitzero"`
+	Run *value.Value[string] `json:"run,omitzero"` // ID of the related runs
 	// The state version this resource instance belongs to.
-	StateVersion *value.Value[StateVersion] `json:"state-version,omitzero"`
+	StateVersion *value.Value[string] `json:"state-version,omitzero"` // ID of the related state-versions
 	// The workspace this resource instance belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
+	Workspace *value.Value[string] `json:"workspace,omitzero"` // ID of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r TerraformResourceInstanceUsageRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environment.IsSet() {
+		rels["environment"] = jsonapi.ToOne("environments", r.Environment)
+	}
+	if r.Resource.IsSet() {
+		rels["resource"] = jsonapi.ToOne("tf-resource-usages", r.Resource)
+	}
+	if r.Run.IsSet() {
+		rels["run"] = jsonapi.ToOne("runs", r.Run)
+	}
+	if r.StateVersion.IsSet() {
+		rels["state-version"] = jsonapi.ToOne("state-versions", r.StateVersion)
+	}
+	if r.Workspace.IsSet() {
+		rels["workspace"] = jsonapi.ToOne("workspaces", r.Workspace)
+	}
+	return json.Marshal(rels)
 }

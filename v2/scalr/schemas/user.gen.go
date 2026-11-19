@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -28,19 +29,6 @@ type User struct {
 	Attributes    UserAttributes    `json:"attributes"`
 	Relationships UserRelationships `json:"relationships"`
 	Links         *UserLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r User) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r User) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "users"
 }
 
 // UserAttributes holds the attributes for User (response)
@@ -112,57 +100,6 @@ func (r *UserRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *UserRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-many relationship: IdentityProviders
-	if r.IdentityProviders != nil {
-		for i, resource := range r.IdentityProviders {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full IdentityProvider
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.IdentityProviders[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Teams
-	if r.Teams != nil {
-		for i, resource := range r.Teams {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Team
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Teams[i] = &full
-					}
-				}
-			}
-		}
-	}
-}
-
 // UserLinks holds the resource links for User (response only).
 type UserLinks struct {
 	Self string `json:"self"`
@@ -186,16 +123,6 @@ func (r UserRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r UserRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r UserRequest) GetResourceType() string {
-	return "users"
-}
-
 // UserAttributesRequest holds the attributes for User (request)
 type UserAttributesRequest struct {
 	CreatedAt   *value.Value[time.Time]  `json:"created-at,omitzero"`
@@ -208,6 +135,18 @@ type UserAttributesRequest struct {
 
 // UserRelationshipsRequest holds the relationships for User (request)
 type UserRelationshipsRequest struct {
-	IdentityProviders *value.Value[[]IdentityProvider] `json:"identity-providers,omitzero"`
-	Teams             *value.Value[[]Team]             `json:"teams,omitzero"`
+	IdentityProviders *value.Value[[]string] `json:"identity-providers,omitzero"` // IDs of the related identity-providers
+	Teams             *value.Value[[]string] `json:"teams,omitzero"`              // IDs of the related teams
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r UserRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.IdentityProviders.IsSet() {
+		rels["identity-providers"] = jsonapi.ToMany("identity-providers", r.IdentityProviders)
+	}
+	if r.Teams.IsSet() {
+		rels["teams"] = jsonapi.ToMany("teams", r.Teams)
+	}
+	return json.Marshal(rels)
 }

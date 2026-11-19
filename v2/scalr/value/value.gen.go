@@ -7,9 +7,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"reflect"
-
-	"github.com/scalr/go-scalr/v2/scalr/client"
 )
 
 // Value represents a field value that can be unset, explicitly nil, or have a value (tri-state).
@@ -170,112 +167,14 @@ func (t *Value[T]) Clear() {
 	t.isSet = false
 }
 
-// MarshalJSON implements json.Marshaler
+// MarshalJSON implements json.Marshaler: null for an explicit null, the value otherwise.
 func (t *Value[T]) MarshalJSON() ([]byte, error) {
-	if t == nil || !t.isSet {
-		// Generated request structs omit unset values via omitzero, so this is reached only
-		// when a Value is marshalled outside such a field. JSON has no "absent" value,
-		// so null is the closest representation.
+	if t == nil || !t.isSet || t.value == nil {
+		// Unset values are left out by generated request structs (omitzero), so this is
+		// reached only outside them; JSON has no "absent" value, null is the closest.
 		return []byte("null"), nil
 	}
-
-	if t.value == nil {
-		// Explicitly null - for relationships this means {"data": null}
-		if isRelationshipType[T]() {
-			return json.Marshal(map[string]interface{}{"data": nil})
-		}
-		return []byte("null"), nil
-	}
-
-	// Check if this is a client.ResourceLike type (relationship)
-	if resource, ok := any(*t.value).(client.ResourceLike); ok {
-		// Single resource - wrap in JSON:API relationship format
-		return json.Marshal(map[string]interface{}{
-			"data": map[string]string{
-				"id":   resource.GetID(),
-				"type": resource.GetResourceType(),
-			},
-		})
-	}
-
-	// Check if this is a slice of client.ResourceLike (to-many relationship)
-	if isSliceOfResourceLike(*t.value) {
-		return marshalResourceSlice(*t.value)
-	}
-
-	// Marshal the actual value (not a relationship)
 	return json.Marshal(t.value)
-}
-
-// isRelationshipType checks if T is a relationship type
-// by checking if it's client.ResourceLike or slice of client.ResourceLike
-func isRelationshipType[T any]() bool {
-	var zero T
-	// Check if it's a client.ResourceLike
-	if _, ok := any(zero).(client.ResourceLike); ok {
-		return true
-	}
-	// Check if it's a slice of ResourceLike
-	rv := reflect.TypeOf(zero)
-	if rv != nil && rv.Kind() == reflect.Slice {
-		// Check if the element type implements client.ResourceLike
-		elemType := rv.Elem()
-		if elemType.Kind() == reflect.Struct {
-			// Create a zero value and check if it implements the interface
-			zeroElem := reflect.New(elemType).Elem().Interface()
-			if _, ok := zeroElem.(client.ResourceLike); ok {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// isSliceOfResourceLike checks if a value is a slice of client.ResourceLike
-func isSliceOfResourceLike(v interface{}) bool {
-	rv := reflect.ValueOf(v)
-	if rv.Kind() != reflect.Slice {
-		return false
-	}
-
-	// Check if the first element implements the client.ResourceLike interface
-	if rv.Len() > 0 {
-		elem := rv.Index(0).Interface()
-		_, ok := elem.(client.ResourceLike)
-		return ok
-	}
-
-	// For empty slices check the element type
-	elemType := rv.Type().Elem()
-	// Check if a zero value of the element type implements client.ResourceLike
-	if elemType.Kind() == reflect.Struct {
-		zero := reflect.New(elemType).Elem().Interface()
-		_, ok := zero.(client.ResourceLike)
-		return ok
-	}
-
-	return false
-}
-
-// marshalResourceSlice marshals a slice of resources as a JSON:API to-many relationship
-func marshalResourceSlice(v interface{}) ([]byte, error) {
-	rv := reflect.ValueOf(v)
-	if rv.Kind() != reflect.Slice {
-		return nil, fmt.Errorf("expected slice, got %T", v)
-	}
-
-	data := make([]map[string]string, 0, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		elem := rv.Index(i).Interface()
-		if resource, ok := elem.(client.ResourceLike); ok {
-			data = append(data, map[string]string{
-				"id":   resource.GetID(),
-				"type": resource.GetResourceType(),
-			})
-		}
-	}
-
-	return json.Marshal(map[string]interface{}{"data": data})
 }
 
 // UnmarshalJSON implements json.Unmarshaler

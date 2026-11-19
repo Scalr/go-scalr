@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -16,19 +17,6 @@ type Role struct {
 	Attributes    RoleAttributes    `json:"attributes"`
 	Relationships RoleRelationships `json:"relationships"`
 	Links         *RoleLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Role) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Role) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "roles"
 }
 
 // RoleAttributes holds the attributes for Role (response)
@@ -99,53 +87,6 @@ func (r *RoleRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *RoleRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Permissions
-	if r.Permissions != nil {
-		for i, resource := range r.Permissions {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Permission
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Permissions[i] = &full
-					}
-				}
-			}
-		}
-	}
-}
-
 // RoleLinks holds the resource links for Role (response only).
 type RoleLinks struct {
 	Self string `json:"self"`
@@ -169,16 +110,6 @@ func (r RoleRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal((Alias)(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r RoleRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r RoleRequest) GetResourceType() string {
-	return "roles"
-}
-
 // RoleAttributesRequest holds the attributes for Role (request)
 type RoleAttributesRequest struct {
 	// The description of the role.
@@ -190,5 +121,14 @@ type RoleAttributesRequest struct {
 // RoleRelationshipsRequest holds the relationships for Role (request)
 type RoleRelationshipsRequest struct {
 	// The collection of [permissions](permissions.html)
-	Permissions *value.Value[[]Permission] `json:"permissions,omitzero"`
+	Permissions *value.Value[[]string] `json:"permissions,omitzero"` // IDs of the related permissions
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r RoleRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Permissions.IsSet() {
+		rels["permissions"] = jsonapi.ToMany("permissions", r.Permissions)
+	}
+	return json.Marshal(rels)
 }

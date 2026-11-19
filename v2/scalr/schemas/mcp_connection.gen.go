@@ -27,19 +27,6 @@ type MCPConnection struct {
 	Attributes MCPConnectionAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r MCPConnection) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r MCPConnection) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "mcp-connections"
-}
-
 // MCPConnectionAttributes holds the attributes for MCPConnection (response)
 type MCPConnectionAttributes struct {
 	// The registered application name. Names are not unique.
@@ -71,16 +58,6 @@ func (r MCPConnectionRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "mcp-connections"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r MCPConnectionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r MCPConnectionRequest) GetResourceType() string {
-	return "mcp-connections"
 }
 
 // MCPConnectionAttributesRequest holds the attributes for MCPConnection (request)

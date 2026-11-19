@@ -4,6 +4,7 @@ package eventdefinition
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -46,7 +47,7 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.EventD
 		Meta struct {
 			Pagination *client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err

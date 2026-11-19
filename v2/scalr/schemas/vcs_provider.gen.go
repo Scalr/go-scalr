@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -72,19 +73,6 @@ type VCSProvider struct {
 	Attributes    VCSProviderAttributes    `json:"attributes"`
 	Relationships VCSProviderRelationships `json:"relationships"`
 	Links         *VCSProviderLinks        `json:"links,omitempty"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r VCSProvider) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r VCSProvider) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "vcs-providers"
 }
 
 // VCSProviderAttributes holds the attributes for VCSProvider (response)
@@ -205,65 +193,6 @@ func (r *VCSProviderRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *VCSProviderRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-one relationship: AgentPool
-	if r.AgentPool != nil && r.AgentPool.ID != "" {
-		key := r.AgentPool.Type + ":" + r.AgentPool.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full AgentPool
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.AgentPool = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-}
-
 // VCSProviderLinks holds the resource links for VCSProvider (response only).
 type VCSProviderLinks struct {
 	Self string `json:"self"`
@@ -285,16 +214,6 @@ func (r VCSProviderRequest) MarshalJSON() ([]byte, error) {
 		r.Type = "vcs-providers"
 	}
 	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r VCSProviderRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r VCSProviderRequest) GetResourceType() string {
-	return "vcs-providers"
 }
 
 // VCSProviderAttributesRequest holds the attributes for VCSProvider (request)
@@ -336,9 +255,24 @@ type VCSProviderAttributesRequest struct {
 // VCSProviderRelationshipsRequest holds the relationships for VCSProvider (request)
 type VCSProviderRelationshipsRequest struct {
 	// The account that owns this VCS integration.
-	Account *value.Value[Account] `json:"account,omitzero"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
 	// The ID of the agent pool to communicate with on-prem VCS provider that not accessible directly.
-	AgentPool *value.Value[AgentPool] `json:"agent-pool,omitzero"`
+	AgentPool *value.Value[string] `json:"agent-pool,omitzero"` // ID of the related agent-pools
 	// The list of environments this VCS integration is linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r VCSProviderRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.AgentPool.IsSet() {
+		rels["agent-pool"] = jsonapi.ToOne("agent-pools", r.AgentPool)
+	}
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	return json.Marshal(rels)
 }
