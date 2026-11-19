@@ -68,7 +68,7 @@ func (r HookReadmeRequest) GetResourceType() string {
 // HookReadmeAttributesRequest holds the attributes for HookReadme (request)
 type HookReadmeAttributesRequest struct {
 	// The content of the readme file.
-	Content *value.Value[string] `json:"content,omitempty"`
+	Content *value.Value[string] `json:"content,omitzero"`
 	// The time when the readme record was created.
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 }

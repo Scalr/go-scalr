@@ -76,9 +76,9 @@ func (r GPGKeyRequest) GetResourceType() string {
 // GPGKeyAttributesRequest holds the attributes for GPGKey (request)
 type GPGKeyAttributesRequest struct {
 	// The full ASCII-armored public GPG key.
-	AsciiArmor *value.Value[string] `json:"ascii-armor,omitempty"`
+	AsciiArmor *value.Value[string] `json:"ascii-armor,omitzero"`
 	// The description of the GPG key.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The name of the GPG key.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }

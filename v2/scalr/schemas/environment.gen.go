@@ -514,24 +514,24 @@ func (r EnvironmentRequest) GetResourceType() string {
 // EnvironmentAttributesRequest holds the attributes for Environment (request)
 type EnvironmentAttributesRequest struct {
 	// Allow all current and future environments to have access to this environment.
-	IsFederatedToAccount *value.Value[bool] `json:"is-federated-to-account,omitempty"`
+	IsFederatedToAccount *value.Value[bool] `json:"is-federated-to-account,omitzero"`
 	// Enable masking of the sensitive console output.
-	MaskSensitiveOutput *value.Value[bool] `json:"mask-sensitive-output,omitempty"`
+	MaskSensitiveOutput *value.Value[bool] `json:"mask-sensitive-output,omitzero"`
 	// The name of the environment.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Manages if Scalr exports the remote backend configuration and state storage for your infrastructure management. Disabling this feature will also prevent the ability to perform state locking, which ensures that concurrent operations do not conflict. Additionally, it will disable the capability to initiate CLI-driven runs through Scalr.
-	RemoteBackend *value.Value[bool] `json:"remote-backend,omitempty"`
+	RemoteBackend *value.Value[bool] `json:"remote-backend,omitzero"`
 	// Indicates if the remote backend configuration can be overridden on the workspace level.
-	RemoteBackendOverridable *value.Value[bool] `json:"remote-backend-overridable,omitempty"`
+	RemoteBackendOverridable *value.Value[bool] `json:"remote-backend-overridable,omitzero"`
 }
 
 // EnvironmentRelationshipsRequest holds the relationships for Environment (request)
 type EnvironmentRelationshipsRequest struct {
 	// Provider configurations used in the environment workspaces by default.
-	DefaultProviderConfigurations *value.Value[[]ProviderConfiguration] `json:"default-provider-configurations,omitempty"`
+	DefaultProviderConfigurations *value.Value[[]ProviderConfiguration] `json:"default-provider-configurations,omitzero"`
 	// Default agent pool that will be set for the entire environment. It will be used by a workspace if no other pool is explicitly linked.
-	DefaultWorkspaceAgentPool *value.Value[AgentPool] `json:"default-workspace-agent-pool,omitempty"`
+	DefaultWorkspaceAgentPool *value.Value[AgentPool] `json:"default-workspace-agent-pool,omitzero"`
 	// The storage profile for this environment. If not set, the account's default storage profile will be used.
-	StorageProfile *value.Value[StorageProfile] `json:"storage-profile,omitempty"`
-	Tags           *value.Value[[]Tag]          `json:"tags,omitempty"`
+	StorageProfile *value.Value[StorageProfile] `json:"storage-profile,omitzero"`
+	Tags           *value.Value[[]Tag]          `json:"tags,omitzero"`
 }

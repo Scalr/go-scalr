@@ -154,11 +154,11 @@ func (r AccessTokenRequest) GetResourceType() string {
 // AccessTokenAttributesRequest holds the attributes for AccessToken (request)
 type AccessTokenAttributesRequest struct {
 	// The description of the token.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The number of minutes until the token expires.
-	ExpiresIn *value.Value[int] `json:"expires-in,omitempty"`
+	ExpiresIn *value.Value[int] `json:"expires-in,omitzero"`
 	// The name of the token.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // AccessTokenRelationshipsRequest holds the relationships for AccessToken (request)

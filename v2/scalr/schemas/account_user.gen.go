@@ -215,14 +215,14 @@ func (r AccountUserRequest) GetResourceType() string {
 // AccountUserAttributesRequest holds the attributes for AccountUser (request)
 type AccountUserAttributesRequest struct {
 	// The UTC timestamp when the user logged in to the account.
-	LastLoginAt *value.Value[time.Time] `json:"last-login-at,omitempty"`
+	LastLoginAt *value.Value[time.Time] `json:"last-login-at,omitzero"`
 	// The relation status. Can be: `Active`, `Inactive`, `Pending`.
-	Status *value.Value[AccountUserStatus] `json:"status,omitempty"`
+	Status *value.Value[AccountUserStatus] `json:"status,omitzero"`
 }
 
 // AccountUserRelationshipsRequest holds the relationships for AccountUser (request)
 type AccountUserRelationshipsRequest struct {
-	Account *value.Value[Account] `json:"account,omitempty"`
-	Teams   *value.Value[[]Team]  `json:"teams,omitempty"`
-	User    *value.Value[User]    `json:"user,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
+	Teams   *value.Value[[]Team]  `json:"teams,omitzero"`
+	User    *value.Value[User]    `json:"user,omitzero"`
 }

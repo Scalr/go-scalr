@@ -215,28 +215,28 @@ func (r CheckovIntegrationRequest) GetResourceType() string {
 // CheckovIntegrationAttributesRequest holds the attributes for CheckovIntegration (request)
 type CheckovIntegrationAttributesRequest struct {
 	// CLI parameters to be passed to checkov command.
-	CliArgs *value.Value[string] `json:"cli-args,omitempty"`
+	CliArgs *value.Value[string] `json:"cli-args,omitzero"`
 	// Indicates whether external checks should be enabled.
-	ExternalChecksEnabled *value.Value[bool] `json:"external-checks-enabled,omitempty"`
+	ExternalChecksEnabled *value.Value[bool] `json:"external-checks-enabled,omitzero"`
 	// Indicates whether the integration is available in any existing or future environments of the account without directly linking it.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// Name of the Checkov integration.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// What Checkov scans. `configuration-files` scans the static configuration files before the plan. `plan-json` scans the plan JSON after the plan phase of OpenTofu run, so findings reflect the resources the run actually provisions. A `plan-json` scan is skipped when the plan has no changes.
-	ScanMode *value.Value[CheckovIntegrationScanMode] `json:"scan-mode,omitempty"`
+	ScanMode *value.Value[CheckovIntegrationScanMode] `json:"scan-mode,omitzero"`
 	// Status of the integration.
-	Status  *value.Value[CheckovIntegrationStatus]         `json:"status,omitempty"`
-	VcsRepo *value.Value[CheckovIntegrationVcsRepoRequest] `json:"vcs-repo,omitempty"`
+	Status  *value.Value[CheckovIntegrationStatus]         `json:"status,omitzero"`
+	VcsRepo *value.Value[CheckovIntegrationVcsRepoRequest] `json:"vcs-repo,omitzero"`
 	// Version of Checkov to use.
-	Version *value.Value[string] `json:"version,omitempty"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }
 
 // CheckovIntegrationRelationshipsRequest holds the relationships for CheckovIntegration (request)
 type CheckovIntegrationRelationshipsRequest struct {
 	// The list of environments this integration is linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
 	// The external checks VCS provider.
-	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitempty"`
+	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitzero"`
 }
 
 type CheckovIntegrationVcsRepo struct {
@@ -250,9 +250,9 @@ type CheckovIntegrationVcsRepo struct {
 
 type CheckovIntegrationVcsRepoRequest struct {
 	// Branch of a repository the Checkov custom checks are associated with.
-	Branch *value.Value[string] `json:"branch,omitempty"`
+	Branch *value.Value[string] `json:"branch,omitzero"`
 	// A reference to your VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. For Azure DevOps Services the format is `<org>/<project>/<repo>`.
-	Identifier *value.Value[string] `json:"identifier,omitempty"`
+	Identifier *value.Value[string] `json:"identifier,omitzero"`
 	// The sub-directory of the VCS repository where Checkov checks are stored. If omitted or submitted as an empty string, this defaults to the repository's root.
-	Path *value.Value[string] `json:"path,omitempty"`
+	Path *value.Value[string] `json:"path,omitzero"`
 }

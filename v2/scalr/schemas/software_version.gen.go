@@ -111,11 +111,11 @@ func (r SoftwareVersionRequest) GetResourceType() string {
 // SoftwareVersionAttributesRequest holds the attributes for SoftwareVersion (request)
 type SoftwareVersionAttributesRequest struct {
 	// Indicates that this software-version is deprecated, and thus not available for new workspaces or policy-groups.
-	Deprecated *value.Value[bool] `json:"deprecated,omitempty"`
+	Deprecated *value.Value[bool] `json:"deprecated,omitzero"`
 	// Reference to a container image in OCI registry.
-	Image *value.Value[string] `json:"image,omitempty"`
+	Image *value.Value[string] `json:"image,omitzero"`
 	// The type of the software.
-	SoftwareType *value.Value[SoftwareVersionSoftwareType] `json:"software-type,omitempty"`
+	SoftwareType *value.Value[SoftwareVersionSoftwareType] `json:"software-type,omitzero"`
 	// Semantic Version.
-	Version *value.Value[string] `json:"version,omitempty"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }

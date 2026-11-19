@@ -78,7 +78,7 @@ func (r PermissionRequest) GetResourceType() string {
 // PermissionAttributesRequest holds the attributes for Permission (request)
 type PermissionAttributesRequest struct {
 	// Scope identities, this permission could be applied to in an [access policy](access-policies.html).
-	ApplicableScopes *value.Value[[]PermissionApplicableScopesItem] `json:"applicable-scopes,omitempty"`
+	ApplicableScopes *value.Value[[]PermissionApplicableScopesItem] `json:"applicable-scopes,omitzero"`
 	// Permission description.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 }

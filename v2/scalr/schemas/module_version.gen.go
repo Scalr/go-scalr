@@ -218,11 +218,11 @@ func (r ModuleVersionRequest) GetResourceType() string {
 // ModuleVersionAttributesRequest holds the attributes for ModuleVersion (request)
 type ModuleVersionAttributesRequest struct {
 	// Semantic Version.
-	Version *value.Value[string] `json:"version,omitempty"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }
 
 // ModuleVersionRelationshipsRequest holds the relationships for ModuleVersion (request)
 type ModuleVersionRelationshipsRequest struct {
 	// The module this version belongs to.
-	Module *value.Value[Module] `json:"module,omitempty"`
+	Module *value.Value[Module] `json:"module,omitzero"`
 }

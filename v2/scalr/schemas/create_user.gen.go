@@ -164,17 +164,17 @@ func (r CreateUserRequest) GetResourceType() string {
 // CreateUserAttributesRequest holds the attributes for CreateUser (request)
 type CreateUserAttributesRequest struct {
 	// If set to `true`, the user will be asked to change the temporary password on the first sign in.
-	ChangePasswordOnSignIn *value.Value[bool]      `json:"change-password-on-sign-in,omitempty"`
-	CreatedAt              *value.Value[time.Time] `json:"created-at,omitempty"`
-	Email                  *value.Value[string]    `json:"email,omitempty"`
-	FullName               *value.Value[string]    `json:"full-name,omitempty"`
+	ChangePasswordOnSignIn *value.Value[bool]      `json:"change-password-on-sign-in,omitzero"`
+	CreatedAt              *value.Value[time.Time] `json:"created-at,omitzero"`
+	Email                  *value.Value[string]    `json:"email,omitzero"`
+	FullName               *value.Value[string]    `json:"full-name,omitzero"`
 	// Must be at least 8 characters long and contain at least one digit, one lowercase letter, one uppercase letter, and one special character.
-	Password *value.Value[string] `json:"password,omitempty"`
+	Password *value.Value[string] `json:"password,omitzero"`
 	// User status. Can be: `Active`, `Inactive`, `Pending`. Pending user will be activated after the first sign in.
-	Status *value.Value[CreateUserStatus] `json:"status,omitempty"`
+	Status *value.Value[CreateUserStatus] `json:"status,omitzero"`
 }
 
 // CreateUserRelationshipsRequest holds the relationships for CreateUser (request)
 type CreateUserRelationshipsRequest struct {
-	IdentityProviders *value.Value[[]IdentityProvider] `json:"identity-providers,omitempty"`
+	IdentityProviders *value.Value[[]IdentityProvider] `json:"identity-providers,omitzero"`
 }

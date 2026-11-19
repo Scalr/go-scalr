@@ -392,6 +392,33 @@ func TestRequestBodies(t *testing.T) {
 		}`)
 	})
 
+	t.Run("zero and cleared values are omitted", func(t *testing.T) {
+		c, api := newClient(t, respond(http.StatusOK, widgetDoc))
+		priority := value.Set(5)
+		priority.Clear()
+		_, err := c.Widget.UpdateWidget(ctx, "wg-1", &schemas.WidgetRequest{
+			Attributes: schemas.WidgetAttributesRequest{
+				Name:     value.Set("alpha"),
+				Label:    &value.Value[string]{},
+				Priority: priority,
+			},
+			Relationships: schemas.WidgetRelationshipsRequest{
+				Account: &value.Value[schemas.Account]{},
+			},
+		})
+		if err != nil {
+			t.Fatalf("UpdateWidget: %v", err)
+		}
+		// A PATCH must not send null for fields the caller left unset: that would clear them.
+		assertJSONEqual(t, api.last(t).Body, `{
+		  "data": {
+		    "type": "widgets",
+		    "attributes": {"name": "alpha"},
+		    "relationships": {}
+		  }
+		}`)
+	})
+
 	t.Run("relationship identifiers", func(t *testing.T) {
 		c, api := newClient(t, respond(http.StatusNoContent, ""))
 		if err := c.Widget.AddWidgetTags(ctx, "wg-1", []schemas.Tag{{ID: "tag-1"}, {ID: "tag-2"}}); err != nil {

@@ -334,21 +334,21 @@ func (r HookRequest) GetResourceType() string {
 // HookAttributesRequest holds the attributes for Hook (request)
 type HookAttributesRequest struct {
 	// Brief description of the hook's purpose.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The interpreter used to execute the hook script. Examples: - `bash` - for shell scripts - `python` - for Python scripts - `node` - for JavaScript scripts **Important**: The interpreter specified here must be available in the execution environment. Make sure that the necessary dependencies are installed on the system where the hook will run. Scalr does not automatically install any runtime dependencies. This interpreter will be combined with the `scriptfile_path` to form the complete command to run the hook.
-	Interpreter *value.Value[string] `json:"interpreter,omitempty"`
+	Interpreter *value.Value[string] `json:"interpreter,omitzero"`
 	// Unique name for the hook.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The path to the script file in the repository. This path is relative to the root of the repository. Examples: - `script.sh` - a script in the root directory - `scripts/hook.py` - a script in the scripts subdirectory - `/absolute/path.sh` - leading slash is automatically removed When the hook executes, the script runs in the Terraform workspace directory, not in the hook's directory. To access files within the hook directory, use the `SCALR_HOOK_DIR` environment variable: ```bash # Example: Read a config file from the hook directory cat "$SCALR_HOOK_DIR/config.json" # Example: Execute another script from the hook directory bash "$SCALR_HOOK_DIR/helpers/cleanup.sh" ``` The `interpreter` attribute specifies the command used to execute this script.
-	ScriptfilePath *value.Value[string] `json:"scriptfile-path,omitempty"`
+	ScriptfilePath *value.Value[string] `json:"scriptfile-path,omitzero"`
 	// A reference to the VCS repository for the hook.
-	VcsRepo *value.Value[HookVcsRepoRequest] `json:"vcs-repo,omitempty"`
+	VcsRepo *value.Value[HookVcsRepoRequest] `json:"vcs-repo,omitzero"`
 }
 
 // HookRelationshipsRequest holds the relationships for Hook (request)
 type HookRelationshipsRequest struct {
 	// The VCS provider associated with the hook.
-	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitempty"`
+	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitzero"`
 }
 
 // A reference to the VCS repository for the hook.
@@ -362,7 +362,7 @@ type HookVcsRepo struct {
 // A reference to the VCS repository for the hook. (for requests)
 type HookVcsRepoRequest struct {
 	// Branch of a repository the hook is associated with. If omitted, the repository default branch will be used.
-	Branch *value.Value[string] `json:"branch,omitempty"`
+	Branch *value.Value[string] `json:"branch,omitzero"`
 	// A reference to the VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. For Azure DevOps Services the format is `<org>/<project>/<repo>`.
-	Identifier *value.Value[string] `json:"identifier,omitempty"`
+	Identifier *value.Value[string] `json:"identifier,omitzero"`
 }

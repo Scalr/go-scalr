@@ -220,15 +220,15 @@ func (r ModuleNamespaceRequest) GetResourceType() string {
 // ModuleNamespaceAttributesRequest holds the attributes for ModuleNamespace (request)
 type ModuleNamespaceAttributesRequest struct {
 	// Whether the module namespace is shared across all current and future environments.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// The module namespace name.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // ModuleNamespaceRelationshipsRequest holds the relationships for ModuleNamespace (request)
 type ModuleNamespaceRelationshipsRequest struct {
 	// The environments in which the namespace modules can be used.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
 	// The teams, the module namespace belongs to.
-	Owners *value.Value[[]Team] `json:"owners,omitempty"`
+	Owners *value.Value[[]Team] `json:"owners,omitzero"`
 }

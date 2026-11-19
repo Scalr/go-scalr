@@ -164,11 +164,11 @@ func (r WorkloadIdentityProviderRequest) GetResourceType() string {
 // WorkloadIdentityProviderAttributesRequest holds the attributes for WorkloadIdentityProvider (request)
 type WorkloadIdentityProviderAttributesRequest struct {
 	// A list of audiences allowed for the IdP tokens.
-	AllowedAudiences *value.Value[[]string] `json:"allowed-audiences,omitempty"`
+	AllowedAudiences *value.Value[[]string] `json:"allowed-audiences,omitzero"`
 	// The name of the workload identity provider.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The publicly available URL of the IdP (must start with "https://", not include a port number and not end with a trailing slash).
-	Url *value.Value[string] `json:"url,omitempty"`
+	Url *value.Value[string] `json:"url,omitzero"`
 }
 
 // WorkloadIdentityProviderRelationshipsRequest holds the relationships for WorkloadIdentityProvider (request)

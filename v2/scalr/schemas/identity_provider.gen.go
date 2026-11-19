@@ -165,15 +165,15 @@ func (r IdentityProviderRequest) GetResourceType() string {
 // IdentityProviderAttributesRequest holds the attributes for IdentityProvider (request)
 type IdentityProviderAttributesRequest struct {
 	// The IdP type. Can be one of `scalr`, `ldap`, or `saml`.
-	IdpType *value.Value[IdentityProviderIdpType] `json:"idp-type,omitempty"`
+	IdpType *value.Value[IdentityProviderIdpType] `json:"idp-type,omitzero"`
 	// The IdP name.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Represents the verification status with the external IdP (SAML/LDAP only)
-	VerificationStatus *value.Value[IdentityProviderVerificationStatus] `json:"verification-status,omitempty"`
+	VerificationStatus *value.Value[IdentityProviderVerificationStatus] `json:"verification-status,omitzero"`
 }
 
 // IdentityProviderRelationshipsRequest holds the relationships for IdentityProvider (request)
 type IdentityProviderRelationshipsRequest struct {
 	// The account this IdP belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 }

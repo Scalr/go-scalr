@@ -148,19 +148,19 @@ func (r ContainerImageVersionRequest) GetResourceType() string {
 // ContainerImageVersionAttributesRequest holds the attributes for ContainerImageVersion (request)
 type ContainerImageVersionAttributesRequest struct {
 	// Whether the version can be selected and used. Always true for system image versions.
-	Available *value.Value[bool] `json:"available,omitempty"`
+	Available *value.Value[bool] `json:"available,omitzero"`
 	// Compressed linux/amd64 manifest size in bytes, including config and layers.
-	CompressedSize *value.Value[int] `json:"compressed-size,omitempty"`
+	CompressedSize *value.Value[int] `json:"compressed-size,omitzero"`
 	// The resource creation timestamp.
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 	// Whether this is the latest version of the container image.
-	Latest *value.Value[bool] `json:"latest,omitempty"`
+	Latest *value.Value[bool] `json:"latest,omitzero"`
 	// The OCI image tag for this container image version, for example 0.4.0.
-	Version *value.Value[string] `json:"version,omitempty"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }
 
 // ContainerImageVersionRelationshipsRequest holds the relationships for ContainerImageVersion (request)
 type ContainerImageVersionRelationshipsRequest struct {
 	// The container image this version belongs to.
-	ContainerImage *value.Value[ContainerImage] `json:"container-image,omitempty"`
+	ContainerImage *value.Value[ContainerImage] `json:"container-image,omitzero"`
 }

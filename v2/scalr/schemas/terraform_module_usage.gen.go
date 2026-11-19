@@ -137,17 +137,17 @@ func (r TerraformModuleUsageRequest) GetResourceType() string {
 
 // TerraformModuleUsageAttributesRequest holds the attributes for TerraformModuleUsage (request)
 type TerraformModuleUsageAttributesRequest struct {
-	Module       *value.Value[string] `json:"module,omitempty"`
-	ParentModule *value.Value[string] `json:"parent-module,omitempty"`
-	Source       *value.Value[string] `json:"source,omitempty"`
+	Module       *value.Value[string] `json:"module,omitzero"`
+	ParentModule *value.Value[string] `json:"parent-module,omitzero"`
+	Source       *value.Value[string] `json:"source,omitzero"`
 	// Number of module versions.
-	VersionsUsedCount *value.Value[int] `json:"versions-used-count,omitempty"`
+	VersionsUsedCount *value.Value[int] `json:"versions-used-count,omitzero"`
 	// Number of module workspaces.
-	WorkspacesCount *value.Value[int] `json:"workspaces-count,omitempty"`
+	WorkspacesCount *value.Value[int] `json:"workspaces-count,omitzero"`
 }
 
 // TerraformModuleUsageRelationshipsRequest holds the relationships for TerraformModuleUsage (request)
 type TerraformModuleUsageRelationshipsRequest struct {
 	// The namespace this usage instance belongs to.
-	Namespace *value.Value[ModuleUsageNamespace] `json:"namespace,omitempty"`
+	Namespace *value.Value[ModuleUsageNamespace] `json:"namespace,omitzero"`
 }

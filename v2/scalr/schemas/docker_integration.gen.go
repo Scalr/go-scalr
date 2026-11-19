@@ -163,17 +163,17 @@ func (r DockerIntegrationRequest) GetResourceType() string {
 // DockerIntegrationAttributesRequest holds the attributes for DockerIntegration (request)
 type DockerIntegrationAttributesRequest struct {
 	// Whether registry credentials should be exported into the run pipeline for OpenTofu OCI module access.
-	ExportCredentials *value.Value[bool] `json:"export-credentials,omitempty"`
+	ExportCredentials *value.Value[bool] `json:"export-credentials,omitzero"`
 	// Name of the Docker integration.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Docker registry password or personal access token used for authentication.
-	Password *value.Value[string] `json:"password,omitempty"`
+	Password *value.Value[string] `json:"password,omitzero"`
 	// Docker registry URL. Use the registry endpoint used by the runtime. Its normalized host[:port] is used as the auth server address.
-	RegistryUrl *value.Value[string] `json:"registry-url,omitempty"`
+	RegistryUrl *value.Value[string] `json:"registry-url,omitzero"`
 	// Integration status after the latest connection test.
-	Status *value.Value[DockerIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[DockerIntegrationStatus] `json:"status,omitzero"`
 	// Docker registry username used for authentication.
-	Username *value.Value[string] `json:"username,omitempty"`
+	Username *value.Value[string] `json:"username,omitzero"`
 }
 
 // DockerIntegrationRelationshipsRequest holds the relationships for DockerIntegration (request)

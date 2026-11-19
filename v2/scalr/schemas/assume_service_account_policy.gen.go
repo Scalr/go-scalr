@@ -172,14 +172,14 @@ func (r AssumeServiceAccountPolicyRequest) GetResourceType() string {
 // AssumeServiceAccountPolicyAttributesRequest holds the attributes for AssumeServiceAccountPolicy (request)
 type AssumeServiceAccountPolicyAttributesRequest struct {
 	// A claim mapping, defining the conditions under which the workload identity can impersonate the service account..
-	ClaimConditions *value.Value[[]map[string]interface{}] `json:"claim-conditions,omitempty"`
+	ClaimConditions *value.Value[[]map[string]interface{}] `json:"claim-conditions,omitzero"`
 	// The maximum validity period, in seconds, for the token generated during the impersonation operation. Default: 3600 seconds or 1 hour. Range: 3600-43200 seconds (1-12 hours).
-	MaximumSessionDuration *value.Value[int] `json:"maximum-session-duration,omitempty"`
+	MaximumSessionDuration *value.Value[int] `json:"maximum-session-duration,omitzero"`
 	// The assume service account policy name.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // AssumeServiceAccountPolicyRelationshipsRequest holds the relationships for AssumeServiceAccountPolicy (request)
 type AssumeServiceAccountPolicyRelationshipsRequest struct {
-	Provider *value.Value[WorkloadIdentityProvider] `json:"provider,omitempty"`
+	Provider *value.Value[WorkloadIdentityProvider] `json:"provider,omitzero"`
 }

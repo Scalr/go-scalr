@@ -141,19 +141,19 @@ func (r TerraformResourceUsageRequest) GetResourceType() string {
 // TerraformResourceUsageAttributesRequest holds the attributes for TerraformResourceUsage (request)
 type TerraformResourceUsageAttributesRequest struct {
 	// The total number of resource instances which are present in the infrastructure.
-	ActiveInstancesCount *value.Value[int] `json:"active-instances-count,omitempty"`
+	ActiveInstancesCount *value.Value[int] `json:"active-instances-count,omitzero"`
 	// The total number of resource instances which are deleted from the infrastructure.
-	DeletedInstancesCount *value.Value[int] `json:"deleted-instances-count,omitempty"`
+	DeletedInstancesCount *value.Value[int] `json:"deleted-instances-count,omitzero"`
 	// Resource name.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Terraform provider by which resource is managed.
-	ProviderType *value.Value[string] `json:"provider-type,omitempty"`
+	ProviderType *value.Value[string] `json:"provider-type,omitzero"`
 	// The total number of workspaces where this resource is used.
-	WorkspacesCount *value.Value[int] `json:"workspaces-count,omitempty"`
+	WorkspacesCount *value.Value[int] `json:"workspaces-count,omitzero"`
 }
 
 // TerraformResourceUsageRelationshipsRequest holds the relationships for TerraformResourceUsage (request)
 type TerraformResourceUsageRelationshipsRequest struct {
 	// The account this resource belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 }

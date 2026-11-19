@@ -81,21 +81,21 @@ func (r BillingUsageRequest) GetResourceType() string {
 // BillingUsageAttributesRequest holds the attributes for BillingUsage (request)
 type BillingUsageAttributesRequest struct {
 	// The ID of the account.
-	AccountId *value.Value[string] `json:"account-id,omitempty"`
+	AccountId *value.Value[string] `json:"account-id,omitzero"`
 	// The name of the account.
-	AccountName *value.Value[string] `json:"account-name,omitempty"`
+	AccountName *value.Value[string] `json:"account-name,omitzero"`
 	// The environment ID.
-	EnvironmentId *value.Value[string] `json:"environment-id,omitempty"`
+	EnvironmentId *value.Value[string] `json:"environment-id,omitzero"`
 	// The environment name.
-	EnvironmentName *value.Value[string] `json:"environment-name,omitempty"`
+	EnvironmentName *value.Value[string] `json:"environment-name,omitzero"`
 	// The number of plan & apply runs.
-	PlanApplyRuns *value.Value[int] `json:"plan-apply-runs,omitempty"`
+	PlanApplyRuns *value.Value[int] `json:"plan-apply-runs,omitzero"`
 	// The number of plan-only runs.
-	PlanOnlyRuns *value.Value[int] `json:"plan-only-runs,omitempty"`
+	PlanOnlyRuns *value.Value[int] `json:"plan-only-runs,omitzero"`
 	// The total number of runs.
-	TotalRuns *value.Value[int] `json:"total-runs,omitempty"`
+	TotalRuns *value.Value[int] `json:"total-runs,omitzero"`
 	// The workspace ID.
-	WorkspaceId *value.Value[string] `json:"workspace-id,omitempty"`
+	WorkspaceId *value.Value[string] `json:"workspace-id,omitzero"`
 	// The workspace name.
-	WorkspaceName *value.Value[string] `json:"workspace-name,omitempty"`
+	WorkspaceName *value.Value[string] `json:"workspace-name,omitzero"`
 }

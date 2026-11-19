@@ -152,13 +152,13 @@ func (r RunScheduleRuleRequest) GetResourceType() string {
 // RunScheduleRuleAttributesRequest holds the attributes for RunScheduleRule (request)
 type RunScheduleRuleAttributesRequest struct {
 	// Cron expression for scheduled runs. Time should be in UTC.
-	Schedule *value.Value[string] `json:"schedule,omitempty"`
+	Schedule *value.Value[string] `json:"schedule,omitzero"`
 	// Mode of the scheduled run.
-	ScheduleMode *value.Value[RunScheduleRuleScheduleMode] `json:"schedule-mode,omitempty"`
+	ScheduleMode *value.Value[RunScheduleRuleScheduleMode] `json:"schedule-mode,omitzero"`
 }
 
 // RunScheduleRuleRelationshipsRequest holds the relationships for RunScheduleRule (request)
 type RunScheduleRuleRelationshipsRequest struct {
 	// Workspace in which new runs will be created.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
 }

@@ -312,39 +312,39 @@ func (r WebhookIntegrationDeliveryRequest) GetResourceType() string {
 // WebhookIntegrationDeliveryAttributesRequest holds the attributes for WebhookIntegrationDelivery (request)
 type WebhookIntegrationDeliveryAttributesRequest struct {
 	// The number of attempts made to deliver the webhook.
-	Attempts *value.Value[int] `json:"attempts,omitempty"`
+	Attempts *value.Value[int] `json:"attempts,omitzero"`
 	// The error message, if any, encountered during delivery.
-	ErrorMessage *value.Value[string] `json:"error-message,omitempty"`
+	ErrorMessage *value.Value[string] `json:"error-message,omitzero"`
 	// The Date/Time of the last attempt to deliver the webhook.
-	LastHandleAttemptAt *value.Value[time.Time] `json:"last-handle-attempt-at,omitempty"`
+	LastHandleAttemptAt *value.Value[time.Time] `json:"last-handle-attempt-at,omitzero"`
 	// The data payload (JSON format) sent in the webhook request body.
-	RequestBody *value.Value[map[string]interface{}] `json:"request-body,omitempty"`
+	RequestBody *value.Value[map[string]interface{}] `json:"request-body,omitzero"`
 	// The HTTP request headers sent with the webhook.
-	RequestHeaders *value.Value[map[string]interface{}] `json:"request-headers,omitempty"`
+	RequestHeaders *value.Value[map[string]interface{}] `json:"request-headers,omitzero"`
 	// The data (JSON or plain text) received in the response body from the external system.
-	ResponseBody *value.Value[interface{}] `json:"response-body,omitempty"`
+	ResponseBody *value.Value[interface{}] `json:"response-body,omitzero"`
 	// The HTTP status code returned by the external system.
-	ResponseCode *value.Value[int] `json:"response-code,omitempty"`
+	ResponseCode *value.Value[int] `json:"response-code,omitzero"`
 	// The HTTP response headers received from the external system.
-	ResponseHeaders *value.Value[map[string]interface{}] `json:"response-headers,omitempty"`
+	ResponseHeaders *value.Value[map[string]interface{}] `json:"response-headers,omitzero"`
 	// The delivery status. Can be: `pending`, `completed`, or `failed`.
-	Status *value.Value[string] `json:"status,omitempty"`
+	Status *value.Value[string] `json:"status,omitzero"`
 	// The Date/Time when the webhook was triggered.
-	TriggeredAt *value.Value[time.Time] `json:"triggered-at,omitempty"`
+	TriggeredAt *value.Value[time.Time] `json:"triggered-at,omitzero"`
 }
 
 // WebhookIntegrationDeliveryRelationshipsRequest holds the relationships for WebhookIntegrationDelivery (request)
 type WebhookIntegrationDeliveryRelationshipsRequest struct {
 	// The environment related to the webhook delivery.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[Environment] `json:"environment,omitzero"`
 	// The specific event that triggered this webhook delivery.
-	Event *value.Value[EventDefinition] `json:"event,omitempty"`
+	Event *value.Value[EventDefinition] `json:"event,omitzero"`
 	// The optional run associated with the webhook delivery.
-	Run *value.Value[Run] `json:"run,omitempty"`
+	Run *value.Value[Run] `json:"run,omitzero"`
 	// The user who triggered the webhook.
-	TriggeredBy *value.Value[User] `json:"triggered-by,omitempty"`
+	TriggeredBy *value.Value[User] `json:"triggered-by,omitzero"`
 	// The webhook this delivery belongs to.
-	Webhook *value.Value[WebhookIntegration] `json:"webhook,omitempty"`
+	Webhook *value.Value[WebhookIntegration] `json:"webhook,omitzero"`
 	// The workspace related to the webhook delivery.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
 }

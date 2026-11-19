@@ -160,15 +160,15 @@ func (r SplunkIntegrationRequest) GetResourceType() string {
 // SplunkIntegrationAttributesRequest holds the attributes for SplunkIntegration (request)
 type SplunkIntegrationAttributesRequest struct {
 	// Base HTTP Event Collector URL.
-	Endpoint *value.Value[string] `json:"endpoint,omitempty"`
+	Endpoint *value.Value[string] `json:"endpoint,omitzero"`
 	// Splunk index for the events. If not set, events go to the default index of the HEC token.
-	Index *value.Value[string] `json:"index,omitempty"`
+	Index *value.Value[string] `json:"index,omitzero"`
 	// Name of the Splunk integration.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Status of the integration.
-	Status *value.Value[SplunkIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[SplunkIntegrationStatus] `json:"status,omitzero"`
 	// HTTP Event Collector token.
-	Token *value.Value[string] `json:"token,omitempty"`
+	Token *value.Value[string] `json:"token,omitzero"`
 }
 
 // SplunkIntegrationRelationshipsRequest holds the relationships for SplunkIntegration (request)

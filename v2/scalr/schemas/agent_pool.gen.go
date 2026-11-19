@@ -371,35 +371,35 @@ func (r AgentPoolRequest) GetResourceType() string {
 // AgentPoolAttributesRequest holds the attributes for AgentPool (request)
 type AgentPoolAttributesRequest struct {
 	// Default agent pool for the entire account. Used by a workspace if no default pool is set at the environment level and no other pool is explicitly linked at the workspace level.
-	Default *value.Value[bool] `json:"default,omitempty"`
+	Default *value.Value[bool] `json:"default,omitzero"`
 	// Indicates whether the pool is available in any environment of the account without being directly linked to it.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// The name of the agent pool. This must be unique within a Scalr scope (e.g. account or environment).
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The time in minutes a run waits for an agent of the pool to pick it up. When it expires, the run is canceled.
-	RunAcquisitionTimeout *value.Value[int] `json:"run-acquisition-timeout,omitempty"`
+	RunAcquisitionTimeout *value.Value[int] `json:"run-acquisition-timeout,omitzero"`
 	// Indicates whether the VCS support is enabled for agents in the pool.
-	VcsEnabled *value.Value[bool] `json:"vcs-enabled,omitempty"`
+	VcsEnabled *value.Value[bool] `json:"vcs-enabled,omitzero"`
 	// PEM-encoded client certificate presented to the webhook endpoint for mTLS. Requires an HTTPS URL and `webhook-client-key`. Returned only when explicitly requested via sparse fields.
-	WebhookClientCertificate *value.Value[string] `json:"webhook-client-certificate,omitempty"`
+	WebhookClientCertificate *value.Value[string] `json:"webhook-client-certificate,omitzero"`
 	// PEM-encoded unencrypted private key of `webhook-client-certificate`. Write-only: it is never returned. Omit it or send null on update to keep the stored key.
-	WebhookClientKey *value.Value[string] `json:"webhook-client-key,omitempty"`
+	WebhookClientKey *value.Value[string] `json:"webhook-client-key,omitzero"`
 	// Indicates whether the serverless agent support is enabled. If enabled, provided url will be informed about new work available for agent.
-	WebhookEnabled *value.Value[bool] `json:"webhook-enabled,omitempty"`
+	WebhookEnabled *value.Value[bool] `json:"webhook-enabled,omitzero"`
 	// A list of HTTP headers to be included in the request.
-	WebhookHeaders *value.Value[[]map[string]interface{}] `json:"webhook-headers,omitempty"`
+	WebhookHeaders *value.Value[[]map[string]interface{}] `json:"webhook-headers,omitzero"`
 	// HTTP(s) destination URL.
-	WebhookUrl *value.Value[string] `json:"webhook-url,omitempty"`
+	WebhookUrl *value.Value[string] `json:"webhook-url,omitzero"`
 }
 
 // AgentPoolRelationshipsRequest holds the relationships for AgentPool (request)
 type AgentPoolRelationshipsRequest struct {
 	// The environment the agent pool belongs to. This relationship is deprecated.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[Environment] `json:"environment,omitzero"`
 	// The list of environments this pool is directly linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
 	// The list of workspaces attached to the pool. Can be used to bulk link/unlink workspaces.
-	Workspaces *value.Value[[]Workspace] `json:"workspaces,omitempty"`
+	Workspaces *value.Value[[]Workspace] `json:"workspaces,omitzero"`
 }
 
 // The identity of `webhook-client-certificate`, parsed when it was saved. `null` when the pool has no client certificate.
@@ -419,13 +419,13 @@ type AgentPoolWebhookClientCertificateIdentity struct {
 // The identity of `webhook-client-certificate`, parsed when it was saved. `null` when the pool has no client certificate. (for requests)
 type AgentPoolWebhookClientCertificateIdentityRequest struct {
 	// The SHA-256 fingerprint of the certificate as a hex string.
-	Fingerprint *value.Value[string] `json:"fingerprint,omitempty"`
+	Fingerprint *value.Value[string] `json:"fingerprint,omitzero"`
 	// The certificate issuer as an RFC 4514 string.
-	Issuer *value.Value[string] `json:"issuer,omitempty"`
+	Issuer *value.Value[string] `json:"issuer,omitzero"`
 	// The UTC datetime after which the certificate expires.
-	NotValidAfter *value.Value[time.Time] `json:"not-valid-after,omitempty"`
+	NotValidAfter *value.Value[time.Time] `json:"not-valid-after,omitzero"`
 	// The certificate serial number as a hexadecimal string.
-	SerialNumber *value.Value[string] `json:"serial-number,omitempty"`
+	SerialNumber *value.Value[string] `json:"serial-number,omitzero"`
 	// The certificate subject as an RFC 4514 string.
-	Subject *value.Value[string] `json:"subject,omitempty"`
+	Subject *value.Value[string] `json:"subject,omitzero"`
 }

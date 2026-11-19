@@ -212,13 +212,13 @@ func (r TeamRequest) GetResourceType() string {
 // TeamAttributesRequest holds the attributes for Team (request)
 type TeamAttributesRequest struct {
 	// The verbose description of the team.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The name of the team.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // TeamRelationshipsRequest holds the relationships for Team (request)
 type TeamRelationshipsRequest struct {
 	// The list of users in the team.
-	Users *value.Value[[]User] `json:"users,omitempty"`
+	Users *value.Value[[]User] `json:"users,omitzero"`
 }

@@ -651,38 +651,38 @@ func (r RunRequest) GetResourceType() string {
 // RunAttributesRequest holds the attributes for Run (request)
 type RunAttributesRequest struct {
 	// Indicates whether `terraform apply` should automatically run when terraform plan ends without error. Defaults to the current Auto Apply setting in the workspace. Auto-apply will be disallowed as a safety restriction if the workspace's current state version originates from an open Pull Request and the branch of this Pull Request is different from the branch of the run's configuration version. This prevents automatic applies when the current state is potentially based on unmerged code.
-	AutoApply *value.Value[bool] `json:"auto-apply,omitempty"`
+	AutoApply *value.Value[bool] `json:"auto-apply,omitzero"`
 	// Terraform input variables that were passed into the workspace.
-	Inputs *value.Value[[]map[string]interface{}] `json:"inputs,omitempty"`
+	Inputs *value.Value[[]map[string]interface{}] `json:"inputs,omitzero"`
 	// Indicates if this run is a destroy that will destroy all provisioned infrastructure in the current state.
-	IsDestroy *value.Value[bool] `json:"is-destroy,omitempty"`
-	IsDry     *value.Value[bool] `json:"is-dry,omitempty"`
+	IsDestroy *value.Value[bool] `json:"is-destroy,omitzero"`
+	IsDry     *value.Value[bool] `json:"is-dry,omitzero"`
 	// Specifies the explanation message to associate with the run.
-	Message *value.Value[string] `json:"message,omitempty"`
+	Message *value.Value[string] `json:"message,omitzero"`
 	// The UTC datetime at which the Plan should be queued.
-	PlanAt *value.Value[time.Time] `json:"plan-at,omitempty"`
+	PlanAt *value.Value[time.Time] `json:"plan-at,omitzero"`
 	// Specifies whether or not to refresh the state before a plan.
-	Refresh *value.Value[bool] `json:"refresh,omitempty"`
+	Refresh *value.Value[bool] `json:"refresh,omitzero"`
 	// Specifies whether this run should use the refresh-only plan mode.
-	RefreshOnly *value.Value[bool] `json:"refresh-only,omitempty"`
+	RefreshOnly *value.Value[bool] `json:"refresh-only,omitzero"`
 	// Specifies an optional list of resource addresses to force replacement of a particular resource. If the plan would've normally produced an update or no-op action for this instance, Terraform will plan to replace it instead.
-	ReplaceAddrs *value.Value[[]string] `json:"replace-addrs,omitempty"`
+	ReplaceAddrs *value.Value[[]string] `json:"replace-addrs,omitzero"`
 	// The run is a saved plan run that stops at planned_and_saved status.
-	SavePlan *value.Value[bool] `json:"save-plan,omitempty"`
+	SavePlan *value.Value[bool] `json:"save-plan,omitzero"`
 	// The origin of the run.
-	Source *value.Value[string] `json:"source,omitempty"`
+	Source *value.Value[string] `json:"source,omitzero"`
 	// If non-empty, requests that Terraform should create a plan including actions only for the given objects (specified using resource address syntax) and the objects they depend on.
-	TargetAddrs *value.Value[[]string] `json:"target-addrs,omitempty"`
+	TargetAddrs *value.Value[[]string] `json:"target-addrs,omitzero"`
 	// Run scope variables.
-	Variables *value.Value[[]map[string]interface{}] `json:"variables,omitempty"`
+	Variables *value.Value[[]map[string]interface{}] `json:"variables,omitzero"`
 }
 
 // RunRelationshipsRequest holds the relationships for Run (request)
 type RunRelationshipsRequest struct {
 	// The Run's configuration version.
-	ConfigurationVersion *value.Value[ConfigurationVersion] `json:"configuration-version,omitempty"`
+	ConfigurationVersion *value.Value[ConfigurationVersion] `json:"configuration-version,omitzero"`
 	// Upstream Run that has triggered this run.
-	CreatedByRun *value.Value[Run] `json:"created-by-run,omitempty"`
+	CreatedByRun *value.Value[Run] `json:"created-by-run,omitzero"`
 	// The workspace this Run belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
 }

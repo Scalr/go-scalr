@@ -68,7 +68,7 @@ func (r WorkspaceReadmeRequest) GetResourceType() string {
 // WorkspaceReadmeAttributesRequest holds the attributes for WorkspaceReadme (request)
 type WorkspaceReadmeAttributesRequest struct {
 	// The content of the readme file.
-	Content *value.Value[string] `json:"content,omitempty"`
+	Content *value.Value[string] `json:"content,omitzero"`
 	// The time when the readme record was created.
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 }

@@ -229,7 +229,7 @@ type {{ .Name }}AttributesRequest struct {
 	{{if not .ReadOnly -}}
 	{{if .Description}}// {{ .Description }}
 	{{end -}}
-	{{.Name}} {{.RequestType}} `json:"{{.JSONName}},omitempty"`
+	{{.Name}} {{.RequestType}} `json:"{{.JSONName}},{{omitOption .RequestType}}"`
 	{{end -}}
 {{end -}}
 }
@@ -243,9 +243,9 @@ type {{ .Name }}RelationshipsRequest struct {
 	{{if .Description}}// {{ .Description }}
 	{{end -}}
 	{{if .ToMany -}}
-		{{.Name}} *value.Value[[]{{ .Type }}] `json:"{{.JSONName}},omitempty"`
+		{{.Name}} *value.Value[[]{{ .Type }}] `json:"{{.JSONName}},omitzero"`
 	{{else -}}
-		{{.Name}} *value.Value[{{ .Type }}] `json:"{{.JSONName}},omitempty"`
+		{{.Name}} *value.Value[{{ .Type }}] `json:"{{.JSONName}},omitzero"`
 	{{end -}}
 	{{end -}}
 {{end -}}
@@ -309,7 +309,7 @@ type {{ .Name }} struct {
 	{{if not .ReadOnly -}}
 	{{if .Description}}// {{ .Description }}
 	{{end -}}
-	{{.Name}} {{.Type}} `json:"{{.JSONName}},omitempty"`
+	{{.Name}} {{.Type}} `json:"{{.JSONName}},{{omitOption .Type}}"`
 	{{end -}}
 {{end -}}
 }

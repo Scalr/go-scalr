@@ -295,27 +295,27 @@ func (r SlackIntegrationRequest) GetResourceType() string {
 // SlackIntegrationAttributesRequest holds the attributes for SlackIntegration (request)
 type SlackIntegrationAttributesRequest struct {
 	// A Slack channel ID to which to send messages.
-	ChannelId *value.Value[string] `json:"channel-id,omitempty"`
+	ChannelId *value.Value[string] `json:"channel-id,omitzero"`
 	// Events for which to get notifications.
-	Events *value.Value[[]SlackIntegrationEventsItem] `json:"events,omitempty"`
+	Events *value.Value[[]SlackIntegrationEventsItem] `json:"events,omitzero"`
 	// Whether to notify about success or failure from the apply step only
-	IsApplyOnly *value.Value[bool] `json:"is-apply-only,omitempty"`
+	IsApplyOnly *value.Value[bool] `json:"is-apply-only,omitzero"`
 	// Name of Slack integration
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// What type of runs should be reported.
-	RunMode *value.Value[SlackIntegrationRunMode] `json:"run-mode,omitempty"`
+	RunMode *value.Value[SlackIntegrationRunMode] `json:"run-mode,omitzero"`
 	// Status of integration.
-	Status *value.Value[SlackIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[SlackIntegrationStatus] `json:"status,omitzero"`
 }
 
 // SlackIntegrationRelationshipsRequest holds the relationships for SlackIntegration (request)
 type SlackIntegrationRelationshipsRequest struct {
 	// The account this integration belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 	// Associated Slack App connection.
-	Connection *value.Value[SlackConnection] `json:"connection,omitempty"`
+	Connection *value.Value[SlackConnection] `json:"connection,omitzero"`
 	// Environments source of events.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
 	// Workspaces source of events.
-	Workspaces *value.Value[[]Workspace] `json:"workspaces,omitempty"`
+	Workspaces *value.Value[[]Workspace] `json:"workspaces,omitzero"`
 }

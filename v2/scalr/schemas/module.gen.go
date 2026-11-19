@@ -442,26 +442,26 @@ func (r ModuleRequest) GetResourceType() string {
 // ModuleAttributesRequest holds the attributes for Module (request)
 type ModuleAttributesRequest struct {
 	// Docker/OCI image repository path for OCI-backed modules.
-	DockerImage *value.Value[string] `json:"docker-image,omitempty"`
+	DockerImage *value.Value[string] `json:"docker-image,omitzero"`
 	// The module name.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// A name of a system, this module was written for. For multi-cloud modules this argument should match terraform provider name (ex: `aws` or `google`), in other cases the convention is to name it `system`
-	Provider *value.Value[string] `json:"provider,omitempty"`
+	Provider *value.Value[string] `json:"provider,omitzero"`
 	// The upstream source type for the module.
-	SourceType *value.Value[ModuleSourceType]     `json:"source-type,omitempty"`
-	VcsRepo    *value.Value[ModuleVcsRepoRequest] `json:"vcs-repo,omitempty"`
+	SourceType *value.Value[ModuleSourceType]     `json:"source-type,omitzero"`
+	VcsRepo    *value.Value[ModuleVcsRepoRequest] `json:"vcs-repo,omitzero"`
 }
 
 // ModuleRelationshipsRequest holds the relationships for Module (request)
 type ModuleRelationshipsRequest struct {
 	// Docker registry connection used by OCI-backed modules.
-	DockerIntegration *value.Value[DockerIntegration] `json:"docker-integration,omitempty"`
+	DockerIntegration *value.Value[DockerIntegration] `json:"docker-integration,omitzero"`
 	// The relationship `environment` is deprecated. Use `namespace` instead.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[Environment] `json:"environment,omitzero"`
 	// The module namespace this module belongs to.
-	Namespace *value.Value[ModuleNamespace] `json:"namespace,omitempty"`
+	Namespace *value.Value[ModuleNamespace] `json:"namespace,omitzero"`
 	// The module's VCS provider.
-	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitempty"`
+	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitzero"`
 }
 
 type ModuleVcsRepo struct {
@@ -475,9 +475,9 @@ type ModuleVcsRepo struct {
 
 type ModuleVcsRepoRequest struct {
 	// A reference to the module's VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. Azure DevOps Services has the format `<org>/<project>/<repo>`.
-	Identifier *value.Value[string] `json:"identifier,omitempty"`
+	Identifier *value.Value[string] `json:"identifier,omitzero"`
 	// The repository sub-directory where the module source is located. If omitted or submitted as an empty string, this defaults to the repository's root.
-	Path *value.Value[string] `json:"path,omitempty"`
+	Path *value.Value[string] `json:"path,omitzero"`
 	// Specify this attribute when a module's releases are namespaced within a repository's Git tags. This is usually the case for a mono repos with individually versioned components. For example if your module is tagged `my-module/v1.0.0` it's `tag_prefix` is `my-module/`.
-	TagPrefix *value.Value[string] `json:"tag-prefix,omitempty"`
+	TagPrefix *value.Value[string] `json:"tag-prefix,omitzero"`
 }

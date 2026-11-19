@@ -276,33 +276,33 @@ func (r TerraformResourceInstanceUsageRequest) GetResourceType() string {
 // TerraformResourceInstanceUsageAttributesRequest holds the attributes for TerraformResourceInstanceUsage (request)
 type TerraformResourceInstanceUsageAttributesRequest struct {
 	// Resource instance address. Combines module, name and index of the resource.
-	Address *value.Value[string] `json:"address,omitempty"`
+	Address *value.Value[string] `json:"address,omitzero"`
 	// External ID of the resource instance.
-	ExternalId *value.Value[string] `json:"external-id,omitempty"`
+	ExternalId *value.Value[string] `json:"external-id,omitzero"`
 	// Indicates if the resource instance is active.
-	IsActive *value.Value[bool] `json:"is-active,omitempty"`
+	IsActive *value.Value[bool] `json:"is-active,omitzero"`
 	// Indicates if the resource is a duplicate
-	IsDuplicate *value.Value[bool] `json:"is-duplicate,omitempty"`
+	IsDuplicate *value.Value[bool] `json:"is-duplicate,omitzero"`
 	// Resource instance name.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Time when the resource instance was created or updated.
-	UpdatedAt *value.Value[time.Time] `json:"updated-at,omitempty"`
+	UpdatedAt *value.Value[time.Time] `json:"updated-at,omitzero"`
 	// The email of the user who create or update this resource instance.
-	UpdatedByEmail *value.Value[string] `json:"updated-by-email,omitempty"`
+	UpdatedByEmail *value.Value[string] `json:"updated-by-email,omitzero"`
 	// Name of the workspace this resource instance belongs to.
-	WorkspaceName *value.Value[string] `json:"workspace-name,omitempty"`
+	WorkspaceName *value.Value[string] `json:"workspace-name,omitzero"`
 }
 
 // TerraformResourceInstanceUsageRelationshipsRequest holds the relationships for TerraformResourceInstanceUsage (request)
 type TerraformResourceInstanceUsageRelationshipsRequest struct {
 	// The environment this resource instance belongs to.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[Environment] `json:"environment,omitzero"`
 	// The resource this instance belongs to.
-	Resource *value.Value[TerraformResourceUsage] `json:"resource,omitempty"`
+	Resource *value.Value[TerraformResourceUsage] `json:"resource,omitzero"`
 	// The run which created or updated this resource instance.
-	Run *value.Value[Run] `json:"run,omitempty"`
+	Run *value.Value[Run] `json:"run,omitzero"`
 	// The state version this resource instance belongs to.
-	StateVersion *value.Value[StateVersion] `json:"state-version,omitempty"`
+	StateVersion *value.Value[StateVersion] `json:"state-version,omitzero"`
 	// The workspace this resource instance belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
 }

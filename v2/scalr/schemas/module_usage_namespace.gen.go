@@ -198,16 +198,16 @@ func (r ModuleUsageNamespaceRequest) GetResourceType() string {
 // ModuleUsageNamespaceAttributesRequest holds the attributes for ModuleUsageNamespace (request)
 type ModuleUsageNamespaceAttributesRequest struct {
 	// Name of the namespace
-	NamespaceName *value.Value[string] `json:"namespace-name,omitempty"`
-	Source        *value.Value[string] `json:"source,omitempty"`
+	NamespaceName *value.Value[string] `json:"namespace-name,omitzero"`
+	Source        *value.Value[string] `json:"source,omitzero"`
 }
 
 // ModuleUsageNamespaceRelationshipsRequest holds the relationships for ModuleUsageNamespace (request)
 type ModuleUsageNamespaceRelationshipsRequest struct {
 	// The account this usage instance belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 	// The attribute is deprecated. Namespaces are always created on the account level and can't be created on the environment level.
-	NamespaceAccount *value.Value[Account] `json:"namespace-account,omitempty"`
+	NamespaceAccount *value.Value[Account] `json:"namespace-account,omitzero"`
 	// The attribute is deprecated. Namespaces are always created on the account level and can't be created on the environment level.
-	NamespaceEnvironment *value.Value[Environment] `json:"namespace-environment,omitempty"`
+	NamespaceEnvironment *value.Value[Environment] `json:"namespace-environment,omitzero"`
 }

@@ -165,14 +165,14 @@ func (r TerraformModuleVersionUsageRequest) GetResourceType() string {
 
 // TerraformModuleVersionUsageAttributesRequest holds the attributes for TerraformModuleVersionUsage (request)
 type TerraformModuleVersionUsageAttributesRequest struct {
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
-	Version   *value.Value[string]    `json:"version,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
+	Version   *value.Value[string]    `json:"version,omitzero"`
 }
 
 // TerraformModuleVersionUsageRelationshipsRequest holds the relationships for TerraformModuleVersionUsage (request)
 type TerraformModuleVersionUsageRelationshipsRequest struct {
 	// The environment this usage instance belongs to.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[Environment] `json:"environment,omitzero"`
 	// The workspace this usage instance belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
 }

@@ -812,55 +812,55 @@ func (r WorkspaceRequest) GetResourceType() string {
 // WorkspaceAttributesRequest holds the attributes for Workspace (request)
 type WorkspaceAttributesRequest struct {
 	// Indicates whether `terraform apply` should automatically run when terraform plan ends without error. Default `false`.
-	AutoApply *value.Value[bool] `json:"auto-apply,omitempty"`
+	AutoApply *value.Value[bool] `json:"auto-apply,omitzero"`
 	// How many days should the workspace exist.
-	AutoDestroyDays *value.Value[WorkspaceAutoDestroyDays] `json:"auto-destroy-days,omitempty"`
+	AutoDestroyDays *value.Value[WorkspaceAutoDestroyDays] `json:"auto-destroy-days,omitzero"`
 	// Indicates if runs have to be queued automatically when a new configuration version is uploaded. `skip_first` - after the very first configuration version is uploaded into the workspace the run will not be triggered. But the following configurations will do. This is the default behavior. `on_create_only` - single run will be triggered only when the workspace is created and the first configuration version is uploaded. Subsequent configurations will not trigger runs. `always` - runs will be triggered automatically on every upload of the configuration version. `never` - configuration versions are uploaded into the workspace, but runs will not be triggered.
-	AutoQueueRuns *value.Value[WorkspaceAutoQueueRuns] `json:"auto-queue-runs,omitempty"`
+	AutoQueueRuns *value.Value[WorkspaceAutoQueueRuns] `json:"auto-queue-runs,omitzero"`
 	// Designates whether deletion protection is enabled.
-	DeletionProtectionEnabled *value.Value[bool] `json:"deletion-protection-enabled,omitempty"`
+	DeletionProtectionEnabled *value.Value[bool] `json:"deletion-protection-enabled,omitzero"`
 	// The type of the Scalr Workspace environment.
-	EnvironmentType *value.Value[WorkspaceEnvironmentType] `json:"environment-type,omitempty"`
+	EnvironmentType *value.Value[WorkspaceEnvironmentType] `json:"environment-type,omitzero"`
 	// Which execution mode to use. Valid values are `remote` and `local`. When set to `local`, the workspace will be used for state storage only.
-	ExecutionMode *value.Value[WorkspaceExecutionMode] `json:"execution-mode,omitempty"`
+	ExecutionMode *value.Value[WorkspaceExecutionMode] `json:"execution-mode,omitzero"`
 	// Indicates whether `force run` should automatically apply to latest run. Default `false`.
-	ForceLatestRun *value.Value[bool]                  `json:"force-latest-run,omitempty"`
-	Hooks          *value.Value[WorkspaceHooksRequest] `json:"hooks,omitempty"`
+	ForceLatestRun *value.Value[bool]                  `json:"force-latest-run,omitzero"`
+	Hooks          *value.Value[WorkspaceHooksRequest] `json:"hooks,omitzero"`
 	// The IaC platform of this workspace.
-	IacPlatform *value.Value[WorkspaceIacPlatform] `json:"iac-platform,omitempty"`
+	IacPlatform *value.Value[WorkspaceIacPlatform] `json:"iac-platform,omitzero"`
 	// Workspace name which must be unique within the environment. Comprises letters, numbers, `-`, and `_` only.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The attribute `operations` is deprecated. Use `execution-mode` instead.
-	Operations *value.Value[bool] `json:"operations,omitempty"`
+	Operations *value.Value[bool] `json:"operations,omitzero"`
 	// Manages if Scalr exports the remote backend configuration and state storage for your infrastructure management. Disabling this feature will also prevent the ability to perform state locking, which ensures that concurrent operations do not conflict. Additionally, it will disable the capability to initiate CLI-driven runs through Scalr.
-	RemoteBackend *value.Value[bool] `json:"remote-backend,omitempty"`
+	RemoteBackend *value.Value[bool] `json:"remote-backend,omitzero"`
 	// Specifies if the state is shared within the environment.
-	RemoteStateSharing *value.Value[bool] `json:"remote-state-sharing,omitempty"`
+	RemoteStateSharing *value.Value[bool] `json:"remote-state-sharing,omitzero"`
 	// The timeout for the Terraform Run operations (in minutes).
-	RunOperationTimeout *value.Value[int] `json:"run-operation-timeout,omitempty"`
+	RunOperationTimeout *value.Value[int] `json:"run-operation-timeout,omitzero"`
 	// The version of Terraform the workspace performs runs on. If omitted, the system default version is assigned.
-	TerraformVersion *value.Value[string]                     `json:"terraform-version,omitempty"`
-	Terragrunt       *value.Value[WorkspaceTerragruntRequest] `json:"terragrunt,omitempty"`
+	TerraformVersion *value.Value[string]                     `json:"terraform-version,omitzero"`
+	Terragrunt       *value.Value[WorkspaceTerragruntRequest] `json:"terragrunt,omitzero"`
 	// The list of Terraform variables files.
-	VarFiles *value.Value[[]string]                `json:"var-files,omitempty"`
-	VcsRepo  *value.Value[WorkspaceVcsRepoRequest] `json:"vcs-repo,omitempty"`
+	VarFiles *value.Value[[]string]                `json:"var-files,omitzero"`
+	VcsRepo  *value.Value[WorkspaceVcsRepoRequest] `json:"vcs-repo,omitzero"`
 	// A relative path where Terraform commands will execute in.
-	WorkingDirectory *value.Value[string] `json:"working-directory,omitempty"`
+	WorkingDirectory *value.Value[string] `json:"working-directory,omitzero"`
 }
 
 // WorkspaceRelationshipsRequest holds the relationships for Workspace (request)
 type WorkspaceRelationshipsRequest struct {
 	// The ID of the agent pool used to execute run stages. Overrides the default account-level and environment-level pools.
-	AgentPool *value.Value[AgentPool] `json:"agent-pool,omitempty"`
+	AgentPool *value.Value[AgentPool] `json:"agent-pool,omitzero"`
 	// The environment this workspace belongs to.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[Environment] `json:"environment,omitzero"`
 	// The ID of the module version.
-	ModuleVersion *value.Value[ModuleVersion] `json:"module-version,omitempty"`
+	ModuleVersion *value.Value[ModuleVersion] `json:"module-version,omitzero"`
 	// Workspace runner image version for Scalr-managed agent pools.
-	RunnerImageVersion *value.Value[ContainerImageVersion] `json:"runner-image-version,omitempty"`
-	Tags               *value.Value[[]Tag]                 `json:"tags,omitempty"`
+	RunnerImageVersion *value.Value[ContainerImageVersion] `json:"runner-image-version,omitzero"`
+	Tags               *value.Value[[]Tag]                 `json:"tags,omitzero"`
 	// VCS provider of the Run's workspace
-	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitempty"`
+	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitzero"`
 }
 
 type WorkspaceHooks struct {
@@ -914,49 +914,49 @@ type WorkspaceVcsRepoError struct {
 
 type WorkspaceHooksRequest struct {
 	// Command that should be run after terraform apply operation executed.
-	PostApply *value.Value[string] `json:"post-apply,omitempty"`
+	PostApply *value.Value[string] `json:"post-apply,omitzero"`
 	// Command that should be run after terraform plan operation executed.
-	PostPlan *value.Value[string] `json:"post-plan,omitempty"`
+	PostPlan *value.Value[string] `json:"post-plan,omitzero"`
 	// Command that should be run before terraform apply operation executed.
-	PreApply *value.Value[string] `json:"pre-apply,omitempty"`
+	PreApply *value.Value[string] `json:"pre-apply,omitzero"`
 	// Command that should be run before terraform init operation executed.
-	PreInit *value.Value[string] `json:"pre-init,omitempty"`
+	PreInit *value.Value[string] `json:"pre-init,omitzero"`
 	// Command that should be run before terraform plan operation executed.
-	PrePlan *value.Value[string] `json:"pre-plan,omitempty"`
+	PrePlan *value.Value[string] `json:"pre-plan,omitzero"`
 }
 
 type WorkspaceTerragruntRequest struct {
 	// Indicates whether the workspace includes external dependencies.
-	IncludeExternalDependencies *value.Value[bool] `json:"include-external-dependencies,omitempty"`
+	IncludeExternalDependencies *value.Value[bool] `json:"include-external-dependencies,omitzero"`
 	// Indicates whether the workspace uses `terragrunt run-all`.
-	UseRunAll *value.Value[bool] `json:"use-run-all,omitempty"`
+	UseRunAll *value.Value[bool] `json:"use-run-all,omitzero"`
 	// The version of Terragrunt the workspace performs runs on.
-	Version *value.Value[string] `json:"version,omitempty"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }
 
 // The last error the VCS returned for the workspace VCS repository. Null while the repository is accessible. (for requests)
 type WorkspaceVcsRepoErrorRequest struct {
 	// The description of the error, with the VCS response when there is one.
-	Message *value.Value[string] `json:"message,omitempty"`
+	Message *value.Value[string] `json:"message,omitzero"`
 	// The HTTP status the VCS returned.
-	StatusCode *value.Value[int] `json:"status-code,omitempty"`
+	StatusCode *value.Value[int] `json:"status-code,omitzero"`
 }
 
 type WorkspaceVcsRepoRequest struct {
 	// Branch of a repository the workspace is associated with. If omitted, the repository default branch will be used. This option conflicts with `version_constraint`.
-	Branch *value.Value[string] `json:"branch,omitempty"`
+	Branch *value.Value[string] `json:"branch,omitzero"`
 	// When true once a pull request into the vcs-repo.branch is opened, every push to a pull request's branch will trigger a dry run in the workspace. Default `true`
-	DryRunsEnabled *value.Value[bool] `json:"dry-runs-enabled,omitempty"`
+	DryRunsEnabled *value.Value[bool] `json:"dry-runs-enabled,omitzero"`
 	// A reference to your VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. Azure DevOps Services has the format `<org>/<project>/<repo>`.
-	Identifier *value.Value[string] `json:"identifier,omitempty"`
+	Identifier *value.Value[string] `json:"identifier,omitzero"`
 	// Specifies whether git submodules should be fetched when cloning the VCS repository.
-	IngressSubmodules *value.Value[bool] `json:"ingress-submodules,omitempty"`
+	IngressSubmodules *value.Value[bool] `json:"ingress-submodules,omitzero"`
 	// The attribute `vcs-repo.path` is deprecated. Use working-directory and trigger-prefixes instead.
-	Path *value.Value[string] `json:"path,omitempty"`
+	Path *value.Value[string] `json:"path,omitzero"`
 	// List of path patterns in gitignore format, whose changes will trigger a run for the workspace using this binding when the CV is created. Conflicts with 'trigger-prefixes'. If 'trigger-patterns' and 'trigger-prefixes' are omitted, any change in the configuration version root will trigger a new run.
-	TriggerPatterns *value.Value[string] `json:"trigger-patterns,omitempty"`
+	TriggerPatterns *value.Value[string] `json:"trigger-patterns,omitzero"`
 	// List of paths (relative to the configuration version root), whose changes will trigger a run for the workspace using this binding when the CV is created. Conflicts with 'trigger-patterns'. If 'trigger-patterns' and 'trigger-prefixes' are omitted, any change in the configuration version root will trigger a new run.
-	TriggerPrefixes *value.Value[[]string] `json:"trigger-prefixes,omitempty"`
+	TriggerPrefixes *value.Value[[]string] `json:"trigger-prefixes,omitzero"`
 	// Terraform-like version constraint used to trigger a run for matching Git tags. Only stable tags are supported in version ranges. Pre-release tags (e.g. `-rc`, `-beta`) must be specified exactly, e.g. `1.2.0-rc1`, to trigger a run. This option conflicts with `branch`.
-	VersionConstraint *value.Value[string] `json:"version-constraint,omitempty"`
+	VersionConstraint *value.Value[string] `json:"version-constraint,omitzero"`
 }

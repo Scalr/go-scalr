@@ -67,7 +67,7 @@ func (r EventDefinitionRequest) GetResourceType() string {
 // EventDefinitionAttributesRequest holds the attributes for EventDefinition (request)
 type EventDefinitionAttributesRequest struct {
 	// The event details.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The name of the event.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }

@@ -198,16 +198,16 @@ func (r UserRequest) GetResourceType() string {
 
 // UserAttributesRequest holds the attributes for User (request)
 type UserAttributesRequest struct {
-	CreatedAt   *value.Value[time.Time]  `json:"created-at,omitempty"`
-	Email       *value.Value[string]     `json:"email,omitempty"`
-	FullName    *value.Value[string]     `json:"full-name,omitempty"`
-	LastLoginAt *value.Value[time.Time]  `json:"last-login-at,omitempty"`
-	Status      *value.Value[UserStatus] `json:"status,omitempty"`
-	Username    *value.Value[string]     `json:"username,omitempty"`
+	CreatedAt   *value.Value[time.Time]  `json:"created-at,omitzero"`
+	Email       *value.Value[string]     `json:"email,omitzero"`
+	FullName    *value.Value[string]     `json:"full-name,omitzero"`
+	LastLoginAt *value.Value[time.Time]  `json:"last-login-at,omitzero"`
+	Status      *value.Value[UserStatus] `json:"status,omitzero"`
+	Username    *value.Value[string]     `json:"username,omitzero"`
 }
 
 // UserRelationshipsRequest holds the relationships for User (request)
 type UserRelationshipsRequest struct {
-	IdentityProviders *value.Value[[]IdentityProvider] `json:"identity-providers,omitempty"`
-	Teams             *value.Value[[]Team]             `json:"teams,omitempty"`
+	IdentityProviders *value.Value[[]IdentityProvider] `json:"identity-providers,omitzero"`
+	Teams             *value.Value[[]Team]             `json:"teams,omitzero"`
 }

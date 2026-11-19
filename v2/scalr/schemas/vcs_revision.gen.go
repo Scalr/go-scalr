@@ -76,11 +76,11 @@ func (r VcsRevisionRequest) GetResourceType() string {
 
 // VcsRevisionAttributesRequest holds the attributes for VcsRevision (request)
 type VcsRevisionAttributesRequest struct {
-	Branch         *value.Value[string] `json:"branch,omitempty"`
-	CloneUrl       *value.Value[string] `json:"clone-url,omitempty"`
-	CommitMessage  *value.Value[string] `json:"commit-message,omitempty"`
-	CommitSha      *value.Value[string] `json:"commit-sha,omitempty"`
-	CommitUrl      *value.Value[string] `json:"commit-url,omitempty"`
-	RepositoryId   *value.Value[string] `json:"repository-id,omitempty"`
-	SenderUsername *value.Value[string] `json:"sender-username,omitempty"`
+	Branch         *value.Value[string] `json:"branch,omitzero"`
+	CloneUrl       *value.Value[string] `json:"clone-url,omitzero"`
+	CommitMessage  *value.Value[string] `json:"commit-message,omitzero"`
+	CommitSha      *value.Value[string] `json:"commit-sha,omitzero"`
+	CommitUrl      *value.Value[string] `json:"commit-url,omitzero"`
+	RepositoryId   *value.Value[string] `json:"repository-id,omitzero"`
+	SenderUsername *value.Value[string] `json:"sender-username,omitzero"`
 }

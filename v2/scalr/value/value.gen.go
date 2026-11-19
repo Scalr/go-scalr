@@ -31,11 +31,15 @@ import (
 //   - Use: Set(value)
 //   - Result: Field included with value in JSON payload
 //
-// Note: Unset() and nil are equivalent:
+// Note: Unset(), nil, the zero Value and a cleared Value are equivalent:
 //
 //	field: value.Unset[string]()   // Explicit intent
 //	field: nil                     // More idiomatic
+//	field: &value.Value[string]{}  // Zero value
 //	// (field omitted)             // Clean, preferred
+//
+// Generated request structs tag Value fields with omitzero, which uses IsZero to leave
+// all of these out of the payload.
 type Value[T any] struct {
 	value *T
 	isSet bool
@@ -81,7 +85,7 @@ func Null[T any]() *Value[T] {
 	}
 }
 
-// Unset returns nil, which will be omitted from JSON with omitempty tag
+// Unset returns nil, which is omitted from JSON.
 // This is equivalent to setting the field to nil or omitting it entirely
 func Unset[T any]() *Value[T] {
 	return nil
@@ -93,6 +97,12 @@ func (t *Value[T]) IsSet() bool {
 		return false
 	}
 	return t.isSet
+}
+
+// IsZero reports whether the value is unset, so that a struct field tagged with
+// omitzero leaves it out of the JSON payload. A null value is not zero: it is sent as null.
+func (t *Value[T]) IsZero() bool {
+	return !t.IsSet()
 }
 
 // IsNull returns true if the value is explicitly set to null
@@ -151,7 +161,7 @@ func (t *Value[T]) SetNull() {
 	t.isSet = true
 }
 
-// Clear unsets the value.
+// Clear unsets the value, so it is omitted from the payload again.
 func (t *Value[T]) Clear() {
 	if t == nil {
 		return
@@ -163,9 +173,9 @@ func (t *Value[T]) Clear() {
 // MarshalJSON implements json.Marshaler
 func (t *Value[T]) MarshalJSON() ([]byte, error) {
 	if t == nil || !t.isSet {
-		// Unset values should be omitted from JSON via omitempty tag
-		// If this is called, it means omitempty isn't working or field doesn't have it
-		// Return null as a fallback (though this shouldn't happen)
+		// Generated request structs omit unset values via omitzero, so this is reached only
+		// when a Value is marshalled outside such a field. JSON has no "absent" value,
+		// so null is the closest representation.
 		return []byte("null"), nil
 	}
 

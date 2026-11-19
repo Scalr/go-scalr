@@ -187,17 +187,17 @@ func (r TestConfigurationRequest) GetResourceType() string {
 // TestConfigurationAttributesRequest holds the attributes for TestConfiguration (request)
 type TestConfigurationAttributesRequest struct {
 	// Indicates whether the test configuration is enabled.
-	Enabled *value.Value[bool] `json:"enabled,omitempty"`
+	Enabled *value.Value[bool] `json:"enabled,omitzero"`
 	// The failure behavior for the test configuration.
-	FailureBehavior *value.Value[TestConfigurationFailureBehavior] `json:"failure-behavior,omitempty"`
+	FailureBehavior *value.Value[TestConfigurationFailureBehavior] `json:"failure-behavior,omitzero"`
 	// Indicates whether the test run should be triggered when new module version is synced.
-	TriggerOnNewVersionEnabled *value.Value[bool] `json:"trigger-on-new-version-enabled,omitempty"`
+	TriggerOnNewVersionEnabled *value.Value[bool] `json:"trigger-on-new-version-enabled,omitzero"`
 	// Indicates whether the test configuration should be triggered on PR activity.
-	TriggerOnPrActivityEnabled *value.Value[bool] `json:"trigger-on-pr-activity-enabled,omitempty"`
+	TriggerOnPrActivityEnabled *value.Value[bool] `json:"trigger-on-pr-activity-enabled,omitzero"`
 }
 
 // TestConfigurationRelationshipsRequest holds the relationships for TestConfiguration (request)
 type TestConfigurationRelationshipsRequest struct {
 	// The software version this test configuration belongs to.
-	SoftwareVersion *value.Value[SoftwareVersion] `json:"software-version,omitempty"`
+	SoftwareVersion *value.Value[SoftwareVersion] `json:"software-version,omitzero"`
 }

@@ -173,19 +173,19 @@ func (r DriftDetectionScheduleRequest) GetResourceType() string {
 // DriftDetectionScheduleAttributesRequest holds the attributes for DriftDetectionSchedule (request)
 type DriftDetectionScheduleAttributesRequest struct {
 	// The run mode of the drift detection.
-	RunMode *value.Value[DriftDetectionScheduleRunMode] `json:"run-mode,omitempty"`
+	RunMode *value.Value[DriftDetectionScheduleRunMode] `json:"run-mode,omitzero"`
 	// The schedule of the drift detection.
-	Schedule *value.Value[DriftDetectionScheduleSchedule] `json:"schedule,omitempty"`
+	Schedule *value.Value[DriftDetectionScheduleSchedule] `json:"schedule,omitzero"`
 	// Preferred UTC time window within which drift checks are scheduled.
-	TimeWindow *value.Value[DriftDetectionScheduleTimeWindow] `json:"time-window,omitempty"`
+	TimeWindow *value.Value[DriftDetectionScheduleTimeWindow] `json:"time-window,omitzero"`
 	// The workspace filters to monitor for drift.
-	WorkspaceFilters *value.Value[DriftDetectionScheduleWorkspaceFiltersRequest] `json:"workspace-filters,omitempty"`
+	WorkspaceFilters *value.Value[DriftDetectionScheduleWorkspaceFiltersRequest] `json:"workspace-filters,omitzero"`
 }
 
 // DriftDetectionScheduleRelationshipsRequest holds the relationships for DriftDetectionSchedule (request)
 type DriftDetectionScheduleRelationshipsRequest struct {
 	// The environment this drift detection schedule belongs to.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[Environment] `json:"environment,omitzero"`
 }
 
 // DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItem represents the type for DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItem
@@ -223,7 +223,7 @@ const (
 
 // The workspace filters to monitor for drift. (for requests)
 type DriftDetectionScheduleWorkspaceFiltersRequest struct {
-	EnvironmentTypes *value.Value[[]DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItem] `json:"environment-types,omitempty"`
-	NamePatterns     *value.Value[[]string]                                                            `json:"name-patterns,omitempty"`
-	Tags             *value.Value[[]string]                                                            `json:"tags,omitempty"`
+	EnvironmentTypes *value.Value[[]DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItem] `json:"environment-types,omitzero"`
+	NamePatterns     *value.Value[[]string]                                                            `json:"name-patterns,omitzero"`
+	Tags             *value.Value[[]string]                                                            `json:"tags,omitzero"`
 }

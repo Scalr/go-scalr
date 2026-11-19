@@ -228,17 +228,17 @@ func (r ServiceAccountRequest) GetResourceType() string {
 // ServiceAccountAttributesRequest holds the attributes for ServiceAccount (request)
 type ServiceAccountAttributesRequest struct {
 	// The service account description.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The service account name. The service account email will be created using this name.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The service account status. Can be: `Active`, `Inactive`.
-	Status *value.Value[ServiceAccountStatus] `json:"status,omitempty"`
+	Status *value.Value[ServiceAccountStatus] `json:"status,omitzero"`
 }
 
 // ServiceAccountRelationshipsRequest holds the relationships for ServiceAccount (request)
 type ServiceAccountRelationshipsRequest struct {
 	// The account ID, the service account belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 	// The teams, the service account belongs to.
-	Owners *value.Value[[]Team] `json:"owners,omitempty"`
+	Owners *value.Value[[]Team] `json:"owners,omitzero"`
 }

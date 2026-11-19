@@ -260,21 +260,21 @@ func (r StateVersionRequest) GetResourceType() string {
 
 // StateVersionAttributesRequest holds the attributes for StateVersion (request)
 type StateVersionAttributesRequest struct {
-	Force *value.Value[bool] `json:"force,omitempty"`
+	Force *value.Value[bool] `json:"force,omitzero"`
 	// Lineage of the state version. Should match the lineage extracted from the `terraform.tfstate`.
-	Lineage *value.Value[string] `json:"lineage,omitempty"`
+	Lineage *value.Value[string] `json:"lineage,omitzero"`
 	// The MD5 hash of the terraform.tfstate.
-	Md5 *value.Value[string] `json:"md5,omitempty"`
+	Md5 *value.Value[string] `json:"md5,omitzero"`
 	// The serial of the state version which must match the `serial` value from the `terraform.tfstate`.
-	Serial *value.Value[int] `json:"serial,omitempty"`
+	Serial *value.Value[int] `json:"serial,omitzero"`
 	// Base64 encoded `terraform.tfstate`
-	State *value.Value[string] `json:"state,omitempty"`
+	State *value.Value[string] `json:"state,omitzero"`
 }
 
 // StateVersionRelationshipsRequest holds the relationships for StateVersion (request)
 type StateVersionRelationshipsRequest struct {
 	// The optional run associated with the state version.
-	Run *value.Value[Run] `json:"run,omitempty"`
+	Run *value.Value[Run] `json:"run,omitzero"`
 	// The workspace, this state version belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
 }

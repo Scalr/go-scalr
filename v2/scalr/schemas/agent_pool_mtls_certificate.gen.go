@@ -185,21 +185,21 @@ func (r AgentPoolMTLSCertificateRequest) GetResourceType() string {
 // AgentPoolMTLSCertificateAttributesRequest holds the attributes for AgentPoolMTLSCertificate (request)
 type AgentPoolMTLSCertificateAttributesRequest struct {
 	// UTC datetime when the certificate was issued.
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 	// SHA-256 fingerprint of the certificate as a hex string.
-	Fingerprint *value.Value[string] `json:"fingerprint,omitempty"`
+	Fingerprint *value.Value[string] `json:"fingerprint,omitzero"`
 	// UTC datetime after which the certificate expires.
-	NotValidAfter *value.Value[time.Time] `json:"not-valid-after,omitempty"`
+	NotValidAfter *value.Value[time.Time] `json:"not-valid-after,omitzero"`
 	// Certificate serial number as a hexadecimal string.
-	SerialNumber *value.Value[string] `json:"serial-number,omitempty"`
+	SerialNumber *value.Value[string] `json:"serial-number,omitzero"`
 	// Certificate status: active, expired, or revoked.
-	Status *value.Value[AgentPoolMTLSCertificateStatus] `json:"status,omitempty"`
+	Status *value.Value[AgentPoolMTLSCertificateStatus] `json:"status,omitzero"`
 }
 
 // AgentPoolMTLSCertificateRelationshipsRequest holds the relationships for AgentPoolMTLSCertificate (request)
 type AgentPoolMTLSCertificateRelationshipsRequest struct {
 	// The account this certificate belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 	// The agent pool this certificate belongs to.
-	AgentPool *value.Value[AgentPool] `json:"agent-pool,omitempty"`
+	AgentPool *value.Value[AgentPool] `json:"agent-pool,omitzero"`
 }

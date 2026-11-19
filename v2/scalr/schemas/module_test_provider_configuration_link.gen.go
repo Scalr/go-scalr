@@ -162,5 +162,5 @@ func (r ModuleTestProviderConfigurationLinkRequest) GetResourceType() string {
 
 // ModuleTestProviderConfigurationLinkRelationshipsRequest holds the relationships for ModuleTestProviderConfigurationLink (request)
 type ModuleTestProviderConfigurationLinkRelationshipsRequest struct {
-	ProviderConfiguration *value.Value[ProviderConfiguration] `json:"provider-configuration,omitempty"`
+	ProviderConfiguration *value.Value[ProviderConfiguration] `json:"provider-configuration,omitzero"`
 }

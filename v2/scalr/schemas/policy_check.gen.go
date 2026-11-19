@@ -95,13 +95,13 @@ func (r PolicyCheckRequest) GetResourceType() string {
 
 // PolicyCheckAttributesRequest holds the attributes for PolicyCheck (request)
 type PolicyCheckAttributesRequest struct {
-	Permissions *value.Value[map[string]interface{}] `json:"permissions,omitempty"`
+	Permissions *value.Value[map[string]interface{}] `json:"permissions,omitzero"`
 	// OPA policy decision.
-	Result *value.Value[PolicyCheckResultNestedRequest] `json:"result,omitempty"`
+	Result *value.Value[PolicyCheckResultNestedRequest] `json:"result,omitzero"`
 	// The Policy checks's current status. Transient states: * `pending` - The initial status of a policy check once it has been created. * `queued` - The policy check has been queued, awaiting backend service capacity to run terraform. * `running` - The policy check is running. * `soft_failed` Policy check has finished, and run hasn't passed policy with the `soft` level. User having `policy-checks:override` permission can override the policy check decision, and push this run next to apply. Final states: * `canceled` - The policy check has been canceled. * `errored` - The policy check has finished with an error. Attribute `error-message` contains the details. * `hard_failed` - Run hasn't passed policy with the `hard` level. * `overridden` - The policy check `soft_failed` status has been overridden. * `passed` - Run has successfully passed all configured policies. * `unreachable` - The policy check will not run.
-	Status *value.Value[PolicyCheckStatus] `json:"status,omitempty"`
+	Status *value.Value[PolicyCheckStatus] `json:"status,omitzero"`
 	// Date/Time of transition to each status that has occurred.
-	StatusTimestamps *value.Value[map[string]time.Time] `json:"status-timestamps,omitempty"`
+	StatusTimestamps *value.Value[map[string]time.Time] `json:"status-timestamps,omitzero"`
 }
 
 // OPA policy decision.
@@ -127,19 +127,19 @@ type PolicyCheckResultNested struct {
 // OPA policy decision. (for requests)
 type PolicyCheckResultNestedRequest struct {
 	// Number of policy checks that have failed with 'advisory' level.
-	AdvisoryFailed *value.Value[int] `json:"advisory-failed,omitempty"`
+	AdvisoryFailed *value.Value[int] `json:"advisory-failed,omitzero"`
 	// Duration of the policy check operation.
-	DurationMs *value.Value[int] `json:"duration-ms,omitempty"`
+	DurationMs *value.Value[int] `json:"duration-ms,omitzero"`
 	// Number of policy checks that have failed with "hard-mandatory" level.
-	HardFailed *value.Value[int] `json:"hard-failed,omitempty"`
+	HardFailed *value.Value[int] `json:"hard-failed,omitzero"`
 	// Number of policy checks that have passed.
-	Passed *value.Value[int] `json:"passed,omitempty"`
+	Passed *value.Value[int] `json:"passed,omitzero"`
 	// List of policies that were checked.
-	Policies *value.Value[[]map[string]interface{}] `json:"policies,omitempty"`
+	Policies *value.Value[[]map[string]interface{}] `json:"policies,omitzero"`
 	// Indicates whether all policy checks have passed without failures.
-	Result *value.Value[bool] `json:"result,omitempty"`
+	Result *value.Value[bool] `json:"result,omitzero"`
 	// Number of policy checks that have failed with "soft-mandatory" level.
-	SoftFailed *value.Value[int] `json:"soft-failed,omitempty"`
+	SoftFailed *value.Value[int] `json:"soft-failed,omitzero"`
 	// Total number of policy checks that have failed.
-	TotalFailed *value.Value[int] `json:"total-failed,omitempty"`
+	TotalFailed *value.Value[int] `json:"total-failed,omitzero"`
 }

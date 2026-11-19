@@ -182,13 +182,13 @@ func (r RoleRequest) GetResourceType() string {
 // RoleAttributesRequest holds the attributes for Role (request)
 type RoleAttributesRequest struct {
 	// The description of the role.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The name of the role.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // RoleRelationshipsRequest holds the relationships for Role (request)
 type RoleRelationshipsRequest struct {
 	// The collection of [permissions](permissions.html)
-	Permissions *value.Value[[]Permission] `json:"permissions,omitempty"`
+	Permissions *value.Value[[]Permission] `json:"permissions,omitzero"`
 }

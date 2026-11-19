@@ -141,7 +141,7 @@ func (r TagRequest) GetResourceType() string {
 // TagAttributesRequest holds the attributes for Tag (request)
 type TagAttributesRequest struct {
 	// The name of the tag. It must be unique within the account.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // TagRelationshipsRequest holds the relationships for Tag (request)

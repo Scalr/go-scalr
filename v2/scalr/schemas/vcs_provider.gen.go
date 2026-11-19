@@ -300,45 +300,45 @@ func (r VcsProviderRequest) GetResourceType() string {
 // VcsProviderAttributesRequest holds the attributes for VcsProvider (request)
 type VcsProviderAttributesRequest struct {
 	// Indicates whether triggering apply runs from a PR comment is enabled for this VCS provider.
-	AppliesEnabled *value.Value[bool] `json:"applies-enabled,omitempty"`
+	AppliesEnabled *value.Value[bool] `json:"applies-enabled,omitzero"`
 	// Authentication type, the VCS API client is using to establish connection with the VCS. * `oauth2` - private OAuth App, user or organization creates in their VCS account. Setup through this method requires a user to complete a [web flow through a browser](/docs/github), where the user should authorize Scalr to connect to their OAuth App. * `personal_token` - a pre-generated authentication token. This method works better if you need to fully automate the VCS provider creation. How to generate access tokens for different VCS providers: * [GitHub and GitHub Enterprise](https://docs.github.com/en/github/authenticating-to-github/creating-a-personal-access-token) * [GitLab and GitLab Enterprise](https://docs.gitlab.com/ce/user/profile/personal_access_tokens.html#creating-a-personal-access-token) * [Azure DevOps](https://docs.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate?view=azure-devops-2019&tabs=preview-page) * [Bitbucket Data Center](https://confluence.atlassian.com/bitbucketserver/personal-access-tokens-939515499.html)
-	AuthType *value.Value[VcsProviderAuthType] `json:"auth-type,omitempty"`
+	AuthType *value.Value[VcsProviderAuthType] `json:"auth-type,omitzero"`
 	// Designates whether to automatically merge the base branch into the head before run execution.
-	AutoMerge *value.Value[bool] `json:"auto-merge,omitempty"`
+	AutoMerge *value.Value[bool] `json:"auto-merge,omitzero"`
 	// Indicates whether commenting on PRs is enabled for this VCS provider.
-	CommentsEnabled *value.Value[bool] `json:"comments-enabled,omitempty"`
+	CommentsEnabled *value.Value[bool] `json:"comments-enabled,omitzero"`
 	// Designates which commit is compared with the head commit to produce diff changes.
-	CompareStrategy *value.Value[VcsProviderCompareStrategy] `json:"compare-strategy,omitempty"`
+	CompareStrategy *value.Value[VcsProviderCompareStrategy] `json:"compare-strategy,omitzero"`
 	// Indicates whether the draft pull-request runs are enabled for this VCS provider.
-	DraftPrRunsEnabled *value.Value[bool] `json:"draft-pr-runs-enabled,omitempty"`
+	DraftPrRunsEnabled *value.Value[bool] `json:"draft-pr-runs-enabled,omitzero"`
 	// Indicates whether the VCS provider can be used in any account environments or only linked one.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// VCS provider name, which must be unique within the account.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Indicates whether triggering dry runs from a PR comment is enabled for this VCS provider.
-	PlansEnabled *value.Value[bool] `json:"plans-enabled,omitempty"`
+	PlansEnabled *value.Value[bool] `json:"plans-enabled,omitzero"`
 	// Indicates whether comment should be posted on PR after merge with results of triggered runs.
-	PrMergeCommentsEnabled *value.Value[bool] `json:"pr-merge-comments-enabled,omitempty"`
+	PrMergeCommentsEnabled *value.Value[bool] `json:"pr-merge-comments-enabled,omitzero"`
 	// Designates where run results are reported in the VCS. `check` and `both` are available only for GitHub providers connected through the Scalr GitHub App.
-	ReportMethod *value.Value[VcsProviderReportMethod] `json:"report-method,omitempty"`
+	ReportMethod *value.Value[VcsProviderReportMethod] `json:"report-method,omitzero"`
 	// Designates how run results are grouped when reported.
-	ReportMode *value.Value[VcsProviderReportMode] `json:"report-mode,omitempty"`
+	ReportMode *value.Value[VcsProviderReportMode] `json:"report-mode,omitzero"`
 	// Access token for an API client for using to connect to the VCS Provider.
-	Token *value.Value[string] `json:"token,omitempty"`
+	Token *value.Value[string] `json:"token,omitzero"`
 	// The URL to the VCS provider installation. Required for GitHub Enterprise, GitLab Enterprise and Bitbucket Data Center. For GitHub it may be set to a GitHub Enterprise Cloud with data residency tenant URL (`https://<subdomain>.ghe.com`).
-	Url *value.Value[string] `json:"url,omitempty"`
+	Url *value.Value[string] `json:"url,omitzero"`
 	// Username for personal_token auth type. This field is required for bitbucket_enterprise provider.
-	Username *value.Value[string] `json:"username,omitempty"`
+	Username *value.Value[string] `json:"username,omitzero"`
 	// VCS provider type.
-	VcsType *value.Value[VcsProviderVcsType] `json:"vcs-type,omitempty"`
+	VcsType *value.Value[VcsProviderVcsType] `json:"vcs-type,omitzero"`
 }
 
 // VcsProviderRelationshipsRequest holds the relationships for VcsProvider (request)
 type VcsProviderRelationshipsRequest struct {
 	// The account that owns this VCS integration.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 	// The ID of the agent pool to communicate with on-prem VCS provider that not accessible directly.
-	AgentPool *value.Value[AgentPool] `json:"agent-pool,omitempty"`
+	AgentPool *value.Value[AgentPool] `json:"agent-pool,omitzero"`
 	// The list of environments this VCS integration is linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
 }

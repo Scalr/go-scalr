@@ -318,24 +318,24 @@ func (r PolicyGroupRequest) GetResourceType() string {
 // PolicyGroupAttributesRequest holds the attributes for PolicyGroup (request)
 type PolicyGroupAttributesRequest struct {
 	// An absolute path from the repository root to the folder that contains common rego functions.
-	CommonFunctionsFolder *value.Value[string] `json:"common-functions-folder,omitempty"`
+	CommonFunctionsFolder *value.Value[string] `json:"common-functions-folder,omitzero"`
 	// The stage of the run to evaluate the policy group.
-	ExecuteAs *value.Value[PolicyGroupExecuteAs] `json:"execute-as,omitempty"`
+	ExecuteAs *value.Value[PolicyGroupExecuteAs] `json:"execute-as,omitzero"`
 	// Indicates whether the policy group is enforced in all environments.
-	IsEnforced *value.Value[bool] `json:"is-enforced,omitempty"`
+	IsEnforced *value.Value[bool] `json:"is-enforced,omitzero"`
 	// The policy group name must be unique within the account and contain only letters, numbers, dashes
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The version of Open Policy Agent to use for the policy evaluation. If omitted, the system default version is assigned.
-	OpaVersion *value.Value[string]                    `json:"opa-version,omitempty"`
-	VcsRepo    *value.Value[PolicyGroupVcsRepoRequest] `json:"vcs-repo,omitempty"`
+	OpaVersion *value.Value[string]                    `json:"opa-version,omitzero"`
+	VcsRepo    *value.Value[PolicyGroupVcsRepoRequest] `json:"vcs-repo,omitzero"`
 }
 
 // PolicyGroupRelationshipsRequest holds the relationships for PolicyGroup (request)
 type PolicyGroupRelationshipsRequest struct {
 	// The account this policy group belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 	// The policy group's VCS provider.
-	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitempty"`
+	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitzero"`
 }
 
 type PolicyGroupVcsRepo struct {
@@ -351,11 +351,11 @@ type PolicyGroupVcsRepo struct {
 
 type PolicyGroupVcsRepoRequest struct {
 	// Branch of a repository the policy group is associated with. Every push to this branch updates the policies. If omitted, the repository default branch will be used. Empty while the policy group is pinned to a `tag`. This option conflicts with `tag`.
-	Branch *value.Value[string] `json:"branch,omitempty"`
+	Branch *value.Value[string] `json:"branch,omitzero"`
 	// A reference to your VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. For Azure DevOps Services the format is `<org>/<project>/<repo>`.
-	Identifier *value.Value[string] `json:"identifier,omitempty"`
+	Identifier *value.Value[string] `json:"identifier,omitzero"`
 	// The sub-directory of the VCS repository where OPA policies are stored. The `scalr-policy.hcl` file must exist in this directory. Files and directories outside this directory will be ignored during a sync from VCS, and changing them won't trigger a policy group update. If omitted or submitted as an empty string, this defaults to the repository's root.
-	Path *value.Value[string] `json:"path,omitempty"`
+	Path *value.Value[string] `json:"path,omitzero"`
 	// Git tag the policy group is pinned to. While pinned, the policy group tracks no branch: the policies stay at this tag and pushes to the repository do not change them. Submit another tag to promote the policy group, or submit `null` or a `branch` to go back to tracking a branch. This option conflicts with `branch`.
-	Tag *value.Value[string] `json:"tag,omitempty"`
+	Tag *value.Value[string] `json:"tag,omitzero"`
 }

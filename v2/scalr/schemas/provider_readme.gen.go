@@ -68,7 +68,7 @@ func (r ProviderReadmeRequest) GetResourceType() string {
 // ProviderReadmeAttributesRequest holds the attributes for ProviderReadme (request)
 type ProviderReadmeAttributesRequest struct {
 	// The content of the README file.
-	Content *value.Value[string] `json:"content,omitempty"`
+	Content *value.Value[string] `json:"content,omitzero"`
 	// The time when the README record was created.
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 }

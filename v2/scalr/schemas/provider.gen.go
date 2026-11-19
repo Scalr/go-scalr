@@ -175,9 +175,9 @@ func (r ProviderRequest) GetResourceType() string {
 // ProviderAttributesRequest holds the attributes for Provider (request)
 type ProviderAttributesRequest struct {
 	// The description of the provider.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The name of the provider.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // ProviderRelationshipsRequest holds the relationships for Provider (request)

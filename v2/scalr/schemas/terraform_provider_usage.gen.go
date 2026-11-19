@@ -66,8 +66,8 @@ func (r TerraformProviderUsageRequest) GetResourceType() string {
 
 // TerraformProviderUsageAttributesRequest holds the attributes for TerraformProviderUsage (request)
 type TerraformProviderUsageAttributesRequest struct {
-	Provider          *value.Value[string] `json:"provider,omitempty"`
-	Source            *value.Value[string] `json:"source,omitempty"`
-	VersionsUsedCount *value.Value[int]    `json:"versions-used-count,omitempty"`
-	WorkspacesCount   *value.Value[int]    `json:"workspaces-count,omitempty"`
+	Provider          *value.Value[string] `json:"provider,omitzero"`
+	Source            *value.Value[string] `json:"source,omitzero"`
+	VersionsUsedCount *value.Value[int]    `json:"versions-used-count,omitzero"`
+	WorkspacesCount   *value.Value[int]    `json:"workspaces-count,omitzero"`
 }

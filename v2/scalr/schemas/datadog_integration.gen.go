@@ -158,13 +158,13 @@ func (r DatadogIntegrationRequest) GetResourceType() string {
 // DatadogIntegrationAttributesRequest holds the attributes for DatadogIntegration (request)
 type DatadogIntegrationAttributesRequest struct {
 	// The API key.
-	ApiKey *value.Value[string] `json:"api-key,omitempty"`
+	ApiKey *value.Value[string] `json:"api-key,omitzero"`
 	// HTTP(s) URL.
-	DeploymentUrl *value.Value[string] `json:"deployment-url,omitempty"`
+	DeploymentUrl *value.Value[string] `json:"deployment-url,omitzero"`
 	// Name of Datadog integration
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Status of integration.
-	Status *value.Value[DatadogIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[DatadogIntegrationStatus] `json:"status,omitzero"`
 }
 
 // DatadogIntegrationRelationshipsRequest holds the relationships for DatadogIntegration (request)

@@ -104,19 +104,19 @@ func (r ApplyRequest) GetResourceType() string {
 // ApplyAttributesRequest holds the attributes for Apply (request)
 type ApplyAttributesRequest struct {
 	// Apply execution details.
-	ExecutionDetails *value.Value[map[string]string] `json:"execution-details,omitempty"`
+	ExecutionDetails *value.Value[map[string]string] `json:"execution-details,omitzero"`
 	// The number of resources added.
-	ResourceAdditions *value.Value[int] `json:"resource-additions,omitempty"`
+	ResourceAdditions *value.Value[int] `json:"resource-additions,omitzero"`
 	// The number of resources updated.
-	ResourceChanges *value.Value[int] `json:"resource-changes,omitempty"`
+	ResourceChanges *value.Value[int] `json:"resource-changes,omitzero"`
 	// The number of resources destroyed.
-	ResourceDestructions *value.Value[int] `json:"resource-destructions,omitempty"`
+	ResourceDestructions *value.Value[int] `json:"resource-destructions,omitzero"`
 	// The number of resources forgotten.
-	ResourceForgets *value.Value[int] `json:"resource-forgets,omitempty"`
+	ResourceForgets *value.Value[int] `json:"resource-forgets,omitzero"`
 	// The number of resources imported.
-	ResourceImports *value.Value[int] `json:"resource-imports,omitempty"`
+	ResourceImports *value.Value[int] `json:"resource-imports,omitzero"`
 	// The Apply's current status. Transient states: * `pending` - Apply has been created but not yet `queued`. * `queued` - Queued and waiting for capacity/and or quota to be available. * `running` - Running. Final states: * `canceled` - Apply canceled in some way. * `errored` - An error occurred during the apply. See `output` for details. * `finished` - Apply completed successfully. * `unreachable` - Apply will not be run.
-	Status *value.Value[ApplyStatus] `json:"status,omitempty"`
+	Status *value.Value[ApplyStatus] `json:"status,omitzero"`
 	// Date/Time of transition to each status that has occurred.
-	StatusTimestamps *value.Value[map[string]time.Time] `json:"status-timestamps,omitempty"`
+	StatusTimestamps *value.Value[map[string]time.Time] `json:"status-timestamps,omitzero"`
 }

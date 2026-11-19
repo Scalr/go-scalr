@@ -248,13 +248,13 @@ func (r HookEnvironmentLinkRequest) GetResourceType() string {
 // HookEnvironmentLinkAttributesRequest holds the attributes for HookEnvironmentLink (request)
 type HookEnvironmentLinkAttributesRequest struct {
 	// The list of events the hook is enabled for.
-	Events *value.Value[[]HookEnvironmentLinkEventsItem] `json:"events,omitempty"`
+	Events *value.Value[[]HookEnvironmentLinkEventsItem] `json:"events,omitzero"`
 }
 
 // HookEnvironmentLinkRelationshipsRequest holds the relationships for HookEnvironmentLink (request)
 type HookEnvironmentLinkRelationshipsRequest struct {
 	// The environment associated with this link.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[Environment] `json:"environment,omitzero"`
 	// The hook associated with this link.
-	Hook *value.Value[Hook] `json:"hook,omitempty"`
+	Hook *value.Value[Hook] `json:"hook,omitzero"`
 }

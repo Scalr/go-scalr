@@ -198,23 +198,23 @@ func (r VariableSetVariableRequest) GetResourceType() string {
 // VariableSetVariableAttributesRequest holds the attributes for VariableSetVariable (request)
 type VariableSetVariableAttributesRequest struct {
 	// * `terraform` - values to be passed to terraform input variables of the same name. * `shell` - environment variables. They will be injected via `export` during a terraform run.
-	Category *value.Value[VariableSetVariableCategory] `json:"category,omitempty"`
+	Category *value.Value[VariableSetVariableCategory] `json:"category,omitzero"`
 	// Variable description.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// Indicates whether the variable can be overridden on a lower scope down the Scalr organizational model.
-	Final *value.Value[bool] `json:"final,omitempty"`
+	Final *value.Value[bool] `json:"final,omitzero"`
 	// Indicates whether the value of the variable is a string of HCL code. Not applicable to `shell` category variables.
-	Hcl *value.Value[bool] `json:"hcl,omitempty"`
+	Hcl *value.Value[bool] `json:"hcl,omitzero"`
 	// Variable name. Must correspond to the name of a Terraform input variable in the configuration if category is terraform.
-	Key *value.Value[string] `json:"key,omitempty"`
+	Key *value.Value[string] `json:"key,omitzero"`
 	// Indicates whether the value is sensitive. When set to `true`, then the variable value is not visible after being written.
-	Sensitive *value.Value[bool] `json:"sensitive,omitempty"`
+	Sensitive *value.Value[bool] `json:"sensitive,omitzero"`
 	// Variable value. Not visible if `sensitive: true` is enabled
-	Value *value.Value[string] `json:"value,omitempty"`
+	Value *value.Value[string] `json:"value,omitzero"`
 }
 
 // VariableSetVariableRelationshipsRequest holds the relationships for VariableSetVariable (request)
 type VariableSetVariableRelationshipsRequest struct {
 	// The variable set this variable belongs to.
-	VarSet *value.Value[VariableSet] `json:"var-set,omitempty"`
+	VarSet *value.Value[VariableSet] `json:"var-set,omitzero"`
 }

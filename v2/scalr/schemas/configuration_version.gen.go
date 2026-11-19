@@ -201,13 +201,13 @@ func (r ConfigurationVersionRequest) GetResourceType() string {
 // ConfigurationVersionAttributesRequest holds the attributes for ConfigurationVersion (request)
 type ConfigurationVersionAttributesRequest struct {
 	// Indicates if a run should automatically be queued when the configuration has been uploaded.
-	AutoQueueRuns *value.Value[bool] `json:"auto-queue-runs,omitempty"`
+	AutoQueueRuns *value.Value[bool] `json:"auto-queue-runs,omitzero"`
 	// Indicates the configuration version can only be used to perform dry runs that comprise the plan, cost estimation (if enabled) and policy checks. With this set to `true` the configuration cannot be used for an apply and never requires confirmation.
-	IsDry *value.Value[bool] `json:"is-dry,omitempty"`
+	IsDry *value.Value[bool] `json:"is-dry,omitzero"`
 }
 
 // ConfigurationVersionRelationshipsRequest holds the relationships for ConfigurationVersion (request)
 type ConfigurationVersionRelationshipsRequest struct {
 	// The workspace the configuration version belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
 }

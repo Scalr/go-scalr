@@ -133,11 +133,11 @@ func (r SlackConnectionRequest) GetResourceType() string {
 // SlackConnectionAttributesRequest holds the attributes for SlackConnection (request)
 type SlackConnectionAttributesRequest struct {
 	// The name of connected Slack workspace.
-	SlackWorkspaceName *value.Value[string] `json:"slack-workspace-name,omitempty"`
+	SlackWorkspaceName *value.Value[string] `json:"slack-workspace-name,omitzero"`
 }
 
 // SlackConnectionRelationshipsRequest holds the relationships for SlackConnection (request)
 type SlackConnectionRelationshipsRequest struct {
 	// The account this connection belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 }

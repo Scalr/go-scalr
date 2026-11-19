@@ -140,15 +140,15 @@ func (r ProviderConfigurationParameterRequest) GetResourceType() string {
 // ProviderConfigurationParameterAttributesRequest holds the attributes for ProviderConfigurationParameter (request)
 type ProviderConfigurationParameterAttributesRequest struct {
 	// Variable description.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// Indicates whether the value of the variable is a string of HCL code.
-	Hcl *value.Value[bool] `json:"hcl,omitempty"`
+	Hcl *value.Value[bool] `json:"hcl,omitzero"`
 	// Parameter name.
-	Key *value.Value[string] `json:"key,omitempty"`
+	Key *value.Value[string] `json:"key,omitzero"`
 	// Indicates whether the value is sensitive. When set to `true` then the parameter is not visible after being written.
-	Sensitive *value.Value[bool] `json:"sensitive,omitempty"`
+	Sensitive *value.Value[bool] `json:"sensitive,omitzero"`
 	// Parameter value. Not visible if sensitive: true is enabled
-	Value *value.Value[string] `json:"value,omitempty"`
+	Value *value.Value[string] `json:"value,omitzero"`
 }
 
 // ProviderConfigurationParameterRelationshipsRequest holds the relationships for ProviderConfigurationParameter (request)

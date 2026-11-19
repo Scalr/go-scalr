@@ -235,19 +235,19 @@ func (r AgentRequest) GetResourceType() string {
 // AgentAttributesRequest holds the attributes for Agent (request)
 type AgentAttributesRequest struct {
 	// The agent's CPU platform. The default value is `linux_amd64`.
-	CpuPlatform *value.Value[AgentCpuPlatform] `json:"cpu-platform,omitempty"`
+	CpuPlatform *value.Value[AgentCpuPlatform] `json:"cpu-platform,omitzero"`
 	// The agent's driver: docker, kubernetes or local.
-	Driver *value.Value[AgentDriver] `json:"driver,omitempty"`
+	Driver *value.Value[AgentDriver] `json:"driver,omitzero"`
 	// The Kubernetes driver mode (default, controller, or worker). Defines the agent's role within the Kubernetes execution model.
-	KubernetesDriverMode *value.Value[AgentKubernetesDriverMode] `json:"kubernetes-driver-mode,omitempty"`
+	KubernetesDriverMode *value.Value[AgentKubernetesDriverMode] `json:"kubernetes-driver-mode,omitzero"`
 	// The name of the agent. This must be unique within the agent pool.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The agent's OS distribution name and version (ex: `centos_8`, `ubuntu_20`)
-	Os *value.Value[string] `json:"os,omitempty"`
+	Os *value.Value[string] `json:"os,omitzero"`
 	// The agent's runtime (docker, kubernetes, vm, fatgate, etc)
-	Runtime *value.Value[AgentRuntime] `json:"runtime,omitempty"`
+	Runtime *value.Value[AgentRuntime] `json:"runtime,omitzero"`
 	// The agent's version.
-	Version *value.Value[string] `json:"version,omitempty"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }
 
 // AgentRelationshipsRequest holds the relationships for Agent (request)

@@ -227,13 +227,13 @@ func (r ProviderVersionRequest) GetResourceType() string {
 // ProviderVersionAttributesRequest holds the attributes for ProviderVersion (request)
 type ProviderVersionAttributesRequest struct {
 	// Semantic version.
-	Version *value.Value[string] `json:"version,omitempty"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }
 
 // ProviderVersionRelationshipsRequest holds the relationships for ProviderVersion (request)
 type ProviderVersionRelationshipsRequest struct {
 	// The GPG key used to verify the signature of the provider version.
-	GpgKey *value.Value[GPGKey] `json:"gpg-key,omitempty"`
+	GpgKey *value.Value[GPGKey] `json:"gpg-key,omitzero"`
 	// The provider that the provider version belongs to.
-	Provider *value.Value[Provider] `json:"provider,omitempty"`
+	Provider *value.Value[Provider] `json:"provider,omitzero"`
 }

@@ -187,27 +187,27 @@ func (r WizIntegrationRequest) GetResourceType() string {
 // WizIntegrationAttributesRequest holds the attributes for WizIntegration (request)
 type WizIntegrationAttributesRequest struct {
 	// Block the run when the Wiz scan fails or cannot run. When disabled, Wiz failures are represented in the following Scalr policy check and do not block the Wiz stage.
-	Autofail *value.Value[bool] `json:"autofail,omitempty"`
+	Autofail *value.Value[bool] `json:"autofail,omitzero"`
 	// Wiz service-account client ID.
-	ClientId *value.Value[string] `json:"client-id,omitempty"`
+	ClientId *value.Value[string] `json:"client-id,omitzero"`
 	// Wiz service-account client secret. Accepted on create and update, and returned as null in responses.
-	ClientSecret *value.Value[string] `json:"client-secret,omitempty"`
+	ClientSecret *value.Value[string] `json:"client-secret,omitzero"`
 	// Wiz policy names passed to wizcli (--policies), one list item per policy.
-	DefaultPolicies *value.Value[[]string] `json:"default-policies,omitempty"`
+	DefaultPolicies *value.Value[[]string] `json:"default-policies,omitzero"`
 	// Default scan name passed to wizcli (--name). When unset, scans are named `{workspace}-{run}`.
-	DefaultScanName *value.Value[string] `json:"default-scan-name,omitempty"`
+	DefaultScanName *value.Value[string] `json:"default-scan-name,omitzero"`
 	// Wiz tenant region: the commercial, GovCloud, or FedRAMP auth/API host.
-	EndpointMode *value.Value[WizIntegrationEndpointMode] `json:"endpoint-mode,omitempty"`
+	EndpointMode *value.Value[WizIntegrationEndpointMode] `json:"endpoint-mode,omitzero"`
 	// Indicates whether the integration is available in any existing or future environment of the account without directly linking it.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// Name of the Wiz integration.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Status of the integration.
-	Status *value.Value[WizIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[WizIntegrationStatus] `json:"status,omitzero"`
 }
 
 // WizIntegrationRelationshipsRequest holds the relationships for WizIntegration (request)
 type WizIntegrationRelationshipsRequest struct {
 	// The list of environments this integration is linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
 }

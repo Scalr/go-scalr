@@ -63,5 +63,5 @@ func (r TagRequest) GetResourceType() string {
 
 // TagAttributesRequest holds the attributes for Tag (request)
 type TagAttributesRequest struct {
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }

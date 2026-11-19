@@ -80,11 +80,11 @@ func (r BillingPlanRequest) GetResourceType() string {
 
 // BillingPlanAttributesRequest holds the attributes for BillingPlan (request)
 type BillingPlanAttributesRequest struct {
-	AddonsNumber    *value.Value[int]                      `json:"addons-number,omitempty"`
-	Amount          *value.Value[int]                      `json:"amount,omitempty"`
-	HasStripePrices *value.Value[bool]                     `json:"has-stripe-prices,omitempty"`
-	IncludedRuns    *value.Value[int]                      `json:"included-runs,omitempty"`
-	IsPrivate       *value.Value[bool]                     `json:"is-private,omitempty"`
-	PlanType        *value.Value[BillingPlanPlanType]      `json:"plan-type,omitempty"`
-	Prices          *value.Value[[]map[string]interface{}] `json:"prices,omitempty"`
+	AddonsNumber    *value.Value[int]                      `json:"addons-number,omitzero"`
+	Amount          *value.Value[int]                      `json:"amount,omitzero"`
+	HasStripePrices *value.Value[bool]                     `json:"has-stripe-prices,omitzero"`
+	IncludedRuns    *value.Value[int]                      `json:"included-runs,omitzero"`
+	IsPrivate       *value.Value[bool]                     `json:"is-private,omitzero"`
+	PlanType        *value.Value[BillingPlanPlanType]      `json:"plan-type,omitzero"`
+	Prices          *value.Value[[]map[string]interface{}] `json:"prices,omitzero"`
 }

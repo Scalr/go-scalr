@@ -25,7 +25,7 @@ var documentSchemaTemplate string
 
 // generateSchemas generates all schema types
 func (g *Generator) generateSchemas(doc *openapi3.T, outputDir string) error {
-	tmpl, err := template.New("schema").Parse(schemaTemplate)
+	tmpl, err := template.New("schema").Funcs(template.FuncMap{"omitOption": omitOption}).Parse(schemaTemplate)
 	if err != nil {
 		return fmt.Errorf("failed to parse template: %w", err)
 	}
@@ -978,4 +978,15 @@ func (g *Generator) generateSimpleSchema(name string, schema *openapi3.Schema, o
 	}
 
 	return os.WriteFile(filePath, buf.Bytes(), 0644)
+}
+
+// omitOption returns the JSON tag option that leaves an unset field out of a request.
+// value.Value fields use omitzero, which consults Value.IsZero, so a non-nil but unset
+// Value (e.g. &value.Value[T]{} or one after Clear) is omitted too; omitempty would only
+// omit a nil pointer. Other fields keep omitempty.
+func omitOption(goType string) string {
+	if strings.HasPrefix(goType, "*value.Value[") {
+		return "omitzero"
+	}
+	return "omitempty"
 }

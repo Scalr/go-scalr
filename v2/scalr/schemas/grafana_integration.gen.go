@@ -186,21 +186,21 @@ func (r GrafanaIntegrationRequest) GetResourceType() string {
 // GrafanaIntegrationAttributesRequest holds the attributes for GrafanaIntegration (request)
 type GrafanaIntegrationAttributesRequest struct {
 	// Authentication scheme.
-	AuthType *value.Value[GrafanaIntegrationAuthType] `json:"auth-type,omitempty"`
+	AuthType *value.Value[GrafanaIntegrationAuthType] `json:"auth-type,omitzero"`
 	// Base OTLP URL, for example `https://otlp-gateway-prod-eu-west-2.grafana.net/otlp`.
-	Endpoint *value.Value[string] `json:"endpoint,omitempty"`
+	Endpoint *value.Value[string] `json:"endpoint,omitzero"`
 	// Grafana Cloud or a self-hosted Loki.
-	Kind *value.Value[GrafanaIntegrationKind] `json:"kind,omitempty"`
+	Kind *value.Value[GrafanaIntegrationKind] `json:"kind,omitzero"`
 	// Name of the Grafana integration.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Basic auth password or bearer token. On Grafana Cloud, an access policy token.
-	Secret *value.Value[string] `json:"secret,omitempty"`
+	Secret *value.Value[string] `json:"secret,omitzero"`
 	// Status of the integration.
-	Status *value.Value[GrafanaIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[GrafanaIntegrationStatus] `json:"status,omitzero"`
 	// Loki tenant ID, for multi-tenant Loki only.
-	TenantId *value.Value[string] `json:"tenant-id,omitempty"`
+	TenantId *value.Value[string] `json:"tenant-id,omitzero"`
 	// Basic auth username. On Grafana Cloud, the numeric instance ID.
-	Username *value.Value[string] `json:"username,omitempty"`
+	Username *value.Value[string] `json:"username,omitzero"`
 }
 
 // GrafanaIntegrationRelationshipsRequest holds the relationships for GrafanaIntegration (request)

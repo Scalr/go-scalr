@@ -236,30 +236,30 @@ func (r WebhookIntegrationRequest) GetResourceType() string {
 // WebhookIntegrationAttributesRequest holds the attributes for WebhookIntegration (request)
 type WebhookIntegrationAttributesRequest struct {
 	// Webhook can be turned off by setting to `false`.
-	Enabled *value.Value[bool]                     `json:"enabled,omitempty"`
-	Headers *value.Value[[]map[string]interface{}] `json:"headers,omitempty"`
+	Enabled *value.Value[bool]                     `json:"enabled,omitzero"`
+	Headers *value.Value[[]map[string]interface{}] `json:"headers,omitzero"`
 	// Indicates whether the webhook is available in any environment of the account without directly linking it.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// The number of retry attempts.
-	MaxAttempts *value.Value[int] `json:"max-attempts,omitempty"`
+	MaxAttempts *value.Value[int] `json:"max-attempts,omitzero"`
 	// The name of the webhook. Use your target application/component name for better discoverability.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The secret passphrase for HMAC signature.
-	SecretKey *value.Value[string] `json:"secret-key,omitempty"`
+	SecretKey *value.Value[string] `json:"secret-key,omitzero"`
 	// The HTTP transaction timeout.
-	Timeout *value.Value[int] `json:"timeout,omitempty"`
+	Timeout *value.Value[int] `json:"timeout,omitzero"`
 	// HTTP(s) destination URL.
-	Url *value.Value[string] `json:"url,omitempty"`
+	Url *value.Value[string] `json:"url,omitzero"`
 }
 
 // WebhookIntegrationRelationshipsRequest holds the relationships for WebhookIntegration (request)
 type WebhookIntegrationRelationshipsRequest struct {
 	// The account this webhook belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 	// The list of environments this webhook is linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
 	// The list of events this webhook will be notified about. Use [List Event Definitions](/docs/webhooks) to obtain the list of all available events.
-	Events *value.Value[[]EventDefinition] `json:"events,omitempty"`
+	Events *value.Value[[]EventDefinition] `json:"events,omitzero"`
 }
 
 // Webhook delivery statistics (delivered, failed and total) by periods: last hour, last day and last week
@@ -271,7 +271,7 @@ type WebhookIntegrationStatistics struct {
 
 // Webhook delivery statistics (delivered, failed and total) by periods: last hour, last day and last week (for requests)
 type WebhookIntegrationStatisticsRequest struct {
-	LastDay  *value.Value[map[string]interface{}] `json:"last-day,omitempty"`
-	LastHour *value.Value[map[string]interface{}] `json:"last-hour,omitempty"`
-	LastWeek *value.Value[map[string]interface{}] `json:"last-week,omitempty"`
+	LastDay  *value.Value[map[string]interface{}] `json:"last-day,omitzero"`
+	LastHour *value.Value[map[string]interface{}] `json:"last-hour,omitzero"`
+	LastWeek *value.Value[map[string]interface{}] `json:"last-week,omitzero"`
 }

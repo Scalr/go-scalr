@@ -202,10 +202,10 @@ func (r ProviderConfigurationLinkRequest) GetResourceType() string {
 // ProviderConfigurationLinkAttributesRequest holds the attributes for ProviderConfigurationLink (request)
 type ProviderConfigurationLinkAttributesRequest struct {
 	// Is used only for the workspace links. Meta-argument for using the same provider with different configurations for different resources.
-	Alias *value.Value[string] `json:"alias,omitempty"`
+	Alias *value.Value[string] `json:"alias,omitzero"`
 }
 
 // ProviderConfigurationLinkRelationshipsRequest holds the relationships for ProviderConfigurationLink (request)
 type ProviderConfigurationLinkRelationshipsRequest struct {
-	ProviderConfiguration *value.Value[ProviderConfiguration] `json:"provider-configuration,omitempty"`
+	ProviderConfiguration *value.Value[ProviderConfiguration] `json:"provider-configuration,omitzero"`
 }

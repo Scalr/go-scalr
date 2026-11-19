@@ -176,7 +176,7 @@ type RunTriggerAttributesRequest struct {
 // RunTriggerRelationshipsRequest holds the relationships for RunTrigger (request)
 type RunTriggerRelationshipsRequest struct {
 	// Downstream workspace in which new runs will be created.
-	Downstream *value.Value[Workspace] `json:"downstream,omitempty"`
+	Downstream *value.Value[Workspace] `json:"downstream,omitzero"`
 	// Upstream workspace to track new runs.
-	Upstream *value.Value[Workspace] `json:"upstream,omitempty"`
+	Upstream *value.Value[Workspace] `json:"upstream,omitzero"`
 }

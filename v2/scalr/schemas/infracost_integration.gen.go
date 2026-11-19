@@ -165,17 +165,17 @@ func (r InfracostIntegrationRequest) GetResourceType() string {
 // InfracostIntegrationAttributesRequest holds the attributes for InfracostIntegration (request)
 type InfracostIntegrationAttributesRequest struct {
 	// The API key.
-	ApiKey *value.Value[string] `json:"api-key,omitempty"`
+	ApiKey *value.Value[string] `json:"api-key,omitzero"`
 	// Indicates whether the integration is available in any environment of the account without directly linking it.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// Name of the Infracost integration
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Status of the integration.
-	Status *value.Value[InfracostIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[InfracostIntegrationStatus] `json:"status,omitzero"`
 }
 
 // InfracostIntegrationRelationshipsRequest holds the relationships for InfracostIntegration (request)
 type InfracostIntegrationRelationshipsRequest struct {
 	// The list of environments this integration is linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
 }

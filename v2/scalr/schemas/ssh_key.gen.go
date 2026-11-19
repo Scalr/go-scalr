@@ -187,17 +187,17 @@ func (r SSHKeyRequest) GetResourceType() string {
 // SSHKeyAttributesRequest holds the attributes for SSHKey (request)
 type SSHKeyAttributesRequest struct {
 	// Indicates whether the SSH key is available in any environment of the account without directly linking it.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// The name of the SSH key.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The private key of the SSH key.
-	PrivateKey *value.Value[string] `json:"private-key,omitempty"`
+	PrivateKey *value.Value[string] `json:"private-key,omitzero"`
 }
 
 // SSHKeyRelationshipsRequest holds the relationships for SSHKey (request)
 type SSHKeyRelationshipsRequest struct {
 	// The reference to the account that the SSH key belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 	// The list of environments where the SSH key can be used.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
 }

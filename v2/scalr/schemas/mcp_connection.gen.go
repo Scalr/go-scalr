@@ -86,17 +86,17 @@ func (r McpConnectionRequest) GetResourceType() string {
 // McpConnectionAttributesRequest holds the attributes for McpConnection (request)
 type McpConnectionAttributesRequest struct {
 	// The registered application name. Names are not unique.
-	ApplicationName *value.Value[string]                           `json:"application-name,omitempty"`
-	AuthorizedBy    *value.Value[McpConnectionAuthorizedByRequest] `json:"authorized-by,omitempty"`
-	Callback        *value.Value[string]                           `json:"callback,omitempty"`
+	ApplicationName *value.Value[string]                           `json:"application-name,omitzero"`
+	AuthorizedBy    *value.Value[McpConnectionAuthorizedByRequest] `json:"authorized-by,omitzero"`
+	Callback        *value.Value[string]                           `json:"callback,omitzero"`
 	// The public OAuth client registration UUID.
-	ClientId  *value.Value[string]    `json:"client-id,omitempty"`
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	ClientId  *value.Value[string]    `json:"client-id,omitzero"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 	// Last accepted authenticated MCP operation. Unknown for unused legacy grants.
-	LastActivityAt *value.Value[time.Time] `json:"last-activity-at,omitempty"`
+	LastActivityAt *value.Value[time.Time] `json:"last-activity-at,omitzero"`
 	// Whether authorization was terminated; does not indicate transport connectivity.
-	Status       *value.Value[McpConnectionStatus] `json:"status,omitempty"`
-	TerminatedAt *value.Value[time.Time]           `json:"terminated-at,omitempty"`
+	Status       *value.Value[McpConnectionStatus] `json:"status,omitzero"`
+	TerminatedAt *value.Value[time.Time]           `json:"terminated-at,omitzero"`
 }
 
 type McpConnectionAuthorizedBy struct {
@@ -106,7 +106,7 @@ type McpConnectionAuthorizedBy struct {
 }
 
 type McpConnectionAuthorizedByRequest struct {
-	Email    *value.Value[string] `json:"email,omitempty"`
-	FullName *value.Value[string] `json:"full-name,omitempty"`
-	Id       *value.Value[string] `json:"id,omitempty"`
+	Email    *value.Value[string] `json:"email,omitzero"`
+	FullName *value.Value[string] `json:"full-name,omitzero"`
+	Id       *value.Value[string] `json:"id,omitzero"`
 }

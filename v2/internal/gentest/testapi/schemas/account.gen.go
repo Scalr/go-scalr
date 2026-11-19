@@ -63,5 +63,5 @@ func (r AccountRequest) GetResourceType() string {
 
 // AccountAttributesRequest holds the attributes for Account (request)
 type AccountAttributesRequest struct {
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }

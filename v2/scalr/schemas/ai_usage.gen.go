@@ -198,19 +198,19 @@ func (r AiUsageRequest) GetResourceType() string {
 // AiUsageAttributesRequest holds the attributes for AiUsage (request)
 type AiUsageAttributesRequest struct {
 	// The AI model name used to process the request.
-	Model *value.Value[AiUsageModel] `json:"model,omitempty"`
+	Model *value.Value[AiUsageModel] `json:"model,omitzero"`
 	// The type of the AI action request.
-	RequestType *value.Value[AiUsageRequestType] `json:"request-type,omitempty"`
+	RequestType *value.Value[AiUsageRequestType] `json:"request-type,omitzero"`
 	// The time when the AI action was requested.
-	RequestedAt *value.Value[time.Time] `json:"requested-at,omitempty"`
+	RequestedAt *value.Value[time.Time] `json:"requested-at,omitzero"`
 	// The email of the user who requested the AI action.
-	RequestedByEmail *value.Value[string] `json:"requested-by-email,omitempty"`
+	RequestedByEmail *value.Value[string] `json:"requested-by-email,omitzero"`
 }
 
 // AiUsageRelationshipsRequest holds the relationships for AiUsage (request)
 type AiUsageRelationshipsRequest struct {
 	// The account this resource belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 	// The run for which the AI action was requested.
-	Run *value.Value[Run] `json:"run,omitempty"`
+	Run *value.Value[Run] `json:"run,omitzero"`
 }

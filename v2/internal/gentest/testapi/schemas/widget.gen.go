@@ -190,19 +190,19 @@ func (r WidgetRequest) GetResourceType() string {
 // WidgetAttributesRequest holds the attributes for Widget (request)
 type WidgetAttributesRequest struct {
 	// Widget kind; known values or any custom string.
-	Kind *value.Value[string] `json:"kind,omitempty"`
+	Kind *value.Value[string] `json:"kind,omitzero"`
 	// Optional display label.
-	Label *value.Value[string] `json:"label,omitempty"`
+	Label *value.Value[string] `json:"label,omitzero"`
 	// Widget name.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Execution priority.
-	Priority *value.Value[int] `json:"priority,omitempty"`
+	Priority *value.Value[int] `json:"priority,omitzero"`
 	// Widget status.
-	Status *value.Value[WidgetStatus] `json:"status,omitempty"`
+	Status *value.Value[WidgetStatus] `json:"status,omitzero"`
 }
 
 // WidgetRelationshipsRequest holds the relationships for Widget (request)
 type WidgetRelationshipsRequest struct {
-	Account *value.Value[Account] `json:"account,omitempty"`
-	Tags    *value.Value[[]Tag]   `json:"tags,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
+	Tags    *value.Value[[]Tag]   `json:"tags,omitzero"`
 }

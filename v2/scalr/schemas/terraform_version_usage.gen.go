@@ -211,20 +211,20 @@ func (r TerraformVersionUsageRequest) GetResourceType() string {
 
 // TerraformVersionUsageAttributesRequest holds the attributes for TerraformVersionUsage (request)
 type TerraformVersionUsageAttributesRequest struct {
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 	// The IaC platform of the usage instance.
-	IacPlatform *value.Value[TerraformVersionUsageIacPlatform] `json:"iac-platform,omitempty"`
+	IacPlatform *value.Value[TerraformVersionUsageIacPlatform] `json:"iac-platform,omitzero"`
 	// Indicates whether the version is auto-detected
-	IsAuto  *value.Value[bool]   `json:"is-auto,omitempty"`
-	Version *value.Value[string] `json:"version,omitempty"`
+	IsAuto  *value.Value[bool]   `json:"is-auto,omitzero"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }
 
 // TerraformVersionUsageRelationshipsRequest holds the relationships for TerraformVersionUsage (request)
 type TerraformVersionUsageRelationshipsRequest struct {
 	// The account this usage instance belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 	// The environment this usage instance belongs to.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[Environment] `json:"environment,omitzero"`
 	// The workspace this usage instance belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
 }

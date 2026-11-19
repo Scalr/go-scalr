@@ -336,17 +336,17 @@ type AccessPolicyAttributesRequest struct {
 // AccessPolicyRelationshipsRequest holds the relationships for AccessPolicy (request)
 type AccessPolicyRelationshipsRequest struct {
 	// Grant access to the account and to all environments and workspaces in the account.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 	// Grant access to the environment and all workspaces within it.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[Environment] `json:"environment,omitzero"`
 	// The roles with permissions.
-	Roles *value.Value[[]Role] `json:"roles,omitempty"`
+	Roles *value.Value[[]Role] `json:"roles,omitzero"`
 	// Role binding to a service account.
-	ServiceAccount *value.Value[ServiceAccount] `json:"service-account,omitempty"`
+	ServiceAccount *value.Value[ServiceAccount] `json:"service-account,omitzero"`
 	// Role binding to a team.
-	Team *value.Value[Team] `json:"team,omitempty"`
+	Team *value.Value[Team] `json:"team,omitzero"`
 	// Role binding to a user.
-	User *value.Value[User] `json:"user,omitempty"`
+	User *value.Value[User] `json:"user,omitzero"`
 	// Grant access to the workspace.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
 }

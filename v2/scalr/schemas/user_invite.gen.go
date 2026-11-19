@@ -179,15 +179,15 @@ func (r UserInviteRequest) GetResourceType() string {
 
 // UserInviteAttributesRequest holds the attributes for UserInvite (request)
 type UserInviteAttributesRequest struct {
-	Email *value.Value[string] `json:"email,omitempty"`
+	Email *value.Value[string] `json:"email,omitzero"`
 	// If set to `true`, email with invite to the account will be sent to the user email.
-	SendInvite *value.Value[bool] `json:"send-invite,omitempty"`
+	SendInvite *value.Value[bool] `json:"send-invite,omitzero"`
 }
 
 // UserInviteRelationshipsRequest holds the relationships for UserInvite (request)
 type UserInviteRelationshipsRequest struct {
 	// Assign roles for this user on the account scope.
-	Roles *value.Value[[]Role] `json:"roles,omitempty"`
+	Roles *value.Value[[]Role] `json:"roles,omitzero"`
 	// Add user to the teams.
-	Teams *value.Value[[]Team] `json:"teams,omitempty"`
+	Teams *value.Value[[]Team] `json:"teams,omitzero"`
 }

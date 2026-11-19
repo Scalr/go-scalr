@@ -154,7 +154,7 @@ func (r PolicyRequest) GetResourceType() string {
 // PolicyAttributesRequest holds the attributes for Policy (request)
 type PolicyAttributesRequest struct {
 	// The name of the policy.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // PolicyRelationshipsRequest holds the relationships for Policy (request)

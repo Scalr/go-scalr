@@ -141,19 +141,19 @@ func (r UsageStatisticRequest) GetResourceType() string {
 // UsageStatisticAttributesRequest holds the attributes for UsageStatistic (request)
 type UsageStatisticAttributesRequest struct {
 	// The identifier of a resource by which the usage is broken down
-	BreakdownId *value.Value[string] `json:"breakdown-id,omitempty"`
+	BreakdownId *value.Value[string] `json:"breakdown-id,omitzero"`
 	// The name of a resource by which the usage is broken down
-	BreakdownName *value.Value[string] `json:"breakdown-name,omitempty"`
+	BreakdownName *value.Value[string] `json:"breakdown-name,omitzero"`
 	// The date when usage has been recorded
-	Date *value.Value[string] `json:"date,omitempty"`
+	Date *value.Value[string] `json:"date,omitzero"`
 	// The count of runs finished within the date
-	RunsCount *value.Value[int] `json:"runs-count,omitempty"`
+	RunsCount *value.Value[int] `json:"runs-count,omitzero"`
 	// The duration of runs in seconds within the date
-	RunsSeconds *value.Value[int] `json:"runs-seconds,omitempty"`
+	RunsSeconds *value.Value[int] `json:"runs-seconds,omitzero"`
 }
 
 // UsageStatisticRelationshipsRequest holds the relationships for UsageStatistic (request)
 type UsageStatisticRelationshipsRequest struct {
 	// The account id usage is reported for
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[Account] `json:"account,omitzero"`
 }

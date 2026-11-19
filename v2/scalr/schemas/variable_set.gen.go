@@ -230,17 +230,17 @@ func (r VariableSetRequest) GetResourceType() string {
 // VariableSetAttributesRequest holds the attributes for VariableSet (request)
 type VariableSetAttributesRequest struct {
 	// Optional description of the variable set.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// If true, the variable set is available in all current and future environments of the account without explicitly linking it to each environment.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// The name of the variable set. Unique within an account.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // VariableSetRelationshipsRequest holds the relationships for VariableSet (request)
 type VariableSetRelationshipsRequest struct {
 	// The list of environments this integration is directly linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]Environment] `json:"environments,omitzero"`
 	// The teams this variable set belongs to.
-	Owners *value.Value[[]Team] `json:"owners,omitempty"`
+	Owners *value.Value[[]Team] `json:"owners,omitzero"`
 }

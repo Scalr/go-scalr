@@ -163,13 +163,13 @@ func (r AWSEventBridgeIntegrationRequest) GetResourceType() string {
 // AWSEventBridgeIntegrationAttributesRequest holds the attributes for AWSEventBridgeIntegration (request)
 type AWSEventBridgeIntegrationAttributesRequest struct {
 	// The AWS account ID, 12 digits.
-	AwsAccountId *value.Value[string] `json:"aws-account-id,omitempty"`
+	AwsAccountId *value.Value[string] `json:"aws-account-id,omitzero"`
 	// Connection name
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The AWS region name.
-	Region *value.Value[string] `json:"region,omitempty"`
+	Region *value.Value[string] `json:"region,omitzero"`
 	// Status of integration.
-	Status *value.Value[AWSEventBridgeIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[AWSEventBridgeIntegrationStatus] `json:"status,omitzero"`
 }
 
 // AWSEventBridgeIntegrationRelationshipsRequest holds the relationships for AWSEventBridgeIntegration (request)

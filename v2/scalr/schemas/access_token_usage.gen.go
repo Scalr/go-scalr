@@ -100,18 +100,18 @@ func (r AccessTokenUsageRequest) GetResourceType() string {
 // AccessTokenUsageAttributesRequest holds the attributes for AccessTokenUsage (request)
 type AccessTokenUsageAttributesRequest struct {
 	// The time when the token was created.
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 	// The description of the token.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The UTC expiration datetime.
-	ExpiresAt *value.Value[time.Time] `json:"expires-at,omitempty"`
+	ExpiresAt *value.Value[time.Time] `json:"expires-at,omitzero"`
 	// The last 6 characters of the token
-	LastCharacters *value.Value[string] `json:"last-characters,omitempty"`
+	LastCharacters *value.Value[string] `json:"last-characters,omitzero"`
 	// The time when the token was last used.
-	LastUsedAt *value.Value[time.Time] `json:"last-used-at,omitempty"`
+	LastUsedAt *value.Value[time.Time] `json:"last-used-at,omitzero"`
 	// The name of the token.
-	Name        *value.Value[string]                      `json:"name,omitempty"`
-	OwnerEmail  *value.Value[string]                      `json:"owner-email,omitempty"`
-	OwnerStatus *value.Value[AccessTokenUsageOwnerStatus] `json:"owner-status,omitempty"`
-	OwnerType   *value.Value[AccessTokenUsageOwnerType]   `json:"owner-type,omitempty"`
+	Name        *value.Value[string]                      `json:"name,omitzero"`
+	OwnerEmail  *value.Value[string]                      `json:"owner-email,omitzero"`
+	OwnerStatus *value.Value[AccessTokenUsageOwnerStatus] `json:"owner-status,omitzero"`
+	OwnerType   *value.Value[AccessTokenUsageOwnerType]   `json:"owner-type,omitzero"`
 }

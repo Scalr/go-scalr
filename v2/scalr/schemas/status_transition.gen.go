@@ -133,12 +133,12 @@ func (r StatusTransitionRequest) GetResourceType() string {
 
 // StatusTransitionAttributesRequest holds the attributes for StatusTransition (request)
 type StatusTransitionAttributesRequest struct {
-	OccurredAt *value.Value[time.Time] `json:"occurred-at,omitempty"`
-	Reason     *value.Value[string]    `json:"reason,omitempty"`
-	Status     *value.Value[string]    `json:"status,omitempty"`
+	OccurredAt *value.Value[time.Time] `json:"occurred-at,omitzero"`
+	Reason     *value.Value[string]    `json:"reason,omitzero"`
+	Status     *value.Value[string]    `json:"status,omitzero"`
 }
 
 // StatusTransitionRelationshipsRequest holds the relationships for StatusTransition (request)
 type StatusTransitionRelationshipsRequest struct {
-	User *value.Value[User] `json:"user,omitempty"`
+	User *value.Value[User] `json:"user,omitzero"`
 }

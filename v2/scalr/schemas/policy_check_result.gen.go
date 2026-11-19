@@ -251,27 +251,27 @@ func (r PolicyCheckResultRequest) GetResourceType() string {
 // PolicyCheckResultAttributesRequest holds the attributes for PolicyCheckResult (request)
 type PolicyCheckResultAttributesRequest struct {
 	// The messages returned by the policy check.
-	Messages *value.Value[[]string] `json:"messages,omitempty"`
+	Messages *value.Value[[]string] `json:"messages,omitzero"`
 	// The name of the policy.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The number of the pull request that triggered the policy check.
-	PullRequestNumber *value.Value[string] `json:"pull-request-number,omitempty"`
+	PullRequestNumber *value.Value[string] `json:"pull-request-number,omitzero"`
 	// The title of the pull request that triggered the policy check.
-	PullRequestTitle *value.Value[string] `json:"pull-request-title,omitempty"`
+	PullRequestTitle *value.Value[string] `json:"pull-request-title,omitzero"`
 	// The result of the policy check.
-	Result *value.Value[PolicyCheckResultResult] `json:"result,omitempty"`
+	Result *value.Value[PolicyCheckResultResult] `json:"result,omitzero"`
 	// The terragrunt unit path relative to the working directory.
-	UnitPath *value.Value[string] `json:"unit-path,omitempty"`
+	UnitPath *value.Value[string] `json:"unit-path,omitzero"`
 }
 
 // PolicyCheckResultRelationshipsRequest holds the relationships for PolicyCheckResult (request)
 type PolicyCheckResultRelationshipsRequest struct {
 	// The environment associated with this policy check result.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[Environment] `json:"environment,omitzero"`
 	// The policy check this result belongs to.
-	PolicyCheck *value.Value[PolicyCheck] `json:"policy-check,omitempty"`
+	PolicyCheck *value.Value[PolicyCheck] `json:"policy-check,omitzero"`
 	// The run associated with this policy check result.
-	Run *value.Value[Run] `json:"run,omitempty"`
+	Run *value.Value[Run] `json:"run,omitzero"`
 	// The workspace associated with this policy check result.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
 }

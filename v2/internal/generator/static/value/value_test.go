@@ -193,3 +193,60 @@ func TestClear(t *testing.T) {
 	var nilValue *Value[string]
 	nilValue.Clear() // Should not panic
 }
+
+// TestOmitzero checks how each state is written in a struct field tagged omitzero,
+// the way generated request structs tag Value fields.
+func TestOmitzero(t *testing.T) {
+	cleared := Set("x")
+	cleared.Clear()
+
+	payload := struct {
+		Nil     *Value[string] `json:"nil,omitzero"`
+		Zero    *Value[string] `json:"zero,omitzero"`
+		Cleared *Value[string] `json:"cleared,omitzero"`
+		Null    *Value[string] `json:"null,omitzero"`
+		Empty   *Value[string] `json:"empty,omitzero"`
+		Set     *Value[int]    `json:"set,omitzero"`
+	}{
+		Nil:     nil,
+		Zero:    &Value[string]{},
+		Cleared: cleared,
+		Null:    Null[string](),
+		Empty:   Set(""),
+		Set:     Set(0),
+	}
+
+	got, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	if want := `{"null":null,"empty":"","set":0}`; string(got) != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
+func TestIsZero(t *testing.T) {
+	cleared := Set("x")
+	cleared.Clear()
+
+	tests := []struct {
+		name string
+		v    *Value[string]
+		want bool
+	}{
+		{"nil", nil, true},
+		{"zero value", &Value[string]{}, true},
+		{"unset", Unset[string](), true},
+		{"cleared", cleared, true},
+		{"null", Null[string](), false},
+		{"empty string", Set(""), false},
+		{"set", Set("x"), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.v.IsZero(); got != tt.want {
+				t.Errorf("IsZero() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

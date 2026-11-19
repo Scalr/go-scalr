@@ -262,23 +262,23 @@ func (r AccountRequest) GetResourceType() string {
 // AccountAttributesRequest holds the attributes for Account (request)
 type AccountAttributesRequest struct {
 	// The list of allowed IP networks for IP fencing
-	AllowedIps *value.Value[[]string] `json:"allowed-ips,omitempty"`
+	AllowedIps *value.Value[[]string] `json:"allowed-ips,omitzero"`
 	// The name of the account
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The list of account's quotas
-	Quotas *value.Value[AccountQuotasRequest] `json:"quotas,omitempty"`
+	Quotas *value.Value[AccountQuotasRequest] `json:"quotas,omitzero"`
 	// If enabled, Scalr support staff will be able to access the account for troubleshooting purposes.
-	SupportAccessEnabled *value.Value[bool] `json:"support-access-enabled,omitempty"`
+	SupportAccessEnabled *value.Value[bool] `json:"support-access-enabled,omitzero"`
 }
 
 // AccountRelationshipsRequest holds the relationships for Account (request)
 type AccountRelationshipsRequest struct {
 	// The identity provider of this account
-	IdentityProvider *value.Value[IdentityProvider] `json:"identity-provider,omitempty"`
+	IdentityProvider *value.Value[IdentityProvider] `json:"identity-provider,omitzero"`
 	// The user that owns this account
-	Owner *value.Value[User] `json:"owner,omitempty"`
+	Owner *value.Value[User] `json:"owner,omitzero"`
 	// Default runner image version for Scalr-managed agent pools.
-	RunnerImageVersion *value.Value[ContainerImageVersion] `json:"runner-image-version,omitempty"`
+	RunnerImageVersion *value.Value[ContainerImageVersion] `json:"runner-image-version,omitzero"`
 }
 
 // The list of account's quotas
@@ -310,25 +310,25 @@ type AccountQuotas struct {
 // The list of account's quotas (for requests)
 type AccountQuotasRequest struct {
 	// The maximal number of agents
-	Agents *value.Value[int] `json:"agents,omitempty"`
+	Agents *value.Value[int] `json:"agents,omitzero"`
 	// The maximal number of environments
-	Environments *value.Value[int] `json:"environments,omitempty"`
+	Environments *value.Value[int] `json:"environments,omitzero"`
 	// The maximal number of concurrent runs on self-hosted agents, -1 for unlimited
-	MaxConcurrentAgentRuns *value.Value[int] `json:"max-concurrent-agent-runs,omitempty"`
+	MaxConcurrentAgentRuns *value.Value[int] `json:"max-concurrent-agent-runs,omitzero"`
 	// The maximal number of concurrent runs, -1 for unlimited
-	MaxConcurrentRuns *value.Value[int] `json:"max-concurrent-runs,omitempty"`
+	MaxConcurrentRuns *value.Value[int] `json:"max-concurrent-runs,omitzero"`
 	// Indicates if the policy group checks are available for an account
-	PolicyGroupChecksAvailable *value.Value[bool] `json:"policy-group-checks-available,omitempty"`
+	PolicyGroupChecksAvailable *value.Value[bool] `json:"policy-group-checks-available,omitzero"`
 	// The maximal number of policy groups
-	PolicyGroups *value.Value[int] `json:"policy-groups,omitempty"`
+	PolicyGroups *value.Value[int] `json:"policy-groups,omitzero"`
 	// The maximal number of registry modules
-	RegistryModules *value.Value[int] `json:"registry-modules,omitempty"`
+	RegistryModules *value.Value[int] `json:"registry-modules,omitzero"`
 	// The maximal number of run triggers
-	RunTriggers *value.Value[int] `json:"run-triggers,omitempty"`
+	RunTriggers *value.Value[int] `json:"run-triggers,omitzero"`
 	// The maximal number of users
-	Users *value.Value[int] `json:"users,omitempty"`
+	Users *value.Value[int] `json:"users,omitzero"`
 	// The maximal number of VCS providers
-	VcsProviders *value.Value[int] `json:"vcs-providers,omitempty"`
+	VcsProviders *value.Value[int] `json:"vcs-providers,omitzero"`
 	// The maximal number of workspaces, -1 for unlimited
-	Workspaces *value.Value[int] `json:"workspaces,omitempty"`
+	Workspaces *value.Value[int] `json:"workspaces,omitzero"`
 }

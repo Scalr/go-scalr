@@ -161,21 +161,21 @@ func (r DriftReportRequest) GetResourceType() string {
 // DriftReportAttributesRequest holds the attributes for DriftReport (request)
 type DriftReportAttributesRequest struct {
 	// Whether the drift-detection for the workspace is paused.
-	IsPaused *value.Value[bool] `json:"is-paused,omitempty"`
+	IsPaused *value.Value[bool] `json:"is-paused,omitzero"`
 	// Reason for pausing the drift-detection for the workspace.
-	PauseReason *value.Value[string] `json:"pause-reason,omitempty"`
+	PauseReason *value.Value[string] `json:"pause-reason,omitzero"`
 	// The reason for the drift report action.
-	Reason *value.Value[string] `json:"reason,omitempty"`
+	Reason *value.Value[string] `json:"reason,omitzero"`
 	// The status of the drift report.
-	Status *value.Value[DriftReportStatus] `json:"status,omitempty"`
+	Status *value.Value[DriftReportStatus] `json:"status,omitzero"`
 	// The resource last update timestamp.
-	UpdatedAt *value.Value[time.Time] `json:"updated-at,omitempty"`
+	UpdatedAt *value.Value[time.Time] `json:"updated-at,omitzero"`
 	// The email of the last user, that updated this drift report.
-	UpdatedByEmail *value.Value[string] `json:"updated-by-email,omitempty"`
+	UpdatedByEmail *value.Value[string] `json:"updated-by-email,omitzero"`
 }
 
 // DriftReportRelationshipsRequest holds the relationships for DriftReport (request)
 type DriftReportRelationshipsRequest struct {
 	// The run this drift report belongs to.
-	Run *value.Value[Run] `json:"run,omitempty"`
+	Run *value.Value[Run] `json:"run,omitzero"`
 }
