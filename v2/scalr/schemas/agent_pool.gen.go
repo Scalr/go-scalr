@@ -74,7 +74,7 @@ type AgentPoolAttributes struct {
 	// Indicates whether the serverless agent support is enabled. If enabled, provided url will be informed about new work available for agent.
 	WebhookEnabled bool `json:"webhook-enabled"`
 	// A list of HTTP headers to be included in the request.
-	WebhookHeaders *[]map[string]interface{} `json:"webhook-headers"`
+	WebhookHeaders *[]AgentPoolWebhookHeader `json:"webhook-headers"`
 	// The UTC datetime of the last successful webhook delivery.
 	WebhookLastDeliveryAt *time.Time `json:"webhook-last-delivery-at"`
 	// HTTP(s) destination URL.
@@ -387,7 +387,7 @@ type AgentPoolAttributesRequest struct {
 	// Indicates whether the serverless agent support is enabled. If enabled, provided url will be informed about new work available for agent.
 	WebhookEnabled *value.Value[bool] `json:"webhook-enabled,omitzero"`
 	// A list of HTTP headers to be included in the request.
-	WebhookHeaders *value.Value[[]map[string]interface{}] `json:"webhook-headers,omitzero"`
+	WebhookHeaders *value.Value[[]AgentPoolWebhookHeaderRequest] `json:"webhook-headers,omitzero"`
 	// HTTP(s) destination URL.
 	WebhookURL *value.Value[string] `json:"webhook-url,omitzero"`
 }
@@ -416,16 +416,20 @@ type AgentPoolWebhookClientCertificateIdentity struct {
 	Subject string `json:"subject"`
 }
 
-// The identity of `webhook-client-certificate`, parsed when it was saved. `null` when the pool has no client certificate. (for requests)
-type AgentPoolWebhookClientCertificateIdentityRequest struct {
-	// The SHA-256 fingerprint of the certificate as a hex string.
-	Fingerprint *value.Value[string] `json:"fingerprint,omitzero"`
-	// The certificate issuer as an RFC 4514 string.
-	Issuer *value.Value[string] `json:"issuer,omitzero"`
-	// The UTC datetime after which the certificate expires.
-	NotValidAfter *value.Value[time.Time] `json:"not-valid-after,omitzero"`
-	// The certificate serial number as a hexadecimal string.
-	SerialNumber *value.Value[string] `json:"serial-number,omitzero"`
-	// The certificate subject as an RFC 4514 string.
-	Subject *value.Value[string] `json:"subject,omitzero"`
+type AgentPoolWebhookHeader struct {
+	// A header name.
+	Name string `json:"name"`
+	// Whether the value is a sensitive.
+	Sensitive bool `json:"sensitive"`
+	// A header value. Not visible if sensitive.
+	Value *string `json:"value"`
+}
+
+type AgentPoolWebhookHeaderRequest struct {
+	// A header name.
+	Name *value.Value[string] `json:"name,omitzero"`
+	// Whether the value is a sensitive.
+	Sensitive *value.Value[bool] `json:"sensitive,omitzero"`
+	// A header value. Not visible if sensitive.
+	Value *value.Value[string] `json:"value,omitzero"`
 }

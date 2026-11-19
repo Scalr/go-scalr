@@ -40,15 +40,15 @@ type WebhookIntegrationDeliveryAttributes struct {
 	// The Date/Time of the last attempt to deliver the webhook.
 	LastHandleAttemptAt time.Time `json:"last-handle-attempt-at"`
 	// The data payload (JSON format) sent in the webhook request body.
-	RequestBody map[string]interface{} `json:"request-body"`
+	RequestBody map[string]any `json:"request-body"`
 	// The HTTP request headers sent with the webhook.
-	RequestHeaders map[string]interface{} `json:"request-headers"`
+	RequestHeaders map[string]any `json:"request-headers"`
 	// The data (JSON or plain text) received in the response body from the external system.
-	ResponseBody *interface{} `json:"response-body"`
+	ResponseBody *json.RawMessage `json:"response-body"`
 	// The HTTP status code returned by the external system.
 	ResponseCode *int `json:"response-code"`
 	// The HTTP response headers received from the external system.
-	ResponseHeaders *map[string]interface{} `json:"response-headers"`
+	ResponseHeaders *map[string]any `json:"response-headers"`
 	// The delivery status. Can be: `pending`, `completed`, or `failed`.
 	Status string `json:"status"`
 	// The Date/Time when the webhook was triggered.
@@ -318,15 +318,15 @@ type WebhookIntegrationDeliveryAttributesRequest struct {
 	// The Date/Time of the last attempt to deliver the webhook.
 	LastHandleAttemptAt *value.Value[time.Time] `json:"last-handle-attempt-at,omitzero"`
 	// The data payload (JSON format) sent in the webhook request body.
-	RequestBody *value.Value[map[string]interface{}] `json:"request-body,omitzero"`
+	RequestBody *value.Value[map[string]any] `json:"request-body,omitzero"`
 	// The HTTP request headers sent with the webhook.
-	RequestHeaders *value.Value[map[string]interface{}] `json:"request-headers,omitzero"`
+	RequestHeaders *value.Value[map[string]any] `json:"request-headers,omitzero"`
 	// The data (JSON or plain text) received in the response body from the external system.
-	ResponseBody *value.Value[interface{}] `json:"response-body,omitzero"`
+	ResponseBody *value.Value[json.RawMessage] `json:"response-body,omitzero"`
 	// The HTTP status code returned by the external system.
 	ResponseCode *value.Value[int] `json:"response-code,omitzero"`
 	// The HTTP response headers received from the external system.
-	ResponseHeaders *value.Value[map[string]interface{}] `json:"response-headers,omitzero"`
+	ResponseHeaders *value.Value[map[string]any] `json:"response-headers,omitzero"`
 	// The delivery status. Can be: `pending`, `completed`, or `failed`.
 	Status *value.Value[string] `json:"status,omitzero"`
 	// The Date/Time when the webhook was triggered.

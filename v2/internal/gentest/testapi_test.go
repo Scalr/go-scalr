@@ -1035,3 +1035,52 @@ func TestRedirectedDownload(t *testing.T) {
 		t.Errorf("the token was forwarded to the redirect target: %q", auth)
 	}
 }
+
+// TestNestedObjects checks objects the spec describes inline: an array of objects, an object
+// nested two levels deep, and a free-form object, in responses and requests.
+func TestNestedObjects(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("response", func(t *testing.T) {
+		c, _ := newClient(t, respond(http.StatusOK, `{"data": {"type": "widgets", "id": "wg-1", "attributes": {
+			"limits": [{"name": "cpu", "max": 4}],
+			"settings": {"modes": ["safe"], "window": {"start": "01:00", "end": "05:00"}},
+			"labels": {"team": "core", "tier": 1}
+		}}}`))
+		w, err := c.Widgets.Get(ctx, "wg-1", nil)
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		a := w.Attributes
+		if len(a.Limits) != 1 || a.Limits[0].Name != "cpu" || a.Limits[0].Max != 4 {
+			t.Errorf("Limits = %+v", a.Limits)
+		}
+		if a.Settings.Window.Start != "01:00" || a.Settings.Window.End != "05:00" {
+			t.Errorf("Settings.Window = %+v", a.Settings.Window)
+		}
+		if a.Labels["team"] != "core" {
+			t.Errorf("Labels = %v", a.Labels)
+		}
+	})
+
+	t.Run("request", func(t *testing.T) {
+		c, api := newClient(t, respond(http.StatusOK, widgetDoc))
+		_, err := c.Widgets.Update(ctx, "wg-1", &schemas.WidgetRequest{
+			Attributes: schemas.WidgetAttributesRequest{
+				Limits: value.Set([]schemas.WidgetLimitRequest{{Name: value.Set("cpu"), Max: value.Set(8)}}),
+				Settings: value.Set(schemas.WidgetSettingsRequest{
+					Window: value.Set(schemas.WidgetSettingsWindowRequest{Start: value.Set("02:00")}),
+				}),
+				Labels: value.Set(map[string]any{"team": "core"}),
+			},
+		}, nil)
+		if err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+		assertJSONEqual(t, api.last(t).Body, `{"data": {"type": "widgets", "attributes": {
+			"limits": [{"name": "cpu", "max": 8}],
+			"settings": {"window": {"start": "02:00"}},
+			"labels": {"team": "core"}
+		}, "relationships": {}}}`)
+	})
+}

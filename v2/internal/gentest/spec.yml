@@ -467,6 +467,28 @@ components:
                   items:
                     type: string
                     enum: [fast, safe]
+                window:
+                  type: object
+                  description: Object nested two levels deep.
+                  properties:
+                    start:
+                      type: string
+                    end:
+                      type: string
+            limits:
+              type: array
+              description: Array of objects described inline.
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  max:
+                    type: integer
+            labels:
+              type: object
+              description: Free-form object.
+              additionalProperties: true
         relationships:
           type: object
           properties:

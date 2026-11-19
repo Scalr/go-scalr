@@ -108,13 +108,13 @@ type RunAttributes struct {
 	// The IaC platform for the run.
 	IacPlatform RunIacPlatform `json:"iac-platform"`
 	// Terraform input variables that were passed into the workspace.
-	Inputs *[]map[string]interface{} `json:"inputs"`
+	Inputs *[]RunInput `json:"inputs"`
 	// Indicates if this run is a destroy that will destroy all provisioned infrastructure in the current state.
 	IsDestroy bool `json:"is-destroy"`
 	IsDry     bool `json:"is-dry"`
 	// Specifies the explanation message to associate with the run.
-	Message     *string                `json:"message"`
-	Permissions map[string]interface{} `json:"permissions"`
+	Message     *string        `json:"message"`
+	Permissions map[string]any `json:"permissions"`
 	// The UTC datetime at which the Plan should be queued.
 	PlanAt          *time.Time `json:"plan-at"`
 	PositionInQueue *int       `json:"position-in-queue"`
@@ -135,7 +135,7 @@ type RunAttributes struct {
 	// If non-empty, requests that Terraform should create a plan including actions only for the given objects (specified using resource address syntax) and the objects they depend on.
 	TargetAddrs *[]string `json:"target-addrs"`
 	// Run scope variables.
-	Variables *[]map[string]interface{} `json:"variables"`
+	Variables *[]RunVariable `json:"variables"`
 }
 
 // RunRelationships holds the relationships for Run (response)
@@ -653,7 +653,7 @@ type RunAttributesRequest struct {
 	// Indicates whether `terraform apply` should automatically run when terraform plan ends without error. Defaults to the current Auto Apply setting in the workspace. Auto-apply will be disallowed as a safety restriction if the workspace's current state version originates from an open Pull Request and the branch of this Pull Request is different from the branch of the run's configuration version. This prevents automatic applies when the current state is potentially based on unmerged code.
 	AutoApply *value.Value[bool] `json:"auto-apply,omitzero"`
 	// Terraform input variables that were passed into the workspace.
-	Inputs *value.Value[[]map[string]interface{}] `json:"inputs,omitzero"`
+	Inputs *value.Value[[]RunInputRequest] `json:"inputs,omitzero"`
 	// Indicates if this run is a destroy that will destroy all provisioned infrastructure in the current state.
 	IsDestroy *value.Value[bool] `json:"is-destroy,omitzero"`
 	IsDry     *value.Value[bool] `json:"is-dry,omitzero"`
@@ -674,7 +674,7 @@ type RunAttributesRequest struct {
 	// If non-empty, requests that Terraform should create a plan including actions only for the given objects (specified using resource address syntax) and the objects they depend on.
 	TargetAddrs *value.Value[[]string] `json:"target-addrs,omitzero"`
 	// Run scope variables.
-	Variables *value.Value[[]map[string]interface{}] `json:"variables,omitzero"`
+	Variables *value.Value[[]RunVariableRequest] `json:"variables,omitzero"`
 }
 
 // RunRelationshipsRequest holds the relationships for Run (request)
@@ -685,4 +685,55 @@ type RunRelationshipsRequest struct {
 	CreatedByRun *value.Value[Run] `json:"created-by-run,omitzero"`
 	// The workspace this Run belongs to.
 	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
+}
+
+type RunInput struct {
+	Description string           `json:"description"`
+	Name        string           `json:"name"`
+	Sensitive   bool             `json:"sensitive"`
+	Value       *json.RawMessage `json:"value"`
+}
+
+// RunVariableCategory represents the type for RunVariableCategory
+// * `terraform` - Values to be passed to terraform input variables of the same name. * `env` - shell environment variables. They will be injected via `export` during a terraform run.
+type RunVariableCategory string
+
+// RunVariableCategory constants
+const (
+	RunVariableCategoryEnv       RunVariableCategory = "env"
+	RunVariableCategoryShell     RunVariableCategory = "shell"
+	RunVariableCategoryTerraform RunVariableCategory = "terraform"
+)
+
+type RunVariable struct {
+	// * `terraform` - Values to be passed to terraform input variables of the same name. * `env` - shell environment variables. They will be injected via `export` during a terraform run.
+	Category RunVariableCategory `json:"category"`
+	// Indicates whether the value of the variable is a string of HCL code.
+	Hcl bool `json:"hcl"`
+	// Variable name. Must correspond to the name of a Terraform input variable in the configuration if category is terraform.
+	Key string `json:"key"`
+	// Indicates whether the value is sensitive. When set to `true` then the variable is not visible after being written.
+	Sensitive bool `json:"sensitive"`
+	// Variable value. Not visible if sensitive: true is enabled
+	Value *string `json:"value"`
+}
+
+type RunInputRequest struct {
+	Description *value.Value[string]          `json:"description,omitzero"`
+	Name        *value.Value[string]          `json:"name,omitzero"`
+	Sensitive   *value.Value[bool]            `json:"sensitive,omitzero"`
+	Value       *value.Value[json.RawMessage] `json:"value,omitzero"`
+}
+
+type RunVariableRequest struct {
+	// * `terraform` - Values to be passed to terraform input variables of the same name. * `env` - shell environment variables. They will be injected via `export` during a terraform run.
+	Category *value.Value[RunVariableCategory] `json:"category,omitzero"`
+	// Indicates whether the value of the variable is a string of HCL code.
+	Hcl *value.Value[bool] `json:"hcl,omitzero"`
+	// Variable name. Must correspond to the name of a Terraform input variable in the configuration if category is terraform.
+	Key *value.Value[string] `json:"key,omitzero"`
+	// Indicates whether the value is sensitive. When set to `true` then the variable is not visible after being written.
+	Sensitive *value.Value[bool] `json:"sensitive,omitzero"`
+	// Variable value. Not visible if sensitive: true is enabled
+	Value *value.Value[string] `json:"value,omitzero"`
 }

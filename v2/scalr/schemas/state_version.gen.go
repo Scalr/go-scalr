@@ -46,11 +46,11 @@ type StateVersionAttributes struct {
 	// The list of modules. This attribute is deprecated and will be removed. Parse the state file from blob download link instead.
 	Modules map[string]map[string]int `json:"modules"`
 	// The list of output values.
-	Outputs *[]map[string]interface{} `json:"outputs"`
+	Outputs *[]StateVersionOutput `json:"outputs"`
 	// The list of providers. This attribute is deprecated and will be removed. Parse the state file from blob download link instead.
 	Providers map[string]map[string]int `json:"providers"`
 	// The list of resources. This attribute is deprecated and will be removed. Parse the state file from blob download link instead.
-	Resources []map[string]interface{} `json:"resources"`
+	Resources []StateVersionResource `json:"resources"`
 	// The serial of the state version which must match the `serial` value from the `terraform.tfstate`.
 	Serial int `json:"serial"`
 	// Size of the `terraform.tfstate` in bytes. `null` while `status` is `pending`.
@@ -277,4 +277,17 @@ type StateVersionRelationshipsRequest struct {
 	Run *value.Value[Run] `json:"run,omitzero"`
 	// The workspace, this state version belongs to.
 	Workspace *value.Value[Workspace] `json:"workspace,omitzero"`
+}
+
+type StateVersionOutput struct {
+	Name      string           `json:"name"`
+	Sensitive bool             `json:"sensitive"`
+	Value     *json.RawMessage `json:"value"`
+}
+
+type StateVersionResource struct {
+	Address string           `json:"address"`
+	Index   *json.RawMessage `json:"index"`
+	Module  *string          `json:"module"`
+	Type    string           `json:"type"`
 }

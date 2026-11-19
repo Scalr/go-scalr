@@ -42,13 +42,13 @@ func (r BillingPlan) GetResourceType() string {
 
 // BillingPlanAttributes holds the attributes for BillingPlan (response)
 type BillingPlanAttributes struct {
-	AddonsNumber    int                      `json:"addons-number"`
-	Amount          int                      `json:"amount"`
-	HasStripePrices bool                     `json:"has-stripe-prices"`
-	IncludedRuns    *int                     `json:"included-runs"`
-	IsPrivate       bool                     `json:"is-private"`
-	PlanType        BillingPlanPlanType      `json:"plan-type"`
-	Prices          []map[string]interface{} `json:"prices"`
+	AddonsNumber    int                 `json:"addons-number"`
+	Amount          int                 `json:"amount"`
+	HasStripePrices bool                `json:"has-stripe-prices"`
+	IncludedRuns    *int                `json:"included-runs"`
+	IsPrivate       bool                `json:"is-private"`
+	PlanType        BillingPlanPlanType `json:"plan-type"`
+	Prices          []BillingPlanPrice  `json:"prices"`
 }
 
 // Request version - used when marshalling for API requests
@@ -80,11 +80,41 @@ func (r BillingPlanRequest) GetResourceType() string {
 
 // BillingPlanAttributesRequest holds the attributes for BillingPlan (request)
 type BillingPlanAttributesRequest struct {
-	AddonsNumber    *value.Value[int]                      `json:"addons-number,omitzero"`
-	Amount          *value.Value[int]                      `json:"amount,omitzero"`
-	HasStripePrices *value.Value[bool]                     `json:"has-stripe-prices,omitzero"`
-	IncludedRuns    *value.Value[int]                      `json:"included-runs,omitzero"`
-	IsPrivate       *value.Value[bool]                     `json:"is-private,omitzero"`
-	PlanType        *value.Value[BillingPlanPlanType]      `json:"plan-type,omitzero"`
-	Prices          *value.Value[[]map[string]interface{}] `json:"prices,omitzero"`
+	AddonsNumber    *value.Value[int]                       `json:"addons-number,omitzero"`
+	Amount          *value.Value[int]                       `json:"amount,omitzero"`
+	HasStripePrices *value.Value[bool]                      `json:"has-stripe-prices,omitzero"`
+	IncludedRuns    *value.Value[int]                       `json:"included-runs,omitzero"`
+	IsPrivate       *value.Value[bool]                      `json:"is-private,omitzero"`
+	PlanType        *value.Value[BillingPlanPlanType]       `json:"plan-type,omitzero"`
+	Prices          *value.Value[[]BillingPlanPriceRequest] `json:"prices,omitzero"`
+}
+
+// BillingPlanPriceType represents the type for BillingPlanPriceType
+
+type BillingPlanPriceType string
+
+// BillingPlanPriceType constants
+const (
+	BillingPlanPriceTypeAddons          BillingPlanPriceType = "addons"
+	BillingPlanPriceTypeFlexRuns        BillingPlanPriceType = "flex-runs"
+	BillingPlanPriceTypeFlexRunsMinutes BillingPlanPriceType = "flex-runs-minutes"
+	BillingPlanPriceTypeMembership      BillingPlanPriceType = "membership"
+	BillingPlanPriceTypeMeteredFlexRuns BillingPlanPriceType = "metered-flex-runs"
+	BillingPlanPriceTypePrePaidRuns     BillingPlanPriceType = "pre-paid-runs"
+)
+
+type BillingPlanPrice struct {
+	Amount    *int                 `json:"amount"`
+	Currency  string               `json:"currency"`
+	Interval  string               `json:"interval"`
+	Type      BillingPlanPriceType `json:"type"`
+	UnitLabel *string              `json:"unit-label"`
+}
+
+type BillingPlanPriceRequest struct {
+	Amount    *value.Value[int]                  `json:"amount,omitzero"`
+	Currency  *value.Value[string]               `json:"currency,omitzero"`
+	Interval  *value.Value[string]               `json:"interval,omitzero"`
+	Type      *value.Value[BillingPlanPriceType] `json:"type,omitzero"`
+	UnitLabel *value.Value[string]               `json:"unit-label,omitzero"`
 }

@@ -425,9 +425,9 @@ func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLev
 					baseStructName = name + g.names.goName(attrName) + "Nested"
 				}
 
-				// Response version (plain types)
-				responseNested := g.buildNestedStruct(baseStructName, baseStructName, attrRef.Value, false)
-				data.NestedStructs = append(data.NestedStructs, responseNested)
+				// Response version (plain types), with the structs of objects nested in it
+				data.NestedStructs = append(data.NestedStructs,
+					g.buildNestedStruct(baseStructName, baseStructName, attrRef.Value, false)...)
 
 				// Add pointer if nullable for response type
 				if attrRef.Value.Nullable {
@@ -438,13 +438,32 @@ func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLev
 
 				// Request version (Value types)
 				requestStructName := baseStructName + "Request"
-				// Its enum fields reuse the response struct's enum types.
-				requestNested := g.buildNestedStruct(requestStructName, baseStructName, attrRef.Value, true)
-				data.RequestNestedStructs = append(data.RequestNestedStructs, requestNested)
+				// Its enum fields reuse the response struct's enum types. Read-only attributes
+				// can't be sent, so they get no request variant.
+				if !attrRef.Value.ReadOnly {
+					data.RequestNestedStructs = append(data.RequestNestedStructs,
+						g.buildNestedStruct(requestStructName, baseStructName, attrRef.Value, true)...)
+				}
 
 				// Request type: value.Value handles null, so inner type doesn't need pointer
 				// value.Value already provides tri-state: unset/null/set
 				requestType = "*value.Value[" + requestStructName + "]"
+			} else if items := inlineObjectItems(attrRef.Value); items != nil {
+				// Array of objects described inline: a struct for the elements
+				elemName := g.names.elementTypeName(name, attrName)
+				if topLevelSchemas[elemName] {
+					elemName += "Nested"
+				}
+				data.NestedStructs = append(data.NestedStructs, g.buildNestedStruct(elemName, elemName, items, false)...)
+				responseType = "[]" + elemName
+				if attrRef.Value.Nullable {
+					responseType = "*" + responseType
+				}
+				if !attrRef.Value.ReadOnly {
+					data.RequestNestedStructs = append(data.RequestNestedStructs,
+						g.buildNestedStruct(elemName+"Request", elemName, items, true)...)
+				}
+				requestType = "*value.Value[[]" + elemName + "Request]"
 			} else {
 				// Check if this is an enum field or array of enums
 				var enumTypeName string
@@ -628,10 +647,12 @@ func (g *Generator) buildEnumType(typeName string, schema *openapi3.Schema) Enum
 // buildNestedStruct creates a nested struct definition for an object attribute
 // If useValue is true, all fields will be wrapped in value.Value (for request structs)
 // If useValue is false, fields will use plain types (for response structs)
-// buildNestedStruct builds a struct for a nested object. Enum fields get enum types named
-// after enumPrefix; only the response version (useValue false) declares them, so the
-// request version (useValue true, same enumPrefix) refers to the same types.
-func (g *Generator) buildNestedStruct(name, enumPrefix string, schema *openapi3.Schema, useValue bool) NestedStruct {
+// buildNestedStruct builds a struct for a nested object, followed by the structs of the
+// objects and arrays of objects nested in it. Enum and nested types are named after
+// enumPrefix; only the response version (useValue false) declares enum types, so the
+// request version (useValue true, same enumPrefix) refers to the same ones.
+func (g *Generator) buildNestedStruct(name, enumPrefix string, schema *openapi3.Schema, useValue bool) []NestedStruct {
+	var children []NestedStruct
 	nested := NestedStruct{
 		Name:        name,
 		Description: cleanDescription(schema.Description),
@@ -670,7 +691,44 @@ func (g *Generator) buildNestedStruct(name, enumPrefix string, schema *openapi3.
 			}
 		}
 
-		if enumTypeName != "" {
+		inline := ""
+		switch {
+		case enumTypeName != "":
+		case fieldRef.Value.Type.Is("object") && len(fieldRef.Value.Properties) > 0:
+			inline = enumPrefix + g.names.goName(fieldName)
+			if useValue {
+				if !fieldRef.Value.ReadOnly {
+					children = append(children, g.buildNestedStruct(inline+"Request", inline, fieldRef.Value, true)...)
+				}
+				fieldType = "*value.Value[" + inline + "Request]"
+			} else {
+				children = append(children, g.buildNestedStruct(inline, inline, fieldRef.Value, false)...)
+				fieldType = inline
+				if fieldRef.Value.Nullable {
+					fieldType = "*" + fieldType
+				}
+			}
+		case inlineObjectItems(fieldRef.Value) != nil:
+			items := inlineObjectItems(fieldRef.Value)
+			inline = g.names.elementTypeName(enumPrefix, fieldName)
+			if useValue {
+				if !fieldRef.Value.ReadOnly {
+					children = append(children, g.buildNestedStruct(inline+"Request", inline, items, true)...)
+				}
+				fieldType = "*value.Value[[]" + inline + "Request]"
+			} else {
+				children = append(children, g.buildNestedStruct(inline, inline, items, false)...)
+				fieldType = "[]" + inline
+				if fieldRef.Value.Nullable {
+					fieldType = "*" + fieldType
+				}
+			}
+		}
+
+		switch {
+		case inline != "":
+			// Typed in the switch above.
+		case enumTypeName != "":
 			// Use enum type
 			if fieldRef.Value.Type.Is("array") {
 				// Array of enums
@@ -694,7 +752,7 @@ func (g *Generator) buildNestedStruct(name, enumPrefix string, schema *openapi3.
 					}
 				}
 			}
-		} else {
+		default:
 			// Use standard type
 			if useValue {
 				// For request structs: value.Value handles null, so get base type without nullable pointer
@@ -729,7 +787,21 @@ func (g *Generator) buildNestedStruct(name, enumPrefix string, schema *openapi3.
 		return nested.EnumTypes[i].Name < nested.EnumTypes[j].Name
 	})
 
-	return nested
+	// Fields come from a map: sort the nested structs too, for consistent output.
+	sort.Slice(children, func(i, j int) bool { return children[i].Name < children[j].Name })
+	return append([]NestedStruct{nested}, children...)
+}
+
+// inlineObjectItems returns the item schema of an array of objects described inline
+// (with properties, not a $ref), or nil for any other schema.
+func inlineObjectItems(s *openapi3.Schema) *openapi3.Schema {
+	if s == nil || !s.Type.Is("array") || s.Items == nil || s.Items.Ref != "" || s.Items.Value == nil {
+		return nil
+	}
+	if items := s.Items.Value; items.Type.Is("object") && len(items.Properties) > 0 {
+		return items
+	}
+	return nil
 }
 
 // parseRelationship extracts relationship information
@@ -786,52 +858,25 @@ func (g *Generator) parseRelationship(name string, schema *openapi3.Schema) Rela
 	return rel
 }
 
-// resolveAnyOf maps an anyOf variant list to a Go type using three rules:
+// resolveAnyOf maps an anyOf variant list to a Go type using two rules:
 //
 //  1. All variants are string-typed (including string enums) → "string"
 //     Handles patterns like `anyOf: [SomeEnum, string]` where the enum is
 //     a documentation constraint on a string field.
 //
-//  2. All variants are named $ref schemas → "json.RawMessage"
-//     Preserves the raw JSON so callers can unmarshal into whichever
-//     concrete schema they need. This mirrors how go-github handles
-//     polymorphic event payloads.
-//
-//  3. Everything else (mixed primitives, external data) → "interface{}"
+//  2. Everything else (named $ref schemas, mixed primitives, external data) →
+//     "json.RawMessage": the raw JSON for the caller to decode into whichever
+//     concrete type applies, like go-github does for polymorphic event payloads.
 func (g *Generator) resolveAnyOf(variants openapi3.SchemaRefs) string {
 	if len(variants) == 0 {
-		return "interface{}"
-	}
-
-	allStrings := true
-	allRefs := true
-
-	for _, ref := range variants {
-		if ref == nil || ref.Value == nil {
-			allStrings = false
-			allRefs = false
-			continue
-		}
-		if !ref.Value.Type.Is("string") {
-			allStrings = false
-		}
-		// A variant is a named component schema when it was declared as a $ref
-		// (e.g. $ref: '#/components/schemas/RegistryInputOptional'). kin-openapi
-		// stores the original ref string in SchemaRef.Ref; Title is only set when
-		// the schema definition itself has an explicit "title:" field.
-		if ref.Ref == "" {
-			allRefs = false
-		}
-	}
-
-	switch {
-	case allStrings:
-		return "string"
-	case allRefs:
 		return "json.RawMessage"
-	default:
-		return "interface{}"
 	}
+	for _, ref := range variants {
+		if ref == nil || ref.Value == nil || !ref.Value.Type.Is("string") {
+			return "json.RawMessage"
+		}
+	}
+	return "string"
 }
 
 // schemaToGoType converts OpenAPI schema type to Go type
@@ -911,8 +956,8 @@ func (g *Generator) schemaToGoType(schema *openapi3.Schema) string {
 			// additionalProperties: <schema> — typed map
 			baseType = "map[string]" + g.schemaToGoType(schema.AdditionalProperties.Schema.Value)
 		} else {
-			// additionalProperties: true  or plain object without properties
-			baseType = "map[string]interface{}"
+			// additionalProperties: true or an object without properties: free-form
+			baseType = "map[string]any"
 		}
 	default:
 		// No type: any JSON value. RawMessage keeps it intact (null included) for the caller to decode.

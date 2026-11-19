@@ -4,7 +4,7 @@ package schemas
 
 // JSON:API Document. see: https://jsonapi.org/format/#document-structure
 type SSHKeyDocument struct {
-	Data     map[string]interface{}   `json:"data,omitempty"`
+	Data     map[string]any           `json:"data,omitempty"`
 	Included []map[string]interface{} `json:"included,omitempty"`
 	Meta     map[string]interface{}   `json:"meta,omitempty"`
 }

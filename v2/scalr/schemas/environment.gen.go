@@ -48,8 +48,8 @@ type EnvironmentAttributes struct {
 	// Enable masking of the sensitive console output.
 	MaskSensitiveOutput bool `json:"mask-sensitive-output"`
 	// The name of the environment.
-	Name        string                 `json:"name"`
-	Permissions map[string]interface{} `json:"permissions"`
+	Name        string         `json:"name"`
+	Permissions map[string]any `json:"permissions"`
 	// Manages if Scalr exports the remote backend configuration and state storage for your infrastructure management. Disabling this feature will also prevent the ability to perform state locking, which ensures that concurrent operations do not conflict. Additionally, it will disable the capability to initiate CLI-driven runs through Scalr.
 	RemoteBackend bool `json:"remote-backend"`
 	// Indicates if the remote backend configuration can be overridden on the workspace level.

@@ -35,9 +35,9 @@ func (r WebhookIntegration) GetResourceType() string {
 // WebhookIntegrationAttributes holds the attributes for WebhookIntegration (response)
 type WebhookIntegrationAttributes struct {
 	// Webhook can be turned off by setting to `false`.
-	Enabled    bool                      `json:"enabled"`
-	HTTPMethod string                    `json:"http-method"`
-	Headers    *[]map[string]interface{} `json:"headers"`
+	Enabled    bool                        `json:"enabled"`
+	HTTPMethod string                      `json:"http-method"`
+	Headers    *[]WebhookIntegrationHeader `json:"headers"`
 	// Indicates whether the webhook is available in any environment of the account without directly linking it.
 	IsShared bool `json:"is-shared"`
 	// The Date/Time of the last notification.
@@ -236,8 +236,8 @@ func (r WebhookIntegrationRequest) GetResourceType() string {
 // WebhookIntegrationAttributesRequest holds the attributes for WebhookIntegration (request)
 type WebhookIntegrationAttributesRequest struct {
 	// Webhook can be turned off by setting to `false`.
-	Enabled *value.Value[bool]                     `json:"enabled,omitzero"`
-	Headers *value.Value[[]map[string]interface{}] `json:"headers,omitzero"`
+	Enabled *value.Value[bool]                              `json:"enabled,omitzero"`
+	Headers *value.Value[[]WebhookIntegrationHeaderRequest] `json:"headers,omitzero"`
 	// Indicates whether the webhook is available in any environment of the account without directly linking it.
 	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// The number of retry attempts.
@@ -262,16 +262,45 @@ type WebhookIntegrationRelationshipsRequest struct {
 	Events *value.Value[[]EventDefinition] `json:"events,omitzero"`
 }
 
-// Webhook delivery statistics (delivered, failed and total) by periods: last hour, last day and last week
-type WebhookIntegrationStatistics struct {
-	LastDay  map[string]interface{} `json:"last-day"`
-	LastHour map[string]interface{} `json:"last-hour"`
-	LastWeek map[string]interface{} `json:"last-week"`
+type WebhookIntegrationHeader struct {
+	// A header name.
+	Name string `json:"name"`
+	// Whether the value is a sensitive.
+	Sensitive bool `json:"sensitive"`
+	// A header value. Not visible if sensitive.
+	Value *string `json:"value"`
 }
 
-// Webhook delivery statistics (delivered, failed and total) by periods: last hour, last day and last week (for requests)
-type WebhookIntegrationStatisticsRequest struct {
-	LastDay  *value.Value[map[string]interface{}] `json:"last-day,omitzero"`
-	LastHour *value.Value[map[string]interface{}] `json:"last-hour,omitzero"`
-	LastWeek *value.Value[map[string]interface{}] `json:"last-week,omitzero"`
+// Webhook delivery statistics (delivered, failed and total) by periods: last hour, last day and last week
+type WebhookIntegrationStatistics struct {
+	LastDay  WebhookIntegrationStatisticsLastDay  `json:"last-day"`
+	LastHour WebhookIntegrationStatisticsLastHour `json:"last-hour"`
+	LastWeek WebhookIntegrationStatisticsLastWeek `json:"last-week"`
+}
+
+type WebhookIntegrationStatisticsLastDay struct {
+	Delivered int `json:"delivered"`
+	Failed    int `json:"failed"`
+	Total     int `json:"total"`
+}
+
+type WebhookIntegrationStatisticsLastHour struct {
+	Delivered int `json:"delivered"`
+	Failed    int `json:"failed"`
+	Total     int `json:"total"`
+}
+
+type WebhookIntegrationStatisticsLastWeek struct {
+	Delivered int `json:"delivered"`
+	Failed    int `json:"failed"`
+	Total     int `json:"total"`
+}
+
+type WebhookIntegrationHeaderRequest struct {
+	// A header name.
+	Name *value.Value[string] `json:"name,omitzero"`
+	// Whether the value is a sensitive.
+	Sensitive *value.Value[bool] `json:"sensitive,omitzero"`
+	// A header value. Not visible if sensitive.
+	Value *value.Value[string] `json:"value,omitzero"`
 }

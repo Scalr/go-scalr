@@ -3,6 +3,6 @@
 package schemas
 
 type WidgetDocument struct {
-	Data     map[string]interface{}   `json:"data,omitempty"`
+	Data     map[string]any           `json:"data,omitempty"`
 	Included []map[string]interface{} `json:"included,omitempty"`
 }

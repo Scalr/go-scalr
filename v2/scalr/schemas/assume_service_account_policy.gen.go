@@ -34,7 +34,7 @@ func (r AssumeServiceAccountPolicy) GetResourceType() string {
 // AssumeServiceAccountPolicyAttributes holds the attributes for AssumeServiceAccountPolicy (response)
 type AssumeServiceAccountPolicyAttributes struct {
 	// A claim mapping, defining the conditions under which the workload identity can impersonate the service account..
-	ClaimConditions []map[string]interface{} `json:"claim-conditions"`
+	ClaimConditions []AssumeServiceAccountPolicyClaimCondition `json:"claim-conditions"`
 	// The UTC datetime at which the assume service account policy was created.
 	CreatedAt time.Time `json:"created-at"`
 	// Email of the user who created assume service account policy.
@@ -172,7 +172,7 @@ func (r AssumeServiceAccountPolicyRequest) GetResourceType() string {
 // AssumeServiceAccountPolicyAttributesRequest holds the attributes for AssumeServiceAccountPolicy (request)
 type AssumeServiceAccountPolicyAttributesRequest struct {
 	// A claim mapping, defining the conditions under which the workload identity can impersonate the service account..
-	ClaimConditions *value.Value[[]map[string]interface{}] `json:"claim-conditions,omitzero"`
+	ClaimConditions *value.Value[[]AssumeServiceAccountPolicyClaimConditionRequest] `json:"claim-conditions,omitzero"`
 	// The maximum validity period, in seconds, for the token generated during the impersonation operation. Default: 3600 seconds or 1 hour. Range: 3600-43200 seconds (1-12 hours).
 	MaximumSessionDuration *value.Value[int] `json:"maximum-session-duration,omitzero"`
 	// The assume service account policy name.
@@ -182,4 +182,35 @@ type AssumeServiceAccountPolicyAttributesRequest struct {
 // AssumeServiceAccountPolicyRelationshipsRequest holds the relationships for AssumeServiceAccountPolicy (request)
 type AssumeServiceAccountPolicyRelationshipsRequest struct {
 	Provider *value.Value[WorkloadIdentityProvider] `json:"provider,omitzero"`
+}
+
+// AssumeServiceAccountPolicyClaimConditionOperator represents the type for AssumeServiceAccountPolicyClaimConditionOperator
+// The operation to perform to evaluate the claim's value against the specified condition. Supported values: "eq": checks if the claim value is equal to the specified value; "contains": checks if the claim value contains the specified value as a substring; "startswith": checks if the claim value starts with the specified value; "endswith": checks if the claim value ends with the specified value; "like": checks whether the claim value matches a specified pattern using shell-style wildcards (* any string, ? any char, [seq] any in seq, [!seq] any not in seq).
+type AssumeServiceAccountPolicyClaimConditionOperator string
+
+// AssumeServiceAccountPolicyClaimConditionOperator constants
+const (
+	AssumeServiceAccountPolicyClaimConditionOperatorContains   AssumeServiceAccountPolicyClaimConditionOperator = "contains"
+	AssumeServiceAccountPolicyClaimConditionOperatorEndswith   AssumeServiceAccountPolicyClaimConditionOperator = "endswith"
+	AssumeServiceAccountPolicyClaimConditionOperatorEq         AssumeServiceAccountPolicyClaimConditionOperator = "eq"
+	AssumeServiceAccountPolicyClaimConditionOperatorLike       AssumeServiceAccountPolicyClaimConditionOperator = "like"
+	AssumeServiceAccountPolicyClaimConditionOperatorStartswith AssumeServiceAccountPolicyClaimConditionOperator = "startswith"
+)
+
+type AssumeServiceAccountPolicyClaimCondition struct {
+	// The name of the claim in the OIDC ID token that needs to be evaluated.
+	Claim string `json:"claim"`
+	// The operation to perform to evaluate the claim's value against the specified condition. Supported values: "eq": checks if the claim value is equal to the specified value; "contains": checks if the claim value contains the specified value as a substring; "startswith": checks if the claim value starts with the specified value; "endswith": checks if the claim value ends with the specified value; "like": checks whether the claim value matches a specified pattern using shell-style wildcards (* any string, ? any char, [seq] any in seq, [!seq] any not in seq).
+	Operator AssumeServiceAccountPolicyClaimConditionOperator `json:"operator"`
+	// The expected value or pattern to match for the specified claim.
+	Value string `json:"value"`
+}
+
+type AssumeServiceAccountPolicyClaimConditionRequest struct {
+	// The name of the claim in the OIDC ID token that needs to be evaluated.
+	Claim *value.Value[string] `json:"claim,omitzero"`
+	// The operation to perform to evaluate the claim's value against the specified condition. Supported values: "eq": checks if the claim value is equal to the specified value; "contains": checks if the claim value contains the specified value as a substring; "startswith": checks if the claim value starts with the specified value; "endswith": checks if the claim value ends with the specified value; "like": checks whether the claim value matches a specified pattern using shell-style wildcards (* any string, ? any char, [seq] any in seq, [!seq] any not in seq).
+	Operator *value.Value[AssumeServiceAccountPolicyClaimConditionOperator] `json:"operator,omitzero"`
+	// The expected value or pattern to match for the specified claim.
+	Value *value.Value[string] `json:"value,omitzero"`
 }

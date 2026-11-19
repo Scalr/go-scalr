@@ -70,7 +70,7 @@ type StorageProfileAttributes struct {
 	// This field contains the last error description, when these settings doesn't work properly.
 	ErrorMessage *string `json:"error-message"`
 	// Service Account JSON key. Required IAM roles: `Storage Admin` assigned on a `google-storage-bucket` bucket. See: [use IAM with bucket](https://cloud.google.com/storage/docs/access-control/using-iam-permissions#bucket-iam).
-	GoogleCredentials *map[string]interface{} `json:"google-credentials"`
+	GoogleCredentials *map[string]any `json:"google-credentials"`
 	// Optional [customer supplied encryption key](https://cloud.google.com/storage/docs/encryption/customer-supplied-keys). Must be exactly 32 bytes, encoded into base64: ```sh $ openssl rand 32 | base64 NfsPPHBVNlU8ZLBU9BeBIoL29rqtduyQAEw3vxf6kaY= ```
 	GoogleEncryptionKey *string `json:"google-encryption-key"`
 	// Google Cloud project ID.
@@ -137,7 +137,7 @@ type StorageProfileAttributesRequest struct {
 	// The default storage profile.
 	Default *value.Value[bool] `json:"default,omitzero"`
 	// Service Account JSON key. Required IAM roles: `Storage Admin` assigned on a `google-storage-bucket` bucket. See: [use IAM with bucket](https://cloud.google.com/storage/docs/access-control/using-iam-permissions#bucket-iam).
-	GoogleCredentials *value.Value[map[string]interface{}] `json:"google-credentials,omitzero"`
+	GoogleCredentials *value.Value[map[string]any] `json:"google-credentials,omitzero"`
 	// Optional [customer supplied encryption key](https://cloud.google.com/storage/docs/encryption/customer-supplied-keys). Must be exactly 32 bytes, encoded into base64: ```sh $ openssl rand 32 | base64 NfsPPHBVNlU8ZLBU9BeBIoL29rqtduyQAEw3vxf6kaY= ```
 	GoogleEncryptionKey *value.Value[string] `json:"google-encryption-key,omitzero"`
 	// Google Cloud project ID.

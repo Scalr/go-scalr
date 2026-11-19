@@ -69,7 +69,7 @@ func TestSchemaToGoType(t *testing.T) {
 		{
 			name:     "object without properties (map)",
 			schema:   &openapi3.Schema{Type: &openapi3.Types{"object"}},
-			expected: "map[string]interface{}", // Objects without properties become maps
+			expected: "map[string]any", // Objects without properties become maps
 		},
 		{
 			name:     "nullable string",

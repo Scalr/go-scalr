@@ -136,7 +136,7 @@ type ProviderConfigurationAttributes struct {
 	// The type of AWS credential, available options: `access_keys`, `role_delegation`, `oidc`.
 	AWSCredentialsType *ProviderConfigurationAWSCredentialsType `json:"aws-credentials-type"`
 	// Default tags to be applied to all resources created by this provider configuration.
-	AWSDefaultTags *map[string]interface{} `json:"aws-default-tags"`
+	AWSDefaultTags *map[string]any `json:"aws-default-tags"`
 	// Fail the run when the `default_tags` block of the aws provider in the configuration cannot be evaluated to merge with `aws-default-tags`. When disabled, the run continues without the Scalr default tags and shows a warning.
 	AWSDefaultTagsFailOnMergeError *bool `json:"aws-default-tags-fail-on-merge-error"`
 	// On duplicate key behaviour for default tags. Available options: - `skip`: the existing tags will not be changed - `update`: the existing tags will be replaced with the new one
@@ -174,7 +174,7 @@ type ProviderConfigurationAttributes struct {
 	// On duplicate key behaviour for default labels. Available options: - `skip`: the existing labels will not be changed - `update`: the existing labels will be replaced with the new one
 	GoogleDefaultLabelStrategy *ProviderConfigurationGoogleDefaultLabelStrategy `json:"google-default-label-strategy"`
 	// Default labels to be applied to all resources created by this provider configuration.
-	GoogleDefaultLabels *map[string]interface{} `json:"google-default-labels"`
+	GoogleDefaultLabels *map[string]any `json:"google-default-labels"`
 	// Fail the run when `default_labels` of the google provider in the configuration cannot be evaluated to merge with `google-default-labels`. When disabled, the run continues without the Scalr default labels and shows a warning.
 	GoogleDefaultLabelsFailOnMergeError *bool `json:"google-default-labels-fail-on-merge-error"`
 	// The default project to manage resources in. If another project is specified on a resource, it will take precedence.
@@ -474,7 +474,7 @@ type ProviderConfigurationAttributesRequest struct {
 	// The type of AWS credential, available options: `access_keys`, `role_delegation`, `oidc`.
 	AWSCredentialsType *value.Value[ProviderConfigurationAWSCredentialsType] `json:"aws-credentials-type,omitzero"`
 	// Default tags to be applied to all resources created by this provider configuration.
-	AWSDefaultTags *value.Value[map[string]interface{}] `json:"aws-default-tags,omitzero"`
+	AWSDefaultTags *value.Value[map[string]any] `json:"aws-default-tags,omitzero"`
 	// Fail the run when the `default_tags` block of the aws provider in the configuration cannot be evaluated to merge with `aws-default-tags`. When disabled, the run continues without the Scalr default tags and shows a warning.
 	AWSDefaultTagsFailOnMergeError *value.Value[bool] `json:"aws-default-tags-fail-on-merge-error,omitzero"`
 	// On duplicate key behaviour for default tags. Available options: - `skip`: the existing tags will not be changed - `update`: the existing tags will be replaced with the new one
@@ -510,7 +510,7 @@ type ProviderConfigurationAttributesRequest struct {
 	// On duplicate key behaviour for default labels. Available options: - `skip`: the existing labels will not be changed - `update`: the existing labels will be replaced with the new one
 	GoogleDefaultLabelStrategy *value.Value[ProviderConfigurationGoogleDefaultLabelStrategy] `json:"google-default-label-strategy,omitzero"`
 	// Default labels to be applied to all resources created by this provider configuration.
-	GoogleDefaultLabels *value.Value[map[string]interface{}] `json:"google-default-labels,omitzero"`
+	GoogleDefaultLabels *value.Value[map[string]any] `json:"google-default-labels,omitzero"`
 	// Fail the run when `default_labels` of the google provider in the configuration cannot be evaluated to merge with `google-default-labels`. When disabled, the run continues without the Scalr default labels and shows a warning.
 	GoogleDefaultLabelsFailOnMergeError *value.Value[bool] `json:"google-default-labels-fail-on-merge-error,omitzero"`
 	// The default project to manage resources in. If another project is specified on a resource, it will take precedence.

@@ -517,7 +517,7 @@ func TestResolveAnyOf(t *testing.T) {
 		{
 			name:     "empty variants",
 			variants: openapi3.SchemaRefs{},
-			expected: "interface{}",
+			expected: "json.RawMessage",
 		},
 		{
 			name: "all plain strings → string",
@@ -544,29 +544,29 @@ func TestResolveAnyOf(t *testing.T) {
 			expected: "json.RawMessage",
 		},
 		{
-			name: "mixed primitives → interface{}",
+			name: "mixed primitives → json.RawMessage",
 			variants: openapi3.SchemaRefs{
 				{Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}},
 				{Value: &openapi3.Schema{Type: &openapi3.Types{"integer"}}},
 				{Value: &openapi3.Schema{Type: &openapi3.Types{"boolean"}}},
 			},
-			expected: "interface{}",
+			expected: "json.RawMessage",
 		},
 		{
-			name: "string mixed with object → interface{}",
+			name: "string mixed with object → json.RawMessage",
 			variants: openapi3.SchemaRefs{
 				{Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}},
 				{Value: &openapi3.Schema{Type: &openapi3.Types{"object"}}},
 			},
-			expected: "interface{}",
+			expected: "json.RawMessage",
 		},
 		{
-			name: "named schema mixed with unnamed → interface{}",
+			name: "named schema mixed with unnamed → json.RawMessage",
 			variants: openapi3.SchemaRefs{
 				{Ref: "#/components/schemas/SomeSchema", Value: &openapi3.Schema{}},
 				{Value: &openapi3.Schema{Type: stringType}},
 			},
-			expected: "interface{}",
+			expected: "json.RawMessage",
 		},
 	}
 

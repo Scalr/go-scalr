@@ -48,6 +48,10 @@ type WidgetAttributes struct {
 	Kind string `json:"kind"`
 	// Optional display label.
 	Label *string `json:"label"`
+	// Free-form object.
+	Labels map[string]any `json:"labels"`
+	// Array of objects described inline.
+	Limits []WidgetLimit `json:"limits"`
 	// Widget name.
 	Name string `json:"name"`
 	// Execution priority.
@@ -195,6 +199,10 @@ type WidgetAttributesRequest struct {
 	Kind *value.Value[string] `json:"kind,omitzero"`
 	// Optional display label.
 	Label *value.Value[string] `json:"label,omitzero"`
+	// Free-form object.
+	Labels *value.Value[map[string]any] `json:"labels,omitzero"`
+	// Array of objects described inline.
+	Limits *value.Value[[]WidgetLimitRequest] `json:"limits,omitzero"`
 	// Widget name.
 	Name *value.Value[string] `json:"name,omitzero"`
 	// Execution priority.
@@ -211,6 +219,11 @@ type WidgetRelationshipsRequest struct {
 	Tags    *value.Value[[]Tag]   `json:"tags,omitzero"`
 }
 
+type WidgetLimit struct {
+	Max  int    `json:"max"`
+	Name string `json:"name"`
+}
+
 // WidgetSettingsMode represents the type for WidgetSettingsMode
 
 type WidgetSettingsMode string
@@ -224,9 +237,30 @@ const (
 // Nested object with an enum array.
 type WidgetSettings struct {
 	Modes []WidgetSettingsMode `json:"modes"`
+	// Object nested two levels deep.
+	Window WidgetSettingsWindow `json:"window"`
+}
+
+// Object nested two levels deep.
+type WidgetSettingsWindow struct {
+	End   string `json:"end"`
+	Start string `json:"start"`
+}
+
+type WidgetLimitRequest struct {
+	Max  *value.Value[int]    `json:"max,omitzero"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // Nested object with an enum array. (for requests)
 type WidgetSettingsRequest struct {
 	Modes *value.Value[[]WidgetSettingsMode] `json:"modes,omitzero"`
+	// Object nested two levels deep.
+	Window *value.Value[WidgetSettingsWindowRequest] `json:"window,omitzero"`
+}
+
+// Object nested two levels deep. (for requests)
+type WidgetSettingsWindowRequest struct {
+	End   *value.Value[string] `json:"end,omitzero"`
+	Start *value.Value[string] `json:"start,omitzero"`
 }

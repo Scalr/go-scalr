@@ -134,8 +134,8 @@ type WorkspaceAttributes struct {
 	// Workspace name which must be unique within the environment. Comprises letters, numbers, `-`, and `_` only.
 	Name string `json:"name"`
 	// The attribute `operations` is deprecated. Use `execution-mode` instead.
-	Operations  bool                   `json:"operations"`
-	Permissions map[string]interface{} `json:"permissions"`
+	Operations  bool           `json:"operations"`
+	Permissions map[string]any `json:"permissions"`
 	// Manages if Scalr exports the remote backend configuration and state storage for your infrastructure management. Disabling this feature will also prevent the ability to perform state locking, which ensures that concurrent operations do not conflict. Additionally, it will disable the capability to initiate CLI-driven runs through Scalr.
 	RemoteBackend bool `json:"remote-backend"`
 	// Specifies if the state is shared within the environment.
@@ -932,14 +932,6 @@ type WorkspaceTerragruntRequest struct {
 	UseRunAll *value.Value[bool] `json:"use-run-all,omitzero"`
 	// The version of Terragrunt the workspace performs runs on.
 	Version *value.Value[string] `json:"version,omitzero"`
-}
-
-// The last error the VCS returned for the workspace VCS repository. Null while the repository is accessible. (for requests)
-type WorkspaceVCSRepoErrorRequest struct {
-	// The description of the error, with the VCS response when there is one.
-	Message *value.Value[string] `json:"message,omitzero"`
-	// The HTTP status the VCS returned.
-	StatusCode *value.Value[int] `json:"status-code,omitzero"`
 }
 
 type WorkspaceVCSRepoRequest struct {

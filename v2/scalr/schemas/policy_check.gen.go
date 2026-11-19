@@ -51,7 +51,7 @@ func (r PolicyCheck) GetResourceType() string {
 
 // PolicyCheckAttributes holds the attributes for PolicyCheck (response)
 type PolicyCheckAttributes struct {
-	Permissions map[string]interface{} `json:"permissions"`
+	Permissions map[string]any `json:"permissions"`
 	// OPA policy decision.
 	Result PolicyCheckResultNested `json:"result"`
 	// The Policy checks's current status. Transient states: * `pending` - The initial status of a policy check once it has been created. * `queued` - The policy check has been queued, awaiting backend service capacity to run terraform. * `running` - The policy check is running. * `soft_failed` Policy check has finished, and run hasn't passed policy with the `soft` level. User having `policy-checks:override` permission can override the policy check decision, and push this run next to apply. Final states: * `canceled` - The policy check has been canceled. * `errored` - The policy check has finished with an error. Attribute `error-message` contains the details. * `hard_failed` - Run hasn't passed policy with the `hard` level. * `overridden` - The policy check `soft_failed` status has been overridden. * `passed` - Run has successfully passed all configured policies. * `unreachable` - The policy check will not run.
@@ -95,7 +95,7 @@ func (r PolicyCheckRequest) GetResourceType() string {
 
 // PolicyCheckAttributesRequest holds the attributes for PolicyCheck (request)
 type PolicyCheckAttributesRequest struct {
-	Permissions *value.Value[map[string]interface{}] `json:"permissions,omitzero"`
+	Permissions *value.Value[map[string]any] `json:"permissions,omitzero"`
 	// OPA policy decision.
 	Result *value.Value[PolicyCheckResultNestedRequest] `json:"result,omitzero"`
 	// The Policy checks's current status. Transient states: * `pending` - The initial status of a policy check once it has been created. * `queued` - The policy check has been queued, awaiting backend service capacity to run terraform. * `running` - The policy check is running. * `soft_failed` Policy check has finished, and run hasn't passed policy with the `soft` level. User having `policy-checks:override` permission can override the policy check decision, and push this run next to apply. Final states: * `canceled` - The policy check has been canceled. * `errored` - The policy check has finished with an error. Attribute `error-message` contains the details. * `hard_failed` - Run hasn't passed policy with the `hard` level. * `overridden` - The policy check `soft_failed` status has been overridden. * `passed` - Run has successfully passed all configured policies. * `unreachable` - The policy check will not run.
@@ -115,13 +115,39 @@ type PolicyCheckResultNested struct {
 	// Number of policy checks that have passed.
 	Passed int `json:"passed"`
 	// List of policies that were checked.
-	Policies []map[string]interface{} `json:"policies"`
+	Policies []PolicyCheckResultNestedPolicy `json:"policies"`
 	// Indicates whether all policy checks have passed without failures.
 	Result bool `json:"result"`
 	// Number of policy checks that have failed with "soft-mandatory" level.
 	SoftFailed int `json:"soft-failed"`
 	// Total number of policy checks that have failed.
 	TotalFailed int `json:"total-failed"`
+}
+
+// PolicyCheckResultNestedPolicyResult represents the type for PolicyCheckResultNestedPolicyResult
+
+type PolicyCheckResultNestedPolicyResult string
+
+// PolicyCheckResultNestedPolicyResult constants
+const (
+	PolicyCheckResultNestedPolicyResultAdvisoryFailed PolicyCheckResultNestedPolicyResult = "advisory_failed"
+	PolicyCheckResultNestedPolicyResultHardFailed     PolicyCheckResultNestedPolicyResult = "hard_failed"
+	PolicyCheckResultNestedPolicyResultPassed         PolicyCheckResultNestedPolicyResult = "passed"
+	PolicyCheckResultNestedPolicyResultSoftFailed     PolicyCheckResultNestedPolicyResult = "soft_failed"
+)
+
+type PolicyCheckResultNestedPolicy struct {
+	Messages []string                            `json:"messages"`
+	Name     string                              `json:"name"`
+	Result   PolicyCheckResultNestedPolicyResult `json:"result"`
+	UnitPath string                              `json:"unit-path"`
+}
+
+type PolicyCheckResultNestedPolicyRequest struct {
+	Messages *value.Value[[]string]                            `json:"messages,omitzero"`
+	Name     *value.Value[string]                              `json:"name,omitzero"`
+	Result   *value.Value[PolicyCheckResultNestedPolicyResult] `json:"result,omitzero"`
+	UnitPath *value.Value[string]                              `json:"unit-path,omitzero"`
 }
 
 // OPA policy decision. (for requests)
@@ -135,7 +161,7 @@ type PolicyCheckResultNestedRequest struct {
 	// Number of policy checks that have passed.
 	Passed *value.Value[int] `json:"passed,omitzero"`
 	// List of policies that were checked.
-	Policies *value.Value[[]map[string]interface{}] `json:"policies,omitzero"`
+	Policies *value.Value[[]PolicyCheckResultNestedPolicyRequest] `json:"policies,omitzero"`
 	// Indicates whether all policy checks have passed without failures.
 	Result *value.Value[bool] `json:"result,omitzero"`
 	// Number of policy checks that have failed with "soft-mandatory" level.
