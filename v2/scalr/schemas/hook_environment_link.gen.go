@@ -8,17 +8,17 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// HookEnvironmentLinkEventsItem represents the type for HookEnvironmentLinkEventsItem
+// HookEnvironmentLinkEvent represents the type for HookEnvironmentLinkEvent
 
-type HookEnvironmentLinkEventsItem string
+type HookEnvironmentLinkEvent string
 
-// HookEnvironmentLinkEventsItem constants
+// HookEnvironmentLinkEvent constants
 const (
-	HookEnvironmentLinkEventsItemPostApply HookEnvironmentLinkEventsItem = "post-apply"
-	HookEnvironmentLinkEventsItemPostPlan  HookEnvironmentLinkEventsItem = "post-plan"
-	HookEnvironmentLinkEventsItemPreApply  HookEnvironmentLinkEventsItem = "pre-apply"
-	HookEnvironmentLinkEventsItemPreInit   HookEnvironmentLinkEventsItem = "pre-init"
-	HookEnvironmentLinkEventsItemPrePlan   HookEnvironmentLinkEventsItem = "pre-plan"
+	HookEnvironmentLinkEventPostApply HookEnvironmentLinkEvent = "post-apply"
+	HookEnvironmentLinkEventPostPlan  HookEnvironmentLinkEvent = "post-plan"
+	HookEnvironmentLinkEventPreApply  HookEnvironmentLinkEvent = "pre-apply"
+	HookEnvironmentLinkEventPreInit   HookEnvironmentLinkEvent = "pre-init"
+	HookEnvironmentLinkEventPrePlan   HookEnvironmentLinkEvent = "pre-plan"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -47,7 +47,7 @@ func (r HookEnvironmentLink) GetResourceType() string {
 // HookEnvironmentLinkAttributes holds the attributes for HookEnvironmentLink (response)
 type HookEnvironmentLinkAttributes struct {
 	// The list of events the hook is enabled for.
-	Events []HookEnvironmentLinkEventsItem `json:"events"`
+	Events []HookEnvironmentLinkEvent `json:"events"`
 }
 
 // HookEnvironmentLinkRelationships holds the relationships for HookEnvironmentLink (response)
@@ -248,7 +248,7 @@ func (r HookEnvironmentLinkRequest) GetResourceType() string {
 // HookEnvironmentLinkAttributesRequest holds the attributes for HookEnvironmentLink (request)
 type HookEnvironmentLinkAttributesRequest struct {
 	// The list of events the hook is enabled for.
-	Events *value.Value[[]HookEnvironmentLinkEventsItem] `json:"events,omitzero"`
+	Events *value.Value[[]HookEnvironmentLinkEvent] `json:"events,omitzero"`
 }
 
 // HookEnvironmentLinkRelationshipsRequest holds the relationships for HookEnvironmentLink (request)

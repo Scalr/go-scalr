@@ -8,15 +8,15 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// PermissionApplicableScopesItem represents the type for PermissionApplicableScopesItem
+// PermissionApplicableScope represents the type for PermissionApplicableScope
 
-type PermissionApplicableScopesItem string
+type PermissionApplicableScope string
 
-// PermissionApplicableScopesItem constants
+// PermissionApplicableScope constants
 const (
-	PermissionApplicableScopesItemAccount     PermissionApplicableScopesItem = "account"
-	PermissionApplicableScopesItemEnvironment PermissionApplicableScopesItem = "environment"
-	PermissionApplicableScopesItemWorkspace   PermissionApplicableScopesItem = "workspace"
+	PermissionApplicableScopeAccount     PermissionApplicableScope = "account"
+	PermissionApplicableScopeEnvironment PermissionApplicableScope = "environment"
+	PermissionApplicableScopeWorkspace   PermissionApplicableScope = "workspace"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -43,7 +43,7 @@ func (r Permission) GetResourceType() string {
 // PermissionAttributes holds the attributes for Permission (response)
 type PermissionAttributes struct {
 	// Scope identities, this permission could be applied to in an [access policy](access-policies.html).
-	ApplicableScopes []PermissionApplicableScopesItem `json:"applicable-scopes"`
+	ApplicableScopes []PermissionApplicableScope `json:"applicable-scopes"`
 	// Permission description.
 	Description *string `json:"description"`
 }
@@ -78,7 +78,7 @@ func (r PermissionRequest) GetResourceType() string {
 // PermissionAttributesRequest holds the attributes for Permission (request)
 type PermissionAttributesRequest struct {
 	// Scope identities, this permission could be applied to in an [access policy](access-policies.html).
-	ApplicableScopes *value.Value[[]PermissionApplicableScopesItem] `json:"applicable-scopes,omitzero"`
+	ApplicableScopes *value.Value[[]PermissionApplicableScope] `json:"applicable-scopes,omitzero"`
 	// Permission description.
 	Description *value.Value[string] `json:"description,omitzero"`
 }

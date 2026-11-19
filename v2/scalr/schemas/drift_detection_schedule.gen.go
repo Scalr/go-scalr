@@ -34,12 +34,12 @@ type DriftDetectionScheduleTimeWindow string
 
 // DriftDetectionScheduleTimeWindow constants
 const (
-	DriftDetectionScheduleTimeWindow00000400 DriftDetectionScheduleTimeWindow = "00:00-04:00"
-	DriftDetectionScheduleTimeWindow04000800 DriftDetectionScheduleTimeWindow = "04:00-08:00"
-	DriftDetectionScheduleTimeWindow08001200 DriftDetectionScheduleTimeWindow = "08:00-12:00"
-	DriftDetectionScheduleTimeWindow12001600 DriftDetectionScheduleTimeWindow = "12:00-16:00"
-	DriftDetectionScheduleTimeWindow16002000 DriftDetectionScheduleTimeWindow = "16:00-20:00"
-	DriftDetectionScheduleTimeWindow20002400 DriftDetectionScheduleTimeWindow = "20:00-24:00"
+	DriftDetectionScheduleTimeWindow0000To0400 DriftDetectionScheduleTimeWindow = "00:00-04:00"
+	DriftDetectionScheduleTimeWindow0400To0800 DriftDetectionScheduleTimeWindow = "04:00-08:00"
+	DriftDetectionScheduleTimeWindow0800To1200 DriftDetectionScheduleTimeWindow = "08:00-12:00"
+	DriftDetectionScheduleTimeWindow1200To1600 DriftDetectionScheduleTimeWindow = "12:00-16:00"
+	DriftDetectionScheduleTimeWindow1600To2000 DriftDetectionScheduleTimeWindow = "16:00-20:00"
+	DriftDetectionScheduleTimeWindow2000To2400 DriftDetectionScheduleTimeWindow = "20:00-24:00"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -188,42 +188,29 @@ type DriftDetectionScheduleRelationshipsRequest struct {
 	Environment *value.Value[Environment] `json:"environment,omitzero"`
 }
 
-// DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItem represents the type for DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItem
+// DriftDetectionScheduleWorkspaceFiltersEnvironmentType represents the type for DriftDetectionScheduleWorkspaceFiltersEnvironmentType
 
-type DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItem string
+type DriftDetectionScheduleWorkspaceFiltersEnvironmentType string
 
-// DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItem constants
+// DriftDetectionScheduleWorkspaceFiltersEnvironmentType constants
 const (
-	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItemDevelopment DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItem = "development"
-	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItemProduction  DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItem = "production"
-	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItemStaging     DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItem = "staging"
-	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItemTesting     DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItem = "testing"
-	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItemUnmapped    DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItem = "unmapped"
+	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypeDevelopment DriftDetectionScheduleWorkspaceFiltersEnvironmentType = "development"
+	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypeProduction  DriftDetectionScheduleWorkspaceFiltersEnvironmentType = "production"
+	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypeStaging     DriftDetectionScheduleWorkspaceFiltersEnvironmentType = "staging"
+	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypeTesting     DriftDetectionScheduleWorkspaceFiltersEnvironmentType = "testing"
+	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypeUnmapped    DriftDetectionScheduleWorkspaceFiltersEnvironmentType = "unmapped"
 )
 
 // The workspace filters to monitor for drift.
 type DriftDetectionScheduleWorkspaceFilters struct {
-	EnvironmentTypes []DriftDetectionScheduleWorkspaceFiltersEnvironmentTypesItem `json:"environment-types"`
-	NamePatterns     []string                                                     `json:"name-patterns"`
-	Tags             []string                                                     `json:"tags"`
+	EnvironmentTypes []DriftDetectionScheduleWorkspaceFiltersEnvironmentType `json:"environment-types"`
+	NamePatterns     []string                                                `json:"name-patterns"`
+	Tags             []string                                                `json:"tags"`
 }
-
-// DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItem represents the type for DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItem
-
-type DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItem string
-
-// DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItem constants
-const (
-	DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItemDevelopment DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItem = "development"
-	DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItemProduction  DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItem = "production"
-	DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItemStaging     DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItem = "staging"
-	DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItemTesting     DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItem = "testing"
-	DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItemUnmapped    DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItem = "unmapped"
-)
 
 // The workspace filters to monitor for drift. (for requests)
 type DriftDetectionScheduleWorkspaceFiltersRequest struct {
-	EnvironmentTypes *value.Value[[]DriftDetectionScheduleWorkspaceFiltersRequestEnvironmentTypesItem] `json:"environment-types,omitzero"`
-	NamePatterns     *value.Value[[]string]                                                            `json:"name-patterns,omitzero"`
-	Tags             *value.Value[[]string]                                                            `json:"tags,omitzero"`
+	EnvironmentTypes *value.Value[[]DriftDetectionScheduleWorkspaceFiltersEnvironmentType] `json:"environment-types,omitzero"`
+	NamePatterns     *value.Value[[]string]                                                `json:"name-patterns,omitzero"`
+	Tags             *value.Value[[]string]                                                `json:"tags,omitzero"`
 }

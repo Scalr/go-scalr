@@ -164,3 +164,38 @@ func TestNormalizeSchemaNames(t *testing.T) {
 		t.Error("expected an error for two schemas with the same Go name")
 	}
 }
+
+func TestEnumValueName(t *testing.T) {
+	n := testNamer(t)
+	tests := map[string]string{
+		"active":      "Active",
+		"created-at":  "CreatedAt",
+		"00:00-04:00": "0000To0400",
+		"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256": "RSASHA256",
+		"http://www.w3.org/2001/04/xmlenc#sha512":           "SHA512",
+		"sha256": "SHA256",
+	}
+	for in, want := range tests {
+		if got := n.enumValueName(in); got != want {
+			t.Errorf("enumValueName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestElementTypeName(t *testing.T) {
+	n := testNamer(t)
+	tests := map[string]string{
+		"environment-types": "XEnvironmentType",
+		"addons":            "XAddon",
+		"features":          "XFeature",
+		"applicable-scopes": "XApplicableScope",
+		"policies":          "XPolicy",
+		"statuses":          "XStatus",
+		"access":            "XAccessItem", // not a plural
+	}
+	for in, want := range tests {
+		if got := n.elementTypeName("X", in); got != want {
+			t.Errorf("elementTypeName(X, %q) = %q, want %q", in, got, want)
+		}
+	}
+}

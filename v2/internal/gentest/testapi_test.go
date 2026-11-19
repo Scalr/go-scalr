@@ -883,3 +883,20 @@ func TestOperationPlacedByNamingConfig(t *testing.T) {
 		t.Errorf("request = %s %s, want GET /ping", req.Method, req.Path)
 	}
 }
+
+// TestNestedEnumTypeIsSharedByRequestAndResponse checks that an enum inside a nested object
+// has one type for both the response and the request struct, so a value read from the API
+// can be sent back as is.
+func TestNestedEnumTypeIsSharedByRequestAndResponse(t *testing.T) {
+	var resp schemas.WidgetSettings
+	resp.Modes = []schemas.WidgetSettingsMode{schemas.WidgetSettingsModeFast}
+
+	// Compiles only if the request struct uses the same element type.
+	req := schemas.WidgetSettingsRequest{Modes: value.Set(resp.Modes)}
+
+	got, err := json.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertJSONEqual(t, got, `{"modes": ["fast"]}`)
+}

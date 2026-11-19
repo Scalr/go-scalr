@@ -52,6 +52,8 @@ type WidgetAttributes struct {
 	Name string `json:"name"`
 	// Execution priority.
 	Priority int `json:"priority"`
+	// Nested object with an enum array.
+	Settings WidgetSettings `json:"settings"`
 	// Widget status.
 	Status WidgetStatus `json:"status"`
 }
@@ -197,6 +199,8 @@ type WidgetAttributesRequest struct {
 	Name *value.Value[string] `json:"name,omitzero"`
 	// Execution priority.
 	Priority *value.Value[int] `json:"priority,omitzero"`
+	// Nested object with an enum array.
+	Settings *value.Value[WidgetSettingsRequest] `json:"settings,omitzero"`
 	// Widget status.
 	Status *value.Value[WidgetStatus] `json:"status,omitzero"`
 }
@@ -205,4 +209,24 @@ type WidgetAttributesRequest struct {
 type WidgetRelationshipsRequest struct {
 	Account *value.Value[Account] `json:"account,omitzero"`
 	Tags    *value.Value[[]Tag]   `json:"tags,omitzero"`
+}
+
+// WidgetSettingsMode represents the type for WidgetSettingsMode
+
+type WidgetSettingsMode string
+
+// WidgetSettingsMode constants
+const (
+	WidgetSettingsModeFast WidgetSettingsMode = "fast"
+	WidgetSettingsModeSafe WidgetSettingsMode = "safe"
+)
+
+// Nested object with an enum array.
+type WidgetSettings struct {
+	Modes []WidgetSettingsMode `json:"modes"`
+}
+
+// Nested object with an enum array. (for requests)
+type WidgetSettingsRequest struct {
+	Modes *value.Value[[]WidgetSettingsMode] `json:"modes,omitzero"`
 }

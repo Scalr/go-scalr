@@ -13,7 +13,7 @@ initialisms = [
     "UDP", "UI", "UID", "UUID", "URI", "URL", "UTF", "VM", "XML", "XSRF", "XSS", "YAML",
 
     # Scalr API
-    "AI", "AWS", "CA", "CSR", "GPG", "IAM", "MCP", "MTLS", "OAuth", "OIDC", "PR", "SAML",
+    "AI", "AWS", "CA", "CSR", "GPG", "IAM", "MCP", "MTLS", "OAuth", "OIDC", "PR", "RSA", "SAML",
     "SHA", "SSO", "TF", "VCS",
 ]
 

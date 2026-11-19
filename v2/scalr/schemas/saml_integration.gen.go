@@ -14,9 +14,9 @@ type SAMLIntegrationSecurityDigestAlgorithm string
 
 // SAMLIntegrationSecurityDigestAlgorithm constants
 const (
-	SAMLIntegrationSecurityDigestAlgorithmHttpwwwW3Org200104xmldsigMoresha384 SAMLIntegrationSecurityDigestAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#sha384"
-	SAMLIntegrationSecurityDigestAlgorithmHttpwwwW3Org200104xmlencsha256      SAMLIntegrationSecurityDigestAlgorithm = "http://www.w3.org/2001/04/xmlenc#sha256"
-	SAMLIntegrationSecurityDigestAlgorithmHttpwwwW3Org200104xmlencsha512      SAMLIntegrationSecurityDigestAlgorithm = "http://www.w3.org/2001/04/xmlenc#sha512"
+	SAMLIntegrationSecurityDigestAlgorithmSHA256 SAMLIntegrationSecurityDigestAlgorithm = "http://www.w3.org/2001/04/xmlenc#sha256"
+	SAMLIntegrationSecurityDigestAlgorithmSHA384 SAMLIntegrationSecurityDigestAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#sha384"
+	SAMLIntegrationSecurityDigestAlgorithmSHA512 SAMLIntegrationSecurityDigestAlgorithm = "http://www.w3.org/2001/04/xmlenc#sha512"
 )
 
 // SAMLIntegrationSecurityRequestedAuthnContextComparison represents the type for SAMLIntegrationSecurityRequestedAuthnContextComparison
@@ -37,9 +37,9 @@ type SAMLIntegrationSecuritySignatureAlgorithm string
 
 // SAMLIntegrationSecuritySignatureAlgorithm constants
 const (
-	SAMLIntegrationSecuritySignatureAlgorithmHttpwwwW3Org200104xmldsigMorersaSHA256 SAMLIntegrationSecuritySignatureAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"
-	SAMLIntegrationSecuritySignatureAlgorithmHttpwwwW3Org200104xmldsigMorersaSHA384 SAMLIntegrationSecuritySignatureAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha384"
-	SAMLIntegrationSecuritySignatureAlgorithmHttpwwwW3Org200104xmldsigMorersaSHA512 SAMLIntegrationSecuritySignatureAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha512"
+	SAMLIntegrationSecuritySignatureAlgorithmRSASHA256 SAMLIntegrationSecuritySignatureAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"
+	SAMLIntegrationSecuritySignatureAlgorithmRSASHA384 SAMLIntegrationSecuritySignatureAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha384"
+	SAMLIntegrationSecuritySignatureAlgorithmRSASHA512 SAMLIntegrationSecuritySignatureAlgorithm = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha512"
 )
 
 // SAMLIntegrationStatus represents the type for SAMLIntegrationStatus

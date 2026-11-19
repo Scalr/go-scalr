@@ -310,7 +310,7 @@ func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLev
 				}
 
 				// Response version (plain types)
-				responseNested := g.buildNestedStruct(baseStructName, attrRef.Value, false)
+				responseNested := g.buildNestedStruct(baseStructName, baseStructName, attrRef.Value, false)
 				data.NestedStructs = append(data.NestedStructs, responseNested)
 
 				// Add pointer if nullable for response type
@@ -322,7 +322,8 @@ func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLev
 
 				// Request version (Value types)
 				requestStructName := baseStructName + "Request"
-				requestNested := g.buildNestedStruct(requestStructName, attrRef.Value, true)
+				// Its enum fields reuse the response struct's enum types.
+				requestNested := g.buildNestedStruct(requestStructName, baseStructName, attrRef.Value, true)
 				data.RequestNestedStructs = append(data.RequestNestedStructs, requestNested)
 
 				// Request type: value.Value handles null, so inner type doesn't need pointer
@@ -343,7 +344,7 @@ func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLev
 				if enumTypeName == "" && attrRef.Value.Type.Is("array") {
 					if attrRef.Value.Items != nil && attrRef.Value.Items.Value != nil {
 						if len(attrRef.Value.Items.Value.Enum) > 0 {
-							enumTypeName = name + g.names.goName(attrName) + "Item"
+							enumTypeName = g.names.elementTypeName(name, attrName)
 							enumType := g.buildEnumType(enumTypeName, attrRef.Value.Items.Value)
 							data.EnumTypes = append(data.EnumTypes, enumType)
 						}
@@ -485,7 +486,7 @@ func (g *Generator) buildEnumType(typeName string, schema *openapi3.Schema) Enum
 		switch v := enumVal.(type) {
 		case string:
 			valStr = v
-			constName = typeName + g.names.goName(v)
+			constName = typeName + g.names.enumValueName(v)
 		case int, int64, float64:
 			valStr = fmt.Sprintf("%v", v)
 			constName = typeName + g.names.goName(valStr)
@@ -511,7 +512,10 @@ func (g *Generator) buildEnumType(typeName string, schema *openapi3.Schema) Enum
 // buildNestedStruct creates a nested struct definition for an object attribute
 // If useValue is true, all fields will be wrapped in value.Value (for request structs)
 // If useValue is false, fields will use plain types (for response structs)
-func (g *Generator) buildNestedStruct(name string, schema *openapi3.Schema, useValue bool) NestedStruct {
+// buildNestedStruct builds a struct for a nested object. Enum fields get enum types named
+// after enumPrefix; only the response version (useValue false) declares them, so the
+// request version (useValue true, same enumPrefix) refers to the same types.
+func (g *Generator) buildNestedStruct(name, enumPrefix string, schema *openapi3.Schema, useValue bool) NestedStruct {
 	nested := NestedStruct{
 		Name:        name,
 		Description: cleanDescription(schema.Description),
@@ -529,18 +533,23 @@ func (g *Generator) buildNestedStruct(name string, schema *openapi3.Schema, useV
 		// Check for enums (same logic as in buildSchemaData)
 		// Case 1: Direct enum
 		if len(fieldRef.Value.Enum) > 0 {
-			enumTypeName = name + g.names.goName(fieldName)
-			enumType := g.buildEnumType(enumTypeName, fieldRef.Value)
-			nested.EnumTypes = append(nested.EnumTypes, enumType)
+			enumTypeName = enumPrefix + g.names.goName(fieldName)
+			if !useValue {
+				nested.EnumTypes = append(nested.EnumTypes, g.buildEnumType(enumTypeName, fieldRef.Value))
+			}
 		}
 
 		// Case 2: Array of enums
 		if enumTypeName == "" && fieldRef.Value.Type.Is("array") {
 			if fieldRef.Value.Items != nil && fieldRef.Value.Items.Value != nil {
 				if len(fieldRef.Value.Items.Value.Enum) > 0 {
-					enumTypeName = name + g.names.goName(fieldName) + "Item"
-					enumType := g.buildEnumType(enumTypeName, fieldRef.Value.Items.Value)
-					nested.EnumTypes = append(nested.EnumTypes, enumType)
+					enumTypeName = g.names.elementTypeName(enumPrefix, fieldName)
+					if !useValue {
+						nested.EnumTypes = append(
+							nested.EnumTypes,
+							g.buildEnumType(enumTypeName, fieldRef.Value.Items.Value),
+						)
+					}
 				}
 			}
 		}

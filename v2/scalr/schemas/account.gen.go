@@ -9,19 +9,19 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// AccountBillingPlanAddonsItem represents the type for AccountBillingPlanAddonsItem
+// AccountBillingPlanAddon represents the type for AccountBillingPlanAddon
 
-type AccountBillingPlanAddonsItem string
+type AccountBillingPlanAddon string
 
-// AccountBillingPlanAddonsItem constants
+// AccountBillingPlanAddon constants
 const (
-	AccountBillingPlanAddonsItemBfAIUsage         AccountBillingPlanAddonsItem = "bf-ai-usage"
-	AccountBillingPlanAddonsItemBfAuditLog        AccountBillingPlanAddonsItem = "bf-audit-log"
-	AccountBillingPlanAddonsItemBfAuditLogSp      AccountBillingPlanAddonsItem = "bf-audit-log-sp"
-	AccountBillingPlanAddonsItemBfByok            AccountBillingPlanAddonsItem = "bf-byok"
-	AccountBillingPlanAddonsItemBfControlTower    AccountBillingPlanAddonsItem = "bf-control-tower"
-	AccountBillingPlanAddonsItemBfScim            AccountBillingPlanAddonsItem = "bf-scim"
-	AccountBillingPlanAddonsItemBfStorageProfiles AccountBillingPlanAddonsItem = "bf-storage-profiles"
+	AccountBillingPlanAddonBfAIUsage         AccountBillingPlanAddon = "bf-ai-usage"
+	AccountBillingPlanAddonBfAuditLog        AccountBillingPlanAddon = "bf-audit-log"
+	AccountBillingPlanAddonBfAuditLogSp      AccountBillingPlanAddon = "bf-audit-log-sp"
+	AccountBillingPlanAddonBfByok            AccountBillingPlanAddon = "bf-byok"
+	AccountBillingPlanAddonBfControlTower    AccountBillingPlanAddon = "bf-control-tower"
+	AccountBillingPlanAddonBfScim            AccountBillingPlanAddon = "bf-scim"
+	AccountBillingPlanAddonBfStorageProfiles AccountBillingPlanAddon = "bf-storage-profiles"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -52,10 +52,10 @@ type AccountAttributes struct {
 	// The list of allowed IP networks for IP fencing
 	AllowedIPs []string `json:"allowed-ips"`
 	// Enterprise addon features active for this account's billing plan.
-	BillingPlanAddons  *[]AccountBillingPlanAddonsItem `json:"billing-plan-addons"`
-	CreatedAt          time.Time                       `json:"created-at"`
-	LastLoginAttemptAt *time.Time                      `json:"last-login-attempt-at"`
-	LoginAttempts      *int                            `json:"login-attempts"`
+	BillingPlanAddons  *[]AccountBillingPlanAddon `json:"billing-plan-addons"`
+	CreatedAt          time.Time                  `json:"created-at"`
+	LastLoginAttemptAt *time.Time                 `json:"last-login-attempt-at"`
+	LoginAttempts      *int                       `json:"login-attempts"`
 	// The name of the account
 	Name string `json:"name"`
 	// The list of account's quotas

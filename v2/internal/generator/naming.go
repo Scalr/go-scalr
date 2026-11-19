@@ -2,6 +2,8 @@ package generator
 
 import (
 	"fmt"
+	"net/url"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -58,6 +60,48 @@ func (n namer) fixInitialisms(s string) string {
 		}
 	}
 	return strings.Join(words, "")
+}
+
+// enumValueName is the part of an enum constant's name derived from its value. Values
+// are named by their meaningful part: a URI by its fragment
+// ("http://www.w3.org/2001/04/xmldsig-more#rsa-sha256" → RSASHA256) and a range of
+// numbers with "To" ("00:00-04:00" → 0000To0400).
+func (n namer) enumValueName(v string) string {
+	if u, err := url.Parse(v); err == nil && u.Scheme != "" && u.Fragment != "" {
+		v = u.Fragment
+	}
+	return n.goName(numberRange.ReplaceAllString(v, "${1}To${2}"))
+}
+
+var numberRange = regexp.MustCompile(`(\d)-(\d)`)
+
+// elementTypeName names the enum type of an array field's elements after the singular of
+// the field: prefix + "environment-types" becomes prefix + EnvironmentType. A field name
+// that isn't a plural gets an "Item" suffix instead.
+func (n namer) elementTypeName(prefix, field string) string {
+	name := n.goName(field)
+	if s, ok := singular(name); ok {
+		return prefix + s
+	}
+	return prefix + name + "Item"
+}
+
+// singular reverses the regular English plural of a CamelCase name's last word:
+// EnvironmentTypes → EnvironmentType, Policies → Policy, Statuses → Status.
+// It reports false if the name doesn't look plural.
+func singular(name string) (string, bool) {
+	lower := strings.ToLower(name)
+	switch {
+	case strings.HasSuffix(lower, "ies"):
+		return name[:len(name)-3] + "y", true
+	case strings.HasSuffix(lower, "sses"), strings.HasSuffix(lower, "uses"), strings.HasSuffix(lower, "xes"),
+		strings.HasSuffix(lower, "ches"), strings.HasSuffix(lower, "shes"):
+		return name[:len(name)-2], true
+	case strings.HasSuffix(lower, "s") && !strings.HasSuffix(lower, "ss") && len(name) > 1:
+		return name[:len(name)-1], true
+	default:
+		return "", false
+	}
 }
 
 // splitWords splits a CamelCase identifier into words. A run of capitals is one word

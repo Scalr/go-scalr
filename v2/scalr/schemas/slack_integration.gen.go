@@ -8,16 +8,16 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// SlackIntegrationEventsItem represents the type for SlackIntegrationEventsItem
+// SlackIntegrationEvent represents the type for SlackIntegrationEvent
 
-type SlackIntegrationEventsItem string
+type SlackIntegrationEvent string
 
-// SlackIntegrationEventsItem constants
+// SlackIntegrationEvent constants
 const (
-	SlackIntegrationEventsItemDriftDetected       SlackIntegrationEventsItem = "drift_detected"
-	SlackIntegrationEventsItemRunApprovalRequired SlackIntegrationEventsItem = "run_approval_required"
-	SlackIntegrationEventsItemRunErrored          SlackIntegrationEventsItem = "run_errored"
-	SlackIntegrationEventsItemRunSuccess          SlackIntegrationEventsItem = "run_success"
+	SlackIntegrationEventDriftDetected       SlackIntegrationEvent = "drift_detected"
+	SlackIntegrationEventRunApprovalRequired SlackIntegrationEvent = "run_approval_required"
+	SlackIntegrationEventRunErrored          SlackIntegrationEvent = "run_errored"
+	SlackIntegrationEventRunSuccess          SlackIntegrationEvent = "run_success"
 )
 
 // SlackIntegrationRunMode represents the type for SlackIntegrationRunMode
@@ -72,7 +72,7 @@ type SlackIntegrationAttributes struct {
 	// Message from service that points to nature of a problem
 	ErrMessage *string `json:"err-message"`
 	// Events for which to get notifications.
-	Events []SlackIntegrationEventsItem `json:"events"`
+	Events []SlackIntegrationEvent `json:"events"`
 	// Whether to notify about success or failure from the apply step only
 	IsApplyOnly bool `json:"is-apply-only"`
 	// Name of Slack integration
@@ -297,7 +297,7 @@ type SlackIntegrationAttributesRequest struct {
 	// A Slack channel ID to which to send messages.
 	ChannelID *value.Value[string] `json:"channel-id,omitzero"`
 	// Events for which to get notifications.
-	Events *value.Value[[]SlackIntegrationEventsItem] `json:"events,omitzero"`
+	Events *value.Value[[]SlackIntegrationEvent] `json:"events,omitzero"`
 	// Whether to notify about success or failure from the apply step only
 	IsApplyOnly *value.Value[bool] `json:"is-apply-only,omitzero"`
 	// Name of Slack integration
