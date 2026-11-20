@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"math/rand"
 	"net"
@@ -28,7 +29,7 @@ type HTTPClient struct {
 	timeout           time.Duration
 	defaultHeaders    map[string]string
 	retryServerErrors bool
-	logger            Logger
+	logger            *slog.Logger
 	userAgent         string
 	sleep             func(context.Context, time.Duration) error // Waits between retries; replaced in tests
 }
@@ -50,10 +51,15 @@ func WithRetryServerErrors(retry bool) HTTPClientOption {
 	}
 }
 
-// WithLogger sets a custom logger for the HTTP client
-func WithLogger(logger Logger) HTTPClientOption {
+// WithLogger sets the logger the client reports request attempts (debug) and retries
+// (warn) to; the request context is passed along. Errors are returned, not logged.
+// By default nothing is logged. To log requests and responses on the wire, wrap the
+// transport of the client given to WithHTTPClient.
+func WithLogger(logger *slog.Logger) HTTPClientOption {
 	return func(c *HTTPClient) {
-		c.logger = logger
+		if logger != nil {
+			c.logger = logger
+		}
 	}
 }
 
@@ -147,8 +153,8 @@ func NewHTTPClient(baseURL, token string, opts ...HTTPClientOption) *HTTPClient 
 		timeout:        30 * time.Second,
 		httpClient:     &http.Client{Transport: transport},
 		defaultHeaders: make(map[string]string),
-		logger:         NewNoOpLogger(), // Default: no logging
-		userAgent:      UserAgent(),     // Default User-Agent
+		logger:         slog.New(slog.DiscardHandler),
+		userAgent:      UserAgent(), // Default User-Agent
 		sleep:          sleepContext,
 	}
 
@@ -207,11 +213,6 @@ func (c *HTTPClient) Do(
 	url := c.baseURL + path
 
 	// Log request start
-	c.logger.Debug("Starting HTTP request",
-		"method", method,
-		"path", path,
-		"url", sanitizeURL(url),
-	)
 
 	// Marshal the body once; retries reuse the same bytes.
 	var marshaledBody []byte
@@ -220,24 +221,13 @@ func (c *HTTPClient) Do(
 		var err error
 		marshaledBody, err = json.Marshal(body)
 		if err != nil {
-			c.logger.Error("Failed to marshal request body",
-				"error", err,
-				"method", method,
-				"path", path,
-			)
 			return nil, fmt.Errorf("failed to marshal request body: %w", err)
 		}
 		bodyReader = bytes.NewReader(marshaledBody)
 
-		c.logger.Debug("Request body prepared",
-			"method", method,
-			"path", path,
-			"bodySize", len(marshaledBody),
-		)
 	}
 
 	var lastErr error            // why the last attempt failed; returned once retries run out
-	var lastStatusCode int       // status of the last retried response, for logging
 	var retryAfter time.Duration // server-requested delay before the next attempt
 
 	for attempt := 0; attempt <= c.retryMax; attempt++ {
@@ -261,22 +251,16 @@ func (c *HTTPClient) Do(
 				}
 			}
 
-			// Log retry attempt
-			c.logger.Warn("Retrying HTTP request",
-				"attempt", attempt,
-				"maxRetries", c.retryMax,
+			c.logger.WarnContext(ctx, "retrying request",
 				"method", method,
 				"path", path,
-				"lastStatus", lastStatusCode,
-				"backoff", backoff.String(),
+				"attempt", attempt,
+				"max_retries", c.retryMax,
+				"backoff", backoff,
+				"error", lastErr,
 			)
 
 			if err := c.sleep(ctx, backoff); err != nil {
-				c.logger.Error("Request cancelled during retry backoff",
-					"method", method,
-					"path", path,
-					"error", err,
-				)
 				return nil, err
 			}
 
@@ -293,11 +277,6 @@ func (c *HTTPClient) Do(
 		req, err := http.NewRequestWithContext(attemptCtx, method, url, bodyReader)
 		if err != nil {
 			cancel()
-			c.logger.Error("Failed to create HTTP request",
-				"error", err,
-				"method", method,
-				"path", path,
-			)
 			return nil, fmt.Errorf("failed to create request: %w", err)
 		}
 
@@ -318,10 +297,7 @@ func (c *HTTPClient) Do(
 			req.Header.Set(key, value)
 		}
 
-		c.logger.Debug("Sending HTTP request",
-			"method", method,
-			"path", path,
-		)
+		c.logger.DebugContext(ctx, "sending request", "method", method, "path", path, "attempt", attempt)
 
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
@@ -331,29 +307,13 @@ func (c *HTTPClient) Do(
 				return nil, ctx.Err()
 			}
 			if !c.shouldRetryNetworkError(method, err) {
-				c.logger.Error("Non-retryable network error",
-					"error", err,
-					"method", method,
-					"path", path,
-				)
 				return nil, fmt.Errorf("request failed: %w", err)
 			}
 			lastErr = err
-			c.logger.Error("HTTP request failed",
-				"error", err,
-				"method", method,
-				"path", path,
-				"attempt", attempt,
-			)
 			continue
 		}
 
-		c.logger.Debug("Received HTTP response",
-			"method", method,
-			"path", path,
-			"status", resp.StatusCode,
-			"statusText", resp.Status,
-		)
+		c.logger.DebugContext(ctx, "received response", "method", method, "path", path, "status", resp.StatusCode)
 
 		if resp.StatusCode >= 400 {
 			// Decoding reads and closes the body, so the connection can be reused.
@@ -362,46 +322,18 @@ func (c *HTTPClient) Do(
 
 			if c.shouldRetry(method, resp.StatusCode) {
 				lastErr = apiErr
-				lastStatusCode = resp.StatusCode
 				retryAfter = apiErr.RetryAfter
-				c.logger.Warn("Retryable error response",
-					"method", method,
-					"path", path,
-					"status", resp.StatusCode,
-					"retryAfter", retryAfter.String(),
-					"error", apiErr,
-				)
 				continue
 			}
 
-			c.logger.Error("HTTP request returned error",
-				"method", method,
-				"path", path,
-				"status", resp.StatusCode,
-				"error", apiErr,
-			)
 			return nil, apiErr
 		}
-
-		c.logger.Info("HTTP request completed successfully",
-			"method", method,
-			"path", path,
-			"status", resp.StatusCode,
-			"attempts", attempt+1,
-		)
 
 		resp.Body = &cancelOnClose{ReadCloser: resp.Body, cancel: cancel}
 		return resp, nil
 	}
 
 	// All retries exhausted
-	c.logger.Error("HTTP request failed after all retries",
-		"method", method,
-		"path", path,
-		"maxRetries", c.retryMax,
-		"lastError", lastErr,
-		"lastStatus", lastStatusCode,
-	)
 
 	// lastErr keeps the type of the last failure (e.g. *TooManyRequestsError, *HTTPError)
 	// so callers can still match it with errors.Is/As.

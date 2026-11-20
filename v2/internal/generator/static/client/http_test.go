@@ -6,10 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -615,54 +618,76 @@ func TestHTTPClientCustomHeaders(t *testing.T) {
 	}
 }
 
-// TestHTTPClientLogger tests logging integration
+// TestHTTPClientLogger checks what the client logs: request attempts at debug level with
+// the request context, retries at warn level, and no error records for returned errors.
 func TestHTTPClientLogger(t *testing.T) {
+	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"data": {}}`))
+		if calls.Add(1) == 1 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
 	}))
 	defer server.Close()
 
-	// Create a mock logger to capture logs
-	mockLogger := &MockLogger{logs: make([]LogEntry, 0)}
-
-	client := NewHTTPClient(
-		server.URL,
-		"test-token",
-		WithRetryMax(0),
-		WithLogger(mockLogger),
+	rec := &recordingHandler{}
+	c := NewHTTPClient(server.URL, "secret-token",
+		WithLogger(slog.New(rec)),
+		WithRetryMax(1),
+		withSleepFunc(func(time.Duration) {}),
 	)
-
-	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
-	if err != nil {
-		t.Fatalf("Get() error: %v", err)
+	ctx := context.WithValue(context.Background(), ctxKey{}, "trace-1")
+	if _, err := c.Do(ctx, http.MethodGet, "/test", nil, nil); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
 	}
 
-	// Verify logs were generated
-	if len(mockLogger.logs) == 0 {
-		t.Error("Expected log entries, got none")
+	got := make([]string, 0, len(rec.records))
+	for _, r := range rec.records {
+		got = append(got, r.Level.String()+" "+r.Message)
 	}
-
-	// Should have Debug, Info logs at minimum
-	hasDebug := false
-	hasInfo := false
-	for _, log := range mockLogger.logs {
-		if log.Level == "Debug" {
-			hasDebug = true
+	want := []string{
+		"DEBUG sending request", "DEBUG received response", // 429
+		"WARN retrying request",
+		"DEBUG sending request", "DEBUG received response", // 404, returned as an error, not logged as one
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("records = %q, want %q", got, want)
+	}
+	for i, ctx := range rec.contexts {
+		if ctx.Value(ctxKey{}) != "trace-1" {
+			t.Errorf("record %d was logged without the request context", i)
 		}
-		if log.Level == "Info" {
-			hasInfo = true
-		}
 	}
-
-	if !hasDebug {
-		t.Error("Expected Debug log entries")
-	}
-
-	if !hasInfo {
-		t.Error("Expected Info log entries")
+	for _, r := range rec.records {
+		r.Attrs(func(a slog.Attr) bool {
+			if strings.Contains(a.Value.String(), "secret-token") {
+				t.Errorf("%q logged the token in %s", r.Message, a.Key)
+			}
+			return true
+		})
 	}
 }
+
+type ctxKey struct{}
+
+// recordingHandler is a slog.Handler that keeps every record and its context.
+type recordingHandler struct {
+	mu       sync.Mutex
+	records  []slog.Record
+	contexts []context.Context
+}
+
+func (h *recordingHandler) Enabled(context.Context, slog.Level) bool { return true }
+func (h *recordingHandler) Handle(ctx context.Context, r slog.Record) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.records = append(h.records, r)
+	h.contexts = append(h.contexts, ctx)
+	return nil
+}
+func (h *recordingHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
+func (h *recordingHandler) WithGroup(string) slog.Handler      { return h }
 
 // TestShouldRetry tests the shouldRetry logic
 func TestShouldRetry(t *testing.T) {
@@ -861,34 +886,6 @@ func TestUserAgentPreservedInWithHeader(t *testing.T) {
 	t.Logf("Preserved User-Agent: %s", capturedUA)
 }
 
-// MockLogger for testing
-type MockLogger struct {
-	logs []LogEntry
-}
-
-type LogEntry struct {
-	Level   string
-	Message string
-	KeyVals []interface{}
-}
-
-func (m *MockLogger) Debug(msg string, keysAndValues ...interface{}) {
-	m.logs = append(m.logs, LogEntry{"Debug", msg, keysAndValues})
-}
-
-func (m *MockLogger) Info(msg string, keysAndValues ...interface{}) {
-	m.logs = append(m.logs, LogEntry{"Info", msg, keysAndValues})
-}
-
-func (m *MockLogger) Warn(msg string, keysAndValues ...interface{}) {
-	m.logs = append(m.logs, LogEntry{"Warn", msg, keysAndValues})
-}
-
-func (m *MockLogger) Error(msg string, keysAndValues ...interface{}) {
-	m.logs = append(m.logs, LogEntry{"Error", msg, keysAndValues})
-}
-
-// TestIsRetryableNetworkError tests the network error classifier.
 func TestIsRetryableNetworkError(t *testing.T) {
 	tests := []struct {
 		name      string
