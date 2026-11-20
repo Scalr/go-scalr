@@ -5,7 +5,7 @@ SPEC_PATH ?= ../../fatmouse/taco/openapi/openapi-public.yml
 # Override SPEC_PATH to use another spec location: `SPEC_PATH=~/work/openapi-public.yml make generate`.
 # Used only when running generate locally — CI uses the committed openapi-public.yml.
 
-GOLANGCI_LINT_VERSION := v2.5.0
+GOLANGCI_LINT_VERSION := v2.15.0
 
 build: ## Build the generator
 	@echo "Building generator..."

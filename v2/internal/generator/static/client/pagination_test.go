@@ -86,7 +86,10 @@ func TestPaginate(t *testing.T) {
 
 	t.Run("break stops fetching", func(t *testing.T) {
 		f := &fakePages{pages: [][]int{{1, 2}, {3}}, next: func(p int) bool { return p < 2 }}
-		for range Paginate(ctx, 1, f.fetch) {
+		for _, err := range Paginate(ctx, 1, f.fetch) {
+			if err != nil {
+				t.Fatal(err)
+			}
 			break
 		}
 		if want := []int{1}; !slices.Equal(f.fetched, want) {

@@ -208,7 +208,10 @@ func (g *Generator) generatePlainSchema(
 				fmt.Sprintf("%s *value.Value[%s] `json:\"%s,omitzero\"`", goName, g.schemaToGoType(&base), name),
 			)
 		} else {
-			fields = append(fields, fmt.Sprintf("%s %s `json:\"%s,omitempty\"`", goName, g.schemaToGoType(prop.Value), name))
+			fields = append(
+				fields,
+				fmt.Sprintf("%s %s `json:\"%s,omitempty\"`", goName, g.schemaToGoType(prop.Value), name),
+			)
 		}
 	}
 
@@ -384,7 +387,9 @@ func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLev
 				if topLevelSchemas[elemName] {
 					elemName += "Nested"
 				}
-				data.NestedStructs = append(data.NestedStructs, g.buildNestedStruct(elemName, elemName, items, false)...)
+				data.NestedStructs = append(
+					data.NestedStructs,
+					g.buildNestedStruct(elemName, elemName, items, false)...)
 				responseType = "[]" + elemName
 				if attrRef.Value.Nullable {
 					responseType = "*" + responseType

@@ -488,7 +488,12 @@ func TestRequestBodies(t *testing.T) {
 
 	t.Run("plain JSON without envelope", func(t *testing.T) {
 		c, api := newClient(t, respond(http.StatusNoContent, ""))
-		if err := c.Widgets.Configure(ctx, "wg-1", &schemas.WidgetConfigRequest{Mode: value.Set("fast"), Retries: value.Set(3)}, nil); err != nil {
+		if err := c.Widgets.Configure(
+			ctx,
+			"wg-1",
+			&schemas.WidgetConfigRequest{Mode: value.Set("fast"), Retries: value.Set(3)},
+			nil,
+		); err != nil {
 			t.Fatalf("Configure: %v", err)
 		}
 		assertJSONEqual(t, api.last(t).Body, `{"mode": "fast", "retries": 3}`)
@@ -602,7 +607,7 @@ func TestResponseDecoding(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ListTags: %v", err)
 		}
-		var ids []string
+		ids := make([]string, 0, len(tags))
 		for _, tg := range tags {
 			ids = append(ids, tg.ID)
 		}
@@ -645,8 +650,9 @@ func TestPagination(t *testing.T) {
 
 	// requests describes each request as number/size/filter.
 	requests := func(api *fakeAPI) []string {
-		var got []string
-		for _, req := range api.recorded() {
+		recorded := api.recorded()
+		got := make([]string, 0, len(recorded))
+		for _, req := range recorded {
 			q := req.Query
 			got = append(got, q.Get("page[number]")+"/"+q.Get("page[size]")+"/"+q.Get("filter[name]"))
 		}
@@ -666,7 +672,14 @@ func TestPagination(t *testing.T) {
 
 	t.Run("iterator", func(t *testing.T) {
 		c, api := newClient(t, handler)
-		if got, want := ids(t, c.Widgets.List(context.Background(), opts)), []string{"wg-1", "wg-2", "wg-3"}; !slices.Equal(
+		if got, want := ids(
+			t,
+			c.Widgets.List(context.Background(), opts),
+		), []string{
+			"wg-1",
+			"wg-2",
+			"wg-3",
+		}; !slices.Equal(
 			got,
 			want,
 		) {
@@ -702,7 +715,10 @@ func TestPagination(t *testing.T) {
 
 	t.Run("iterator stops on break", func(t *testing.T) {
 		c, api := newClient(t, handler)
-		for range c.Widgets.List(context.Background(), opts) {
+		for _, err := range c.Widgets.List(context.Background(), opts) {
+			if err != nil {
+				t.Fatalf("List: %v", err)
+			}
 			break
 		}
 		if n := len(api.recorded()); n != 1 {
@@ -737,7 +753,7 @@ func TestPagination(t *testing.T) {
 func TestErrorResponses(t *testing.T) {
 	ctx := context.Background()
 	jsonAPIErrors := func(details ...string) string {
-		var errs []string
+		errs := make([]string, 0, len(details))
 		for _, d := range details {
 			errs = append(errs, `{"status": "422", "title": "Unprocessable Entity", "detail": "`+d+`",`+
 				` "source": {"pointer": "/data/attributes/`+strings.Fields(d)[0]+`"}}`)
@@ -764,7 +780,7 @@ func TestErrorResponses(t *testing.T) {
 			body:     jsonAPIErrors("name is required", "priority is invalid"),
 			sentinel: client.ErrUnprocessableEntity,
 			check: func(t *testing.T, apiErr *client.APIError) {
-				var pointers []string
+				pointers := make([]string, 0, len(apiErr.Errors))
 				for _, e := range apiErr.Errors {
 					pointers = append(pointers, e.Source.Pointer)
 				}
@@ -860,8 +876,9 @@ func TestPaginationStopsOnEmptyPage(t *testing.T) {
 	wantPages := []string{"1", "2"}
 
 	requestedPages := func(api *fakeAPI) []string {
-		var pages []string
-		for _, req := range api.recorded() {
+		recorded := api.recorded()
+		pages := make([]string, 0, len(recorded))
+		for _, req := range recorded {
 			pages = append(pages, req.Query.Get("page[number]"))
 		}
 		return pages
