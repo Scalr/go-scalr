@@ -1,7 +1,9 @@
 package client
 
 import (
+	"fmt"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"testing"
 )
@@ -92,68 +94,82 @@ func TestUserAgentWithApp(t *testing.T) {
 	}
 }
 
-// TestUserAgentFormat tests the exact format of User-Agent
+// TestUserAgentFormat checks the exact format of the User-Agent.
 func TestUserAgentFormat(t *testing.T) {
-	// Save original version
-	originalVersion := Version
-	Version = "1.0.0"
-	defer func() { Version = originalVersion }()
-
-	ua := UserAgent()
-
-	// Should match format: go-scalr/1.0.0 (Go 1.XX; os/arch)
-	parts := strings.Split(ua, " ")
-	if len(parts) < 2 {
-		t.Fatalf("User-Agent should have at least 2 parts, got: %s", ua)
+	want := fmt.Sprintf("go-scalr/%s (Go %s; %s/%s)", version(), runtime.Version(), runtime.GOOS, runtime.GOARCH)
+	if got := UserAgent(); got != want {
+		t.Errorf("UserAgent() = %q, want %q", got, want)
 	}
-
-	// First part: go-scalr/1.0.0
-	if parts[0] != "go-scalr/1.0.0" {
-		t.Errorf("First part should be 'go-scalr/1.0.0', got: %s", parts[0])
-	}
-
-	// Second part: (Go 1.XX; os/arch)
-	if !strings.HasPrefix(parts[1], "(Go") {
-		t.Errorf("Second part should start with '(Go', got: %s", parts[1])
-	}
-
-	if !strings.HasSuffix(ua, ")") {
-		t.Errorf("User-Agent should end with ')', got: %s", ua)
+	want = "terraform-provider-scalr/3.9.0 " + want
+	if got := UserAgentWithApp("terraform-provider-scalr", "3.9.0"); got != want {
+		t.Errorf("UserAgentWithApp() = %q, want %q", got, want)
 	}
 }
 
-// TestUserAgentWithAppFormat tests the exact format when combining with app
-func TestUserAgentWithAppFormat(t *testing.T) {
-	// Save original version
-	originalVersion := Version
-	Version = "1.0.0"
-	defer func() { Version = originalVersion }()
-
-	ua := UserAgentWithApp("terraform-provider-scalr", "3.9.0")
-
-	// Should match format: terraform-provider-scalr/3.9.0 go-scalr/1.0.0 (Go 1.XX; os/arch)
-	if !strings.HasPrefix(ua, "terraform-provider-scalr/3.9.0 go-scalr/1.0.0") {
-		t.Errorf("User-Agent should start with 'terraform-provider-scalr/3.9.0 go-scalr/1.0.0', got: %s", ua)
+func TestModuleVersion(t *testing.T) {
+	const pkg = "github.com/scalr/go-scalr/v2/scalr/client"
+	main := func(path, v string) debug.Module { return debug.Module{Path: path, Version: v} }
+	tests := []struct {
+		name string
+		info *debug.BuildInfo
+		want string
+	}{
+		{
+			name: "dependency release",
+			info: &debug.BuildInfo{
+				Main: main("github.com/scalr/terraform-provider-scalr", "(devel)"),
+				Deps: []*debug.Module{
+					{Path: "github.com/scalr/go-scalr", Version: "v0.0.0-20261026151055-a07ff943165d"},
+					{Path: "github.com/scalr/go-scalr/v2", Version: "v2.0.0"},
+				},
+			},
+			want: "v2.0.0",
+		},
+		{
+			name: "dependency pseudo-version",
+			info: &debug.BuildInfo{Main: main("example.com/app", ""), Deps: []*debug.Module{
+				{Path: "github.com/scalr/go-scalr/v2", Version: "v2.0.0-rc.4.0.20261116150020-4ed5643b0992"},
+			}},
+			want: "v2.0.0-rc.4.0.20261116150020-4ed5643b0992",
+		},
+		{
+			name: "replaced by a local directory",
+			info: &debug.BuildInfo{Main: main("example.com/app", ""), Deps: []*debug.Module{
+				{
+					Path:    "github.com/scalr/go-scalr/v2",
+					Version: "v2.0.0",
+					Replace: &debug.Module{Path: "../go-scalr/v2"},
+				},
+			}},
+			want: "(devel)",
+		},
+		{
+			name: "replaced by another version",
+			info: &debug.BuildInfo{Main: main("example.com/app", ""), Deps: []*debug.Module{
+				{
+					Path:    "github.com/scalr/go-scalr/v2",
+					Version: "v2.0.0",
+					Replace: &debug.Module{Path: "github.com/fork/go-scalr/v2", Version: "v2.0.1"},
+				},
+			}},
+			want: "v2.0.1",
+		},
+		{
+			name: "main module",
+			info: &debug.BuildInfo{Main: main("github.com/scalr/go-scalr/v2", "(devel)")},
+			want: "(devel)",
+		},
+		{
+			name: "not found",
+			info: &debug.BuildInfo{Main: main("example.com/app", "")},
+			want: "unknown",
+		},
 	}
-
-	// Should have both application and client info
-	parts := strings.Split(ua, " ")
-	if len(parts) < 3 {
-		t.Errorf("User-Agent should have at least 3 parts, got: %s", ua)
-	}
-
-	// First part: application
-	if parts[0] != "terraform-provider-scalr/3.9.0" {
-		t.Errorf("First part should be 'terraform-provider-scalr/3.9.0', got: %s", parts[0])
-	}
-
-	// Second part: client
-	if parts[1] != "go-scalr/1.0.0" {
-		t.Errorf("Second part should be 'go-scalr/1.0.0', got: %s", parts[1])
-	}
-
-	// Third part onwards: (Go version; os/arch)
-	if !strings.HasPrefix(parts[2], "(Go") {
-		t.Errorf("Third part should start with '(Go', got: %s", parts[2])
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := moduleVersion(tt.info, pkg); got != tt.want {
+				t.Errorf("moduleVersion() = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

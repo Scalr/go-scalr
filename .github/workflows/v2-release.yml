@@ -277,16 +277,6 @@ jobs:
           fi
           echo "api_version=$API_VERSION" >> $GITHUB_OUTPUT
 
-      - name: Update version.go
-        run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          cat > v2/internal/generator/static/client/version.go <<EOF
-          package client
-
-          // Version is the current version of the client.
-          var Version = "v${VERSION}"
-          EOF
-
       - name: Update .version.yml
         run: |
           VERSION="${{ steps.version.outputs.version }}"
