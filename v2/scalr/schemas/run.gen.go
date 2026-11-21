@@ -10,6 +10,20 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
+// RunAITool represents the type for RunAITool
+
+type RunAITool string
+
+// RunAITool constants
+const (
+	RunAIToolClaudeCode RunAITool = "claude-code"
+	RunAIToolCodex      RunAITool = "codex"
+	RunAIToolCopilot    RunAITool = "copilot"
+	RunAIToolCursor     RunAITool = "cursor"
+	RunAIToolGemini     RunAITool = "gemini"
+	RunAIToolOther      RunAITool = "other"
+)
+
 // RunActor represents the type for RunActor
 // The category of the principal that created the run, determined by Scalr from the request credentials and client headers. The identity itself is the `created-by` relationship.
 type RunActor string
@@ -81,6 +95,10 @@ type Run struct {
 
 // RunAttributes holds the attributes for Run (response)
 type RunAttributes struct {
+	// Whether the commit messages of the run's VCS revision carry the markers of AI coding tools, such as a `Co-authored-by` trailer of an AI tool. Scalr detects the markers when it receives the commits and copies the result to the run when the run is created. `null` when unknown, for example when the run has no VCS revision, or Scalr could not list all its commits and found no markers in the listed ones. Commit authors write these markers themselves, so the value is informational, not a security control.
+	AIAssisted *bool `json:"ai-assisted"`
+	// The AI coding tools whose markers the commit messages of the run's VCS revision carry, in a fixed order. Empty unless `ai-assisted` is `true`. If Scalr could only read part of the commit range, this list may be incomplete. Commit authors write these markers themselves.
+	AITools []RunAITool `json:"ai-tools"`
 	// The category of the principal that created the run, determined by Scalr from the request credentials and client headers. The identity itself is the `created-by` relationship.
 	Actor RunActor `json:"actor"`
 	// The UTC datetime at which the Apply should be queued.

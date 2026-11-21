@@ -8229,6 +8229,36 @@ components:
               - scalr-system
               readOnly: true
               type: string
+            ai-assisted:
+              description: |-
+                Whether the commit messages of the run's VCS revision carry the markers of AI coding
+                tools, such as a `Co-authored-by` trailer of an AI tool. Scalr detects the markers
+                when it receives the commits and copies the result to the run when the run is
+                created. `null` when unknown, for example when the run has no VCS revision, or Scalr
+                could not list all its commits and found no markers in the listed ones. Commit
+                authors write these markers themselves, so the value is informational, not a
+                security control.
+              nullable: true
+              readOnly: true
+              type: boolean
+            ai-tools:
+              default: []
+              description: |-
+                The AI coding tools whose markers the commit messages of the run's VCS revision carry,
+                in a fixed order. Empty unless `ai-assisted` is `true`. If Scalr could only read part of
+                the commit range, this list may be incomplete. Commit authors write these markers
+                themselves.
+              items:
+                enum:
+                - claude-code
+                - codex
+                - copilot
+                - cursor
+                - gemini
+                - other
+                type: string
+              readOnly: true
+              type: array
             apply-at:
               description: The UTC datetime at which the Apply should be queued.
               format: date-time
