@@ -202,7 +202,7 @@ jobs:
         with:
           go-version-file: 'v2/.go-version'
           cache: true
-          cache-dependency-path: v2/go.sum
+          cache-dependency-path: v2/gen/go.sum
 
       - name: Checkout fatmouse
         if: inputs.fatmouse-ref != ''
@@ -297,8 +297,8 @@ jobs:
         uses: golangci/golangci-lint-action@v8
         with:
           version: v2.15.0
-          working-directory: v2
-          args: --config=.golangci.yml cmd/... internal/...
+          working-directory: v2/gen
+          args: --config=../.golangci.yml ./...
 
       - name: Run unit tests
         run: cd v2 && make test

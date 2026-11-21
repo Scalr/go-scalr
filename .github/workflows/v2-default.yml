@@ -30,14 +30,14 @@ jobs:
         with:
           go-version-file: 'v2/.go-version'
           cache: true
-          cache-dependency-path: v2/go.sum
+          cache-dependency-path: v2/gen/go.sum
 
       - name: golangci-lint
         uses: golangci/golangci-lint-action@82606bf257cbaff209d206a39f5134f0cfbfd2ee # v9.2.1
         with:
           version: v2.15.0
-          working-directory: v2
-          args: --config=.golangci.yml cmd/... internal/...
+          working-directory: v2/gen
+          args: --config=../.golangci.yml ./...
 
       - name: Validate Generated Client
         run: |
@@ -55,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # v2/go.mod: its go directive, the oldest Go consumers may build with (oldest supported release).
+        # v2/go.mod: its go directive (v2/gen/go.mod matches it), the oldest Go consumers may build with (oldest supported release).
         # v2/.go-version: the development toolchain.
         go-version-file: ['v2/go.mod', 'v2/.go-version']
 
@@ -68,7 +68,7 @@ jobs:
         with:
           go-version-file: ${{ matrix.go-version-file }}
           cache: true
-          cache-dependency-path: v2/go.sum
+          cache-dependency-path: v2/gen/go.sum
 
       - name: Run Unit Tests
         run: cd v2 && make test

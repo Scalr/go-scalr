@@ -7,33 +7,38 @@ SPEC_PATH ?= ../../fatmouse/taco/openapi/openapi-public.yml
 
 GOLANGCI_LINT_VERSION := v2.15.0
 
+# The generator is a separate module (gen/), so its dependencies stay out of the client module.
+GEN := go -C gen
+
 build: ## Build the generator
 	@echo "Building generator..."
-	@go build -o bin/scalr-gen ./cmd/scalr-gen
+	@$(GEN) build -o ../bin/scalr-gen ./cmd/scalr-gen
 	@echo "✓ Built bin/scalr-gen"
 
-generate: ## Generate public API client from OpenAPI spec
+generate: build ## Generate public API client from OpenAPI spec
 	@if [ -f "$(SPEC_PATH)" ]; then \
 		cp "$(SPEC_PATH)" openapi-public.yml && \
 		echo "✓ Updated openapi-public.yml from $(SPEC_PATH)"; \
 	fi
-	@go run ./cmd/scalr-gen --spec=openapi-public.yml --package=scalr
-	@go generate ./internal/gentest
-	@go build ./scalr/... ./internal/gentest/...
+	@bin/scalr-gen --spec=openapi-public.yml --package=scalr
+	@$(GEN) generate ./internal/gentest
+	@go build ./...
+	@$(GEN) build ./internal/gentest/...
 	@echo "✓ Generated code compiles"
 
 test: ## Run tests
 	# E.g. `TESTARGS="-run TestFoo" make test`
 	@echo "Running tests..."
-	@go test -race -v $(TESTARGS) ./internal/...
+	@$(GEN) test -race -v $(TESTARGS) ./...
+	@go vet ./...
 
 lint: ## Run linter
 	@echo "Running linter..."
-	@golangci-lint run cmd/... internal/...
+	@cd gen && golangci-lint run --config=../.golangci.yml ./...
 
 fmt: ## Run formatter
 	@echo "Formatting code..."
-	@golangci-lint fmt cmd/... internal/...
+	@cd gen && golangci-lint fmt --config=../.golangci.yml ./...
 
 install-tools: ## Install required development tools (run once after cloning)
 	@curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh \
