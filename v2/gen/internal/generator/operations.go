@@ -4,7 +4,6 @@ import (
 	"bytes"
 	_ "embed"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -68,13 +67,7 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 	}
 
 	for resource, ops := range resourceOps {
-		resourceDir := filepath.Join(outputDir, packageName(resource))
-		if err := os.MkdirAll(resourceDir, 0755); err != nil {
-			return fmt.Errorf("failed to create directory %s: %w", resourceDir, err)
-		}
-
-		fileName := strcase.ToSnake(resource) + ".gen.go"
-		filePath := filepath.Join(resourceDir, fileName)
+		filePath := filepath.Join(outputDir, packageName(resource), strcase.ToSnake(resource)+".gen.go")
 
 		// Sort operations by name
 		sort.Slice(ops, func(i, j int) bool {
@@ -93,8 +86,8 @@ func (g *Generator) generateOperations(doc *openapi3.T, outputDir string) error 
 			return fmt.Errorf("failed to execute template for %s: %w", resource, err)
 		}
 
-		if err := os.WriteFile(filePath, buf.Bytes(), 0644); err != nil {
-			return fmt.Errorf("failed to write %s: %w", fileName, err)
+		if err := g.emit(filePath, buf.Bytes()); err != nil {
+			return err
 		}
 	}
 

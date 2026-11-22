@@ -4,14 +4,11 @@ import (
 	"fmt"
 	"log"
 	"net/url"
-	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"golang.org/x/tools/imports"
 )
 
 // Generator generates Go API client from OpenAPI specs
@@ -24,6 +21,8 @@ type Generator struct {
 	basePath        string            // /api/iacp/v3
 	serverVariable  string
 	preferHeader    string // Value for Prefer header if required
+
+	files map[string][]byte // Generated files by path relative to outputDir, see emit
 }
 
 // New creates a generator that writes the client into outputDir.
@@ -37,10 +36,14 @@ func New(outputDir, importPath string, naming NamingConfig) *Generator {
 		importPath:      importPath,
 		pkgName:         path.Base(importPath),
 		typeToSchemaMap: make(map[string]string),
+		files:           make(map[string][]byte),
 	}
 }
 
-// Generate generates the API client
+// Generate generates the API client.
+//
+// The whole client is generated and formatted in memory first; the output directory is
+// only changed once that succeeded, so a failed run leaves it as it was.
 func (g *Generator) Generate(specPath string) error {
 	log.Printf("Reading OpenAPI spec from %s", specPath)
 
@@ -58,8 +61,16 @@ func (g *Generator) Generate(specPath string) error {
 	if err != nil {
 		return fmt.Errorf("failed to load spec: %w", err)
 	}
+	if doc.Components == nil {
+		doc.Components = &openapi3.Components{} // optional in the spec, assumed below
+	}
 
 	log.Printf("Loaded %d schemas, %d paths", len(doc.Components.Schemas), len(doc.Paths.Map()))
+
+	// Examples don't affect the generated code (and external ones aren't even loaded, see above).
+	if err := doc.Validate(loader.Context, openapi3.DisableExamplesValidation()); err != nil {
+		return fmt.Errorf("invalid spec: %w", err)
+	}
 
 	if err := g.names.normalizeSchemaNames(doc); err != nil {
 		return fmt.Errorf("failed to normalize schema names: %w", err)
@@ -74,109 +85,37 @@ func (g *Generator) Generate(specPath string) error {
 		log.Printf("Detected \"Prefer\" header: %q", g.preferHeader)
 	}
 
-	log.Printf("Preparing output directory: %s", g.outputDir)
-	if err := g.cleanGeneratedFiles(g.outputDir); err != nil {
-		return fmt.Errorf("failed to clean generated files: %w", err)
-	}
-
-	if err := os.MkdirAll(g.outputDir, 0755); err != nil {
-		return fmt.Errorf("failed to create output directory: %w", err)
-	}
-
-	schemasDir := filepath.Join(g.outputDir, "schemas")
-	if err := os.MkdirAll(schemasDir, 0755); err != nil {
-		return fmt.Errorf("failed to create schemas directory: %w", err)
-	}
-
 	log.Println("Generating schemas...")
-	if err := g.generateSchemas(doc, schemasDir); err != nil {
+	if err := g.generateSchemas(doc, "schemas"); err != nil {
 		return fmt.Errorf("failed to generate schemas: %w", err)
 	}
 
-	opsDir := filepath.Join(g.outputDir, "ops")
 	log.Println("Generating operations...")
-	if err := g.generateOperations(doc, opsDir); err != nil {
+	if err := g.generateOperations(doc, "ops"); err != nil {
 		return fmt.Errorf("failed to generate operations: %w", err)
 	}
 
 	log.Println("Generating main client...")
-	if err := g.generateClient(doc, g.outputDir); err != nil {
+	if err := g.generateClient(doc, "."); err != nil {
 		return fmt.Errorf("failed to generate client: %w", err)
 	}
 
 	log.Println("Generating common files...")
-	if err := g.generateStatic(g.outputDir); err != nil {
+	if err := g.generateStatic("."); err != nil {
 		return fmt.Errorf("failed to generate common files: %w", err)
 	}
 
 	log.Println("Formatting generated code...")
-	if err := g.formatCode(g.outputDir); err != nil {
+	if err := g.formatOutput(); err != nil {
 		return fmt.Errorf("failed to format code: %w", err)
 	}
 
+	log.Printf("Writing %d files to %s", len(g.files), g.outputDir)
+	if err := g.writeOutput(); err != nil {
+		return fmt.Errorf("failed to write output: %w", err)
+	}
+
 	log.Println("Generation completed.")
-	return nil
-}
-
-// formatCode runs goimports on all generated Go files
-func (g *Generator) formatCode(dir string) error {
-	return filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-
-		if info.IsDir() || !strings.HasSuffix(path, ".gen.go") {
-			return nil
-		}
-
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-
-		formatted, err := imports.Process(path, content, nil)
-		if err != nil {
-			return fmt.Errorf("syntax error in generated file %s: %w", filepath.Base(path), err)
-		}
-
-		return os.WriteFile(path, formatted, info.Mode())
-	})
-}
-
-// cleanGeneratedFiles removes all *.gen.go files under dir, then the directories left
-// empty (e.g. packages that were renamed or dropped), without touching anything else.
-// Safe to call even if dir does not exist yet.
-func (g *Generator) cleanGeneratedFiles(dir string) error {
-	var dirs []string
-	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			if os.IsNotExist(err) {
-				return nil
-			}
-			return err
-		}
-		if info.IsDir() {
-			if path != dir {
-				dirs = append(dirs, path)
-			}
-			return nil
-		}
-		if strings.HasSuffix(path, ".gen.go") {
-			return os.Remove(path)
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	// Deepest first, so parents emptied by removing their children go too.
-	for i := len(dirs) - 1; i >= 0; i-- {
-		if entries, err := os.ReadDir(dirs[i]); err == nil && len(entries) == 0 {
-			if err := os.Remove(dirs[i]); err != nil {
-				return err
-			}
-		}
-	}
 	return nil
 }
 

@@ -15,16 +15,20 @@ build: ## Build the generator
 	@$(GEN) build -o ../bin/scalr-gen ./cmd/scalr-gen
 	@echo "✓ Built bin/scalr-gen"
 
+# The spec at SPEC_PATH replaces openapi-public.yml only once the client generated from it compiles.
 generate: build ## Generate public API client from OpenAPI spec
-	@if [ -f "$(SPEC_PATH)" ]; then \
-		cp "$(SPEC_PATH)" openapi-public.yml && \
-		echo "✓ Updated openapi-public.yml from $(SPEC_PATH)"; \
+	@set -e; \
+	spec=openapi-public.yml; \
+	if [ -f "$(SPEC_PATH)" ]; then spec="$(SPEC_PATH)"; fi; \
+	bin/scalr-gen --spec="$$spec" --package=scalr; \
+	$(GEN) generate ./internal/gentest; \
+	go build ./...; \
+	$(GEN) build ./internal/gentest/...; \
+	echo "✓ Generated code compiles"; \
+	if [ "$$spec" != openapi-public.yml ]; then \
+		cp "$$spec" openapi-public.yml; \
+		echo "✓ Updated openapi-public.yml from $$spec"; \
 	fi
-	@bin/scalr-gen --spec=openapi-public.yml --package=scalr
-	@$(GEN) generate ./internal/gentest
-	@go build ./...
-	@$(GEN) build ./internal/gentest/...
-	@echo "✓ Generated code compiles"
 
 test: ## Run tests
 	# E.g. `TESTARGS="-run TestFoo" make test`

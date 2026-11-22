@@ -5,7 +5,6 @@ import (
 	_ "embed"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -105,8 +104,7 @@ func (g *Generator) generateSchemas(doc *openapi3.T, outputDir string) error {
 			continue
 		}
 
-		fileName := strcase.ToSnake(name) + ".gen.go"
-		filePath := filepath.Join(outputDir, fileName)
+		filePath := filepath.Join(outputDir, strcase.ToSnake(name)+".gen.go")
 
 		data := g.buildSchemaData(name, schemaRef.Value, topLevelSchemas)
 
@@ -115,8 +113,8 @@ func (g *Generator) generateSchemas(doc *openapi3.T, outputDir string) error {
 			return fmt.Errorf("failed to execute template for %s: %w", name, err)
 		}
 
-		if err := os.WriteFile(filePath, buf.Bytes(), 0644); err != nil {
-			return fmt.Errorf("failed to write %s: %w", fileName, err)
+		if err := g.emit(filePath, buf.Bytes()); err != nil {
+			return err
 		}
 	}
 
@@ -228,7 +226,7 @@ func (g *Generator) generatePlainSchema(
 	if err != nil {
 		return fmt.Errorf("failed to execute plain schema template for %s: %w", typeName, err)
 	}
-	return os.WriteFile(filepath.Join(outputDir, strcase.ToSnake(typeName)+".gen.go"), buf.Bytes(), 0o644)
+	return g.emit(filepath.Join(outputDir, strcase.ToSnake(typeName)+".gen.go"), buf.Bytes())
 }
 
 // isResourceSchema checks if a schema is a JSON:API resource

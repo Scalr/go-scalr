@@ -5,7 +5,6 @@ import (
 	"bytes"
 	_ "embed"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -63,12 +62,7 @@ func (g *Generator) generateClient(doc *openapi3.T, outputDir string) error {
 		return fmt.Errorf("failed to execute template: %w", err)
 	}
 
-	filePath := filepath.Join(outputDir, "client.gen.go")
-	if err := os.WriteFile(filePath, buf.Bytes(), 0644); err != nil {
-		return fmt.Errorf("failed to write client.gen.go: %w", err)
-	}
-
-	return nil
+	return g.emit(filepath.Join(outputDir, "client.gen.go"), buf.Bytes())
 }
 
 // MainClientData holds template data for the main client
