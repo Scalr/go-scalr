@@ -4,12 +4,24 @@ linters:
   default: standard
   enable:
     - bodyclose       # HTTP response body is closed
+    - depguard        # The client module has no dependencies (see settings)
     - errorlint       # Correct errors.Is/As/wrapping (not bare !=)
     - forcetypeassert # No unchecked type assertions
     - gocritic        # Compound operators, if-else→switch, and more
     - prealloc        # Pre-allocate slices where length is known
     - revive          # Naming conventions, godoc, shadowed builtins
     - unconvert       # Remove unnecessary type conversions
+  settings:
+    depguard:
+      rules:
+        # The static sources are copied into the client module, which must stay free of
+        # dependencies: they may import only the standard library and each other.
+        client-module-has-no-dependencies:
+          files:
+            - "**/gen/internal/generator/static/**"
+          allow:
+            - $gostd
+            - github.com/scalr/go-scalr/v2/gen/internal/generator/static
   exclusions:
     rules:
       # Error-path tests return (nil, err) — the response body is nil, nothing to close.
@@ -19,12 +31,21 @@ linters:
 
 formatters:
   enable:
+    - gofumpt
+    - gci
     - golines
-    - goimports
   settings:
+    gofumpt:
+      # The generator formats its output with the same gofumpt version and rules
+      # (gen/internal/generator/output.go); keep them in sync with golangci-lint's.
+      extra:
+        group-params: true
+        clothe-returns: true
+    gci:
+      sections:
+        - standard
+        - default
+        - localmodule
     golines:
       max-len: 120
       tab-len: 4
-    goimports:
-      local-prefixes:
-        - github.com/scalr/go-scalr/v2

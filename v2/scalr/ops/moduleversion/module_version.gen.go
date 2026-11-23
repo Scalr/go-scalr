@@ -269,5 +269,4 @@ func (c *Client) Resync(ctx context.Context, moduleVersion string, opts *ResyncO
 
 // ResyncOptions holds the optional parameters of Resync. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ResyncOptions struct {
-}
+type ResyncOptions struct{}

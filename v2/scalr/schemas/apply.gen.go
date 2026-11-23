@@ -75,7 +75,7 @@ func (r ApplyRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "applies"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ApplyAttributesRequest holds the attributes for Apply (request)

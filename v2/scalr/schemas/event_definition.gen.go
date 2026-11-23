@@ -38,7 +38,7 @@ func (r EventDefinitionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "event-definitions"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // EventDefinitionAttributesRequest holds the attributes for EventDefinition (request)

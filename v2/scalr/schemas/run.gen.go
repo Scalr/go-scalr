@@ -450,7 +450,7 @@ func (r RunRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "runs"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // RunAttributesRequest holds the attributes for Run (request)

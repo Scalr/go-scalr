@@ -60,8 +60,7 @@ func (c *Client) AssumeServiceAccount(ctx context.Context, req *schemas.AssumeSe
 
 // AssumeServiceAccountOptions holds the optional parameters of AssumeServiceAccount. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AssumeServiceAccountOptions struct {
-}
+type AssumeServiceAccountOptions struct{}
 
 // createRaw sends the Create request and returns the undecoded response; the caller closes its body.
 func (c *Client) createRaw(ctx context.Context, req *schemas.AccessTokenRequest, opts *CreateOptions) (*http.Response, error) {
@@ -285,8 +284,7 @@ func (c *Client) Delete(ctx context.Context, accessToken string, opts *DeleteOpt
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, accessToken string, opts *GetOptions) (*http.Response, error) {

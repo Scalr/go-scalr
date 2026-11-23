@@ -74,7 +74,7 @@ func (r SlackConnectionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "slack-connections"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // SlackConnectionAttributesRequest holds the attributes for SlackConnection (request)

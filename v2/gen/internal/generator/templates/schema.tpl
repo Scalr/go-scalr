@@ -5,7 +5,7 @@ package schemas
 import (
 	"encoding/json"
 	"time"
-	
+
 	"{{ .ImportPath }}/internal/jsonapi"
 	"{{ .ImportPath }}/value"
 )
@@ -145,7 +145,7 @@ func (r {{ .Name }}Request) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "{{ .TypeName }}"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 {{if .Attributes}}

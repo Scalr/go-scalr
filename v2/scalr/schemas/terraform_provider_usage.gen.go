@@ -38,7 +38,7 @@ func (r TerraformProviderUsageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "tf-provider-usages"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // TerraformProviderUsageAttributesRequest holds the attributes for TerraformProviderUsage (request)

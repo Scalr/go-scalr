@@ -101,7 +101,7 @@ func (r UserInviteRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "users"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // UserInviteAttributesRequest holds the attributes for UserInvite (request)

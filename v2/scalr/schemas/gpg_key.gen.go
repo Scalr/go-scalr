@@ -47,7 +47,7 @@ func (r GPGKeyRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "gpg-keys"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // GPGKeyAttributesRequest holds the attributes for GPGKey (request)

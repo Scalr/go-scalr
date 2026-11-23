@@ -315,7 +315,7 @@ func (r EnvironmentRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "environments"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // EnvironmentAttributesRequest holds the attributes for Environment (request)

@@ -120,7 +120,7 @@ func (r UserRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "users"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // UserAttributesRequest holds the attributes for User (request)

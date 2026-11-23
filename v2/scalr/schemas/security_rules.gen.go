@@ -48,7 +48,7 @@ func (r SecurityRulesRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "security-rules"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // SecurityRulesAttributesRequest holds the attributes for SecurityRules (request)

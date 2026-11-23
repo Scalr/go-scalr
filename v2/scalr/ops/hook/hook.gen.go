@@ -67,8 +67,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.HookRequest, opts *Cre
 
 // CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateOptions struct {
-}
+type CreateOptions struct{}
 
 // deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteRaw(ctx context.Context, hook string, opts *DeleteOptions) (*http.Response, error) {
@@ -98,8 +97,7 @@ func (c *Client) Delete(ctx context.Context, hook string, opts *DeleteOptions) e
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, hook string, opts *GetOptions) (*http.Response, error) {
@@ -363,8 +361,7 @@ func (c *Client) Resync(ctx context.Context, hook string, opts *ResyncOptions) e
 
 // ResyncOptions holds the optional parameters of Resync. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ResyncOptions struct {
-}
+type ResyncOptions struct{}
 
 // updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
 func (c *Client) updateRaw(ctx context.Context, hook string, req *schemas.HookRequest, opts *UpdateOptions) (*http.Response, error) {
@@ -410,5 +407,4 @@ func (c *Client) Update(ctx context.Context, hook string, req *schemas.HookReque
 
 // UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateOptions struct {
-}
+type UpdateOptions struct{}

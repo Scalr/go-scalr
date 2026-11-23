@@ -67,8 +67,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.AWSEventBridgeIntegrat
 
 // CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateOptions struct {
-}
+type CreateOptions struct{}
 
 // deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteRaw(ctx context.Context, awsEventBridgeIntegration string, opts *DeleteOptions) (*http.Response, error) {
@@ -97,8 +96,7 @@ func (c *Client) Delete(ctx context.Context, awsEventBridgeIntegration string, o
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, awsEventBridgeIntegration string, opts *GetOptions) (*http.Response, error) {
@@ -142,8 +140,7 @@ func (c *Client) Get(ctx context.Context, awsEventBridgeIntegration string, opts
 
 // GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetOptions struct {
-}
+type GetOptions struct{}
 
 // listRaw sends the List request and returns the undecoded response; the caller closes its body.
 func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
@@ -306,5 +303,4 @@ func (c *Client) Update(ctx context.Context, awsEventBridgeIntegration string, r
 
 // UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateOptions struct {
-}
+type UpdateOptions struct{}

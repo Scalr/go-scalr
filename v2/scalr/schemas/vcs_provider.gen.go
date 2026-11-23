@@ -213,7 +213,7 @@ func (r VCSProviderRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "vcs-providers"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // VCSProviderAttributesRequest holds the attributes for VCSProvider (request)

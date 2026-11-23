@@ -107,7 +107,7 @@ func (r RoleRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "roles"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // RoleAttributesRequest holds the attributes for Role (request)

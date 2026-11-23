@@ -56,8 +56,7 @@ func (c *Client) Get(ctx context.Context, opts *GetOptions) (*schemas.SecurityRu
 
 // GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetOptions struct {
-}
+type GetOptions struct{}
 
 // updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
 func (c *Client) updateRaw(ctx context.Context, req *schemas.SecurityRulesRequest, opts *UpdateOptions) (*http.Response, error) {
@@ -96,5 +95,4 @@ func (c *Client) Update(ctx context.Context, req *schemas.SecurityRulesRequest, 
 
 // UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateOptions struct {
-}
+type UpdateOptions struct{}

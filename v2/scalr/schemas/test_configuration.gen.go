@@ -116,7 +116,7 @@ func (r TestConfigurationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "test-configurations"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // TestConfigurationAttributesRequest holds the attributes for TestConfiguration (request)

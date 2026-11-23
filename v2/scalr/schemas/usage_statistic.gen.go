@@ -82,7 +82,7 @@ func (r UsageStatisticRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "usage-statistics"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // UsageStatisticAttributesRequest holds the attributes for UsageStatistic (request)

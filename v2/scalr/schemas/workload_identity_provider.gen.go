@@ -100,7 +100,7 @@ func (r WorkloadIdentityProviderRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "workload-identity-providers"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // WorkloadIdentityProviderAttributesRequest holds the attributes for WorkloadIdentityProvider (request)
@@ -114,8 +114,7 @@ type WorkloadIdentityProviderAttributesRequest struct {
 }
 
 // WorkloadIdentityProviderRelationshipsRequest holds the relationships for WorkloadIdentityProvider (request)
-type WorkloadIdentityProviderRelationshipsRequest struct {
-}
+type WorkloadIdentityProviderRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r WorkloadIdentityProviderRelationshipsRequest) MarshalJSON() ([]byte, error) {

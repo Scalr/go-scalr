@@ -203,7 +203,7 @@ func (r PolicyGroupRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "policy-groups"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // PolicyGroupAttributesRequest holds the attributes for PolicyGroup (request)

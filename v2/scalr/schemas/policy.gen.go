@@ -94,7 +94,7 @@ func (r PolicyRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "policies"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // PolicyAttributesRequest holds the attributes for Policy (request)
@@ -104,8 +104,7 @@ type PolicyAttributesRequest struct {
 }
 
 // PolicyRelationshipsRequest holds the relationships for Policy (request)
-type PolicyRelationshipsRequest struct {
-}
+type PolicyRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r PolicyRelationshipsRequest) MarshalJSON() ([]byte, error) {

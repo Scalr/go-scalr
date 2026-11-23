@@ -65,8 +65,7 @@ func (c *Client) Get(ctx context.Context, softwareVersion string, opts *GetOptio
 
 // GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetOptions struct {
-}
+type GetOptions struct{}
 
 // listRaw sends the List request and returns the undecoded response; the caller closes its body.
 func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {

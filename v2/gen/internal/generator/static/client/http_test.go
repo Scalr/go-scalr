@@ -140,7 +140,6 @@ func TestHTTPClientGet(t *testing.T) {
 
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(0))
 	resp, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
-
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
 	}
@@ -174,7 +173,6 @@ func TestHTTPClientPost(t *testing.T) {
 
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(0))
 	resp, err := client.Do(context.Background(), http.MethodPost, "/test", map[string]string{"name": "test"}, nil)
-
 	if err != nil {
 		t.Fatalf("Post() error: %v", err)
 	}
@@ -197,7 +195,6 @@ func TestHTTPClientPatch(t *testing.T) {
 
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(0))
 	resp, err := client.Do(context.Background(), http.MethodPatch, "/test", map[string]string{"name": "updated"}, nil)
-
 	if err != nil {
 		t.Fatalf("Patch() error: %v", err)
 	}
@@ -220,7 +217,6 @@ func TestHTTPClientDelete(t *testing.T) {
 
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(0))
 	resp, err := client.Do(context.Background(), http.MethodDelete, "/test", nil, nil)
-
 	if err != nil {
 		t.Fatalf("Delete() error: %v", err)
 	}
@@ -267,7 +263,6 @@ func TestHTTPClientDeleteWithBody(t *testing.T) {
 		},
 	}
 	resp, err := client.Do(context.Background(), http.MethodDelete, "/test", body, nil)
-
 	if err != nil {
 		t.Fatalf("Delete() error: %v", err)
 	}
@@ -351,7 +346,6 @@ func TestHTTPClientRetryOn429(t *testing.T) {
 	// Use mock sleep to make test fast
 	client := NewHTTPClient(server.URL, "test-token", WithRetryMax(5), withSleepFunc(func(time.Duration) {}))
 	resp, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
-
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
 	}
@@ -455,7 +449,6 @@ func TestHTTPClientRetryOn5xx(t *testing.T) {
 		withSleepFunc(func(time.Duration) {}),
 	)
 	resp, err := client.Do(context.Background(), http.MethodGet, "/test", nil, nil)
-
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
 	}
@@ -612,7 +605,6 @@ func TestHTTPClientCustomHeaders(t *testing.T) {
 	)
 
 	_, err := client.Do(context.Background(), http.MethodGet, "/test", nil, map[string]string{"X-Request": "specific"})
-
 	if err != nil {
 		t.Fatalf("Get() error: %v", err)
 	}

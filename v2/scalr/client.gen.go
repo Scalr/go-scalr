@@ -181,7 +181,7 @@ func (c *Client) Close() {
 }
 
 // NewClient creates a new API client
-func NewClient(domain string, token string, opts ...client.HTTPClientOption) *Client {
+func NewClient(domain, token string, opts ...client.HTTPClientOption) *Client {
 	baseURL := "https://" + domain + "/api/iacp/v3"
 	httpClient := client.NewHTTPClient(baseURL, token, opts...)
 

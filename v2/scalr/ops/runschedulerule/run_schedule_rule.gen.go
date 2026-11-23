@@ -67,8 +67,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.RunScheduleRuleRequest
 
 // CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateOptions struct {
-}
+type CreateOptions struct{}
 
 // deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteRaw(ctx context.Context, runScheduleRule string, opts *DeleteOptions) (*http.Response, error) {
@@ -97,8 +96,7 @@ func (c *Client) Delete(ctx context.Context, runScheduleRule string, opts *Delet
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, runScheduleRule string, opts *GetOptions) (*http.Response, error) {
@@ -332,5 +330,4 @@ func (c *Client) Update(ctx context.Context, runScheduleRule string, req *schema
 
 // UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateOptions struct {
-}
+type UpdateOptions struct{}

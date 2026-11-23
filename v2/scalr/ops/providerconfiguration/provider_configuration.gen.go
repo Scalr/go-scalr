@@ -56,8 +56,7 @@ func (c *Client) AddTags(ctx context.Context, providerConfiguration string, ids 
 
 // AddTagsOptions holds the optional parameters of AddTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddTagsOptions struct {
-}
+type AddTagsOptions struct{}
 
 // createRaw sends the Create request and returns the undecoded response; the caller closes its body.
 func (c *Client) createRaw(ctx context.Context, req *schemas.ProviderConfigurationRequest, opts *CreateOptions) (*http.Response, error) {
@@ -99,8 +98,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.ProviderConfigurationR
 
 // CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateOptions struct {
-}
+type CreateOptions struct{}
 
 // deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteRaw(ctx context.Context, providerConfiguration string, opts *DeleteOptions) (*http.Response, error) {
@@ -130,8 +128,7 @@ func (c *Client) Delete(ctx context.Context, providerConfiguration string, opts 
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // deleteTagsRaw sends the DeleteTags request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteTagsRaw(ctx context.Context, providerConfiguration string, ids []string, opts *DeleteTagsOptions) (*http.Response, error) {
@@ -162,8 +159,7 @@ func (c *Client) DeleteTags(ctx context.Context, providerConfiguration string, i
 
 // DeleteTagsOptions holds the optional parameters of DeleteTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteTagsOptions struct {
-}
+type DeleteTagsOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, providerConfiguration string, opts *GetOptions) (*http.Response, error) {
@@ -654,8 +650,7 @@ func (c *Client) ReplaceTags(ctx context.Context, providerConfiguration string, 
 
 // ReplaceTagsOptions holds the optional parameters of ReplaceTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ReplaceTagsOptions struct {
-}
+type ReplaceTagsOptions struct{}
 
 // updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
 func (c *Client) updateRaw(ctx context.Context, providerConfiguration string, req *schemas.ProviderConfigurationRequest, opts *UpdateOptions) (*http.Response, error) {
@@ -701,5 +696,4 @@ func (c *Client) Update(ctx context.Context, providerConfiguration string, req *
 
 // UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateOptions struct {
-}
+type UpdateOptions struct{}

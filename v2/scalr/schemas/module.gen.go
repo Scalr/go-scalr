@@ -283,7 +283,7 @@ func (r ModuleRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "modules"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ModuleAttributesRequest holds the attributes for Module (request)

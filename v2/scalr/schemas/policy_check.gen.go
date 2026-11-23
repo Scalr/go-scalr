@@ -67,7 +67,7 @@ func (r PolicyCheckRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "policy-checks"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // PolicyCheckAttributesRequest holds the attributes for PolicyCheck (request)

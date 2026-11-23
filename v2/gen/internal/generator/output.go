@@ -11,7 +11,9 @@ import (
 	"slices"
 	"strings"
 
+	"golang.org/x/mod/modfile"
 	"golang.org/x/tools/imports"
+	"mvdan.cc/gofumpt/format"
 )
 
 // generatedHeader starts every generated file. Files without it are never overwritten or removed.
@@ -37,16 +39,57 @@ func (g *Generator) emit(path string, content []byte) error {
 	return nil
 }
 
-// formatOutput runs goimports on every generated file, in memory.
+// formatOutput formats every generated file in memory: goimports, then gofumpt with the
+// rules golangci-lint applies to the hand-written code.
 func (g *Generator) formatOutput() error {
+	opts, err := gofumptOptions(g.outputDir)
+	if err != nil {
+		return err
+	}
 	for path, content := range g.files {
 		formatted, err := imports.Process(filepath.Join(g.outputDir, path), content, nil)
 		if err != nil {
 			return fmt.Errorf("syntax error in generated file %s: %w", path, err)
 		}
+		if formatted, err = format.Source(formatted, opts); err != nil {
+			return fmt.Errorf("format generated file %s: %w", path, err)
+		}
 		g.files[path] = formatted
 	}
 	return nil
+}
+
+// gofumptOptions returns the gofumpt settings for code in dir: the rules of .golangci.yml,
+// and the Go version and path of the module dir belongs to, if any.
+func gofumptOptions(dir string) (format.Options, error) {
+	opts := format.Options{Extra: format.Extra{GroupParams: true, ClotheReturns: true}}
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return opts, err
+	}
+	for ; ; dir = filepath.Dir(dir) {
+		data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+		if errors.Is(err, fs.ErrNotExist) {
+			if parent := filepath.Dir(dir); parent != dir {
+				continue
+			}
+			return opts, nil // not in a module
+		}
+		if err != nil {
+			return opts, err
+		}
+		mod, err := modfile.ParseLax("go.mod", data, nil)
+		if err != nil {
+			return opts, fmt.Errorf("parse %s: %w", filepath.Join(dir, "go.mod"), err)
+		}
+		if mod.Module != nil {
+			opts.ModulePath = mod.Module.Mod.Path
+		}
+		if mod.Go != nil {
+			opts.LangVersion = "go" + mod.Go.Version
+		}
+		return opts, nil
+	}
 }
 
 // writeOutput makes the output directory match the generated files: it writes the files

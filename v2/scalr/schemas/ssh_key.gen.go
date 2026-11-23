@@ -112,7 +112,7 @@ func (r SSHKeyRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "account-ssh-keys"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // SSHKeyAttributesRequest holds the attributes for SSHKey (request)

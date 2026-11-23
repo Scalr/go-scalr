@@ -56,8 +56,7 @@ func (c *Client) AddRemoteStateConsumers(ctx context.Context, workspace string, 
 
 // AddRemoteStateConsumersOptions holds the optional parameters of AddRemoteStateConsumers. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddRemoteStateConsumersOptions struct {
-}
+type AddRemoteStateConsumersOptions struct{}
 
 // addTagsRaw sends the AddTags request and returns the undecoded response; the caller closes its body.
 func (c *Client) addTagsRaw(ctx context.Context, workspace string, ids []string, opts *AddTagsOptions) (*http.Response, error) {
@@ -88,8 +87,7 @@ func (c *Client) AddTags(ctx context.Context, workspace string, ids []string, op
 
 // AddTagsOptions holds the optional parameters of AddTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddTagsOptions struct {
-}
+type AddTagsOptions struct{}
 
 // addToFavoritesRaw sends the AddToFavorites request and returns the undecoded response; the caller closes its body.
 func (c *Client) addToFavoritesRaw(ctx context.Context, workspace string, opts *AddToFavoritesOptions) (*http.Response, error) {
@@ -133,8 +131,7 @@ func (c *Client) AddToFavorites(ctx context.Context, workspace string, opts *Add
 
 // AddToFavoritesOptions holds the optional parameters of AddToFavorites. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddToFavoritesOptions struct {
-}
+type AddToFavoritesOptions struct{}
 
 // addVariableSetsRaw sends the AddVariableSets request and returns the undecoded response; the caller closes its body.
 func (c *Client) addVariableSetsRaw(ctx context.Context, workspace string, ids []string, opts *AddVariableSetsOptions) (*http.Response, error) {
@@ -165,8 +162,7 @@ func (c *Client) AddVariableSets(ctx context.Context, workspace string, ids []st
 
 // AddVariableSetsOptions holds the optional parameters of AddVariableSets. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddVariableSetsOptions struct {
-}
+type AddVariableSetsOptions struct{}
 
 // createRaw sends the Create request and returns the undecoded response; the caller closes its body.
 func (c *Client) createRaw(ctx context.Context, req *schemas.WorkspaceRequest, opts *CreateOptions) (*http.Response, error) {
@@ -208,8 +204,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.WorkspaceRequest, opts
 
 // CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateOptions struct {
-}
+type CreateOptions struct{}
 
 // createSSHKeyLinkRaw sends the CreateSSHKeyLink request and returns the undecoded response; the caller closes its body.
 func (c *Client) createSSHKeyLinkRaw(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateSSHKeyLinkOptions) (*http.Response, error) {
@@ -255,8 +250,7 @@ func (c *Client) CreateSSHKeyLink(ctx context.Context, workspace string, req *sc
 
 // CreateSSHKeyLinkOptions holds the optional parameters of CreateSSHKeyLink. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateSSHKeyLinkOptions struct {
-}
+type CreateSSHKeyLinkOptions struct{}
 
 // deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteRaw(ctx context.Context, workspace string, opts *DeleteOptions) (*http.Response, error) {
@@ -285,8 +279,7 @@ func (c *Client) Delete(ctx context.Context, workspace string, opts *DeleteOptio
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // deleteRemoteStateConsumersRaw sends the DeleteRemoteStateConsumers request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteRemoteStateConsumersRaw(ctx context.Context, workspace string, ids []string, opts *DeleteRemoteStateConsumersOptions) (*http.Response, error) {
@@ -317,8 +310,7 @@ func (c *Client) DeleteRemoteStateConsumers(ctx context.Context, workspace strin
 
 // DeleteRemoteStateConsumersOptions holds the optional parameters of DeleteRemoteStateConsumers. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteRemoteStateConsumersOptions struct {
-}
+type DeleteRemoteStateConsumersOptions struct{}
 
 // deleteSSHKeyLinkRaw sends the DeleteSSHKeyLink request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteSSHKeyLinkRaw(ctx context.Context, workspace string, opts *DeleteSSHKeyLinkOptions) (*http.Response, error) {
@@ -348,8 +340,7 @@ func (c *Client) DeleteSSHKeyLink(ctx context.Context, workspace string, opts *D
 
 // DeleteSSHKeyLinkOptions holds the optional parameters of DeleteSSHKeyLink. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteSSHKeyLinkOptions struct {
-}
+type DeleteSSHKeyLinkOptions struct{}
 
 // deleteTagsRaw sends the DeleteTags request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteTagsRaw(ctx context.Context, workspace string, ids []string, opts *DeleteTagsOptions) (*http.Response, error) {
@@ -380,8 +371,7 @@ func (c *Client) DeleteTags(ctx context.Context, workspace string, ids []string,
 
 // DeleteTagsOptions holds the optional parameters of DeleteTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteTagsOptions struct {
-}
+type DeleteTagsOptions struct{}
 
 // deleteVariableSetsRaw sends the DeleteVariableSets request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteVariableSetsRaw(ctx context.Context, workspace string, ids []string, opts *DeleteVariableSetsOptions) (*http.Response, error) {
@@ -412,8 +402,7 @@ func (c *Client) DeleteVariableSets(ctx context.Context, workspace string, ids [
 
 // DeleteVariableSetsOptions holds the optional parameters of DeleteVariableSets. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteVariableSetsOptions struct {
-}
+type DeleteVariableSetsOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, workspace string, opts *GetOptions) (*http.Response, error) {
@@ -1180,8 +1169,7 @@ func (c *Client) Lock(ctx context.Context, workspace string, req *schemas.Reason
 
 // LockOptions holds the optional parameters of Lock. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type LockOptions struct {
-}
+type LockOptions struct{}
 
 // removeFromFavoritesRaw sends the RemoveFromFavorites request and returns the undecoded response; the caller closes its body.
 func (c *Client) removeFromFavoritesRaw(ctx context.Context, workspace string, opts *RemoveFromFavoritesOptions) (*http.Response, error) {
@@ -1225,8 +1213,7 @@ func (c *Client) RemoveFromFavorites(ctx context.Context, workspace string, opts
 
 // RemoveFromFavoritesOptions holds the optional parameters of RemoveFromFavorites. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type RemoveFromFavoritesOptions struct {
-}
+type RemoveFromFavoritesOptions struct{}
 
 // replaceRemoteStateConsumersRaw sends the ReplaceRemoteStateConsumers request and returns the undecoded response; the caller closes its body.
 func (c *Client) replaceRemoteStateConsumersRaw(ctx context.Context, workspace string, ids []string, opts *ReplaceRemoteStateConsumersOptions) (*http.Response, error) {
@@ -1257,8 +1244,7 @@ func (c *Client) ReplaceRemoteStateConsumers(ctx context.Context, workspace stri
 
 // ReplaceRemoteStateConsumersOptions holds the optional parameters of ReplaceRemoteStateConsumers. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ReplaceRemoteStateConsumersOptions struct {
-}
+type ReplaceRemoteStateConsumersOptions struct{}
 
 // replaceTagsRaw sends the ReplaceTags request and returns the undecoded response; the caller closes its body.
 func (c *Client) replaceTagsRaw(ctx context.Context, workspace string, ids []string, opts *ReplaceTagsOptions) (*http.Response, error) {
@@ -1289,8 +1275,7 @@ func (c *Client) ReplaceTags(ctx context.Context, workspace string, ids []string
 
 // ReplaceTagsOptions holds the optional parameters of ReplaceTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ReplaceTagsOptions struct {
-}
+type ReplaceTagsOptions struct{}
 
 // replaceVariableSetsRaw sends the ReplaceVariableSets request and returns the undecoded response; the caller closes its body.
 func (c *Client) replaceVariableSetsRaw(ctx context.Context, workspace string, ids []string, opts *ReplaceVariableSetsOptions) (*http.Response, error) {
@@ -1321,8 +1306,7 @@ func (c *Client) ReplaceVariableSets(ctx context.Context, workspace string, ids 
 
 // ReplaceVariableSetsOptions holds the optional parameters of ReplaceVariableSets. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ReplaceVariableSetsOptions struct {
-}
+type ReplaceVariableSetsOptions struct{}
 
 // resumeScheduleRaw sends the ResumeSchedule request and returns the undecoded response; the caller closes its body.
 func (c *Client) resumeScheduleRaw(ctx context.Context, workspace string, opts *ResumeScheduleOptions) (*http.Response, error) {
@@ -1351,8 +1335,7 @@ func (c *Client) ResumeSchedule(ctx context.Context, workspace string, opts *Res
 
 // ResumeScheduleOptions holds the optional parameters of ResumeSchedule. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ResumeScheduleOptions struct {
-}
+type ResumeScheduleOptions struct{}
 
 // resyncRaw sends the Resync request and returns the undecoded response; the caller closes its body.
 func (c *Client) resyncRaw(ctx context.Context, workspace string, opts *ResyncOptions) (*http.Response, error) {
@@ -1396,8 +1379,7 @@ func (c *Client) Resync(ctx context.Context, workspace string, opts *ResyncOptio
 
 // ResyncOptions holds the optional parameters of Resync. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ResyncOptions struct {
-}
+type ResyncOptions struct{}
 
 // setScheduleRaw sends the SetSchedule request and returns the undecoded response; the caller closes its body.
 func (c *Client) setScheduleRaw(ctx context.Context, workspace string, req *schemas.WorkspaceScheduleRequest, opts *SetScheduleOptions) (*http.Response, error) {
@@ -1443,8 +1425,7 @@ func (c *Client) SetSchedule(ctx context.Context, workspace string, req *schemas
 
 // SetScheduleOptions holds the optional parameters of SetSchedule. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type SetScheduleOptions struct {
-}
+type SetScheduleOptions struct{}
 
 // unlockRaw sends the Unlock request and returns the undecoded response; the caller closes its body.
 func (c *Client) unlockRaw(ctx context.Context, workspace string, opts *UnlockOptions) (*http.Response, error) {
@@ -1488,8 +1469,7 @@ func (c *Client) Unlock(ctx context.Context, workspace string, opts *UnlockOptio
 
 // UnlockOptions holds the optional parameters of Unlock. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UnlockOptions struct {
-}
+type UnlockOptions struct{}
 
 // updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
 func (c *Client) updateRaw(ctx context.Context, workspace string, req *schemas.WorkspaceRequest, opts *UpdateOptions) (*http.Response, error) {
@@ -1534,5 +1514,4 @@ func (c *Client) Update(ctx context.Context, workspace string, req *schemas.Work
 
 // UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateOptions struct {
-}
+type UpdateOptions struct{}

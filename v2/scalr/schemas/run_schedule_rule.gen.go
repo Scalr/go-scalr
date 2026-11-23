@@ -93,7 +93,7 @@ func (r RunScheduleRuleRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "run-schedule-rules"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // RunScheduleRuleAttributesRequest holds the attributes for RunScheduleRule (request)

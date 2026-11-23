@@ -127,7 +127,7 @@ func (r AIUsageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "ai-usages"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // AIUsageAttributesRequest holds the attributes for AIUsage (request)

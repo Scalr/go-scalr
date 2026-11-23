@@ -45,5 +45,4 @@ func (c *Client) Create(ctx context.Context, req *schemas.VCSTaskRequest, opts *
 
 // CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateOptions struct {
-}
+type CreateOptions struct{}

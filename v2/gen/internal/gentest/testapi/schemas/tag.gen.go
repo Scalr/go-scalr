@@ -35,7 +35,7 @@ func (r TagRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "tags"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // TagAttributesRequest holds the attributes for Tag (request)

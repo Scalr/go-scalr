@@ -236,7 +236,7 @@ func (r AgentPoolRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "agent-pools"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // AgentPoolAttributesRequest holds the attributes for AgentPool (request)

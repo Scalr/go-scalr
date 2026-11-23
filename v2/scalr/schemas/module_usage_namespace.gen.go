@@ -115,7 +115,7 @@ func (r ModuleUsageNamespaceRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "tf-module-namespaces"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ModuleUsageNamespaceAttributesRequest holds the attributes for ModuleUsageNamespace (request)

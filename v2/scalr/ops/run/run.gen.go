@@ -58,8 +58,7 @@ func (c *Client) Cancel(ctx context.Context, run string, req *schemas.CommentReq
 
 // CancelOptions holds the optional parameters of Cancel. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CancelOptions struct {
-}
+type CancelOptions struct{}
 
 // confirmRaw sends the Confirm request and returns the undecoded response; the caller closes its body.
 func (c *Client) confirmRaw(ctx context.Context, run string, req *schemas.ConfirmRequest, opts *ConfirmOptions) (*http.Response, error) {
@@ -91,8 +90,7 @@ func (c *Client) Confirm(ctx context.Context, run string, req *schemas.ConfirmRe
 
 // ConfirmOptions holds the optional parameters of Confirm. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ConfirmOptions struct {
-}
+type ConfirmOptions struct{}
 
 // createRaw sends the Create request and returns the undecoded response; the caller closes its body.
 func (c *Client) createRaw(ctx context.Context, req *schemas.RunRequest, opts *CreateOptions) (*http.Response, error) {
@@ -183,8 +181,7 @@ func (c *Client) Discard(ctx context.Context, run string, req *schemas.CommentRe
 
 // DiscardOptions holds the optional parameters of Discard. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DiscardOptions struct {
-}
+type DiscardOptions struct{}
 
 // downloadPolicyInputRaw sends the DownloadPolicyInput request and returns the undecoded response; the caller closes its body.
 func (c *Client) downloadPolicyInputRaw(ctx context.Context, run string, opts *DownloadPolicyInputOptions) (*http.Response, error) {
@@ -264,8 +261,7 @@ func (c *Client) Force(ctx context.Context, run string, req *schemas.CommentRequ
 
 // ForceOptions holds the optional parameters of Force. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ForceOptions struct {
-}
+type ForceOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, run string, opts *GetOptions) (*http.Response, error) {

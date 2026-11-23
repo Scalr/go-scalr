@@ -102,7 +102,7 @@ func (r InfracostIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "infracost-integration"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // InfracostIntegrationAttributesRequest holds the attributes for InfracostIntegration (request)

@@ -51,6 +51,5 @@ install-tools: ## Install required development tools (run once after cloning)
 		| sh -s -- -b "$(shell go env GOPATH)/bin" $(GOLANGCI_LINT_VERSION)
 	@echo "✓ golangci-lint $(GOLANGCI_LINT_VERSION) installed"
 
-install-hooks: ## Install git pre-commit hook (run once after cloning)
-	@git config core.hooksPath "$(CURDIR)/.hooks"
-	@echo "✓ Git hooks installed ($(CURDIR)/.hooks)"
+install-hooks: ## Install the pre-commit git hook (run once after cloning)
+	@pre-commit install

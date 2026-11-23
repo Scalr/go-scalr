@@ -62,5 +62,4 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.EventD
 
 // ListOptions holds the optional parameters of List. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ListOptions struct {
-}
+type ListOptions struct{}

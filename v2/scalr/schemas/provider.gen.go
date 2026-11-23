@@ -103,7 +103,7 @@ func (r ProviderRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "providers"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ProviderAttributesRequest holds the attributes for Provider (request)
@@ -115,8 +115,7 @@ type ProviderAttributesRequest struct {
 }
 
 // ProviderRelationshipsRequest holds the relationships for Provider (request)
-type ProviderRelationshipsRequest struct {
-}
+type ProviderRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r ProviderRelationshipsRequest) MarshalJSON() ([]byte, error) {

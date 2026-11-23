@@ -147,7 +147,7 @@ func (r ModuleVersionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "module-versions"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ModuleVersionAttributesRequest holds the attributes for ModuleVersion (request)

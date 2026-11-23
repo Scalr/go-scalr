@@ -67,5 +67,4 @@ func (c *Client) Get(ctx context.Context, policy string, opts *GetOptions) (*sch
 
 // GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetOptions struct {
-}
+type GetOptions struct{}

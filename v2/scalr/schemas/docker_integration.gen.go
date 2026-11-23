@@ -103,7 +103,7 @@ func (r DockerIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "docker-integrations"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // DockerIntegrationAttributesRequest holds the attributes for DockerIntegration (request)
@@ -123,8 +123,7 @@ type DockerIntegrationAttributesRequest struct {
 }
 
 // DockerIntegrationRelationshipsRequest holds the relationships for DockerIntegration (request)
-type DockerIntegrationRelationshipsRequest struct {
-}
+type DockerIntegrationRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r DockerIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {

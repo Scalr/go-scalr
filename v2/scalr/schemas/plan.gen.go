@@ -75,7 +75,7 @@ func (r PlanRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "plans"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // PlanAttributesRequest holds the attributes for Plan (request)

@@ -117,8 +117,7 @@ func (c *Client) Delete(ctx context.Context, integration string, opts *DeleteOpt
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, integration string, opts *GetOptions) (*http.Response, error) {
@@ -348,8 +347,7 @@ func (c *Client) Resync(ctx context.Context, integration string, opts *ResyncOpt
 
 // ResyncOptions holds the optional parameters of Resync. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ResyncOptions struct {
-}
+type ResyncOptions struct{}
 
 // updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
 func (c *Client) updateRaw(ctx context.Context, integration string, req *schemas.CheckovIntegrationRequest, opts *UpdateOptions) (*http.Response, error) {

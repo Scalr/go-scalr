@@ -82,7 +82,7 @@ func (r TerraformResourceUsageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "tf-resource-usages"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // TerraformResourceUsageAttributesRequest holds the attributes for TerraformResourceUsage (request)

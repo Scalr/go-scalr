@@ -71,8 +71,7 @@ func (c *Client) Create(ctx context.Context, providerConfiguration string, req *
 
 // CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateOptions struct {
-}
+type CreateOptions struct{}
 
 // deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteRaw(ctx context.Context, providerConfigurationParameter string, opts *DeleteOptions) (*http.Response, error) {
@@ -102,8 +101,7 @@ func (c *Client) Delete(ctx context.Context, providerConfigurationParameter stri
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, providerConfigurationParameter string, opts *GetOptions) (*http.Response, error) {
@@ -147,8 +145,7 @@ func (c *Client) Get(ctx context.Context, providerConfigurationParameter string,
 
 // GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetOptions struct {
-}
+type GetOptions struct{}
 
 // listRaw sends the List request and returns the undecoded response; the caller closes its body.
 func (c *Client) listRaw(ctx context.Context, providerConfiguration string, opts *ListOptions) (*http.Response, error) {
@@ -290,5 +287,4 @@ func (c *Client) Update(ctx context.Context, providerConfigurationParameter stri
 
 // UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateOptions struct {
-}
+type UpdateOptions struct{}

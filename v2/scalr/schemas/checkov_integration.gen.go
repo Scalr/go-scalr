@@ -140,7 +140,7 @@ func (r CheckovIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "checkov-integrations"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // CheckovIntegrationAttributesRequest holds the attributes for CheckovIntegration (request)

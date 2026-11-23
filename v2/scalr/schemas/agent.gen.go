@@ -175,7 +175,7 @@ func (r AgentRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "agents"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // AgentAttributesRequest holds the attributes for Agent (request)
@@ -197,8 +197,7 @@ type AgentAttributesRequest struct {
 }
 
 // AgentRelationshipsRequest holds the relationships for Agent (request)
-type AgentRelationshipsRequest struct {
-}
+type AgentRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r AgentRelationshipsRequest) MarshalJSON() ([]byte, error) {

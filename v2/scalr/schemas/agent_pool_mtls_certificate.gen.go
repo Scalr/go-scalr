@@ -114,7 +114,7 @@ func (r AgentPoolMTLSCertificateRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "agent-pool-mtls-certificates"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // AgentPoolMTLSCertificateAttributesRequest holds the attributes for AgentPoolMTLSCertificate (request)

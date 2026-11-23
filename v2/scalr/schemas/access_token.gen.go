@@ -94,7 +94,7 @@ func (r AccessTokenRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "access-tokens"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // AccessTokenAttributesRequest holds the attributes for AccessToken (request)
@@ -108,8 +108,7 @@ type AccessTokenAttributesRequest struct {
 }
 
 // AccessTokenRelationshipsRequest holds the relationships for AccessToken (request)
-type AccessTokenRelationshipsRequest struct {
-}
+type AccessTokenRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r AccessTokenRelationshipsRequest) MarshalJSON() ([]byte, error) {

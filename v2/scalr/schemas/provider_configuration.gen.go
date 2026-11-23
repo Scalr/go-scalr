@@ -341,7 +341,7 @@ func (r ProviderConfigurationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "provider-configurations"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ProviderConfigurationAttributesRequest holds the attributes for ProviderConfiguration (request)

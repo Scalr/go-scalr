@@ -126,7 +126,7 @@ func (r GrafanaIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "grafana-integrations"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // GrafanaIntegrationAttributesRequest holds the attributes for GrafanaIntegration (request)
@@ -150,8 +150,7 @@ type GrafanaIntegrationAttributesRequest struct {
 }
 
 // GrafanaIntegrationRelationshipsRequest holds the relationships for GrafanaIntegration (request)
-type GrafanaIntegrationRelationshipsRequest struct {
-}
+type GrafanaIntegrationRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r GrafanaIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {

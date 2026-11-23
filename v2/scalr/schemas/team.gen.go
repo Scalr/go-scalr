@@ -125,7 +125,7 @@ func (r TeamRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "teams"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // TeamAttributesRequest holds the attributes for Team (request)

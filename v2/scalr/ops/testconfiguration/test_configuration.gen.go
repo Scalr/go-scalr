@@ -133,5 +133,4 @@ func (c *Client) Update(ctx context.Context, module string, req *schemas.TestCon
 
 // UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateOptions struct {
-}
+type UpdateOptions struct{}

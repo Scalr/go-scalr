@@ -192,7 +192,7 @@ func (r SlackIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "slack-integrations"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // SlackIntegrationAttributesRequest holds the attributes for SlackIntegration (request)

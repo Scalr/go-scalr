@@ -27,7 +27,7 @@ func (c *Client) Close() {
 }
 
 // NewClient creates a new API client
-func NewClient(hostname string, token string, opts ...client.HTTPClientOption) *Client {
+func NewClient(hostname, token string, opts ...client.HTTPClientOption) *Client {
 	baseURL := "https://" + hostname + "/api/test/v1"
 	httpClient := client.NewHTTPClient(baseURL, token, opts...)
 

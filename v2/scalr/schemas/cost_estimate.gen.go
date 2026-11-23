@@ -78,7 +78,7 @@ func (r CostEstimateRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "cost-estimates"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // CostEstimateAttributesRequest holds the attributes for CostEstimate (request)

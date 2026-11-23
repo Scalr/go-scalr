@@ -125,7 +125,7 @@ func (r ModuleNamespaceRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "module-namespaces"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ModuleNamespaceAttributesRequest holds the attributes for ModuleNamespace (request)

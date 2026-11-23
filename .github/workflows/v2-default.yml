@@ -39,6 +39,15 @@ jobs:
           working-directory: v2/gen
           args: --config=../.golangci.yml ./...
 
+      - name: Validate go.mod and go.sum
+        run: |
+          for dir in v2 v2/gen; do
+            if ! go -C "$dir" mod tidy -diff; then
+              echo "::error:: $dir/go.mod is not tidy. Run 'go mod tidy' in $dir and commit the result."
+              exit 1
+            fi
+          done
+
       - name: Validate Generated Client
         run: |
           cd v2

@@ -12,7 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	
+
 	"{{ .ImportPath }}/client"
 	"{{ .ImportPath }}/internal/jsonapi"
 	"{{ .ImportPath }}/schemas"
@@ -38,7 +38,7 @@ func (c *Client) {{ .RawName }}(ctx context.Context{{range .PathParameters}}, {{
 	}
 	path = strings.ReplaceAll(path, "{{`{`}}{{.Name}}{{`}`}}", url.PathEscape({{.GoName}}))
 	{{end}}
-	
+
 	{{range .QueryParams -}}
 	{{if .Required -}}
 	if opts == nil || {{ .ZeroCheck }} {
@@ -183,11 +183,11 @@ func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.Go
 		Included []json.RawMessage `json:"included"`
 	}
 	{{end -}}
-	
+
 	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
-	
+
 	{{if .IsList -}}
 	resources := make({{.Returns}}, len(result.Data))
 	for i := range result.Data {

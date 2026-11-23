@@ -89,7 +89,7 @@ func (r ContainerImageVersionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "container-image-versions"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ContainerImageVersionAttributesRequest holds the attributes for ContainerImageVersion (request)

@@ -98,7 +98,7 @@ func (r DatadogIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "datadog-integrations"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // DatadogIntegrationAttributesRequest holds the attributes for DatadogIntegration (request)
@@ -114,8 +114,7 @@ type DatadogIntegrationAttributesRequest struct {
 }
 
 // DatadogIntegrationRelationshipsRequest holds the relationships for DatadogIntegration (request)
-type DatadogIntegrationRelationshipsRequest struct {
-}
+type DatadogIntegrationRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r DatadogIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {

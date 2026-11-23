@@ -100,7 +100,7 @@ func (r SplunkIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "splunk-integrations"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // SplunkIntegrationAttributesRequest holds the attributes for SplunkIntegration (request)
@@ -118,8 +118,7 @@ type SplunkIntegrationAttributesRequest struct {
 }
 
 // SplunkIntegrationRelationshipsRequest holds the relationships for SplunkIntegration (request)
-type SplunkIntegrationRelationshipsRequest struct {
-}
+type SplunkIntegrationRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r SplunkIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {

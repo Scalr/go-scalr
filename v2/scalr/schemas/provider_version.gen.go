@@ -144,7 +144,7 @@ func (r ProviderVersionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "provider-versions"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ProviderVersionAttributesRequest holds the attributes for ProviderVersion (request)

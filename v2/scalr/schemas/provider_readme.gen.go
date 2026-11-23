@@ -39,7 +39,7 @@ func (r ProviderReadmeRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "provider-readme"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ProviderReadmeAttributesRequest holds the attributes for ProviderReadme (request)

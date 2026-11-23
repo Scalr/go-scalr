@@ -14,7 +14,7 @@ import (
 // API base path: {{ .BasePath }}
 type Client struct {
 	httpClient *client.HTTPClient
-	
+
 	{{range .Resources -}}
 	{{ field . }} *{{ pkgName . }}.Client
 	{{end}}
@@ -27,15 +27,15 @@ func (c *Client) Close() {
 }
 
 // NewClient creates a new API client
-func NewClient({{ .ServerVariable | toLower }} string, token string, opts ...client.HTTPClientOption) *Client {
+func NewClient({{ .ServerVariable | toLower }}, token string, opts ...client.HTTPClientOption) *Client {
 	baseURL := "https://" + {{ .ServerVariable | toLower }} + "{{ .BasePath }}"
 	httpClient := client.NewHTTPClient(baseURL, token, opts...)
-	
+
 	{{ if .PreferHeader -}}
 	// Set profile header for all requests
 	httpClient = httpClient.WithHeader("Prefer", "{{ .PreferHeader }}")
 	{{ end -}}
-	
+
 	return &Client{
 		httpClient: httpClient,
 		{{range .Resources -}}

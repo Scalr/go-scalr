@@ -68,8 +68,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.ModuleRequest, opts *C
 
 // CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateOptions struct {
-}
+type CreateOptions struct{}
 
 // deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteRaw(ctx context.Context, module string, opts *DeleteOptions) (*http.Response, error) {
@@ -99,8 +98,7 @@ func (c *Client) Delete(ctx context.Context, module string, opts *DeleteOptions)
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, module string, opts *GetOptions) (*http.Response, error) {
@@ -206,8 +204,7 @@ func (c *Client) GetChangelog(ctx context.Context, module string, opts *GetChang
 
 // GetChangelogOptions holds the optional parameters of GetChangelog. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetChangelogOptions struct {
-}
+type GetChangelogOptions struct{}
 
 // listRaw sends the List request and returns the undecoded response; the caller closes its body.
 func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
@@ -448,5 +445,4 @@ func (c *Client) Resync(ctx context.Context, module string, req *schemas.ModuleR
 
 // ResyncOptions holds the optional parameters of Resync. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ResyncOptions struct {
-}
+type ResyncOptions struct{}

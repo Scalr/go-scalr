@@ -197,12 +197,11 @@ func (r AccessPolicyRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "access-policies"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // AccessPolicyAttributesRequest holds the attributes for AccessPolicy (request)
-type AccessPolicyAttributesRequest struct {
-}
+type AccessPolicyAttributesRequest struct{}
 
 // AccessPolicyRelationshipsRequest holds the relationships for AccessPolicy (request)
 type AccessPolicyRelationshipsRequest struct {

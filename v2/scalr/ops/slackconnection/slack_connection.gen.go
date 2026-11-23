@@ -55,8 +55,7 @@ func (c *Client) Delete(ctx context.Context, account string, opts *DeleteOptions
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, account string, opts *GetOptions) (*http.Response, error) {
@@ -100,11 +99,10 @@ func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*sc
 
 // GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetOptions struct {
-}
+type GetOptions struct{}
 
 // getChannelRaw sends the GetChannel request and returns the undecoded response; the caller closes its body.
-func (c *Client) getChannelRaw(ctx context.Context, account string, channelID string, opts *GetChannelOptions) (*http.Response, error) {
+func (c *Client) getChannelRaw(ctx context.Context, account, channelID string, opts *GetChannelOptions) (*http.Response, error) {
 	path := "/integrations/slack/{account}/connection/channels/{channel_id}"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -123,7 +121,7 @@ func (c *Client) getChannelRaw(ctx context.Context, account string, channelID st
 }
 
 // Get a specific Slack channel by ID.
-func (c *Client) GetChannel(ctx context.Context, account string, channelID string, opts *GetChannelOptions) (*schemas.SlackChannel, error) {
+func (c *Client) GetChannel(ctx context.Context, account, channelID string, opts *GetChannelOptions) (*schemas.SlackChannel, error) {
 	resp, err := c.getChannelRaw(ctx, account, channelID, opts)
 	if err != nil {
 		return nil, err
@@ -142,8 +140,7 @@ func (c *Client) GetChannel(ctx context.Context, account string, channelID strin
 
 // GetChannelOptions holds the optional parameters of GetChannel. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetChannelOptions struct {
-}
+type GetChannelOptions struct{}
 
 // listChannelsRaw sends the ListChannels request and returns the undecoded response; the caller closes its body.
 func (c *Client) listChannelsRaw(ctx context.Context, account string, opts *ListChannelsOptions) (*http.Response, error) {

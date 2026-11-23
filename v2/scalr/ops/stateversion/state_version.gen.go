@@ -68,8 +68,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.StateVersionRequest, o
 
 // CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateOptions struct {
-}
+type CreateOptions struct{}
 
 // downloadRaw sends the Download request and returns the undecoded response; the caller closes its body.
 func (c *Client) downloadRaw(ctx context.Context, stateVersion string, opts *DownloadOptions) (*http.Response, error) {
@@ -105,8 +104,7 @@ func (c *Client) Download(ctx context.Context, stateVersion string, opts *Downlo
 
 // DownloadOptions holds the optional parameters of Download. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DownloadOptions struct {
-}
+type DownloadOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, stateVersion string, opts *GetOptions) (*http.Response, error) {
@@ -150,8 +148,7 @@ func (c *Client) Get(ctx context.Context, stateVersion string, opts *GetOptions)
 
 // GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetOptions struct {
-}
+type GetOptions struct{}
 
 // getCurrentRaw sends the GetCurrent request and returns the undecoded response; the caller closes its body.
 func (c *Client) getCurrentRaw(ctx context.Context, workspace string, opts *GetCurrentOptions) (*http.Response, error) {
@@ -195,8 +192,7 @@ func (c *Client) GetCurrent(ctx context.Context, workspace string, opts *GetCurr
 
 // GetCurrentOptions holds the optional parameters of GetCurrent. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetCurrentOptions struct {
-}
+type GetCurrentOptions struct{}
 
 // listRaw sends the List request and returns the undecoded response; the caller closes its body.
 func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {

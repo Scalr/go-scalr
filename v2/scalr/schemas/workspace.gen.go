@@ -545,7 +545,7 @@ func (r WorkspaceRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "workspaces"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // WorkspaceAttributesRequest holds the attributes for Workspace (request)

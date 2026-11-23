@@ -80,7 +80,7 @@ func (r ProviderConfigurationParameterRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "provider-configuration-parameters"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ProviderConfigurationParameterAttributesRequest holds the attributes for ProviderConfigurationParameter (request)
@@ -98,8 +98,7 @@ type ProviderConfigurationParameterAttributesRequest struct {
 }
 
 // ProviderConfigurationParameterRelationshipsRequest holds the relationships for ProviderConfigurationParameter (request)
-type ProviderConfigurationParameterRelationshipsRequest struct {
-}
+type ProviderConfigurationParameterRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r ProviderConfigurationParameterRelationshipsRequest) MarshalJSON() ([]byte, error) {

@@ -102,7 +102,7 @@ func (r DriftReportRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "drift-reports"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // DriftReportAttributesRequest holds the attributes for DriftReport (request)

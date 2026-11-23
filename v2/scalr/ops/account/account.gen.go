@@ -57,8 +57,7 @@ func (c *Client) AddSSOBypassUsers(ctx context.Context, account string, ids []st
 
 // AddSSOBypassUsersOptions holds the optional parameters of AddSSOBypassUsers. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddSSOBypassUsersOptions struct {
-}
+type AddSSOBypassUsersOptions struct{}
 
 // deleteSSOBypassUsersRaw sends the DeleteSSOBypassUsers request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteSSOBypassUsersRaw(ctx context.Context, account string, ids []string, opts *DeleteSSOBypassUsersOptions) (*http.Response, error) {
@@ -89,8 +88,7 @@ func (c *Client) DeleteSSOBypassUsers(ctx context.Context, account string, ids [
 
 // DeleteSSOBypassUsersOptions holds the optional parameters of DeleteSSOBypassUsers. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteSSOBypassUsersOptions struct {
-}
+type DeleteSSOBypassUsersOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, account string, opts *GetOptions) (*http.Response, error) {
@@ -193,8 +191,7 @@ func (c *Client) GetMetrics(ctx context.Context, account string, opts *GetMetric
 
 // GetMetricsOptions holds the optional parameters of GetMetrics. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetMetricsOptions struct {
-}
+type GetMetricsOptions struct{}
 
 // getOpenMetricsRaw sends the GetOpenMetrics request and returns the undecoded response; the caller closes its body.
 func (c *Client) getOpenMetricsRaw(ctx context.Context, opts *GetOpenMetricsOptions) (*http.Response, error) {
@@ -224,8 +221,7 @@ func (c *Client) GetOpenMetrics(ctx context.Context, opts *GetOpenMetricsOptions
 
 // GetOpenMetricsOptions holds the optional parameters of GetOpenMetrics. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetOpenMetricsOptions struct {
-}
+type GetOpenMetricsOptions struct{}
 
 // listRaw sends the List request and returns the undecoded response; the caller closes its body.
 func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
@@ -471,8 +467,7 @@ func (c *Client) ReplaceSSOBypassUsers(ctx context.Context, account string, ids 
 
 // ReplaceSSOBypassUsersOptions holds the optional parameters of ReplaceSSOBypassUsers. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ReplaceSSOBypassUsersOptions struct {
-}
+type ReplaceSSOBypassUsersOptions struct{}
 
 // updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
 func (c *Client) updateRaw(ctx context.Context, account string, req *schemas.AccountRequest, opts *UpdateOptions) (*http.Response, error) {
@@ -517,5 +512,4 @@ func (c *Client) Update(ctx context.Context, account string, req *schemas.Accoun
 
 // UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateOptions struct {
-}
+type UpdateOptions struct{}

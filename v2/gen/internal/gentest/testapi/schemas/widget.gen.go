@@ -141,7 +141,7 @@ func (r WidgetRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "widgets"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // WidgetAttributesRequest holds the attributes for Widget (request)

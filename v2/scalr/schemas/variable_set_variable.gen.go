@@ -127,7 +127,7 @@ func (r VariableSetVariableRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "var-set-variables"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // VariableSetVariableAttributesRequest holds the attributes for VariableSetVariable (request)

@@ -81,7 +81,7 @@ func (r TagRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "tags"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // TagAttributesRequest holds the attributes for Tag (request)
@@ -91,8 +91,7 @@ type TagAttributesRequest struct {
 }
 
 // TagRelationshipsRequest holds the relationships for Tag (request)
-type TagRelationshipsRequest struct {
-}
+type TagRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r TagRelationshipsRequest) MarshalJSON() ([]byte, error) {

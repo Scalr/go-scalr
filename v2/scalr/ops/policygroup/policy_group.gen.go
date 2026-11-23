@@ -120,8 +120,7 @@ func (c *Client) CreateEnvironments(ctx context.Context, policyGroup string, ids
 
 // CreateEnvironmentsOptions holds the optional parameters of CreateEnvironments. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateEnvironmentsOptions struct {
-}
+type CreateEnvironmentsOptions struct{}
 
 // deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteRaw(ctx context.Context, policyGroup string, opts *DeleteOptions) (*http.Response, error) {
@@ -151,11 +150,10 @@ func (c *Client) Delete(ctx context.Context, policyGroup string, opts *DeleteOpt
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // deleteEnvironmentsRaw sends the DeleteEnvironments request and returns the undecoded response; the caller closes its body.
-func (c *Client) deleteEnvironmentsRaw(ctx context.Context, policyGroup string, environment string, opts *DeleteEnvironmentsOptions) (*http.Response, error) {
+func (c *Client) deleteEnvironmentsRaw(ctx context.Context, policyGroup, environment string, opts *DeleteEnvironmentsOptions) (*http.Response, error) {
 	path := "/policy-groups/{policy_group}/relationships/environments/{environment}"
 	if policyGroup == "" {
 		return nil, fmt.Errorf("policyGroup must not be empty")
@@ -173,7 +171,7 @@ func (c *Client) deleteEnvironmentsRaw(ctx context.Context, policyGroup string, 
 	return httpResp, nil
 }
 
-func (c *Client) DeleteEnvironments(ctx context.Context, policyGroup string, environment string, opts *DeleteEnvironmentsOptions) error {
+func (c *Client) DeleteEnvironments(ctx context.Context, policyGroup, environment string, opts *DeleteEnvironmentsOptions) error {
 	resp, err := c.deleteEnvironmentsRaw(ctx, policyGroup, environment, opts)
 	if err != nil {
 		return err
@@ -185,8 +183,7 @@ func (c *Client) DeleteEnvironments(ctx context.Context, policyGroup string, env
 
 // DeleteEnvironmentsOptions holds the optional parameters of DeleteEnvironments. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteEnvironmentsOptions struct {
-}
+type DeleteEnvironmentsOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, policyGroup string, opts *GetOptions) (*http.Response, error) {
@@ -619,8 +616,7 @@ func (c *Client) Resync(ctx context.Context, policyGroup string, opts *ResyncOpt
 
 // ResyncOptions holds the optional parameters of Resync. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ResyncOptions struct {
-}
+type ResyncOptions struct{}
 
 // updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
 func (c *Client) updateRaw(ctx context.Context, policyGroup string, req *schemas.PolicyGroupRequest, opts *UpdateOptions) (*http.Response, error) {
@@ -719,5 +715,4 @@ func (c *Client) UpdateEnvironments(ctx context.Context, policyGroup string, ids
 
 // UpdateEnvironmentsOptions holds the optional parameters of UpdateEnvironments. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateEnvironmentsOptions struct {
-}
+type UpdateEnvironmentsOptions struct{}

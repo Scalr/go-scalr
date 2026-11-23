@@ -364,7 +364,8 @@ func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLev
 				}
 				data.NestedStructs = append(
 					data.NestedStructs,
-					g.buildNestedStruct(elemName, elemName, items, false)...)
+					g.buildNestedStruct(elemName, elemName, items, false)...,
+				)
 				responseType = "[]" + elemName
 				if attrRef.Value.Nullable {
 					responseType = "*" + responseType

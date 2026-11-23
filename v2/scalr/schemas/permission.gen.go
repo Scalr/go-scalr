@@ -49,7 +49,7 @@ func (r PermissionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "permissions"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // PermissionAttributesRequest holds the attributes for Permission (request)

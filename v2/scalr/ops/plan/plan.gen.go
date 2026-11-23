@@ -65,8 +65,7 @@ func (c *Client) Get(ctx context.Context, plan string, opts *GetOptions) (*schem
 
 // GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetOptions struct {
-}
+type GetOptions struct{}
 
 // getJSONOutputRaw sends the GetJSONOutput request and returns the undecoded response; the caller closes its body.
 func (c *Client) getJSONOutputRaw(ctx context.Context, plan string, opts *GetJSONOutputOptions) (*http.Response, error) {

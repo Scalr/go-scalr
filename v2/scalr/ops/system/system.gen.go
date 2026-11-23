@@ -50,5 +50,4 @@ func (c *Client) Ping(ctx context.Context, opts *PingOptions) (io.ReadCloser, er
 
 // PingOptions holds the optional parameters of Ping. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type PingOptions struct {
-}
+type PingOptions struct{}

@@ -68,8 +68,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.ConfigurationVersionRe
 
 // CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateOptions struct {
-}
+type CreateOptions struct{}
 
 // downloadRaw sends the Download request and returns the undecoded response; the caller closes its body.
 func (c *Client) downloadRaw(ctx context.Context, configurationVersion string, opts *DownloadOptions) (*http.Response, error) {
@@ -105,8 +104,7 @@ func (c *Client) Download(ctx context.Context, configurationVersion string, opts
 
 // DownloadOptions holds the optional parameters of Download. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DownloadOptions struct {
-}
+type DownloadOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, configurationVersion string, opts *GetOptions) (*http.Response, error) {

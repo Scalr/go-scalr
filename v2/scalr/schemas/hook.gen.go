@@ -211,7 +211,7 @@ func (r HookRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "hooks"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // HookAttributesRequest holds the attributes for Hook (request)

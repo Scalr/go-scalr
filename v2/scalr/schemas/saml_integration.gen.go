@@ -237,7 +237,7 @@ func (r SAMLIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "saml-integration"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // SAMLIntegrationAttributesRequest holds the attributes for SAMLIntegration (request)
@@ -342,8 +342,7 @@ type SAMLIntegrationAttributesRequest struct {
 }
 
 // SAMLIntegrationRelationshipsRequest holds the relationships for SAMLIntegration (request)
-type SAMLIntegrationRelationshipsRequest struct {
-}
+type SAMLIntegrationRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r SAMLIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {

@@ -166,7 +166,7 @@ func (r StateVersionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "state-versions"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // StateVersionAttributesRequest holds the attributes for StateVersion (request)

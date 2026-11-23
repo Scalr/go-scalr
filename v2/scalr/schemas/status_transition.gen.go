@@ -75,7 +75,7 @@ func (r StatusTransitionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "status-transitions"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // StatusTransitionAttributesRequest holds the attributes for StatusTransition (request)

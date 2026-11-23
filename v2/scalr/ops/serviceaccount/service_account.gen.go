@@ -185,11 +185,10 @@ func (c *Client) Delete(ctx context.Context, serviceAccount string, opts *Delete
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // deleteAssumePolicyRaw sends the DeleteAssumePolicy request and returns the undecoded response; the caller closes its body.
-func (c *Client) deleteAssumePolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *DeleteAssumePolicyOptions) (*http.Response, error) {
+func (c *Client) deleteAssumePolicyRaw(ctx context.Context, serviceAccount, assumeServiceAccountPolicy string, opts *DeleteAssumePolicyOptions) (*http.Response, error) {
 	path := "/service-accounts/{service_account}/assume-policies/{assume_service_account_policy}"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -208,7 +207,7 @@ func (c *Client) deleteAssumePolicyRaw(ctx context.Context, serviceAccount strin
 }
 
 // The endpoint deletes an assume service account policy by ID.
-func (c *Client) DeleteAssumePolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *DeleteAssumePolicyOptions) error {
+func (c *Client) DeleteAssumePolicy(ctx context.Context, serviceAccount, assumeServiceAccountPolicy string, opts *DeleteAssumePolicyOptions) error {
 	resp, err := c.deleteAssumePolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, opts)
 	if err != nil {
 		return err
@@ -220,8 +219,7 @@ func (c *Client) DeleteAssumePolicy(ctx context.Context, serviceAccount string, 
 
 // DeleteAssumePolicyOptions holds the optional parameters of DeleteAssumePolicy. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteAssumePolicyOptions struct {
-}
+type DeleteAssumePolicyOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, serviceAccount string, opts *GetOptions) (*http.Response, error) {
@@ -289,7 +287,7 @@ const (
 )
 
 // getAssumePolicyRaw sends the GetAssumePolicy request and returns the undecoded response; the caller closes its body.
-func (c *Client) getAssumePolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *GetAssumePolicyOptions) (*http.Response, error) {
+func (c *Client) getAssumePolicyRaw(ctx context.Context, serviceAccount, assumeServiceAccountPolicy string, opts *GetAssumePolicyOptions) (*http.Response, error) {
 	path := "/service-accounts/{service_account}/assume-policies/{assume_service_account_policy}"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -318,7 +316,7 @@ func (c *Client) getAssumePolicyRaw(ctx context.Context, serviceAccount string, 
 }
 
 // Get an assume service account policy.
-func (c *Client) GetAssumePolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, opts *GetAssumePolicyOptions) (*schemas.AssumeServiceAccountPolicy, error) {
+func (c *Client) GetAssumePolicy(ctx context.Context, serviceAccount, assumeServiceAccountPolicy string, opts *GetAssumePolicyOptions) (*schemas.AssumeServiceAccountPolicy, error) {
 	resp, err := c.getAssumePolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, opts)
 	if err != nil {
 		return nil, err
@@ -741,7 +739,7 @@ const (
 )
 
 // updateAssumePolicyRaw sends the UpdateAssumePolicy request and returns the undecoded response; the caller closes its body.
-func (c *Client) updateAssumePolicyRaw(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, req *schemas.AssumeServiceAccountPolicyRequest, opts *UpdateAssumePolicyOptions) (*http.Response, error) {
+func (c *Client) updateAssumePolicyRaw(ctx context.Context, serviceAccount, assumeServiceAccountPolicy string, req *schemas.AssumeServiceAccountPolicyRequest, opts *UpdateAssumePolicyOptions) (*http.Response, error) {
 	path := "/service-accounts/{service_account}/assume-policies/{assume_service_account_policy}"
 	if serviceAccount == "" {
 		return nil, fmt.Errorf("serviceAccount must not be empty")
@@ -772,7 +770,7 @@ func (c *Client) updateAssumePolicyRaw(ctx context.Context, serviceAccount strin
 }
 
 // Update an assume service account policy.
-func (c *Client) UpdateAssumePolicy(ctx context.Context, serviceAccount string, assumeServiceAccountPolicy string, req *schemas.AssumeServiceAccountPolicyRequest, opts *UpdateAssumePolicyOptions) (*schemas.AssumeServiceAccountPolicy, error) {
+func (c *Client) UpdateAssumePolicy(ctx context.Context, serviceAccount, assumeServiceAccountPolicy string, req *schemas.AssumeServiceAccountPolicyRequest, opts *UpdateAssumePolicyOptions) (*schemas.AssumeServiceAccountPolicy, error) {
 	resp, err := c.updateAssumePolicyRaw(ctx, serviceAccount, assumeServiceAccountPolicy, req, opts)
 	if err != nil {
 		return nil, err

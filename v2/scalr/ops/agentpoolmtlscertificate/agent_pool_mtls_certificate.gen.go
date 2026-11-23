@@ -55,8 +55,7 @@ func (c *Client) DisableMTLSEnforcement(ctx context.Context, agentPool string, o
 
 // DisableMTLSEnforcementOptions holds the optional parameters of DisableMTLSEnforcement. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DisableMTLSEnforcementOptions struct {
-}
+type DisableMTLSEnforcementOptions struct{}
 
 // enableMTLSEnforcementRaw sends the EnableMTLSEnforcement request and returns the undecoded response; the caller closes its body.
 func (c *Client) enableMTLSEnforcementRaw(ctx context.Context, agentPool string, opts *EnableMTLSEnforcementOptions) (*http.Response, error) {
@@ -86,8 +85,7 @@ func (c *Client) EnableMTLSEnforcement(ctx context.Context, agentPool string, op
 
 // EnableMTLSEnforcementOptions holds the optional parameters of EnableMTLSEnforcement. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type EnableMTLSEnforcementOptions struct {
-}
+type EnableMTLSEnforcementOptions struct{}
 
 // listRaw sends the List request and returns the undecoded response; the caller closes its body.
 func (c *Client) listRaw(ctx context.Context, agentPool string, opts *ListOptions) (*http.Response, error) {
@@ -223,7 +221,7 @@ const (
 )
 
 // revokeRaw sends the Revoke request and returns the undecoded response; the caller closes its body.
-func (c *Client) revokeRaw(ctx context.Context, agentPool string, certificateID string, opts *RevokeOptions) (*http.Response, error) {
+func (c *Client) revokeRaw(ctx context.Context, agentPool, certificateID string, opts *RevokeOptions) (*http.Response, error) {
 	path := "/agent-pools/{agent_pool}/mtls-certificates/{certificate_id}/actions/revoke"
 	if agentPool == "" {
 		return nil, fmt.Errorf("agentPool must not be empty")
@@ -242,7 +240,7 @@ func (c *Client) revokeRaw(ctx context.Context, agentPool string, certificateID 
 }
 
 // Revokes an mTLS certificate by deactivating it. Agents presenting this certificate will no longer be accepted when mTLS enforcement is enabled on the pool.
-func (c *Client) Revoke(ctx context.Context, agentPool string, certificateID string, opts *RevokeOptions) error {
+func (c *Client) Revoke(ctx context.Context, agentPool, certificateID string, opts *RevokeOptions) error {
 	resp, err := c.revokeRaw(ctx, agentPool, certificateID, opts)
 	if err != nil {
 		return err
@@ -254,8 +252,7 @@ func (c *Client) Revoke(ctx context.Context, agentPool string, certificateID str
 
 // RevokeOptions holds the optional parameters of Revoke. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type RevokeOptions struct {
-}
+type RevokeOptions struct{}
 
 // signCSRRaw sends the SignCSR request and returns the undecoded response; the caller closes its body.
 func (c *Client) signCSRRaw(ctx context.Context, agentPool string, req *schemas.CertificateSigningRequest, opts *SignCSROptions) (*http.Response, error) {
@@ -294,5 +291,4 @@ func (c *Client) SignCSR(ctx context.Context, agentPool string, req *schemas.Cer
 
 // SignCSROptions holds the optional parameters of SignCSR. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type SignCSROptions struct {
-}
+type SignCSROptions struct{}

@@ -153,7 +153,7 @@ func (r HookEnvironmentLinkRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "hook-environment-links"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // HookEnvironmentLinkAttributesRequest holds the attributes for HookEnvironmentLink (request)

@@ -52,7 +52,7 @@ func (r BillingUsageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "billing-usages"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // BillingUsageAttributesRequest holds the attributes for BillingUsage (request)

@@ -86,7 +86,7 @@ func (r StorageProfileRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "storage-profiles"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // StorageProfileAttributesRequest holds the attributes for StorageProfile (request)

@@ -92,7 +92,7 @@ func (r ModuleTestProviderConfigurationLinkRequest) MarshalJSON() ([]byte, error
 	if r.Type == "" {
 		r.Type = "module-test-provider-configuration-links"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ModuleTestProviderConfigurationLinkRelationshipsRequest holds the relationships for ModuleTestProviderConfigurationLink (request)

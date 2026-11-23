@@ -71,7 +71,7 @@ func (r AccessTokenUsageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "access-token-usages"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // AccessTokenUsageAttributesRequest holds the attributes for AccessTokenUsage (request)

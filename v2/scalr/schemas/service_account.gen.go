@@ -141,7 +141,7 @@ func (r ServiceAccountRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "service-accounts"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ServiceAccountAttributesRequest holds the attributes for ServiceAccount (request)

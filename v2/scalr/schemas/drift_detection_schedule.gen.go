@@ -114,7 +114,7 @@ func (r DriftDetectionScheduleRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "drift-detection-schedule"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // DriftDetectionScheduleAttributesRequest holds the attributes for DriftDetectionSchedule (request)

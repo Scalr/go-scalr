@@ -64,8 +64,7 @@ func (c *Client) Get(ctx context.Context, costEstimate string, opts *GetOptions)
 
 // GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetOptions struct {
-}
+type GetOptions struct{}
 
 // getBreakdownRaw sends the GetBreakdown request and returns the undecoded response; the caller closes its body.
 func (c *Client) getBreakdownRaw(ctx context.Context, costEstimate string, opts *GetBreakdownOptions) (*http.Response, error) {
@@ -101,8 +100,7 @@ func (c *Client) GetBreakdown(ctx context.Context, costEstimate string, opts *Ge
 
 // GetBreakdownOptions holds the optional parameters of GetBreakdown. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetBreakdownOptions struct {
-}
+type GetBreakdownOptions struct{}
 
 // getLogRaw sends the GetLog request and returns the undecoded response; the caller closes its body.
 func (c *Client) getLogRaw(ctx context.Context, costEstimate string, opts *GetLogOptions) (*http.Response, error) {
@@ -138,5 +136,4 @@ func (c *Client) GetLog(ctx context.Context, costEstimate string, opts *GetLogOp
 
 // GetLogOptions holds the optional parameters of GetLog. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetLogOptions struct {
-}
+type GetLogOptions struct{}

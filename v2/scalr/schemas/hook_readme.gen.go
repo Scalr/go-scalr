@@ -39,7 +39,7 @@ func (r HookReadmeRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "hook-readme"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // HookReadmeAttributesRequest holds the attributes for HookReadme (request)

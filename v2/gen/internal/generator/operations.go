@@ -567,7 +567,8 @@ func (g *Generator) checkNamingConfig(specOps map[string]bool, resourceOps map[s
 			if other, dup := byName[op.Name]; dup {
 				problems = append(problems, fmt.Sprintf(
 					"%s: operations %s and %s are both named %s; set a name for one of them in naming.toml",
-					resource, other, op.OperationID, op.Name))
+					resource, other, op.OperationID, op.Name,
+				))
 			}
 			byName[op.Name] = op.OperationID
 		}

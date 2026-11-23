@@ -116,8 +116,7 @@ func (c *Client) Delete(ctx context.Context, wizIntegration string, opts *Delete
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, wizIntegration string, opts *GetOptions) (*http.Response, error) {

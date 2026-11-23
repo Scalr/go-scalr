@@ -106,7 +106,7 @@ func (r IdentityProviderRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "identity-providers"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // IdentityProviderAttributesRequest holds the attributes for IdentityProvider (request)

@@ -57,7 +57,7 @@ func (r MCPConnectionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "mcp-connections"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // MCPConnectionAttributesRequest holds the attributes for MCPConnection (request)

@@ -82,7 +82,7 @@ func (r SoftwareVersionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "software-versions"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // SoftwareVersionAttributesRequest holds the attributes for SoftwareVersion (request)

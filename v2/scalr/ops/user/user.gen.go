@@ -117,8 +117,7 @@ func (c *Client) Delete(ctx context.Context, user string, opts *DeleteOptions) e
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, user string, opts *GetOptions) (*http.Response, error) {
@@ -570,7 +569,7 @@ const (
 )
 
 // removeFromAccountRaw sends the RemoveFromAccount request and returns the undecoded response; the caller closes its body.
-func (c *Client) removeFromAccountRaw(ctx context.Context, account string, user string, opts *RemoveFromAccountOptions) (*http.Response, error) {
+func (c *Client) removeFromAccountRaw(ctx context.Context, account, user string, opts *RemoveFromAccountOptions) (*http.Response, error) {
 	path := "/accounts/{account}/actions/remove/{user}"
 	if account == "" {
 		return nil, fmt.Errorf("account must not be empty")
@@ -589,7 +588,7 @@ func (c *Client) removeFromAccountRaw(ctx context.Context, account string, user 
 }
 
 // Removes a user from the account. This revokes all access policies and team memberships associated with the account for that user.
-func (c *Client) RemoveFromAccount(ctx context.Context, account string, user string, opts *RemoveFromAccountOptions) error {
+func (c *Client) RemoveFromAccount(ctx context.Context, account, user string, opts *RemoveFromAccountOptions) error {
 	resp, err := c.removeFromAccountRaw(ctx, account, user, opts)
 	if err != nil {
 		return err
@@ -601,8 +600,7 @@ func (c *Client) RemoveFromAccount(ctx context.Context, account string, user str
 
 // RemoveFromAccountOptions holds the optional parameters of RemoveFromAccount. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type RemoveFromAccountOptions struct {
-}
+type RemoveFromAccountOptions struct{}
 
 // updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
 func (c *Client) updateRaw(ctx context.Context, user string, req *schemas.UserRequest, opts *UpdateOptions) (*http.Response, error) {

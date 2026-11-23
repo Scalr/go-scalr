@@ -103,7 +103,7 @@ func (r AWSEventBridgeIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "aws-event-bridge-integrations"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // AWSEventBridgeIntegrationAttributesRequest holds the attributes for AWSEventBridgeIntegration (request)
@@ -119,8 +119,7 @@ type AWSEventBridgeIntegrationAttributesRequest struct {
 }
 
 // AWSEventBridgeIntegrationRelationshipsRequest holds the relationships for AWSEventBridgeIntegration (request)
-type AWSEventBridgeIntegrationRelationshipsRequest struct {
-}
+type AWSEventBridgeIntegrationRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r AWSEventBridgeIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {

@@ -145,7 +145,7 @@ func (r WebhookIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "webhook-integrations"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // WebhookIntegrationAttributesRequest holds the attributes for WebhookIntegration (request)

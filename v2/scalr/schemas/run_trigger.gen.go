@@ -101,12 +101,11 @@ func (r RunTriggerRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "run-triggers"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // RunTriggerAttributesRequest holds the attributes for RunTrigger (request)
-type RunTriggerAttributesRequest struct {
-}
+type RunTriggerAttributesRequest struct{}
 
 // RunTriggerRelationshipsRequest holds the relationships for RunTrigger (request)
 type RunTriggerRelationshipsRequest struct {

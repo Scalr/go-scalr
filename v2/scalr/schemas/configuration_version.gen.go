@@ -130,7 +130,7 @@ func (r ConfigurationVersionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "configuration-versions"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ConfigurationVersionAttributesRequest holds the attributes for ConfigurationVersion (request)

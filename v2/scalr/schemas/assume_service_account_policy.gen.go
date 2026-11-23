@@ -101,7 +101,7 @@ func (r AssumeServiceAccountPolicyRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "assume-service-account-policies"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // AssumeServiceAccountPolicyAttributesRequest holds the attributes for AssumeServiceAccountPolicy (request)

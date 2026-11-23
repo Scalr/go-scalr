@@ -55,8 +55,7 @@ func (c *Client) AddFederated(ctx context.Context, environment string, ids []str
 
 // AddFederatedOptions holds the optional parameters of AddFederated. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddFederatedOptions struct {
-}
+type AddFederatedOptions struct{}
 
 // addTagsRaw sends the AddTags request and returns the undecoded response; the caller closes its body.
 func (c *Client) addTagsRaw(ctx context.Context, environment string, ids []string, opts *AddTagsOptions) (*http.Response, error) {
@@ -87,8 +86,7 @@ func (c *Client) AddTags(ctx context.Context, environment string, ids []string, 
 
 // AddTagsOptions holds the optional parameters of AddTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddTagsOptions struct {
-}
+type AddTagsOptions struct{}
 
 // addToFavoritesRaw sends the AddToFavorites request and returns the undecoded response; the caller closes its body.
 func (c *Client) addToFavoritesRaw(ctx context.Context, environment string, opts *AddToFavoritesOptions) (*http.Response, error) {
@@ -132,8 +130,7 @@ func (c *Client) AddToFavorites(ctx context.Context, environment string, opts *A
 
 // AddToFavoritesOptions holds the optional parameters of AddToFavorites. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type AddToFavoritesOptions struct {
-}
+type AddToFavoritesOptions struct{}
 
 // createRaw sends the Create request and returns the undecoded response; the caller closes its body.
 func (c *Client) createRaw(ctx context.Context, req *schemas.EnvironmentRequest, opts *CreateOptions) (*http.Response, error) {
@@ -216,8 +213,7 @@ func (c *Client) Delete(ctx context.Context, environment string, opts *DeleteOpt
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // deleteFederatedRaw sends the DeleteFederated request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteFederatedRaw(ctx context.Context, environment string, ids []string, opts *DeleteFederatedOptions) (*http.Response, error) {
@@ -248,8 +244,7 @@ func (c *Client) DeleteFederated(ctx context.Context, environment string, ids []
 
 // DeleteFederatedOptions holds the optional parameters of DeleteFederated. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteFederatedOptions struct {
-}
+type DeleteFederatedOptions struct{}
 
 // deleteTagsRaw sends the DeleteTags request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteTagsRaw(ctx context.Context, environment string, ids []string, opts *DeleteTagsOptions) (*http.Response, error) {
@@ -280,8 +275,7 @@ func (c *Client) DeleteTags(ctx context.Context, environment string, ids []strin
 
 // DeleteTagsOptions holds the optional parameters of DeleteTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteTagsOptions struct {
-}
+type DeleteTagsOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, environment string, opts *GetOptions) (*http.Response, error) {
@@ -931,8 +925,7 @@ func (c *Client) Lock(ctx context.Context, environment string, req *schemas.EnvL
 
 // LockOptions holds the optional parameters of Lock. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type LockOptions struct {
-}
+type LockOptions struct{}
 
 // removeFromFavoritesRaw sends the RemoveFromFavorites request and returns the undecoded response; the caller closes its body.
 func (c *Client) removeFromFavoritesRaw(ctx context.Context, environment string, opts *RemoveFromFavoritesOptions) (*http.Response, error) {
@@ -976,8 +969,7 @@ func (c *Client) RemoveFromFavorites(ctx context.Context, environment string, op
 
 // RemoveFromFavoritesOptions holds the optional parameters of RemoveFromFavorites. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type RemoveFromFavoritesOptions struct {
-}
+type RemoveFromFavoritesOptions struct{}
 
 // replaceFederatedRaw sends the ReplaceFederated request and returns the undecoded response; the caller closes its body.
 func (c *Client) replaceFederatedRaw(ctx context.Context, environment string, ids []string, opts *ReplaceFederatedOptions) (*http.Response, error) {
@@ -1007,8 +999,7 @@ func (c *Client) ReplaceFederated(ctx context.Context, environment string, ids [
 
 // ReplaceFederatedOptions holds the optional parameters of ReplaceFederated. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ReplaceFederatedOptions struct {
-}
+type ReplaceFederatedOptions struct{}
 
 // replaceTagsRaw sends the ReplaceTags request and returns the undecoded response; the caller closes its body.
 func (c *Client) replaceTagsRaw(ctx context.Context, environment string, ids []string, opts *ReplaceTagsOptions) (*http.Response, error) {
@@ -1039,8 +1030,7 @@ func (c *Client) ReplaceTags(ctx context.Context, environment string, ids []stri
 
 // ReplaceTagsOptions holds the optional parameters of ReplaceTags. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ReplaceTagsOptions struct {
-}
+type ReplaceTagsOptions struct{}
 
 // unlockRaw sends the Unlock request and returns the undecoded response; the caller closes its body.
 func (c *Client) unlockRaw(ctx context.Context, environment string, opts *UnlockOptions) (*http.Response, error) {
@@ -1084,8 +1074,7 @@ func (c *Client) Unlock(ctx context.Context, environment string, opts *UnlockOpt
 
 // UnlockOptions holds the optional parameters of Unlock. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UnlockOptions struct {
-}
+type UnlockOptions struct{}
 
 // updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
 func (c *Client) updateRaw(ctx context.Context, environment string, req *schemas.EnvironmentRequest, opts *UpdateOptions) (*http.Response, error) {

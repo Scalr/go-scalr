@@ -39,7 +39,7 @@ func (r WorkspaceReadmeRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "workspace-readme"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // WorkspaceReadmeAttributesRequest holds the attributes for WorkspaceReadme (request)

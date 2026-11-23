@@ -106,8 +106,7 @@ func (c *Client) Delete(ctx context.Context, driftDetectionSchedule string, opts
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, driftDetectionSchedule string, opts *GetOptions) (*http.Response, error) {
@@ -150,8 +149,7 @@ func (c *Client) Get(ctx context.Context, driftDetectionSchedule string, opts *G
 
 // GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetOptions struct {
-}
+type GetOptions struct{}
 
 // updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
 func (c *Client) updateRaw(ctx context.Context, driftDetectionSchedule string, req *schemas.DriftDetectionScheduleRequest, opts *UpdateOptions) (*http.Response, error) {
@@ -196,5 +194,4 @@ func (c *Client) Update(ctx context.Context, driftDetectionSchedule string, req 
 
 // UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateOptions struct {
-}
+type UpdateOptions struct{}

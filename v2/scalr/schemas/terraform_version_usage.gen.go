@@ -129,7 +129,7 @@ func (r TerraformVersionUsageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "tf-version-usages"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // TerraformVersionUsageAttributesRequest holds the attributes for TerraformVersionUsage (request)

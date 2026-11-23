@@ -119,7 +119,7 @@ func (r ProviderConfigurationLinkRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "provider-configuration-links"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ProviderConfigurationLinkAttributesRequest holds the attributes for ProviderConfigurationLink (request)

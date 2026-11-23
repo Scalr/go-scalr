@@ -65,8 +65,7 @@ func (c *Client) Get(ctx context.Context, policyCheck string, opts *GetOptions) 
 
 // GetOptions holds the optional parameters of Get. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type GetOptions struct {
-}
+type GetOptions struct{}
 
 // getLogRaw sends the GetLog request and returns the undecoded response; the caller closes its body.
 func (c *Client) getLogRaw(ctx context.Context, policyCheck string, opts *GetLogOptions) (*http.Response, error) {
@@ -162,8 +161,7 @@ func (c *Client) List(ctx context.Context, run string, opts *ListOptions) ([]*sc
 
 // ListOptions holds the optional parameters of List. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type ListOptions struct {
-}
+type ListOptions struct{}
 
 // overrideRaw sends the Override request and returns the undecoded response; the caller closes its body.
 func (c *Client) overrideRaw(ctx context.Context, policyCheck string, opts *OverrideOptions) (*http.Response, error) {
@@ -204,5 +202,4 @@ func (c *Client) Override(ctx context.Context, policyCheck string, opts *Overrid
 
 // OverrideOptions holds the optional parameters of Override. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type OverrideOptions struct {
-}
+type OverrideOptions struct{}

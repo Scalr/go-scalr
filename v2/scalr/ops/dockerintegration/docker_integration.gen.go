@@ -67,8 +67,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.DockerIntegrationReque
 
 // CreateOptions holds the optional parameters of Create. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type CreateOptions struct {
-}
+type CreateOptions struct{}
 
 // deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteRaw(ctx context.Context, dockerIntegration string, opts *DeleteOptions) (*http.Response, error) {
@@ -98,8 +97,7 @@ func (c *Client) Delete(ctx context.Context, dockerIntegration string, opts *Del
 
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type DeleteOptions struct {
-}
+type DeleteOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, dockerIntegration string, opts *GetOptions) (*http.Response, error) {
@@ -323,5 +321,4 @@ func (c *Client) Update(ctx context.Context, dockerIntegration string, req *sche
 
 // UpdateOptions holds the optional parameters of Update. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
-type UpdateOptions struct {
-}
+type UpdateOptions struct{}

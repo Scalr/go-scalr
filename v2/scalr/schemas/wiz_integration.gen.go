@@ -124,7 +124,7 @@ func (r WizIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "wiz-integrations"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // WizIntegrationAttributesRequest holds the attributes for WizIntegration (request)

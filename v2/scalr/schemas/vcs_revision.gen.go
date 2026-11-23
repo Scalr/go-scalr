@@ -48,7 +48,7 @@ func (r VCSRevisionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "vcs-revisions"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // VCSRevisionAttributesRequest holds the attributes for VCSRevision (request)

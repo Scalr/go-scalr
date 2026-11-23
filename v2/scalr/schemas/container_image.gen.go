@@ -118,7 +118,7 @@ func (r ContainerImageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "container-images"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
 // ContainerImageAttributesRequest holds the attributes for ContainerImage (request)
@@ -130,8 +130,7 @@ type ContainerImageAttributesRequest struct {
 }
 
 // ContainerImageRelationshipsRequest holds the relationships for ContainerImage (request)
-type ContainerImageRelationshipsRequest struct {
-}
+type ContainerImageRelationshipsRequest struct{}
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
 func (r ContainerImageRelationshipsRequest) MarshalJSON() ([]byte, error) {
