@@ -1,9 +1,9 @@
 .PHONY: build generate test lint fmt install-hooks install-tools
 
-SPEC_PATH ?= ../../fatmouse/taco/openapi/openapi-public.yml
-# During development we expect the `fatmouse` and `go-scalr` repositories to be next to each other.
-# Override SPEC_PATH to use another spec location: `SPEC_PATH=~/work/openapi-public.yml make generate`.
-# Used only when running generate locally — CI uses the committed openapi-public.yml.
+# make generate regenerates the client from the committed openapi-public.yml. To take a new spec,
+# point SPEC_PATH at it; it replaces openapi-public.yml once the client generated from it compiles:
+#   make generate SPEC_PATH=../../fatmouse/taco/openapi/openapi-public.yml
+SPEC_PATH ?=
 
 GOLANGCI_LINT_VERSION := v2.15.0
 
@@ -15,11 +15,13 @@ build: ## Build the generator
 	@$(GEN) build -o ../bin/scalr-gen ./cmd/scalr-gen
 	@echo "✓ Built bin/scalr-gen"
 
-# The spec at SPEC_PATH replaces openapi-public.yml only once the client generated from it compiles.
-generate: build ## Generate public API client from OpenAPI spec
+generate: build ## Generate the client from openapi-public.yml, or from SPEC_PATH if set
 	@set -e; \
 	spec=openapi-public.yml; \
-	if [ -f "$(SPEC_PATH)" ]; then spec="$(SPEC_PATH)"; fi; \
+	if [ -n "$(SPEC_PATH)" ]; then \
+		[ -f "$(SPEC_PATH)" ] || { echo "SPEC_PATH $(SPEC_PATH): no such file" >&2; exit 1; }; \
+		spec="$(SPEC_PATH)"; \
+	fi; \
 	bin/scalr-gen --spec="$$spec" --package=scalr; \
 	$(GEN) generate ./internal/gentest; \
 	go build ./...; \
