@@ -53,7 +53,9 @@ type WidgetAttributes struct {
 // WidgetRelationships holds the relationships for Widget (response)
 type WidgetRelationships struct {
 	Account *Account `json:"account"`
-	Tags    []*Tag   `json:"tags"`
+	// A resource type this API publishes no schema for.
+	Owner *ResourceIdentifier `json:"owner"`
+	Tags  []*Tag              `json:"tags"`
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
@@ -77,6 +79,24 @@ func (r *WidgetRelationships) UnmarshalJSON(data []byte) error {
 		}
 		if rel.Data != nil {
 			r.Account = &Account{
+				ID:   rel.Data.ID,
+				Type: rel.Data.Type,
+			}
+		}
+	}
+	if raw, ok := temp["owner"]; ok {
+		// To-one relationship
+		var rel struct {
+			Data *struct {
+				ID   string `json:"id"`
+				Type string `json:"type"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(raw, &rel); err != nil {
+			return err
+		}
+		if rel.Data != nil {
+			r.Owner = &ResourceIdentifier{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -146,8 +166,10 @@ type WidgetAttributesRequest struct {
 
 // WidgetRelationshipsRequest holds the relationships for Widget (request)
 type WidgetRelationshipsRequest struct {
-	Account *value.Value[string]   `json:"account,omitzero"` // ID of the related accounts
-	Tags    *value.Value[[]string] `json:"tags,omitzero"`    // IDs of the related tags
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
+	// A resource type this API publishes no schema for.
+	Owner *value.Value[string]   `json:"owner,omitzero"` // ID of the related users
+	Tags  *value.Value[[]string] `json:"tags,omitzero"`  // IDs of the related tags
 }
 
 // MarshalJSON writes the set relationships as JSON:API relationship objects.
@@ -155,6 +177,9 @@ func (r WidgetRelationshipsRequest) MarshalJSON() ([]byte, error) {
 	rels := make(map[string]any)
 	if r.Account.IsSet() {
 		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.Owner.IsSet() {
+		rels["owner"] = jsonapi.ToOne("users", r.Owner)
 	}
 	if r.Tags.IsSet() {
 		rels["tags"] = jsonapi.ToMany("tags", r.Tags)

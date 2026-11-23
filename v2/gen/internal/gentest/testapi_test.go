@@ -138,7 +138,8 @@ const widgetDoc = `{
     },
     "relationships": {
       "account": {"data": {"type": "accounts", "id": "acc-1"}},
-      "tags": {"data": [{"type": "tags", "id": "tag-1"}]}
+      "tags": {"data": [{"type": "tags", "id": "tag-1"}]},
+      "owner": {"data": {"type": "users", "id": "user-1"}}
     }
   },
   "included": [
@@ -550,6 +551,9 @@ func TestResponseDecoding(t *testing.T) {
 		tags := w.Relationships.Tags
 		if len(tags) != 1 || tags[0].ID != "tag-1" || tags[0].Attributes.Name != "prod" {
 			t.Errorf("tags = %+v, want tag-1 populated from included", tags)
+		}
+		if o := w.Relationships.Owner; o == nil || *o != (schemas.ResourceIdentifier{ID: "user-1", Type: "users"}) {
+			t.Errorf("owner = %+v, want users/user-1", o)
 		}
 	})
 
@@ -1115,4 +1119,18 @@ func TestClearRelationships(t *testing.T) {
 	}
 	assertJSONEqual(t, api.last(t).Body, `{"data": {"type": "widgets", "attributes": {},
 		"relationships": {"account": {"data": null}, "tags": {"data": []}}}}`)
+}
+
+// TestRelationshipWithoutSchema checks that a relationship to a type the spec has no
+// schema for can be set by ID.
+func TestRelationshipWithoutSchema(t *testing.T) {
+	c, api := newClient(t, respond(http.StatusOK, widgetDoc))
+	_, err := c.Widgets.Update(context.Background(), "wg-1", &schemas.WidgetRequest{
+		Relationships: schemas.WidgetRelationshipsRequest{Owner: value.Set("user-2")},
+	}, nil)
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	assertJSONEqual(t, api.last(t).Body, `{"data": {"type": "widgets", "attributes": {},
+		"relationships": {"owner": {"data": {"type": "users", "id": "user-2"}}}}}`)
 }

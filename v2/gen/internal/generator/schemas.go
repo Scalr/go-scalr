@@ -4,6 +4,7 @@ import (
 	"bytes"
 	_ "embed"
 	"fmt"
+	"log"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -48,31 +49,7 @@ func (g *Generator) generateSchemas(doc *openapi3.T, outputDir string) error {
 		}
 	}
 
-	// Build mapping of JSON:API type -> Schema name
-	// This is used for relationships to find the correct Go type
-	// When multiple schemas share the same JSON:API type, prefer the one referenced in x-resource
-	g.typeToSchemaMap = make(map[string]string)
-	for name, schemaRef := range doc.Components.Schemas {
-		if schemaRef.Value == nil || !isResourceSchema(schemaRef.Value) {
-			continue
-		}
-
-		// Extract the JSON:API type from the schema's type field
-		typeName := extractTypeName(schemaRef.Value)
-		if typeName != "" {
-			// If type is already mapped, prefer the canonical resource (from x-resource)
-			if existing, ok := g.typeToSchemaMap[typeName]; ok {
-				// Replace if current schema is canonical and existing is not
-				if canonicalResources[name] && !canonicalResources[existing] {
-					g.typeToSchemaMap[typeName] = name
-				}
-				// Keep existing if it's canonical or both/neither are canonical
-			} else {
-				// First time seeing this type
-				g.typeToSchemaMap[typeName] = name
-			}
-		}
-	}
+	g.typeToSchemaMap = typeToSchemaMap(doc.Components.Schemas, canonicalResources)
 
 	// Collect the plain JSON (not JSON:API) request bodies. JSON:API request bodies need
 	// no types of their own: resources use their …Request structs, relationships plain IDs.
@@ -489,9 +466,8 @@ func (g *Generator) buildSchemaData(name string, schema *openapi3.Schema, topLev
 			}
 
 			rel := g.parseRelationship(relName, relRef.Value)
-
-			// Skip relationships with no type (schema not found)
 			if rel.Type == "" {
+				log.Printf("Warning: skipping relationship %s.%s: its data has no type enum", name, relName)
 				continue
 			}
 
@@ -737,7 +713,34 @@ func inlineObjectItems(s *openapi3.Schema) *openapi3.Schema {
 	return nil
 }
 
-// parseRelationship extracts relationship information
+// typeToSchemaMap maps each JSON:API type to the schema that represents it, for the Go
+// types of relationships. When several schemas share a type (e.g. User and CreateUser),
+// the canonical one (named by an operation's x-resource) wins, then the first by name,
+// so the choice never depends on map order.
+func typeToSchemaMap(schemas openapi3.Schemas, canonical map[string]bool) map[string]string {
+	m := make(map[string]string)
+	for _, name := range slices.Sorted(maps.Keys(schemas)) {
+		ref := schemas[name]
+		if ref.Value == nil || !isResourceSchema(ref.Value) {
+			continue
+		}
+		typeName := extractTypeName(ref.Value)
+		if typeName == "" {
+			continue
+		}
+		if existing, ok := m[typeName]; !ok || (canonical[name] && !canonical[existing]) {
+			m[typeName] = name
+		}
+	}
+	return m
+}
+
+// identifierType is the Go type of relationships to resource types the spec has no schema
+// for: they carry the related resource's ID and type only.
+const identifierType = "ResourceIdentifier"
+
+// parseRelationship extracts relationship information. Rel.Type stays empty if the spec
+// doesn't say which resource type the relationship refers to.
 func (g *Generator) parseRelationship(name string, schema *openapi3.Schema) Relationship {
 	rel := Relationship{
 		Name:        g.names.goName(name),
@@ -745,51 +748,31 @@ func (g *Generator) parseRelationship(name string, schema *openapi3.Schema) Rela
 		Description: cleanDescription(schema.Description),
 	}
 
-	// Look for data property
 	dataSchema := schema.Properties["data"]
 	if dataSchema == nil || dataSchema.Value == nil {
 		return rel
 	}
-
-	// Check if to-many (array)
-	if dataSchema.Value.Type.Is("array") {
+	target := dataSchema.Value
+	if target.Type.Is("array") {
 		rel.ToMany = true
-		if dataSchema.Value.Items != nil && dataSchema.Value.Items.Value != nil {
-			if typeEnum := dataSchema.Value.Items.Value.Properties["type"]; typeEnum != nil && typeEnum.Value != nil {
-				if len(typeEnum.Value.Enum) > 0 {
-					resourceType := fmt.Sprintf("%v", typeEnum.Value.Enum[0])
-					rel.ResourceType = resourceType
-					// Look up the schema name from the JSON:API type
-					if schemaName, ok := g.typeToSchemaMap[resourceType]; ok {
-						rel.Type = schemaName
-					} else {
-						// Type not found in schema map - this relationship type doesn't have a schema
-						// This can happen for internal/admin-only types
-						// Empty type means we'll skip generating this relationship
-						rel.Type = ""
-					}
-				}
-			}
+		if target.Items == nil || target.Items.Value == nil {
+			return rel
 		}
-	} else {
-		// To-one relationship
-		if typeEnum := dataSchema.Value.Properties["type"]; typeEnum != nil && typeEnum.Value != nil {
-			if len(typeEnum.Value.Enum) > 0 {
-				resourceType := fmt.Sprintf("%v", typeEnum.Value.Enum[0])
-				rel.ResourceType = resourceType
-				// Look up the schema name from the JSON:API type
-				if schemaName, ok := g.typeToSchemaMap[resourceType]; ok {
-					rel.Type = schemaName
-				} else {
-					// Type not found in schema map - this relationship type doesn't have a schema
-					// This can happen for internal/admin-only types
-					// Empty type means we'll skip generating this relationship
-					rel.Type = ""
-				}
-			}
-		}
+		target = target.Items.Value
+	}
+	typeEnum := target.Properties["type"]
+	if typeEnum == nil || typeEnum.Value == nil || len(typeEnum.Value.Enum) == 0 {
+		return rel
 	}
 
+	rel.ResourceType = fmt.Sprintf("%v", typeEnum.Value.Enum[0])
+	if schemaName, ok := g.typeToSchemaMap[rel.ResourceType]; ok {
+		rel.Type = schemaName
+	} else {
+		// The spec has no schema for this type (e.g. it isn't public): the relationship
+		// still gives the related resource's ID.
+		rel.Type = identifierType
+	}
 	return rel
 }
 

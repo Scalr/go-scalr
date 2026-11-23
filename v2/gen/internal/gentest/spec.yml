@@ -519,6 +519,20 @@ components:
                         enum: [tags]
                       id:
                         type: string
+            owner:
+              type: object
+              description: A resource type this API publishes no schema for.
+              properties:
+                data:
+                  type: object
+                  nullable: true
+                  required: [type, id]
+                  properties:
+                    type:
+                      type: string
+                      enum: [users]
+                    id:
+                      type: string
       required: [type, attributes]
 
     WidgetKind:

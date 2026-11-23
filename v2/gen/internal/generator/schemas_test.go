@@ -1,6 +1,7 @@
 package generator
 
 import (
+	"maps"
 	"sort"
 	"testing"
 
@@ -169,6 +170,23 @@ func TestParseRelationship(t *testing.T) {
 				},
 			},
 			expectedType:   "Environment",
+			expectedToMany: false,
+		},
+		{
+			name:    "type without a schema",
+			relName: "tier",
+			schema: &openapi3.Schema{
+				Properties: map[string]*openapi3.SchemaRef{
+					"data": {
+						Value: &openapi3.Schema{
+							Properties: map[string]*openapi3.SchemaRef{
+								"type": {Value: &openapi3.Schema{Enum: []any{"billing-tiers"}}},
+							},
+						},
+					},
+				},
+			},
+			expectedType:   identifierType,
 			expectedToMany: false,
 		},
 	}
@@ -577,5 +595,31 @@ func TestResolveAnyOf(t *testing.T) {
 				t.Errorf("resolveAnyOf() = %q, want %q", got, tt.expected)
 			}
 		})
+	}
+}
+
+// TestTypeToSchemaMap checks which schema a JSON:API type maps to when several share it.
+func TestTypeToSchemaMap(t *testing.T) {
+	resource := func(typeName string) *openapi3.SchemaRef {
+		return &openapi3.SchemaRef{Value: &openapi3.Schema{Properties: openapi3.Schemas{
+			"type":       {Value: &openapi3.Schema{Enum: []any{typeName}}},
+			"attributes": {Value: &openapi3.Schema{}},
+		}}}
+	}
+	schemas := openapi3.Schemas{
+		"CreateUser": resource("users"),
+		"User":       resource("users"),
+		"UserInvite": resource("users"),
+		"Zone":       resource("zones"),
+		"AZone":      resource("zones"),
+		"Plain":      {Value: &openapi3.Schema{}},
+	}
+	// Map order varies between runs; the result must not.
+	for range 20 {
+		got := typeToSchemaMap(schemas, map[string]bool{"User": true})
+		want := map[string]string{"users": "User", "zones": "AZone"}
+		if !maps.Equal(got, want) {
+			t.Fatalf("typeToSchemaMap = %v, want %v", got, want)
+		}
 	}
 }
