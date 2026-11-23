@@ -47,7 +47,7 @@ func (c *Client) Get(ctx context.Context, policyCheck string, opts *GetOptions) 
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -103,7 +103,7 @@ func (c *Client) GetLog(ctx context.Context, policyCheck string, opts *GetLogOpt
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusNoContent {
-		_ = resp.Body.Close()
+		client.CloseBody(resp.Body)
 		return nil, client.ErrNoContent
 	}
 	// The caller reads and closes the body.
@@ -137,7 +137,7 @@ func (c *Client) List(ctx context.Context, run string, opts *ListOptions) ([]*sc
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -186,7 +186,7 @@ func (c *Client) Override(ctx context.Context, policyCheck string, opts *Overrid
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

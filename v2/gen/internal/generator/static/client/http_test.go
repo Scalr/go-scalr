@@ -1101,16 +1101,67 @@ func TestRetryBackoffRespectsContext(t *testing.T) {
 	defer server.Close()
 
 	c := NewHTTPClient(server.URL, "token", WithRetryMax(3))
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	start := time.Now()
 	_, err := c.Do(ctx, http.MethodGet, "/test", nil, nil)
-	if elapsed := time.Since(start); elapsed > 5*time.Second {
-		t.Errorf("Do returned after %v; the 30s Retry-After wait ignored the context", elapsed)
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Errorf(
+			"Do returned after %v; the 30s Retry-After outlasts the deadline, so it should give up at once",
+			elapsed,
+		)
 	}
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("error = %v, want context.DeadlineExceeded", err)
+	}
+	if !errors.Is(err, ErrTooManyRequests) {
+		t.Errorf("error = %v, want it to keep the last attempt's ErrTooManyRequests", err)
+	}
+}
+
+// TestRetryBackoffCancelledKeepsLastError checks that a context ended during the wait
+// before a retry returns the context's error together with the last attempt's.
+func TestRetryBackoffCancelledKeepsLastError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c := NewHTTPClient(server.URL, "token",
+		WithRetryMax(3),
+		WithRetryServerErrors(true),
+		withSleepFunc(func(time.Duration) { cancel() }),
+	)
+
+	_, err := c.Do(ctx, http.MethodGet, "/test", nil, nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("error = %v, want context.Canceled", err)
+	}
+	if !errors.Is(err, ErrServerError) {
+		t.Errorf("error = %v, want it to keep the last attempt's ErrServerError", err)
+	}
+}
+
+// TestNegativeRetryMaxSendsOnce checks that a negative retry count disables retries
+// instead of sending nothing.
+func TestNegativeRetryMaxSendsOnce(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer server.Close()
+
+	c := NewHTTPClient(server.URL, "token", WithRetryMax(-1))
+	_, err := c.Do(context.Background(), http.MethodGet, "/test", nil, nil)
+	if !errors.Is(err, ErrTooManyRequests) {
+		t.Errorf("error = %v, want ErrTooManyRequests", err)
+	}
+	if n := calls.Load(); n != 1 {
+		t.Errorf("server got %d requests, want 1", n)
 	}
 }
 

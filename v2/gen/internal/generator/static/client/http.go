@@ -35,10 +35,10 @@ type HTTPClient struct {
 // HTTPClientOption is a functional option for configuring an HTTPClient.
 type HTTPClientOption func(*HTTPClient)
 
-// WithRetryMax sets the maximum number of retries. Default: 5
+// WithRetryMax sets the maximum number of retries. Zero (or less) disables retries. Default: 5
 func WithRetryMax(n int) HTTPClientOption {
 	return func(c *HTTPClient) {
-		c.retryMax = n
+		c.retryMax = max(n, 0)
 	}
 }
 
@@ -63,7 +63,8 @@ func WithLogger(logger *slog.Logger) HTTPClientOption {
 
 // WithTimeout sets the time limit for a single attempt of a request, from sending it
 // until its response body is closed. Each retry gets a fresh limit; use the context
-// passed to the operation to bound the call as a whole. Zero means no limit. Default: 30 seconds
+// passed to the operation to bound the call as a whole: a retry that would start after
+// its deadline is not attempted. Zero means no limit. Default: 30 seconds
 func WithTimeout(timeout time.Duration) HTTPClientOption {
 	return func(c *HTTPClient) {
 		c.timeout = timeout
@@ -210,8 +211,6 @@ func (c *HTTPClient) Do(
 ) (*http.Response, error) {
 	url := c.baseURL + path
 
-	// Log request start
-
 	// Marshal the body once; retries reuse the same bytes.
 	var marshaledBody []byte
 	var bodyReader io.Reader
@@ -249,6 +248,13 @@ func (c *HTTPClient) Do(
 				}
 			}
 
+			// Give up now if the wait would outlast the caller's deadline: the retry could
+			// never run. Both the deadline and the last failure stay matchable with errors.Is.
+			if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < backoff {
+				return nil, fmt.Errorf("%w: no time left to retry after %s (last attempt: %w)",
+					context.DeadlineExceeded, backoff, lastErr)
+			}
+
 			c.logger.WarnContext(ctx, "retrying request",
 				"method", method,
 				"path", path,
@@ -259,7 +265,7 @@ func (c *HTTPClient) Do(
 			)
 
 			if err := c.sleep(ctx, backoff); err != nil {
-				return nil, err
+				return nil, fmt.Errorf("%w (last attempt: %w)", err, lastErr)
 			}
 
 			// Reset body reader for retry (reuse already-marshaled bytes)

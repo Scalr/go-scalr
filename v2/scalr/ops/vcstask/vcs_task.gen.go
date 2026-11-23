@@ -38,7 +38,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.VCSTaskRequest, opts *
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }

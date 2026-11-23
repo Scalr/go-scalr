@@ -5,6 +5,7 @@ package client
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"mime"
 	"net/http"
 	"strings"
@@ -24,4 +25,15 @@ func DecodeJSON(resp *http.Response, v any) error {
 		return fmt.Errorf("decode response: %w", err)
 	}
 	return nil
+}
+
+// maxDrain is how much of an unread response body CloseBody reads before closing it.
+// Past that, opening a new connection is cheaper than reading the rest.
+const maxDrain = 64 << 10
+
+// CloseBody reads what is left of a response body (up to 64 KiB) and closes it, so the
+// connection can be reused for the next request.
+func CloseBody(body io.ReadCloser) {
+	_, _ = io.Copy(io.Discard, io.LimitReader(body, maxDrain))
+	_ = body.Close()
 }

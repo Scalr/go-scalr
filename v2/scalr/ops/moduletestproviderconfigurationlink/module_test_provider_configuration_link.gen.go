@@ -50,7 +50,7 @@ func (c *Client) Create(ctx context.Context, testConfiguration string, req *sche
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -95,7 +95,7 @@ func (c *Client) Delete(ctx context.Context, moduleTestProviderConfigurationLink
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -136,7 +136,7 @@ func (c *Client) Get(ctx context.Context, moduleTestProviderConfigurationLink st
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -234,7 +234,7 @@ func (c *Client) ListPage(ctx context.Context, testConfiguration string, opts *L
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.ModuleTestProviderConfigurationLink `json:"data"`
@@ -301,7 +301,7 @@ func (c *Client) Update(ctx context.Context, moduleTestProviderConfigurationLink
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

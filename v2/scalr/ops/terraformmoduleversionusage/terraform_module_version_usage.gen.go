@@ -60,7 +60,7 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.Terraf
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -185,7 +185,7 @@ func (c *Client) ListModuleUsagePage(ctx context.Context, opts *ListModuleUsageO
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.TerraformModuleVersionUsage `json:"data"`

@@ -49,7 +49,7 @@ func (c *Client) AddRemoteStateConsumers(ctx context.Context, workspace string, 
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -81,7 +81,7 @@ func (c *Client) AddTags(ctx context.Context, workspace string, ids []string, op
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -112,7 +112,7 @@ func (c *Client) AddToFavorites(ctx context.Context, workspace string, opts *Add
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -158,7 +158,7 @@ func (c *Client) AddVariableSets(ctx context.Context, workspace string, ids []st
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -187,7 +187,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.WorkspaceRequest, opts
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -234,7 +234,7 @@ func (c *Client) CreateSSHKeyLink(ctx context.Context, workspace string, req *sc
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -278,7 +278,7 @@ func (c *Client) Delete(ctx context.Context, workspace string, opts *DeleteOptio
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -310,7 +310,7 @@ func (c *Client) DeleteRemoteStateConsumers(ctx context.Context, workspace strin
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -341,7 +341,7 @@ func (c *Client) DeleteSSHKeyLink(ctx context.Context, workspace string, opts *D
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -373,7 +373,7 @@ func (c *Client) DeleteTags(ctx context.Context, workspace string, ids []string,
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -405,7 +405,7 @@ func (c *Client) DeleteVariableSets(ctx context.Context, workspace string, ids [
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -449,7 +449,7 @@ func (c *Client) Get(ctx context.Context, workspace string, opts *GetOptions) (*
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -655,7 +655,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Workspace `json:"data"`
@@ -829,7 +829,7 @@ func (c *Client) ListOutputs(ctx context.Context, workspace string, opts *ListOu
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -919,7 +919,7 @@ func (c *Client) ListRemoteStateConsumersPage(ctx context.Context, workspace str
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Workspace `json:"data"`
@@ -1012,7 +1012,7 @@ func (c *Client) ListTagsPage(ctx context.Context, workspace string, opts *ListT
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Tag `json:"data"`
@@ -1105,7 +1105,7 @@ func (c *Client) ListVariableSetsPage(ctx context.Context, workspace string, opt
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.VariableSet `json:"data"`
@@ -1159,7 +1159,7 @@ func (c *Client) Lock(ctx context.Context, workspace string, req *schemas.Reason
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -1204,7 +1204,7 @@ func (c *Client) RemoveFromFavorites(ctx context.Context, workspace string, opts
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -1250,7 +1250,7 @@ func (c *Client) ReplaceRemoteStateConsumers(ctx context.Context, workspace stri
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -1282,7 +1282,7 @@ func (c *Client) ReplaceTags(ctx context.Context, workspace string, ids []string
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -1314,7 +1314,7 @@ func (c *Client) ReplaceVariableSets(ctx context.Context, workspace string, ids 
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -1344,7 +1344,7 @@ func (c *Client) ResumeSchedule(ctx context.Context, workspace string, opts *Res
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -1375,7 +1375,7 @@ func (c *Client) Resync(ctx context.Context, workspace string, opts *ResyncOptio
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -1422,7 +1422,7 @@ func (c *Client) SetSchedule(ctx context.Context, workspace string, req *schemas
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -1467,7 +1467,7 @@ func (c *Client) Unlock(ctx context.Context, workspace string, opts *UnlockOptio
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -1513,7 +1513,7 @@ func (c *Client) Update(ctx context.Context, workspace string, req *schemas.Work
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

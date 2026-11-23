@@ -47,7 +47,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.ModuleRequest, opts *C
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -92,7 +92,7 @@ func (c *Client) Delete(ctx context.Context, module string, opts *DeleteOptions)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -133,7 +133,7 @@ func (c *Client) Get(ctx context.Context, module string, opts *GetOptions) (*sch
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -197,7 +197,7 @@ func (c *Client) GetChangelog(ctx context.Context, module string, opts *GetChang
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusNoContent {
-		_ = resp.Body.Close()
+		client.CloseBody(resp.Body)
 		return nil, client.ErrNoContent
 	}
 	// The caller reads and closes the body.
@@ -318,7 +318,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Module `json:"data"`
@@ -441,7 +441,7 @@ func (c *Client) Resync(ctx context.Context, module string, req *schemas.ModuleR
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }

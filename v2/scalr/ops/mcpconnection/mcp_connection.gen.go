@@ -93,7 +93,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.MCPConnection `json:"data"`
@@ -157,7 +157,7 @@ func (c *Client) Terminate(ctx context.Context, mcpConnection string, opts *Term
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }

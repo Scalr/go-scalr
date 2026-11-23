@@ -48,7 +48,7 @@ func (c *Client) DisableMTLSEnforcement(ctx context.Context, agentPool string, o
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -79,7 +79,7 @@ func (c *Client) EnableMTLSEnforcement(ctx context.Context, agentPool string, op
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -163,7 +163,7 @@ func (c *Client) ListPage(ctx context.Context, agentPool string, opts *ListOptio
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.AgentPoolMTLSCertificate `json:"data"`
@@ -247,7 +247,7 @@ func (c *Client) Revoke(ctx context.Context, agentPool string, certificateID str
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -280,7 +280,7 @@ func (c *Client) SignCSR(ctx context.Context, agentPool string, req *schemas.Cer
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

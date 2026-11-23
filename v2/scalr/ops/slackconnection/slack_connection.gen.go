@@ -48,7 +48,7 @@ func (c *Client) Delete(ctx context.Context, account string, opts *DeleteOptions
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -79,7 +79,7 @@ func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*sc
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -128,7 +128,7 @@ func (c *Client) GetChannel(ctx context.Context, account string, channelID strin
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -213,7 +213,7 @@ func (c *Client) ListChannelsPage(ctx context.Context, account string, opts *Lis
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.SlackChannel `json:"data"`

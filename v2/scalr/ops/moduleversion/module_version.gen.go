@@ -58,7 +58,7 @@ func (c *Client) Get(ctx context.Context, moduleVersion string, opts *GetOptions
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -171,7 +171,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.ModuleVersion `json:"data"`
@@ -262,7 +262,7 @@ func (c *Client) Resync(ctx context.Context, moduleVersion string, opts *ResyncO
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }

@@ -56,7 +56,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.CreateUserRequest, opt
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -110,7 +110,7 @@ func (c *Client) Delete(ctx context.Context, user string, opts *DeleteOptions) e
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -151,7 +151,7 @@ func (c *Client) Get(ctx context.Context, user string, opts *GetOptions) (*schem
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -218,7 +218,7 @@ func (c *Client) InviteToAccount(ctx context.Context, account string, req *schem
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -332,7 +332,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.User `json:"data"`
@@ -490,7 +490,7 @@ func (c *Client) ListAccountUsersPage(ctx context.Context, opts *ListAccountUser
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.AccountUser `json:"data"`
@@ -594,7 +594,7 @@ func (c *Client) RemoveFromAccount(ctx context.Context, account string, user str
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -637,7 +637,7 @@ func (c *Client) Update(ctx context.Context, user string, req *schemas.UserReque
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

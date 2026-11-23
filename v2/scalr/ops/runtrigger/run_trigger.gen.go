@@ -44,7 +44,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.RunTriggerRequest, opt
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -88,7 +88,7 @@ func (c *Client) Delete(ctx context.Context, runTrigger string, opts *DeleteOpti
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -129,7 +129,7 @@ func (c *Client) Get(ctx context.Context, runTrigger string, opts *GetOptions) (
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

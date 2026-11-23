@@ -46,7 +46,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.HookEnvironmentLinkReq
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -91,7 +91,7 @@ func (c *Client) Delete(ctx context.Context, hookEnvironmentLink string, opts *D
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -135,7 +135,7 @@ func (c *Client) Get(ctx context.Context, hookEnvironmentLink string, opts *GetO
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -251,7 +251,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.HookEnvironmentLink `json:"data"`
@@ -347,7 +347,7 @@ func (c *Client) Update(ctx context.Context, hookEnvironmentLink string, req *sc
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

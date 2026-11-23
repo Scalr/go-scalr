@@ -50,7 +50,7 @@ func (c *Client) AddTags(ctx context.Context, widget string, ids []string, opts 
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -83,7 +83,7 @@ func (c *Client) Configure(ctx context.Context, widget string, req *schemas.Widg
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -112,7 +112,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.WidgetRequest, opts *C
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -157,7 +157,7 @@ func (c *Client) Delete(ctx context.Context, widget string, opts *DeleteOptions)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -189,7 +189,7 @@ func (c *Client) DeleteTags(ctx context.Context, widget string, ids []string, op
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -224,7 +224,7 @@ func (c *Client) Download(ctx context.Context, widget string, opts *DownloadOpti
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusNoContent {
-		_ = resp.Body.Close()
+		client.CloseBody(resp.Body)
 		return nil, client.ErrNoContent
 	}
 	// The caller reads and closes the body.
@@ -267,7 +267,7 @@ func (c *Client) Get(ctx context.Context, widget string, opts *GetOptions) (*sch
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -325,7 +325,7 @@ func (c *Client) GetLogs(ctx context.Context, widget string, opts *GetLogsOption
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusNoContent {
-		_ = resp.Body.Close()
+		client.CloseBody(resp.Body)
 		return nil, client.ErrNoContent
 	}
 	// The caller reads and closes the body.
@@ -358,7 +358,7 @@ func (c *Client) GetStats(ctx context.Context, widget string, opts *GetStatsOpti
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -466,7 +466,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Widget `json:"data"`
@@ -566,7 +566,7 @@ func (c *Client) ListOutputs(ctx context.Context, widget string, opts *ListOutpu
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -615,7 +615,7 @@ func (c *Client) ListTags(ctx context.Context, widget string, opts *ListTagsOpti
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -664,7 +664,7 @@ func (c *Client) Lock(ctx context.Context, widget string, opts *LockOptions) err
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -695,7 +695,7 @@ func (c *Client) Refresh(ctx context.Context, widget string, opts *RefreshOption
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -742,7 +742,7 @@ func (c *Client) Update(ctx context.Context, widget string, req *schemas.WidgetR
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

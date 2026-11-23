@@ -122,7 +122,7 @@ func (c *Client) ListPage(ctx context.Context, policyGroupCheck string, opts *Li
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.PolicyCheckResult `json:"data"`

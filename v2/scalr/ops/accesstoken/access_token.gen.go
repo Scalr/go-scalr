@@ -46,7 +46,7 @@ func (c *Client) AssumeServiceAccount(ctx context.Context, req *schemas.AssumeSe
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -92,7 +92,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.AccessTokenRequest, op
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -158,7 +158,7 @@ func (c *Client) CreateAgentPoolToken(ctx context.Context, agentPool string, req
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -224,7 +224,7 @@ func (c *Client) CreateServiceAccountToken(ctx context.Context, serviceAccount s
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -278,7 +278,7 @@ func (c *Client) Delete(ctx context.Context, accessToken string, opts *DeleteOpt
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -319,7 +319,7 @@ func (c *Client) Get(ctx context.Context, accessToken string, opts *GetOptions) 
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -422,7 +422,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.AccessToken `json:"data"`
@@ -560,7 +560,7 @@ func (c *Client) ListAgentPoolTokensPage(ctx context.Context, agentPool string, 
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.AccessToken `json:"data"`
@@ -695,7 +695,7 @@ func (c *Client) ListServiceAccountTokensPage(ctx context.Context, serviceAccoun
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.AccessToken `json:"data"`
@@ -797,7 +797,7 @@ func (c *Client) Update(ctx context.Context, accessToken string, req *schemas.Ac
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

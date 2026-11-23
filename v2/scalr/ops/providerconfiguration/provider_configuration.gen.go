@@ -49,7 +49,7 @@ func (c *Client) AddTags(ctx context.Context, providerConfiguration string, ids 
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -78,7 +78,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.ProviderConfigurationR
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -123,7 +123,7 @@ func (c *Client) Delete(ctx context.Context, providerConfiguration string, opts 
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -155,7 +155,7 @@ func (c *Client) DeleteTags(ctx context.Context, providerConfiguration string, i
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -196,7 +196,7 @@ func (c *Client) Get(ctx context.Context, providerConfiguration string, opts *Ge
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -325,7 +325,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.ProviderConfiguration `json:"data"`
@@ -470,7 +470,7 @@ func (c *Client) ListTagsPage(ctx context.Context, providerConfiguration string,
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Tag `json:"data"`
@@ -572,7 +572,7 @@ func (c *Client) ListWorkspaceUsagePage(ctx context.Context, providerConfigurati
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.ProviderConfigurationWorkspaceUsage `json:"data"`
@@ -647,7 +647,7 @@ func (c *Client) ReplaceTags(ctx context.Context, providerConfiguration string, 
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -680,7 +680,7 @@ func (c *Client) Update(ctx context.Context, providerConfiguration string, req *
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

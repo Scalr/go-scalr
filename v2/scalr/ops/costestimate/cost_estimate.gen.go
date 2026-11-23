@@ -46,7 +46,7 @@ func (c *Client) Get(ctx context.Context, costEstimate string, opts *GetOptions)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -92,7 +92,7 @@ func (c *Client) GetBreakdown(ctx context.Context, costEstimate string, opts *Ge
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusNoContent {
-		_ = resp.Body.Close()
+		client.CloseBody(resp.Body)
 		return nil, client.ErrNoContent
 	}
 	// The caller reads and closes the body.
@@ -129,7 +129,7 @@ func (c *Client) GetLog(ctx context.Context, costEstimate string, opts *GetLogOp
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusNoContent {
-		_ = resp.Body.Close()
+		client.CloseBody(resp.Body)
 		return nil, client.ErrNoContent
 	}
 	// The caller reads and closes the body.

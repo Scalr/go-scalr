@@ -47,7 +47,7 @@ func (c *Client) Get(ctx context.Context, plan string, opts *GetOptions) (*schem
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -103,7 +103,7 @@ func (c *Client) GetJSONOutput(ctx context.Context, plan string, opts *GetJSONOu
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusNoContent {
-		_ = resp.Body.Close()
+		client.CloseBody(resp.Body)
 		return nil, client.ErrNoContent
 	}
 	// The caller reads and closes the body.
@@ -154,7 +154,7 @@ func (c *Client) GetLog(ctx context.Context, plan string, opts *GetLogOptions) (
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusNoContent {
-		_ = resp.Body.Close()
+		client.CloseBody(resp.Body)
 		return nil, client.ErrNoContent
 	}
 	// The caller reads and closes the body.
@@ -204,7 +204,7 @@ func (c *Client) GetSanitizedJSONOutput(ctx context.Context, plan string, opts *
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusNoContent {
-		_ = resp.Body.Close()
+		client.CloseBody(resp.Body)
 		return nil, client.ErrNoContent
 	}
 	// The caller reads and closes the body.

@@ -149,13 +149,13 @@ func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.Go
 	}
 	{{if .ReturnsStream -}}
 	if resp.StatusCode == http.StatusNoContent {
-		_ = resp.Body.Close()
+		client.CloseBody(resp.Body)
 		return nil, client.ErrNoContent
 	}
 	// The caller reads and closes the body.
 	return resp.Body, nil
 	{{else -}}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	{{if .ReturnsData -}}
 	if resp.StatusCode == http.StatusNoContent {
@@ -251,7 +251,7 @@ func (c *Client) {{ .Name }}Page(ctx context.Context{{range .PathParameters}}, {
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []{{ .ItemType }} `json:"data"`

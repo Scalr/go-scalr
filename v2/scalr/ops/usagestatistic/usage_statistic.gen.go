@@ -63,7 +63,7 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.UsageS
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

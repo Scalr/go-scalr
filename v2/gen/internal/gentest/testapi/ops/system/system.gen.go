@@ -41,7 +41,7 @@ func (c *Client) Ping(ctx context.Context, opts *PingOptions) (io.ReadCloser, er
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusNoContent {
-		_ = resp.Body.Close()
+		client.CloseBody(resp.Body)
 		return nil, client.ErrNoContent
 	}
 	// The caller reads and closes the body.

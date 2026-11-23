@@ -48,7 +48,7 @@ func (c *Client) AddFederated(ctx context.Context, environment string, ids []str
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -80,7 +80,7 @@ func (c *Client) AddTags(ctx context.Context, environment string, ids []string, 
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -111,7 +111,7 @@ func (c *Client) AddToFavorites(ctx context.Context, environment string, opts *A
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -164,7 +164,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.EnvironmentRequest, op
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -209,7 +209,7 @@ func (c *Client) Delete(ctx context.Context, environment string, opts *DeleteOpt
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -241,7 +241,7 @@ func (c *Client) DeleteFederated(ctx context.Context, environment string, ids []
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -273,7 +273,7 @@ func (c *Client) DeleteTags(ctx context.Context, environment string, ids []strin
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -320,7 +320,7 @@ func (c *Client) Get(ctx context.Context, environment string, opts *GetOptions) 
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -463,7 +463,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Environment `json:"data"`
@@ -641,7 +641,7 @@ func (c *Client) ListDriftedWorkspacesPage(ctx context.Context, environment stri
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.DriftedWorkspace `json:"data"`
@@ -763,7 +763,7 @@ func (c *Client) ListFederatedPage(ctx context.Context, environment string, opts
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Environment `json:"data"`
@@ -856,7 +856,7 @@ func (c *Client) ListTagsPage(ctx context.Context, environment string, opts *Lis
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Tag `json:"data"`
@@ -910,7 +910,7 @@ func (c *Client) Lock(ctx context.Context, environment string, req *schemas.EnvL
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -955,7 +955,7 @@ func (c *Client) RemoveFromFavorites(ctx context.Context, environment string, op
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -1000,7 +1000,7 @@ func (c *Client) ReplaceFederated(ctx context.Context, environment string, ids [
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -1032,7 +1032,7 @@ func (c *Client) ReplaceTags(ctx context.Context, environment string, ids []stri
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -1063,7 +1063,7 @@ func (c *Client) Unlock(ctx context.Context, environment string, opts *UnlockOpt
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -1119,7 +1119,7 @@ func (c *Client) Update(ctx context.Context, environment string, req *schemas.En
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

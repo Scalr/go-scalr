@@ -54,7 +54,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.DriftDetectionSchedule
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -99,7 +99,7 @@ func (c *Client) Delete(ctx context.Context, driftDetectionSchedule string, opts
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -129,7 +129,7 @@ func (c *Client) Get(ctx context.Context, driftDetectionSchedule string, opts *G
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -175,7 +175,7 @@ func (c *Client) Update(ctx context.Context, driftDetectionSchedule string, req 
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

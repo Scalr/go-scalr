@@ -46,7 +46,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.TagRequest, opts *Crea
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -91,7 +91,7 @@ func (c *Client) Delete(ctx context.Context, tag string, opts *DeleteOptions) er
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -122,7 +122,7 @@ func (c *Client) Get(ctx context.Context, tag string, opts *GetOptions) (*schema
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -222,7 +222,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Tag `json:"data"`
@@ -306,7 +306,7 @@ func (c *Client) Update(ctx context.Context, tag string, req *schemas.TagRequest
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

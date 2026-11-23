@@ -56,7 +56,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.PolicyGroupRequest, op
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -113,7 +113,7 @@ func (c *Client) CreateEnvironments(ctx context.Context, policyGroup string, ids
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -144,7 +144,7 @@ func (c *Client) Delete(ctx context.Context, policyGroup string, opts *DeleteOpt
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -178,7 +178,7 @@ func (c *Client) DeleteEnvironments(ctx context.Context, policyGroup string, env
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -219,7 +219,7 @@ func (c *Client) Get(ctx context.Context, policyGroup string, opts *GetOptions) 
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -340,7 +340,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.PolicyGroup `json:"data"`
@@ -511,7 +511,7 @@ func (c *Client) ListPullRequestPolicyCheckResultsPage(ctx context.Context, poli
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.PolicyCheckResult `json:"data"`
@@ -612,7 +612,7 @@ func (c *Client) Resync(ctx context.Context, policyGroup string, opts *ResyncOpt
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -655,7 +655,7 @@ func (c *Client) Update(ctx context.Context, policyGroup string, req *schemas.Po
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -712,7 +712,7 @@ func (c *Client) UpdateEnvironments(ctx context.Context, policyGroup string, ids
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }

@@ -56,7 +56,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.ServiceAccountRequest,
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -123,7 +123,7 @@ func (c *Client) CreateAssumePolicy(ctx context.Context, serviceAccount string, 
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -178,7 +178,7 @@ func (c *Client) Delete(ctx context.Context, serviceAccount string, opts *Delete
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -213,7 +213,7 @@ func (c *Client) DeleteAssumePolicy(ctx context.Context, serviceAccount string, 
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -254,7 +254,7 @@ func (c *Client) Get(ctx context.Context, serviceAccount string, opts *GetOption
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -323,7 +323,7 @@ func (c *Client) GetAssumePolicy(ctx context.Context, serviceAccount string, ass
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -442,7 +442,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.ServiceAccount `json:"data"`
@@ -600,7 +600,7 @@ func (c *Client) ListAssumePoliciesPage(ctx context.Context, opts *ListAssumePol
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.AssumeServiceAccountPolicy `json:"data"`
@@ -706,7 +706,7 @@ func (c *Client) Update(ctx context.Context, serviceAccount string, req *schemas
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -777,7 +777,7 @@ func (c *Client) UpdateAssumePolicy(ctx context.Context, serviceAccount string, 
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

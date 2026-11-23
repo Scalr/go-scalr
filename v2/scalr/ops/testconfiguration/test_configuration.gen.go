@@ -56,7 +56,7 @@ func (c *Client) Get(ctx context.Context, testConfiguration string, opts *GetOpt
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -112,7 +112,7 @@ func (c *Client) Update(ctx context.Context, module string, req *schemas.TestCon
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

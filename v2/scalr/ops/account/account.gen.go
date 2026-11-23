@@ -50,7 +50,7 @@ func (c *Client) AddSSOBypassUsers(ctx context.Context, account string, ids []st
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -82,7 +82,7 @@ func (c *Client) DeleteSSOBypassUsers(ctx context.Context, account string, ids [
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -123,7 +123,7 @@ func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*sc
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -179,7 +179,7 @@ func (c *Client) GetMetrics(ctx context.Context, account string, opts *GetMetric
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -215,7 +215,7 @@ func (c *Client) GetOpenMetrics(ctx context.Context, opts *GetOpenMetricsOptions
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusNoContent {
-		_ = resp.Body.Close()
+		client.CloseBody(resp.Body)
 		return nil, client.ErrNoContent
 	}
 	// The caller reads and closes the body.
@@ -292,7 +292,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Account `json:"data"`
@@ -411,7 +411,7 @@ func (c *Client) ListSSOBypassUsersPage(ctx context.Context, account string, opt
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.User `json:"data"`
@@ -464,7 +464,7 @@ func (c *Client) ReplaceSSOBypassUsers(ctx context.Context, account string, ids 
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -496,7 +496,7 @@ func (c *Client) Update(ctx context.Context, account string, req *schemas.Accoun
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

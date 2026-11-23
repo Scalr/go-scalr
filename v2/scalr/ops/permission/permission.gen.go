@@ -45,7 +45,7 @@ func (c *Client) Get(ctx context.Context, permission string, opts *GetOptions) (
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -83,7 +83,7 @@ func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.Permis
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

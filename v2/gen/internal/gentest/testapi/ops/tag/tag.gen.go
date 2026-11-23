@@ -58,7 +58,7 @@ func (c *Client) Get(ctx context.Context, tag string, opts *GetOptions) (*schema
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

@@ -118,7 +118,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.TerraformVersionUsage `json:"data"`
@@ -262,7 +262,7 @@ func (c *Client) ListVersionsPage(ctx context.Context, opts *ListVersionsOptions
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.TerraformVersionUsageVersion `json:"data"`

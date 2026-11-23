@@ -56,7 +56,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.WizIntegrationRequest,
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -109,7 +109,7 @@ func (c *Client) Delete(ctx context.Context, wizIntegration string, opts *Delete
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -150,7 +150,7 @@ func (c *Client) Get(ctx context.Context, wizIntegration string, opts *GetOption
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -247,7 +247,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.WizIntegration `json:"data"`
@@ -335,7 +335,7 @@ func (c *Client) Update(ctx context.Context, wizIntegration string, req *schemas
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent

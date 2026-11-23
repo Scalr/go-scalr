@@ -51,7 +51,7 @@ func (c *Client) Cancel(ctx context.Context, run string, req *schemas.CommentReq
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -84,7 +84,7 @@ func (c *Client) Confirm(ctx context.Context, run string, req *schemas.ConfirmRe
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -126,7 +126,7 @@ func (c *Client) Create(ctx context.Context, req *schemas.RunRequest, opts *Crea
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -176,7 +176,7 @@ func (c *Client) Discard(ctx context.Context, run string, req *schemas.CommentRe
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -221,7 +221,7 @@ func (c *Client) DownloadPolicyInput(ctx context.Context, run string, opts *Down
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusNoContent {
-		_ = resp.Body.Close()
+		client.CloseBody(resp.Body)
 		return nil, client.ErrNoContent
 	}
 	// The caller reads and closes the body.
@@ -257,7 +257,7 @@ func (c *Client) Force(ctx context.Context, run string, req *schemas.CommentRequ
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
@@ -301,7 +301,7 @@ func (c *Client) Get(ctx context.Context, run string, opts *GetOptions) (*schema
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	if resp.StatusCode == http.StatusNoContent {
 		return nil, client.ErrNoContent
@@ -462,7 +462,7 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Run `json:"data"`
@@ -674,7 +674,7 @@ func (c *Client) ListQueuePage(ctx context.Context, opts *ListQueueOptions) (*cl
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Run `json:"data"`
