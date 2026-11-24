@@ -16,27 +16,14 @@ type BillingUsage struct {
 	Attributes BillingUsageAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r BillingUsage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r BillingUsage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "billing-usages"
-}
-
 // BillingUsageAttributes holds the attributes for BillingUsage (response)
 type BillingUsageAttributes struct {
 	// The ID of the account.
-	AccountId *string `json:"account-id"`
+	AccountID *string `json:"account-id"`
 	// The name of the account.
 	AccountName *string `json:"account-name"`
 	// The environment ID.
-	EnvironmentId *string `json:"environment-id"`
+	EnvironmentID *string `json:"environment-id"`
 	// The environment name.
 	EnvironmentName *string `json:"environment-name"`
 	// The number of plan & apply runs.
@@ -46,7 +33,7 @@ type BillingUsageAttributes struct {
 	// The total number of runs.
 	TotalRuns int `json:"total-runs"`
 	// The workspace ID.
-	WorkspaceId *string `json:"workspace-id"`
+	WorkspaceID *string `json:"workspace-id"`
 	// The workspace name.
 	WorkspaceName *string `json:"workspace-name"`
 }
@@ -65,37 +52,27 @@ func (r BillingUsageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "billing-usages"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r BillingUsageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r BillingUsageRequest) GetResourceType() string {
-	return "billing-usages"
+	return json.Marshal(Alias(r))
 }
 
 // BillingUsageAttributesRequest holds the attributes for BillingUsage (request)
 type BillingUsageAttributesRequest struct {
 	// The ID of the account.
-	AccountId *value.Value[string] `json:"account-id,omitempty"`
+	AccountID *value.Value[string] `json:"account-id,omitzero"`
 	// The name of the account.
-	AccountName *value.Value[string] `json:"account-name,omitempty"`
+	AccountName *value.Value[string] `json:"account-name,omitzero"`
 	// The environment ID.
-	EnvironmentId *value.Value[string] `json:"environment-id,omitempty"`
+	EnvironmentID *value.Value[string] `json:"environment-id,omitzero"`
 	// The environment name.
-	EnvironmentName *value.Value[string] `json:"environment-name,omitempty"`
+	EnvironmentName *value.Value[string] `json:"environment-name,omitzero"`
 	// The number of plan & apply runs.
-	PlanApplyRuns *value.Value[int] `json:"plan-apply-runs,omitempty"`
+	PlanApplyRuns *value.Value[int] `json:"plan-apply-runs,omitzero"`
 	// The number of plan-only runs.
-	PlanOnlyRuns *value.Value[int] `json:"plan-only-runs,omitempty"`
+	PlanOnlyRuns *value.Value[int] `json:"plan-only-runs,omitzero"`
 	// The total number of runs.
-	TotalRuns *value.Value[int] `json:"total-runs,omitempty"`
+	TotalRuns *value.Value[int] `json:"total-runs,omitzero"`
 	// The workspace ID.
-	WorkspaceId *value.Value[string] `json:"workspace-id,omitempty"`
+	WorkspaceID *value.Value[string] `json:"workspace-id,omitzero"`
 	// The workspace name.
-	WorkspaceName *value.Value[string] `json:"workspace-name,omitempty"`
+	WorkspaceName *value.Value[string] `json:"workspace-name,omitzero"`
 }

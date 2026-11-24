@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -14,47 +15,72 @@ type BillingPlanPlanType string
 
 // BillingPlanPlanType constants
 const (
+	BillingPlanPlanTypeDeprecatedYearly BillingPlanPlanType = "deprecated-yearly"
 	BillingPlanPlanTypeMonthly          BillingPlanPlanType = "monthly"
 	BillingPlanPlanTypeYearly           BillingPlanPlanType = "yearly"
-	BillingPlanPlanTypeDeprecatedYearly BillingPlanPlanType = "deprecated-yearly"
 )
 
 // Response version - used when unmarshalling from API responses
 
 type BillingPlan struct {
-	ID         string                `json:"id"`
-	Type       string                `json:"type"`
-	Attributes BillingPlanAttributes `json:"attributes"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r BillingPlan) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r BillingPlan) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "billing-plans"
+	ID            string                   `json:"id"`
+	Type          string                   `json:"type"`
+	Attributes    BillingPlanAttributes    `json:"attributes"`
+	Relationships BillingPlanRelationships `json:"relationships"`
 }
 
 // BillingPlanAttributes holds the attributes for BillingPlan (response)
 type BillingPlanAttributes struct {
-	AddonsNumber int                      `json:"addons-number"`
-	Amount       int                      `json:"amount"`
-	IncludedRuns *int                     `json:"included-runs"`
-	PlanType     BillingPlanPlanType      `json:"plan-type"`
-	Prices       []map[string]interface{} `json:"prices"`
+	AddonsNumber    int                 `json:"addons-number"`
+	Amount          int                 `json:"amount"`
+	HasStripePrices bool                `json:"has-stripe-prices"`
+	IncludedRuns    *int                `json:"included-runs"`
+	IsPrivate       bool                `json:"is-private"`
+	PlanType        BillingPlanPlanType `json:"plan-type"`
+	Prices          []BillingPlanPrice  `json:"prices"`
+}
+
+// BillingPlanRelationships holds the relationships for BillingPlan (response)
+type BillingPlanRelationships struct {
+	Tier *ResourceIdentifier `json:"tier"`
+}
+
+// UnmarshalJSON implements custom unmarshalling for relationships
+func (r *BillingPlanRelationships) UnmarshalJSON(data []byte) error {
+	// Parse into temporary structure that matches JSON:API format
+	var temp map[string]json.RawMessage
+	if err := json.Unmarshal(data, &temp); err != nil {
+		return err
+	}
+
+	if raw, ok := temp["tier"]; ok {
+		// To-one relationship
+		var rel struct {
+			Data *struct {
+				ID   string `json:"id"`
+				Type string `json:"type"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(raw, &rel); err != nil {
+			return err
+		}
+		if rel.Data != nil {
+			r.Tier = &ResourceIdentifier{
+				ID:   rel.Data.ID,
+				Type: rel.Data.Type,
+			}
+		}
+	}
+	return nil
 }
 
 // Request version - used when marshalling for API requests
 
 type BillingPlanRequest struct {
-	ID         string                       `json:"id,omitempty"`
-	Type       string                       `json:"type,omitempty"`
-	Attributes BillingPlanAttributesRequest `json:"attributes,omitempty"`
+	ID            string                          `json:"id,omitempty"`
+	Type          string                          `json:"type,omitempty"`
+	Attributes    BillingPlanAttributesRequest    `json:"attributes,omitempty"`
+	Relationships BillingPlanRelationshipsRequest `json:"relationships,omitempty"`
 }
 
 // MarshalJSON automatically sets the Type field during marshalling
@@ -63,24 +89,60 @@ func (r BillingPlanRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "billing-plans"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r BillingPlanRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r BillingPlanRequest) GetResourceType() string {
-	return "billing-plans"
+	return json.Marshal(Alias(r))
 }
 
 // BillingPlanAttributesRequest holds the attributes for BillingPlan (request)
 type BillingPlanAttributesRequest struct {
-	AddonsNumber *value.Value[int]                      `json:"addons-number,omitempty"`
-	Amount       *value.Value[int]                      `json:"amount,omitempty"`
-	IncludedRuns *value.Value[int]                      `json:"included-runs,omitempty"`
-	PlanType     *value.Value[BillingPlanPlanType]      `json:"plan-type,omitempty"`
-	Prices       *value.Value[[]map[string]interface{}] `json:"prices,omitempty"`
+	AddonsNumber    *value.Value[int]                       `json:"addons-number,omitzero"`
+	Amount          *value.Value[int]                       `json:"amount,omitzero"`
+	HasStripePrices *value.Value[bool]                      `json:"has-stripe-prices,omitzero"`
+	IncludedRuns    *value.Value[int]                       `json:"included-runs,omitzero"`
+	IsPrivate       *value.Value[bool]                      `json:"is-private,omitzero"`
+	PlanType        *value.Value[BillingPlanPlanType]       `json:"plan-type,omitzero"`
+	Prices          *value.Value[[]BillingPlanPriceRequest] `json:"prices,omitzero"`
+}
+
+// BillingPlanRelationshipsRequest holds the relationships for BillingPlan (request)
+type BillingPlanRelationshipsRequest struct {
+	Tier *value.Value[string] `json:"tier,omitzero"` // ID of the related billing-tiers
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r BillingPlanRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Tier.IsSet() {
+		rels["tier"] = jsonapi.ToOne("billing-tiers", r.Tier)
+	}
+	return json.Marshal(rels)
+}
+
+// BillingPlanPriceType represents the type for BillingPlanPriceType
+
+type BillingPlanPriceType string
+
+// BillingPlanPriceType constants
+const (
+	BillingPlanPriceTypeAddons          BillingPlanPriceType = "addons"
+	BillingPlanPriceTypeFlexRuns        BillingPlanPriceType = "flex-runs"
+	BillingPlanPriceTypeFlexRunsMinutes BillingPlanPriceType = "flex-runs-minutes"
+	BillingPlanPriceTypeMembership      BillingPlanPriceType = "membership"
+	BillingPlanPriceTypeMeteredFlexRuns BillingPlanPriceType = "metered-flex-runs"
+	BillingPlanPriceTypePrePaidRuns     BillingPlanPriceType = "pre-paid-runs"
+)
+
+type BillingPlanPrice struct {
+	Amount    *int                 `json:"amount"`
+	Currency  string               `json:"currency"`
+	Interval  string               `json:"interval"`
+	Type      BillingPlanPriceType `json:"type"`
+	UnitLabel *string              `json:"unit-label"`
+}
+
+type BillingPlanPriceRequest struct {
+	Amount    *value.Value[int]                  `json:"amount,omitzero"`
+	Currency  *value.Value[string]               `json:"currency,omitzero"`
+	Interval  *value.Value[string]               `json:"interval,omitzero"`
+	Type      *value.Value[BillingPlanPriceType] `json:"type,omitzero"`
+	UnitLabel *value.Value[string]               `json:"unit-label,omitzero"`
 }

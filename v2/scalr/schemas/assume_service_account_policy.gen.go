@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -18,23 +19,10 @@ type AssumeServiceAccountPolicy struct {
 	Relationships AssumeServiceAccountPolicyRelationships `json:"relationships"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AssumeServiceAccountPolicy) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AssumeServiceAccountPolicy) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "assume-service-account-policies"
-}
-
 // AssumeServiceAccountPolicyAttributes holds the attributes for AssumeServiceAccountPolicy (response)
 type AssumeServiceAccountPolicyAttributes struct {
 	// A claim mapping, defining the conditions under which the workload identity can impersonate the service account..
-	ClaimConditions []map[string]interface{} `json:"claim-conditions"`
+	ClaimConditions []AssumeServiceAccountPolicyClaimCondition `json:"claim-conditions"`
 	// The UTC datetime at which the assume service account policy was created.
 	CreatedAt time.Time `json:"created-at"`
 	// Email of the user who created assume service account policy.
@@ -98,49 +86,6 @@ func (r *AssumeServiceAccountPolicyRelationships) UnmarshalJSON(data []byte) err
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *AssumeServiceAccountPolicyRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Provider
-	if r.Provider != nil && r.Provider.ID != "" {
-		key := r.Provider.Type + ":" + r.Provider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full WorkloadIdentityProvider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Provider = &full
-			}
-		}
-	}
-	// Populate to-one relationship: ServiceAccount
-	if r.ServiceAccount != nil && r.ServiceAccount.ID != "" {
-		key := r.ServiceAccount.Type + ":" + r.ServiceAccount.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ServiceAccount
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ServiceAccount = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // A trust configuration that maps authenticated workload identities to specific service account. (for requests)
 type AssumeServiceAccountPolicyRequest struct {
@@ -156,30 +101,60 @@ func (r AssumeServiceAccountPolicyRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "assume-service-account-policies"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AssumeServiceAccountPolicyRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AssumeServiceAccountPolicyRequest) GetResourceType() string {
-	return "assume-service-account-policies"
+	return json.Marshal(Alias(r))
 }
 
 // AssumeServiceAccountPolicyAttributesRequest holds the attributes for AssumeServiceAccountPolicy (request)
 type AssumeServiceAccountPolicyAttributesRequest struct {
 	// A claim mapping, defining the conditions under which the workload identity can impersonate the service account..
-	ClaimConditions *value.Value[[]map[string]interface{}] `json:"claim-conditions,omitempty"`
+	ClaimConditions *value.Value[[]AssumeServiceAccountPolicyClaimConditionRequest] `json:"claim-conditions,omitzero"`
 	// The maximum validity period, in seconds, for the token generated during the impersonation operation. Default: 3600 seconds or 1 hour. Range: 3600-43200 seconds (1-12 hours).
-	MaximumSessionDuration *value.Value[int] `json:"maximum-session-duration,omitempty"`
+	MaximumSessionDuration *value.Value[int] `json:"maximum-session-duration,omitzero"`
 	// The assume service account policy name.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // AssumeServiceAccountPolicyRelationshipsRequest holds the relationships for AssumeServiceAccountPolicy (request)
 type AssumeServiceAccountPolicyRelationshipsRequest struct {
-	Provider *value.Value[WorkloadIdentityProvider] `json:"provider,omitempty"`
+	Provider *value.Value[string] `json:"provider,omitzero"` // ID of the related workload-identity-providers
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r AssumeServiceAccountPolicyRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Provider.IsSet() {
+		rels["provider"] = jsonapi.ToOne("workload-identity-providers", r.Provider)
+	}
+	return json.Marshal(rels)
+}
+
+// AssumeServiceAccountPolicyClaimConditionOperator represents the type for AssumeServiceAccountPolicyClaimConditionOperator
+// The operation to perform to evaluate the claim's value against the specified condition. Supported values: "eq": checks if the claim value is equal to the specified value; "contains": checks if the claim value contains the specified value as a substring; "startswith": checks if the claim value starts with the specified value; "endswith": checks if the claim value ends with the specified value; "like": checks whether the claim value matches a specified pattern using shell-style wildcards (* any string, ? any char, [seq] any in seq, [!seq] any not in seq).
+type AssumeServiceAccountPolicyClaimConditionOperator string
+
+// AssumeServiceAccountPolicyClaimConditionOperator constants
+const (
+	AssumeServiceAccountPolicyClaimConditionOperatorContains   AssumeServiceAccountPolicyClaimConditionOperator = "contains"
+	AssumeServiceAccountPolicyClaimConditionOperatorEndswith   AssumeServiceAccountPolicyClaimConditionOperator = "endswith"
+	AssumeServiceAccountPolicyClaimConditionOperatorEq         AssumeServiceAccountPolicyClaimConditionOperator = "eq"
+	AssumeServiceAccountPolicyClaimConditionOperatorLike       AssumeServiceAccountPolicyClaimConditionOperator = "like"
+	AssumeServiceAccountPolicyClaimConditionOperatorStartswith AssumeServiceAccountPolicyClaimConditionOperator = "startswith"
+)
+
+type AssumeServiceAccountPolicyClaimCondition struct {
+	// The name of the claim in the OIDC ID token that needs to be evaluated.
+	Claim string `json:"claim"`
+	// The operation to perform to evaluate the claim's value against the specified condition. Supported values: "eq": checks if the claim value is equal to the specified value; "contains": checks if the claim value contains the specified value as a substring; "startswith": checks if the claim value starts with the specified value; "endswith": checks if the claim value ends with the specified value; "like": checks whether the claim value matches a specified pattern using shell-style wildcards (* any string, ? any char, [seq] any in seq, [!seq] any not in seq).
+	Operator AssumeServiceAccountPolicyClaimConditionOperator `json:"operator"`
+	// The expected value or pattern to match for the specified claim.
+	Value string `json:"value"`
+}
+
+type AssumeServiceAccountPolicyClaimConditionRequest struct {
+	// The name of the claim in the OIDC ID token that needs to be evaluated.
+	Claim *value.Value[string] `json:"claim,omitzero"`
+	// The operation to perform to evaluate the claim's value against the specified condition. Supported values: "eq": checks if the claim value is equal to the specified value; "contains": checks if the claim value contains the specified value as a substring; "startswith": checks if the claim value starts with the specified value; "endswith": checks if the claim value ends with the specified value; "like": checks whether the claim value matches a specified pattern using shell-style wildcards (* any string, ? any char, [seq] any in seq, [!seq] any not in seq).
+	Operator *value.Value[AssumeServiceAccountPolicyClaimConditionOperator] `json:"operator,omitzero"`
+	// The expected value or pattern to match for the specified claim.
+	Value *value.Value[string] `json:"value,omitzero"`
 }

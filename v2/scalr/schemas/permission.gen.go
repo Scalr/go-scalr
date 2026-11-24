@@ -8,15 +8,15 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// PermissionApplicableScopes represents the type for PermissionApplicableScopes
+// PermissionApplicableScope represents the type for PermissionApplicableScope
 
-type PermissionApplicableScopes string
+type PermissionApplicableScope string
 
-// PermissionApplicableScopes constants
+// PermissionApplicableScope constants
 const (
-	PermissionApplicableScopesAccount     PermissionApplicableScopes = "account"
-	PermissionApplicableScopesEnvironment PermissionApplicableScopes = "environment"
-	PermissionApplicableScopesWorkspace   PermissionApplicableScopes = "workspace"
+	PermissionApplicableScopeAccount     PermissionApplicableScope = "account"
+	PermissionApplicableScopeEnvironment PermissionApplicableScope = "environment"
+	PermissionApplicableScopeWorkspace   PermissionApplicableScope = "workspace"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -27,23 +27,10 @@ type Permission struct {
 	Attributes PermissionAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Permission) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Permission) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "permissions"
-}
-
 // PermissionAttributes holds the attributes for Permission (response)
 type PermissionAttributes struct {
 	// Scope identities, this permission could be applied to in an [access policy](access-policies.html).
-	ApplicableScopes []PermissionApplicableScopes `json:"applicable-scopes"`
+	ApplicableScopes []PermissionApplicableScope `json:"applicable-scopes"`
 	// Permission description.
 	Description *string `json:"description"`
 }
@@ -62,23 +49,13 @@ func (r PermissionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "permissions"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r PermissionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r PermissionRequest) GetResourceType() string {
-	return "permissions"
+	return json.Marshal(Alias(r))
 }
 
 // PermissionAttributesRequest holds the attributes for Permission (request)
 type PermissionAttributesRequest struct {
 	// Scope identities, this permission could be applied to in an [access policy](access-policies.html).
-	ApplicableScopes *value.Value[[]PermissionApplicableScopes] `json:"applicable-scopes,omitempty"`
+	ApplicableScopes *value.Value[[]PermissionApplicableScope] `json:"applicable-scopes,omitzero"`
 	// Permission description.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 }

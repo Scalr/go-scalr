@@ -1,0 +1,47 @@
+# Install with `make -C v2 install-hooks`; run on everything with `pre-commit run --all-files`.
+
+# Build golangci-lint with the installed Go (v2/.go-version). A toolchain downloaded by pre-commit
+# may be older than the module's Go and fail type-checking.
+default_language_version:
+  golang: system
+
+# V1 (the repository root) is frozen: only v2/ and the repository configuration are checked.
+files: ^(v2/|\.github/|\.pre-commit-config\.yaml$)
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      # Go files are covered by the formatters. openapi-public.yml is a verbatim copy of the
+      # fatmouse spec: releases match it byte for byte.
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+        exclude: \.go$|^v2/openapi-public\.yml$
+      - id: end-of-file-fixer
+        exclude: \.go$|^v2/openapi-public\.yml$
+      - id: check-merge-conflict
+
+  # The generator module (v2/gen) holds all hand-written Go code; the client module (v2/scalr)
+  # is generated.
+  - repo: https://github.com/golangci/golangci-lint
+    rev: v2.15.0 # keep in sync with v2/Makefile and .github/workflows/v2-default.yml
+    hooks:
+      - id: golangci-lint-config-verify
+        entry: golangci-lint config verify --config=v2/.golangci.yml
+        files: ^v2/\.golangci\.yml$
+      - id: golangci-lint-fmt
+        entry: bash -c 'cd v2/gen && golangci-lint fmt --config=../.golangci.yml ./...'
+        files: ^v2/gen/.*\.go$
+      - id: golangci-lint-full
+        name: golangci-lint
+        entry: bash -c 'cd v2/gen && golangci-lint run --config=../.golangci.yml ./...'
+        files: ^v2/(gen/.*\.go|\.golangci\.yml)$
+
+  - repo: local
+    hooks:
+      - id: go-mod-tidy
+        name: go mod tidy
+        entry: bash -c 'go -C v2 mod tidy -diff && go -C v2/gen mod tidy -diff'
+        language: system
+        files: ^v2/(gen/)?go\.(mod|sum)$
+        pass_filenames: false

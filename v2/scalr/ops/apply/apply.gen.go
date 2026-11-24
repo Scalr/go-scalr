@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,86 +26,96 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Show details of a specific Terraform Apply stage.
-func (c *Client) GetApplyRaw(ctx context.Context, apply string) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, apply string, opts *GetOptions) (*http.Response, error) {
 	path := "/applies/{apply}"
+	if apply == "" {
+		return nil, fmt.Errorf("apply must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{apply}", url.PathEscape(apply))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Terraform Apply stage.
-func (c *Client) GetApply(ctx context.Context, apply string) (*schemas.Apply, error) {
-	resp, err := c.GetApplyRaw(ctx, apply)
+func (c *Client) Get(ctx context.Context, apply string, opts *GetOptions) (*schemas.Apply, error) {
+	resp, err := c.getRaw(ctx, apply, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
-	var result struct {
-		Data     schemas.Apply            `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	var result struct {
+		Data     schemas.Apply     `json:"data"`
+		Included []json.RawMessage `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil
 }
 
-// Download the raw output of the terraform apply stage.
-func (c *Client) GetApplyLogRaw(ctx context.Context, apply string, opts *GetApplyLogOptions) (*client.Response, error) {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetOptions struct{}
+
+// getLogRaw sends the GetLog request and returns the undecoded response; the caller closes its body.
+func (c *Client) getLogRaw(ctx context.Context, apply string, opts *GetLogOptions) (*http.Response, error) {
 	path := "/applies/{apply}/output"
+	if apply == "" {
+		return nil, fmt.Errorf("apply must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{apply}", url.PathEscape(apply))
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Clean (bool)
-		params.Set("clean", fmt.Sprintf("%t", opts.Clean))
-		// Handle parameter: Format (string)
+		if opts.Clean != nil {
+			params.Set("clean", strconv.FormatBool(*opts.Clean))
+		}
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
-		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Download the raw output of the terraform apply stage.
-func (c *Client) GetApplyLog(ctx context.Context, apply string, opts *GetApplyLogOptions) (string, error) {
-	resp, err := c.GetApplyLogRaw(ctx, apply, opts)
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetLog(ctx context.Context, apply string, opts *GetLogOptions) (io.ReadCloser, error) {
+	resp, err := c.getLogRaw(ctx, apply, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		client.CloseBody(resp.Body)
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
-// GetApplyLogOptions holds optional parameters for GetApplyLog
-type GetApplyLogOptions struct {
+// GetLogOptions holds the optional parameters of GetLog. A nil value is valid.
+type GetLogOptions struct {
 	// Strip ANSI escape codes.
-	Clean bool
+	Clean *bool
 	// Format of the response.
 	Format string
-	Filter map[string]string
 }

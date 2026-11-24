@@ -17,19 +17,6 @@ type HookReadme struct {
 	Attributes HookReadmeAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r HookReadme) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r HookReadme) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "hook-readme"
-}
-
 // HookReadmeAttributes holds the attributes for HookReadme (response)
 type HookReadmeAttributes struct {
 	// The content of the readme file.
@@ -52,23 +39,13 @@ func (r HookReadmeRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "hook-readme"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r HookReadmeRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r HookReadmeRequest) GetResourceType() string {
-	return "hook-readme"
+	return json.Marshal(Alias(r))
 }
 
 // HookReadmeAttributesRequest holds the attributes for HookReadme (request)
 type HookReadmeAttributesRequest struct {
 	// The content of the readme file.
-	Content *value.Value[string] `json:"content,omitempty"`
+	Content *value.Value[string] `json:"content,omitzero"`
 	// The time when the readme record was created.
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 }

@@ -17,23 +17,10 @@ type GPGKey struct {
 	Attributes GPGKeyAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r GPGKey) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r GPGKey) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "gpg-keys"
-}
-
 // GPGKeyAttributes holds the attributes for GPGKey (response)
 type GPGKeyAttributes struct {
 	// The full ASCII-armored public GPG key.
-	AsciiArmor *string `json:"ascii-armor"`
+	ASCIIArmor *string `json:"ascii-armor"`
 	// The timestamp when the GPG key was added.
 	CreatedAt time.Time `json:"created-at"`
 	// The email of the user who added the GPG key.
@@ -60,25 +47,15 @@ func (r GPGKeyRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "gpg-keys"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r GPGKeyRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r GPGKeyRequest) GetResourceType() string {
-	return "gpg-keys"
+	return json.Marshal(Alias(r))
 }
 
 // GPGKeyAttributesRequest holds the attributes for GPGKey (request)
 type GPGKeyAttributesRequest struct {
 	// The full ASCII-armored public GPG key.
-	AsciiArmor *value.Value[string] `json:"ascii-armor,omitempty"`
+	ASCIIArmor *value.Value[string] `json:"ascii-armor,omitzero"`
 	// The description of the GPG key.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The name of the GPG key.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }

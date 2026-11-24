@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -16,19 +17,7 @@ type SSHKey struct {
 	Type          string              `json:"type"`
 	Attributes    SSHKeyAttributes    `json:"attributes"`
 	Relationships SSHKeyRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SSHKey) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SSHKey) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "account-ssh-keys"
+	Links         *SSHKeyLinks        `json:"links,omitempty"`
 }
 
 // SSHKeyAttributes holds the attributes for SSHKey (response)
@@ -103,51 +92,9 @@ func (r *SSHKeyRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *SSHKeyRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
+// SSHKeyLinks holds the resource links for SSHKey (response only).
+type SSHKeyLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -165,33 +112,35 @@ func (r SSHKeyRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "account-ssh-keys"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SSHKeyRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SSHKeyRequest) GetResourceType() string {
-	return "account-ssh-keys"
+	return json.Marshal(Alias(r))
 }
 
 // SSHKeyAttributesRequest holds the attributes for SSHKey (request)
 type SSHKeyAttributesRequest struct {
 	// Indicates whether the SSH key is available in any environment of the account without directly linking it.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// The name of the SSH key.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The private key of the SSH key.
-	PrivateKey *value.Value[string] `json:"private-key,omitempty"`
+	PrivateKey *value.Value[string] `json:"private-key,omitzero"`
 }
 
 // SSHKeyRelationshipsRequest holds the relationships for SSHKey (request)
 type SSHKeyRelationshipsRequest struct {
 	// The reference to the account that the SSH key belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
 	// The list of environments where the SSH key can be used.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r SSHKeyRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	return json.Marshal(rels)
 }

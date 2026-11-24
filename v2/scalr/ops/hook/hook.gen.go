@@ -7,10 +7,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -24,343 +27,261 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Creates a Hook from a VCS repository. The repository is cloned asynchronously, and the specified folder is archived and uploaded to the Blob storage.
-func (c *Client) CreateHookRaw(ctx context.Context, req *schemas.HookRequest) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.HookRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/hooks"
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	body := map[string]any{"data": req}
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Creates a Hook from a VCS repository. The repository is cloned asynchronously, and the specified folder is archived and uploaded to the Blob storage.
-func (c *Client) CreateHook(ctx context.Context, req *schemas.HookRequest) (*schemas.Hook, error) {
-	resp, err := c.CreateHookRaw(ctx, req)
+func (c *Client) Create(ctx context.Context, req *schemas.HookRequest, opts *CreateOptions) (*schemas.Hook, error) {
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Hook             `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Hook      `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// Deletes a specific hook by its ID.
-func (c *Client) DeleteHookRaw(ctx context.Context, hook string) (*client.Response, error) {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateOptions struct{}
+
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, hook string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/hooks/{hook}"
+	if hook == "" {
+		return nil, fmt.Errorf("hook must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{hook}", url.PathEscape(hook))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Deletes a specific hook by its ID.
-func (c *Client) DeleteHook(ctx context.Context, hook string) error {
-	resp, err := c.DeleteHookRaw(ctx, hook)
+func (c *Client) Delete(ctx context.Context, hook string, opts *DeleteOptions) error {
+	resp, err := c.deleteRaw(ctx, hook, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// Retrieves details of a specific hook by its ID.
-func (c *Client) GetHookRaw(ctx context.Context, hook string, opts *GetHookOptions) (*client.Response, error) {
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteOptions struct{}
+
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, hook string, opts *GetOptions) (*http.Response, error) {
 	path := "/hooks/{hook}"
+	if hook == "" {
+		return nil, fmt.Errorf("hook must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{hook}", url.PathEscape(hook))
 
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Handle parameter: Fields (map[string]interface{})
-		// Complex type map[string]interface{} - skip for now
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Retrieves details of a specific hook by its ID.
-func (c *Client) GetHook(ctx context.Context, hook string, opts *GetHookOptions) (*schemas.Hook, error) {
-	resp, err := c.GetHookRaw(ctx, hook, opts)
+func (c *Client) Get(ctx context.Context, hook string, opts *GetOptions) (*schemas.Hook, error) {
+	resp, err := c.getRaw(ctx, hook, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Hook             `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Hook      `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// GetHookOptions holds optional parameters for GetHook
-type GetHookOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
-	Fields map[string]interface{}
-	Filter map[string]string
+	Include []GetInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
 
-// This endpoint returns a list of hooks by various filters.
-func (c *Client) ListHooksRaw(ctx context.Context, opts *ListHooksOptions) (*client.Response, error) {
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
+
+// Values of GetInclude.
+const (
+	GetIncludeAccount     GetInclude = "account"
+	GetIncludeReadme      GetInclude = "readme"
+	GetIncludeUpdatedBy   GetInclude = "updated-by"
+	GetIncludeVCSProvider GetInclude = "vcs-provider"
+	GetIncludeVCSRevision GetInclude = "vcs-revision"
+)
+
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/hooks"
 
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Handle parameter: Fields (map[string]interface{})
-		// Complex type map[string]interface{} - skip for now
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
+		}
+		if opts.Filter.Hook != "" {
+			params.Set("filter[hook]", opts.Filter.Hook)
+		}
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
+		}
+		if opts.Filter.VCSProvider != "" {
+			params.Set("filter[vcs-provider]", opts.Filter.VCSProvider)
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of hooks by various filters.
-func (c *Client) ListHooks(ctx context.Context, opts *ListHooksOptions) ([]*schemas.Hook, error) {
-	resp, err := c.ListHooksRaw(ctx, opts)
+//
+// List iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
+//
+//	for item, err := range c.List(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Hook, error] {
+	var pageOpts ListOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Hook], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListPage(ctx, &o)
+	})
+}
+
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Hook], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Hook `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	resources := make([]*schemas.Hook, len(result.Data))
+	page := &client.Page[schemas.Hook]{
+		Items:      make([]*schemas.Hook, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
+	return page, nil
 }
 
-// ListHooksIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Hook.ListHooksIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListHooksIter(ctx context.Context, opts *ListHooksOptions) iter.Seq2[schemas.Hook, error] {
-	return func(yield func(schemas.Hook, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Hook{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListHooksOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListHooksRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Hook{}, err)
-				return
-			}
-			defer resp.Body.Close()
-
-			// Decode response
-			var result struct {
-				Data []schemas.Hook `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-				yield(schemas.Hook{}, fmt.Errorf("failed to decode response: %w", err))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListHooksPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Hook.ListHooksPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListHooksPaged(ctx context.Context, opts *ListHooksOptions) *client.Iterator[schemas.Hook] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Hook, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListHooksOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListHooksRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Hook `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Hook, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Hook](ctx, pageSize, fetchPage)
-}
-
-// ListHooksOptions holds optional parameters for ListHooks
-type ListHooksOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
@@ -368,70 +289,122 @@ type ListHooksOptions struct {
 	// The search string. Supports search by name/id of the Hook.
 	Query string
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListSort
 	// The comma-separated list of relationship paths.
-	Include []string
-	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
-	Fields map[string]interface{}
-	Filter map[string]string
+	Include []ListInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListFilter
 }
 
-// Triggers a resync of the Hook.
-func (c *Client) ResyncHookRaw(ctx context.Context, hook string) (*client.Response, error) {
+// ListFilter holds the filters of List.
+type ListFilter struct {
+	// Hook sets filter[hook]. The ID(s) of the Hook(s).
+	Hook string
+	// Name sets filter[name]. The Hook name filter.
+	Name string
+	// Status sets filter[status]. The status of the Hook. Possible values: 'pending', 'active', 'errored'.
+	Status string
+	// VCSProvider sets filter[vcs-provider]. The ID of the VCS provider
+	VCSProvider string
+}
+
+// ListSort is a value of the sort parameter of List.
+// Use client.Desc for descending order.
+type ListSort string
+
+// Values of ListSort.
+const (
+	ListSortName      ListSort = "name"
+	ListSortUpdatedAt ListSort = "updated-at"
+	ListSortUpdatedBy ListSort = "updated-by"
+)
+
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
+
+// Values of ListInclude.
+const (
+	ListIncludeAccount     ListInclude = "account"
+	ListIncludeReadme      ListInclude = "readme"
+	ListIncludeUpdatedBy   ListInclude = "updated-by"
+	ListIncludeVCSProvider ListInclude = "vcs-provider"
+	ListIncludeVCSRevision ListInclude = "vcs-revision"
+)
+
+// resyncRaw sends the Resync request and returns the undecoded response; the caller closes its body.
+func (c *Client) resyncRaw(ctx context.Context, hook string, opts *ResyncOptions) (*http.Response, error) {
 	path := "/hooks/{hook}/actions/resync"
+	if hook == "" {
+		return nil, fmt.Errorf("hook must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{hook}", url.PathEscape(hook))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Triggers a resync of the Hook.
-func (c *Client) ResyncHook(ctx context.Context, hook string) error {
-	resp, err := c.ResyncHookRaw(ctx, hook)
+func (c *Client) Resync(ctx context.Context, hook string, opts *ResyncOptions) error {
+	resp, err := c.resyncRaw(ctx, hook, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// Updates a specific hook by its ID.
-func (c *Client) UpdateHookRaw(ctx context.Context, hook string, req *schemas.HookRequest) (*client.Response, error) {
+// ResyncOptions holds the optional parameters of Resync. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ResyncOptions struct{}
+
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, hook string, req *schemas.HookRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/hooks/{hook}"
+	if hook == "" {
+		return nil, fmt.Errorf("hook must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{hook}", url.PathEscape(hook))
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	body := map[string]any{"data": req}
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Updates a specific hook by its ID.
-func (c *Client) UpdateHook(ctx context.Context, hook string, req *schemas.HookRequest) (*schemas.Hook, error) {
-	resp, err := c.UpdateHookRaw(ctx, hook, req)
+func (c *Client) Update(ctx context.Context, hook string, req *schemas.HookRequest, opts *UpdateOptions) (*schemas.Hook, error) {
+	resp, err := c.updateRaw(ctx, hook, req, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Hook             `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Hook      `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
+
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateOptions struct{}

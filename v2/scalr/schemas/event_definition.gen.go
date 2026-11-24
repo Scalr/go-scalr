@@ -16,19 +16,6 @@ type EventDefinition struct {
 	Attributes EventDefinitionAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r EventDefinition) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r EventDefinition) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "event-definitions"
-}
-
 // EventDefinitionAttributes holds the attributes for EventDefinition (response)
 type EventDefinitionAttributes struct {
 	// The event details.
@@ -51,23 +38,13 @@ func (r EventDefinitionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "event-definitions"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r EventDefinitionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r EventDefinitionRequest) GetResourceType() string {
-	return "event-definitions"
+	return json.Marshal(Alias(r))
 }
 
 // EventDefinitionAttributesRequest holds the attributes for EventDefinition (request)
 type EventDefinitionAttributesRequest struct {
 	// The event details.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The name of the event.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }

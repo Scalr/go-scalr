@@ -2,9 +2,11 @@
 
 package schemas
 
+import "github.com/scalr/go-scalr/v2/scalr/value"
+
 // An assume service account request.
 type AssumeServiceAccountRequest struct {
-	IdToken             string `json:"id-token,omitempty"`
-	Lifetime            int    `json:"lifetime,omitempty"`
-	ServiceAccountEmail string `json:"service-account-email,omitempty"`
+	IDToken             *value.Value[string] `json:"id-token,omitzero"`
+	Lifetime            *value.Value[int]    `json:"lifetime,omitzero"`
+	ServiceAccountEmail *value.Value[string] `json:"service-account-email,omitzero"`
 }

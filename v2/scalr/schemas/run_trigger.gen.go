@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -16,19 +17,7 @@ type RunTrigger struct {
 	Type          string                  `json:"type"`
 	Attributes    RunTriggerAttributes    `json:"attributes"`
 	Relationships RunTriggerRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r RunTrigger) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r RunTrigger) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "run-triggers"
+	Links         *RunTriggerLinks        `json:"links,omitempty"`
 }
 
 // RunTriggerAttributes holds the attributes for RunTrigger (response)
@@ -92,47 +81,9 @@ func (r *RunTriggerRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *RunTriggerRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Downstream
-	if r.Downstream != nil && r.Downstream.ID != "" {
-		key := r.Downstream.Type + ":" + r.Downstream.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Downstream = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Upstream
-	if r.Upstream != nil && r.Upstream.ID != "" {
-		key := r.Upstream.Type + ":" + r.Upstream.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Upstream = &full
-			}
-		}
-	}
+// RunTriggerLinks holds the resource links for RunTrigger (response only).
+type RunTriggerLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -150,27 +101,28 @@ func (r RunTriggerRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "run-triggers"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r RunTriggerRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r RunTriggerRequest) GetResourceType() string {
-	return "run-triggers"
+	return json.Marshal(Alias(r))
 }
 
 // RunTriggerAttributesRequest holds the attributes for RunTrigger (request)
-type RunTriggerAttributesRequest struct {
-}
+type RunTriggerAttributesRequest struct{}
 
 // RunTriggerRelationshipsRequest holds the relationships for RunTrigger (request)
 type RunTriggerRelationshipsRequest struct {
 	// Downstream workspace in which new runs will be created.
-	Downstream *value.Value[Workspace] `json:"downstream,omitempty"`
+	Downstream *value.Value[string] `json:"downstream,omitzero"` // ID of the related workspaces
 	// Upstream workspace to track new runs.
-	Upstream *value.Value[Workspace] `json:"upstream,omitempty"`
+	Upstream *value.Value[string] `json:"upstream,omitzero"` // ID of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r RunTriggerRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Downstream.IsSet() {
+		rels["downstream"] = jsonapi.ToOne("workspaces", r.Downstream)
+	}
+	if r.Upstream.IsSet() {
+		rels["upstream"] = jsonapi.ToOne("workspaces", r.Upstream)
+	}
+	return json.Marshal(rels)
 }

@@ -16,19 +16,6 @@ type SecurityRules struct {
 	Attributes SecurityRulesAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SecurityRules) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SecurityRules) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "security-rules"
-}
-
 // SecurityRulesAttributes holds the attributes for SecurityRules (response)
 type SecurityRulesAttributes struct {
 	// Whether to require a self-hosted agent pool when creating workspaces.
@@ -61,33 +48,23 @@ func (r SecurityRulesRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "security-rules"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SecurityRulesRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SecurityRulesRequest) GetResourceType() string {
-	return "security-rules"
+	return json.Marshal(Alias(r))
 }
 
 // SecurityRulesAttributesRequest holds the attributes for SecurityRules (request)
 type SecurityRulesAttributesRequest struct {
 	// Whether to require a self-hosted agent pool when creating workspaces.
-	EnforceAgentPool *value.Value[bool] `json:"enforce-agent-pool,omitempty"`
+	EnforceAgentPool *value.Value[bool] `json:"enforce-agent-pool,omitzero"`
 	// Whether to require assume service account policies to include an 'eq' claim condition on a claim other than 'aud' or 'iss'.
-	EnforceAnchoredAssumePolicyConditions *value.Value[bool] `json:"enforce-anchored-assume-policy-conditions,omitempty"`
+	EnforceAnchoredAssumePolicyConditions *value.Value[bool] `json:"enforce-anchored-assume-policy-conditions,omitzero"`
 	// The maximum lifetime of a personal user access token in minutes.
-	MaxPersonalTokenLifetime *value.Value[int] `json:"max-personal-token-lifetime,omitempty"`
+	MaxPersonalTokenLifetime *value.Value[int] `json:"max-personal-token-lifetime,omitzero"`
 	// The maximum lifetime of a service account access token in minutes.
-	MaxServiceAccountTokenLifetime *value.Value[int] `json:"max-service-account-token-lifetime,omitempty"`
+	MaxServiceAccountTokenLifetime *value.Value[int] `json:"max-service-account-token-lifetime,omitzero"`
 	// Whether to require owners when saving module namespaces.
-	RequireOwnersForModuleNamespaces *value.Value[bool] `json:"require-owners-for-module-namespaces,omitempty"`
+	RequireOwnersForModuleNamespaces *value.Value[bool] `json:"require-owners-for-module-namespaces,omitzero"`
 	// Whether to require owners when saving provider configurations.
-	RequireOwnersForProviderConfigurations *value.Value[bool] `json:"require-owners-for-provider-configurations,omitempty"`
+	RequireOwnersForProviderConfigurations *value.Value[bool] `json:"require-owners-for-provider-configurations,omitzero"`
 	// Whether to require owners for service accounts.
-	RequireOwnersForServiceAccounts *value.Value[bool] `json:"require-owners-for-service-accounts,omitempty"`
+	RequireOwnersForServiceAccounts *value.Value[bool] `json:"require-owners-for-service-accounts,omitzero"`
 }

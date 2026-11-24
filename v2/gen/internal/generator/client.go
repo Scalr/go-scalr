@@ -1,0 +1,76 @@
+// Package generator provides the code generator for the Scalr API client.
+package generator
+
+import (
+	"bytes"
+	_ "embed"
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strings"
+	"text/template"
+
+	"github.com/getkin/kin-openapi/openapi3"
+)
+
+//go:embed templates/client.tpl
+var clientTemplate string
+
+// generateClient generates the main client file
+func (g *Generator) generateClient(doc *openapi3.T, outputDir string) error {
+	// Collect all resource names
+	resources := make(map[string]bool)
+	for _, pathItem := range doc.Paths.Map() {
+		for _, op := range pathItem.Operations() {
+			if op == nil {
+				continue
+			}
+			if resource := g.resourceName(op); resource != "" {
+				resources[resource] = true
+			}
+		}
+	}
+
+	resourceList := make([]string, 0, len(resources))
+	for resource := range resources {
+		resourceList = append(resourceList, resource)
+	}
+	sort.Strings(resourceList)
+
+	data := MainClientData{
+		PackageName:    g.pkgName,
+		ImportPath:     g.importPath,
+		Resources:      resourceList,
+		BasePath:       g.basePath,
+		ServerVariable: g.serverVariable,
+		PreferHeader:   g.preferHeader,
+	}
+
+	tmpl, err := template.New("client").Funcs(
+		template.FuncMap{
+			"pkgName": packageName,
+			"field":   g.names.clientField,
+			"toLower": strings.ToLower,
+		},
+	).Parse(clientTemplate)
+	if err != nil {
+		return fmt.Errorf("failed to parse template: %w", err)
+	}
+
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, data); err != nil {
+		return fmt.Errorf("failed to execute template: %w", err)
+	}
+
+	return g.emit(filepath.Join(outputDir, "client.gen.go"), buf.Bytes())
+}
+
+// MainClientData holds template data for the main client
+type MainClientData struct {
+	PackageName    string
+	ImportPath     string // Import path of the generated root package
+	Resources      []string
+	BasePath       string
+	ServerVariable string
+	PreferHeader   string
+}

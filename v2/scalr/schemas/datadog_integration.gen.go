@@ -26,27 +26,15 @@ type DatadogIntegration struct {
 	Type          string                          `json:"type"`
 	Attributes    DatadogIntegrationAttributes    `json:"attributes"`
 	Relationships DatadogIntegrationRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r DatadogIntegration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r DatadogIntegration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "datadog-integrations"
+	Links         *DatadogIntegrationLinks        `json:"links,omitempty"`
 }
 
 // DatadogIntegrationAttributes holds the attributes for DatadogIntegration (response)
 type DatadogIntegrationAttributes struct {
 	// The API key.
-	ApiKey *string `json:"api-key"`
+	APIKey *string `json:"api-key"`
 	// HTTP(s) URL.
-	DeploymentUrl *string `json:"deployment-url"`
+	DeploymentURL *string `json:"deployment-url"`
 	// Message from service that points to nature of a problem
 	ErrMessage *string `json:"err-message"`
 	// Name of Datadog integration
@@ -90,35 +78,9 @@ func (r *DatadogIntegrationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *DatadogIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
+// DatadogIntegrationLinks holds the resource links for DatadogIntegration (response only).
+type DatadogIntegrationLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -136,31 +98,26 @@ func (r DatadogIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "datadog-integrations"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r DatadogIntegrationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r DatadogIntegrationRequest) GetResourceType() string {
-	return "datadog-integrations"
+	return json.Marshal(Alias(r))
 }
 
 // DatadogIntegrationAttributesRequest holds the attributes for DatadogIntegration (request)
 type DatadogIntegrationAttributesRequest struct {
 	// The API key.
-	ApiKey *value.Value[string] `json:"api-key,omitempty"`
+	APIKey *value.Value[string] `json:"api-key,omitzero"`
 	// HTTP(s) URL.
-	DeploymentUrl *value.Value[string] `json:"deployment-url,omitempty"`
+	DeploymentURL *value.Value[string] `json:"deployment-url,omitzero"`
 	// Name of Datadog integration
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Status of integration.
-	Status *value.Value[DatadogIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[DatadogIntegrationStatus] `json:"status,omitzero"`
 }
 
 // DatadogIntegrationRelationshipsRequest holds the relationships for DatadogIntegration (request)
-type DatadogIntegrationRelationshipsRequest struct {
+type DatadogIntegrationRelationshipsRequest struct{}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r DatadogIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

@@ -6,12 +6,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"iter"
+	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -25,616 +27,651 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint adds provided workspaces to a list of allowed remote state consumers for a given workspace.
-func (c *Client) AddRemoteStateConsumersRaw(ctx context.Context, workspace string, req []schemas.Workspace) (*client.Response, error) {
+// addRemoteStateConsumersRaw sends the AddRemoteStateConsumers request and returns the undecoded response; the caller closes its body.
+func (c *Client) addRemoteStateConsumersRaw(ctx context.Context, workspace string, ids []string, opts *AddRemoteStateConsumersOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/remote-state-consumers"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	body := jsonapi.Identifiers("workspaces", ids)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint adds provided workspaces to a list of allowed remote state consumers for a given workspace.
-func (c *Client) AddRemoteStateConsumers(ctx context.Context, workspace string, req []schemas.Workspace) error {
-	resp, err := c.AddRemoteStateConsumersRaw(ctx, workspace, req)
+func (c *Client) AddRemoteStateConsumers(ctx context.Context, workspace string, ids []string, opts *AddRemoteStateConsumersOptions) error {
+	resp, err := c.addRemoteStateConsumersRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// This endpoint assigns the list of [tags](tags.html#the-tag-resource) to the workspace.
-func (c *Client) AddWorkspaceTagsRaw(ctx context.Context, workspace string, req []schemas.Tag) (*client.Response, error) {
+// AddRemoteStateConsumersOptions holds the optional parameters of AddRemoteStateConsumers. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AddRemoteStateConsumersOptions struct{}
+
+// addTagsRaw sends the AddTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) addTagsRaw(ctx context.Context, workspace string, ids []string, opts *AddTagsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	body := jsonapi.Identifiers("tags", ids)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint assigns the list of [tags](tags.html#the-tag-resource) to the workspace.
-func (c *Client) AddWorkspaceTags(ctx context.Context, workspace string, req []schemas.Tag) error {
-	resp, err := c.AddWorkspaceTagsRaw(ctx, workspace, req)
+func (c *Client) AddTags(ctx context.Context, workspace string, ids []string, opts *AddTagsOptions) error {
+	resp, err := c.addTagsRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// Add a workspace to the current user's favorites.
-func (c *Client) AddWorkspaceToFavoritesRaw(ctx context.Context, workspace string) (*client.Response, error) {
+// AddTagsOptions holds the optional parameters of AddTags. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AddTagsOptions struct{}
+
+// addToFavoritesRaw sends the AddToFavorites request and returns the undecoded response; the caller closes its body.
+func (c *Client) addToFavoritesRaw(ctx context.Context, workspace string, opts *AddToFavoritesOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/favorite"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Add a workspace to the current user's favorites.
-func (c *Client) AddWorkspaceToFavorites(ctx context.Context, workspace string) (*schemas.Workspace, error) {
-	resp, err := c.AddWorkspaceToFavoritesRaw(ctx, workspace)
+func (c *Client) AddToFavorites(ctx context.Context, workspace string, opts *AddToFavoritesOptions) (*schemas.Workspace, error) {
+	resp, err := c.addToFavoritesRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// This endpoint adds provided variable sets to the workspace.
-func (c *Client) AddWorkspaceVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet) (*client.Response, error) {
+// AddToFavoritesOptions holds the optional parameters of AddToFavorites. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AddToFavoritesOptions struct{}
+
+// addVariableSetsRaw sends the AddVariableSets request and returns the undecoded response; the caller closes its body.
+func (c *Client) addVariableSetsRaw(ctx context.Context, workspace string, ids []string, opts *AddVariableSetsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	body := jsonapi.Identifiers("var-sets", ids)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint adds provided variable sets to the workspace.
-func (c *Client) AddWorkspaceVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet) error {
-	resp, err := c.AddWorkspaceVariableSetsRaw(ctx, workspace, req)
+func (c *Client) AddVariableSets(ctx context.Context, workspace string, ids []string, opts *AddVariableSetsOptions) error {
+	resp, err := c.addVariableSetsRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// Workspaces represent a unit of infrastructure managed by terraform. To create a workspace you must pass `name` attribute and `environment` relationship. A workspace might be linked to a VCS repository, so that any git push will trigger a terraform Run in the workspace.
-func (c *Client) CreateWorkspaceRaw(ctx context.Context, req *schemas.WorkspaceRequest) (*client.Response, error) {
+// AddVariableSetsOptions holds the optional parameters of AddVariableSets. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AddVariableSetsOptions struct{}
+
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.WorkspaceRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/workspaces"
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	body := map[string]any{"data": req}
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Workspaces represent a unit of infrastructure managed by terraform. To create a workspace you must pass `name` attribute and `environment` relationship. A workspace might be linked to a VCS repository, so that any git push will trigger a terraform Run in the workspace.
-func (c *Client) CreateWorkspace(ctx context.Context, req *schemas.WorkspaceRequest) (*schemas.Workspace, error) {
-	resp, err := c.CreateWorkspaceRaw(ctx, req)
+func (c *Client) Create(ctx context.Context, req *schemas.WorkspaceRequest, opts *CreateOptions) (*schemas.Workspace, error) {
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// This endpoint removes provided workspaces from a list of allowed remote state consumers for a given workspace.
-func (c *Client) DeleteRemoteStateConsumersRaw(ctx context.Context, workspace string, req []schemas.Workspace) (*client.Response, error) {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateOptions struct{}
+
+// createSSHKeyLinkRaw sends the CreateSSHKeyLink request and returns the undecoded response; the caller closes its body.
+func (c *Client) createSSHKeyLinkRaw(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateSSHKeyLinkOptions) (*http.Response, error) {
+	path := "/workspaces/{workspace}/ssh-key-links"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+
+	// Plain JSON request (not JSON:API)
+	headers := map[string]string{"Content-Type": "application/json"}
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// Creates a link between a workspace and an SSH key.
+func (c *Client) CreateSSHKeyLink(ctx context.Context, workspace string, req *schemas.WorkspaceSSHKeyLinkRequest, opts *CreateSSHKeyLinkOptions) (*schemas.Workspace, error) {
+	resp, err := c.createSSHKeyLinkRaw(ctx, workspace, req, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer client.CloseBody(resp.Body)
+
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
+	var result struct {
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
+	}
+	return &result.Data, nil
+}
+
+// CreateSSHKeyLinkOptions holds the optional parameters of CreateSSHKeyLink. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateSSHKeyLinkOptions struct{}
+
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, workspace string, opts *DeleteOptions) (*http.Response, error) {
+	path := "/workspaces/{workspace}"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+func (c *Client) Delete(ctx context.Context, workspace string, opts *DeleteOptions) error {
+	resp, err := c.deleteRaw(ctx, workspace, opts)
+	if err != nil {
+		return err
+	}
+	defer client.CloseBody(resp.Body)
+
+	return nil
+}
+
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteOptions struct{}
+
+// deleteRemoteStateConsumersRaw sends the DeleteRemoteStateConsumers request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRemoteStateConsumersRaw(ctx context.Context, workspace string, ids []string, opts *DeleteRemoteStateConsumersOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/remote-state-consumers"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Delete(ctx, path, body, nil)
+	body := jsonapi.Identifiers("workspaces", ids)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes provided workspaces from a list of allowed remote state consumers for a given workspace.
-func (c *Client) DeleteRemoteStateConsumers(ctx context.Context, workspace string, req []schemas.Workspace) error {
-	resp, err := c.DeleteRemoteStateConsumersRaw(ctx, workspace, req)
+func (c *Client) DeleteRemoteStateConsumers(ctx context.Context, workspace string, ids []string, opts *DeleteRemoteStateConsumersOptions) error {
+	resp, err := c.deleteRemoteStateConsumersRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-func (c *Client) DeleteWorkspaceRaw(ctx context.Context, workspace string) (*client.Response, error) {
-	path := "/workspaces/{workspace}"
+// DeleteRemoteStateConsumersOptions holds the optional parameters of DeleteRemoteStateConsumers. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteRemoteStateConsumersOptions struct{}
+
+// deleteSSHKeyLinkRaw sends the DeleteSSHKeyLink request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteSSHKeyLinkRaw(ctx context.Context, workspace string, opts *DeleteSSHKeyLinkOptions) (*http.Response, error) {
+	path := "/workspaces/{workspace}/ssh-key-links"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
-func (c *Client) DeleteWorkspace(ctx context.Context, workspace string) error {
-	resp, err := c.DeleteWorkspaceRaw(ctx, workspace)
+// Deletes a link between a workspace and an SSH key.
+func (c *Client) DeleteSSHKeyLink(ctx context.Context, workspace string, opts *DeleteSSHKeyLinkOptions) error {
+	resp, err := c.deleteSSHKeyLinkRaw(ctx, workspace, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// This endpoint removes given [tags](tags.html#the-tag-resource) from the workspace.
-func (c *Client) DeleteWorkspaceTagsRaw(ctx context.Context, workspace string, req []schemas.Tag) (*client.Response, error) {
+// DeleteSSHKeyLinkOptions holds the optional parameters of DeleteSSHKeyLink. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteSSHKeyLinkOptions struct{}
+
+// deleteTagsRaw sends the DeleteTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteTagsRaw(ctx context.Context, workspace string, ids []string, opts *DeleteTagsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Delete(ctx, path, body, nil)
+	body := jsonapi.Identifiers("tags", ids)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes given [tags](tags.html#the-tag-resource) from the workspace.
-func (c *Client) DeleteWorkspaceTags(ctx context.Context, workspace string, req []schemas.Tag) error {
-	resp, err := c.DeleteWorkspaceTagsRaw(ctx, workspace, req)
+func (c *Client) DeleteTags(ctx context.Context, workspace string, ids []string, opts *DeleteTagsOptions) error {
+	resp, err := c.deleteTagsRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// This endpoint removes provided variable sets from the workspace. Variable sets that are not applied to the workspace are ignored.
-func (c *Client) DeleteWorkspaceVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet) (*client.Response, error) {
+// DeleteTagsOptions holds the optional parameters of DeleteTags. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteTagsOptions struct{}
+
+// deleteVariableSetsRaw sends the DeleteVariableSets request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteVariableSetsRaw(ctx context.Context, workspace string, ids []string, opts *DeleteVariableSetsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Delete(ctx, path, body, nil)
+	body := jsonapi.Identifiers("var-sets", ids)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes provided variable sets from the workspace. Variable sets that are not applied to the workspace are ignored.
-func (c *Client) DeleteWorkspaceVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet) error {
-	resp, err := c.DeleteWorkspaceVariableSetsRaw(ctx, workspace, req)
+func (c *Client) DeleteVariableSets(ctx context.Context, workspace string, ids []string, opts *DeleteVariableSetsOptions) error {
+	resp, err := c.deleteVariableSetsRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// Show details of a specific workspace.
-func (c *Client) GetWorkspaceRaw(ctx context.Context, workspace string, opts *GetWorkspaceOptions) (*client.Response, error) {
+// DeleteVariableSetsOptions holds the optional parameters of DeleteVariableSets. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteVariableSetsOptions struct{}
+
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, workspace string, opts *GetOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Handle parameter: Fields (map[string]interface{})
-		// Complex type map[string]interface{} - skip for now
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific workspace.
-func (c *Client) GetWorkspace(ctx context.Context, workspace string, opts *GetWorkspaceOptions) (*schemas.Workspace, error) {
-	resp, err := c.GetWorkspaceRaw(ctx, workspace, opts)
+func (c *Client) Get(ctx context.Context, workspace string, opts *GetOptions) (*schemas.Workspace, error) {
+	resp, err := c.getRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// GetWorkspaceOptions holds optional parameters for GetWorkspace
-type GetWorkspaceOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
-	Fields map[string]interface{}
-	Filter map[string]string
+	Include []GetInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
 
-// This endpoint returns a list of outputs from current state version run output. Depending on the account settings, a run of another workspace can read them only if the workspace state sharing settings allow it. Sensitive output values are `null` unless `sensitive=true` is requested. That requires the `state-versions:read` permission, and for a run of another workspace, access through the workspace state sharing settings. Sensitive values stay `null` when Scalr does not store the workspace state or it uses OpenTofu state encryption.
-func (c *Client) GetWorkspaceOutputsRaw(ctx context.Context, workspace string, opts *GetWorkspaceOutputsOptions) (*client.Response, error) {
-	path := "/workspaces/{workspace}/outputs"
-	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-	params := url.Values{}
-	if opts != nil {
-		// Handle parameter: Sensitive (bool)
-		params.Set("sensitive", fmt.Sprintf("%t", opts.Sensitive))
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
+// Values of GetInclude.
+const (
+	GetIncludeAgentPool                  GetInclude = "agent-pool"
+	GetIncludeConfigurationVersion       GetInclude = "configuration-version"
+	GetIncludeCreatedBy                  GetInclude = "created-by"
+	GetIncludeCurrentRun                 GetInclude = "current-run"
+	GetIncludeDriftReport                GetInclude = "drift-report"
+	GetIncludeEnvironment                GetInclude = "environment"
+	GetIncludeLatestConfigurationVersion GetInclude = "latest-configuration-version"
+	GetIncludeLatestRun                  GetInclude = "latest-run"
+	GetIncludeLockedBy                   GetInclude = "locked-by"
+	GetIncludeLockedByRun                GetInclude = "locked-by-run"
+	GetIncludeModule                     GetInclude = "module"
+	GetIncludeModuleVersion              GetInclude = "module-version"
+	GetIncludeReadmeID                   GetInclude = "readme-id"
+	GetIncludeRunnerImageVersion         GetInclude = "runner-image-version"
+	GetIncludeTags                       GetInclude = "tags"
+	GetIncludeUpdatedBy                  GetInclude = "updated-by"
+	GetIncludeVCSProvider                GetInclude = "vcs-provider"
+)
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint returns a list of outputs from current state version run output. Depending on the account settings, a run of another workspace can read them only if the workspace state sharing settings allow it. Sensitive output values are `null` unless `sensitive=true` is requested. That requires the `state-versions:read` permission, and for a run of another workspace, access through the workspace state sharing settings. Sensitive values stay `null` when Scalr does not store the workspace state or it uses OpenTofu state encryption.
-func (c *Client) GetWorkspaceOutputs(ctx context.Context, workspace string, opts *GetWorkspaceOutputsOptions) (string, error) {
-	resp, err := c.GetWorkspaceOutputsRaw(ctx, workspace, opts)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
-	}
-	return string(bodyBytes), nil
-}
-
-// GetWorkspaceOutputsOptions holds optional parameters for GetWorkspaceOutputs
-type GetWorkspaceOutputsOptions struct {
-	Sensitive bool
-	Filter    map[string]string
-}
-
-func (c *Client) GetWorkspacesRaw(ctx context.Context, opts *GetWorkspacesOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/workspaces"
 
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Handle parameter: SortFavoriteFirst (string)
 		if opts.SortFavoriteFirst != "" {
 			params.Set("sort[favorite-first]", opts.SortFavoriteFirst)
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Handle parameter: Fields (map[string]interface{})
-		// Complex type map[string]interface{} - skip for now
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
+		}
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
+		}
+		if opts.Filter.AgentPool != "" {
+			params.Set("filter[agent-pool]", opts.Filter.AgentPool)
+		}
+		if opts.Filter.CreatedBy != "" {
+			params.Set("filter[created-by]", opts.Filter.CreatedBy)
+		}
+		if opts.Filter.DeletionProtectionEnabled != "" {
+			params.Set("filter[deletion-protection-enabled]", opts.Filter.DeletionProtectionEnabled)
+		}
+		if opts.Filter.DriftDetected != nil {
+			params.Set("filter[drift-detected]", strconv.FormatBool(*opts.Filter.DriftDetected))
+		}
+		if opts.Filter.DriftDetectionEnabled != nil {
+			params.Set("filter[drift-detection-enabled]", strconv.FormatBool(*opts.Filter.DriftDetectionEnabled))
+		}
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.EnvironmentName != "" {
+			params.Set("filter[environment][name]", opts.Filter.EnvironmentName)
+		}
+		if opts.Filter.EnvironmentType != "" {
+			params.Set("filter[environment-type]", opts.Filter.EnvironmentType)
+		}
+		if opts.Filter.Favorite != "" {
+			params.Set("filter[favorite]", opts.Filter.Favorite)
+		}
+		if opts.Filter.FederatedByEnv != "" {
+			params.Set("filter[federated-by-env]", opts.Filter.FederatedByEnv)
+		}
+		if opts.Filter.FederatedToEnv != "" {
+			params.Set("filter[federated-to-env]", opts.Filter.FederatedToEnv)
+		}
+		if opts.Filter.HasResources != "" {
+			params.Set("filter[has-resources]", opts.Filter.HasResources)
+		}
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.ProviderConfiguration != "" {
+			params.Set("filter[provider-configuration]", opts.Filter.ProviderConfiguration)
+		}
+		if opts.Filter.RunCreatedBy != "" {
+			params.Set("filter[run][created-by]", opts.Filter.RunCreatedBy)
+		}
+		if opts.Filter.RunResourceDrifts != "" {
+			params.Set("filter[run][resource-drifts]", opts.Filter.RunResourceDrifts)
+		}
+		if opts.Filter.RunStatus != "" {
+			params.Set("filter[run][status]", opts.Filter.RunStatus)
+		}
+		if opts.Filter.SoftwareVersion != "" {
+			params.Set("filter[software-version]", opts.Filter.SoftwareVersion)
+		}
+		if opts.Filter.StateConsumerOf != "" {
+			params.Set("filter[state-consumer-of]", opts.Filter.StateConsumerOf)
+		}
+		if opts.Filter.Tag != "" {
+			params.Set("filter[tag]", opts.Filter.Tag)
+		}
+		if opts.Filter.UpdatedAt != "" {
+			params.Set("filter[updated-at]", opts.Filter.UpdatedAt)
+		}
+		if opts.Filter.UpdatedBy != "" {
+			params.Set("filter[updated-by]", opts.Filter.UpdatedBy)
+		}
+		if opts.Filter.VCSProvider != "" {
+			params.Set("filter[vcs-provider]", opts.Filter.VCSProvider)
+		}
+		if opts.Filter.VCSRepoIdentifier != "" {
+			params.Set("filter[vcs-repo][identifier]", opts.Filter.VCSRepoIdentifier)
+		}
+		if opts.Filter.VCSRepoInaccessible != nil {
+			params.Set("filter[vcs-repo-inaccessible]", strconv.FormatBool(*opts.Filter.VCSRepoInaccessible))
+		}
+		if opts.Filter.VarSet != "" {
+			params.Set("filter[var-set]", opts.Filter.VarSet)
+		}
+		if opts.Filter.Workspace != "" {
+			params.Set("filter[workspace]", opts.Filter.Workspace)
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
-func (c *Client) GetWorkspaces(ctx context.Context, opts *GetWorkspacesOptions) ([]*schemas.Workspace, error) {
-	resp, err := c.GetWorkspacesRaw(ctx, opts)
+// List iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
+//
+//	for item, err := range c.List(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Workspace, error] {
+	var pageOpts ListOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Workspace], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListPage(ctx, &o)
+	})
+}
+
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Workspace], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Workspace `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	resources := make([]*schemas.Workspace, len(result.Data))
+	page := &client.Page[schemas.Workspace]{
+		Items:      make([]*schemas.Workspace, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
+	return page, nil
 }
 
-// GetWorkspacesIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Workspace.GetWorkspacesIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) GetWorkspacesIter(ctx context.Context, opts *GetWorkspacesOptions) iter.Seq2[schemas.Workspace, error] {
-	return func(yield func(schemas.Workspace, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Workspace{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &GetWorkspacesOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.GetWorkspacesRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Workspace{}, err)
-				return
-			}
-			defer resp.Body.Close()
-
-			// Decode response
-			var result struct {
-				Data []schemas.Workspace `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-				yield(schemas.Workspace{}, fmt.Errorf("failed to decode response: %w", err))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// GetWorkspacesPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Workspace.GetWorkspacesPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) GetWorkspacesPaged(ctx context.Context, opts *GetWorkspacesOptions) *client.Iterator[schemas.Workspace] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Workspace, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &GetWorkspacesOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.GetWorkspacesRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Workspace `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Workspace, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Workspace](ctx, pageSize, fetchPage)
-}
-
-// GetWorkspacesOptions holds optional parameters for GetWorkspaces
-type GetWorkspacesOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
@@ -644,947 +681,837 @@ type GetWorkspacesOptions struct {
 	// When set to 'true', favorite workspaces are shown first, followed by non-favorites. Both groups respect the main sort order.
 	SortFavoriteFirst string
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListInclude
 	// The comma-separated list of attributes.
-	Sort []string
-	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
-	Fields map[string]interface{}
-	Filter map[string]string
+	Sort []ListSort
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListFilter
 }
 
-// This endpoint returns a list of other workspaces that that were explicitly added as state consumers for given workspace.
-func (c *Client) ListRemoteStateConsumersRaw(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) (*client.Response, error) {
-	path := "/workspaces/{workspace}/relationships/remote-state-consumers"
+// ListFilter holds the filters of List.
+type ListFilter struct {
+	// Account sets filter[account]. The ID of the Account
+	Account string
+	// AgentPool sets filter[agent-pool]. The ID(s) of the Agent Pool.
+	AgentPool string
+	// CreatedBy sets filter[created-by]. The ID of the User who created this workspace
+	CreatedBy string
+	// DeletionProtectionEnabled sets filter[deletion-protection-enabled]. Deletion protection enabled filter
+	DeletionProtectionEnabled string
+	// DriftDetected sets filter[drift-detected]. Filter workspaces by detected drift. Set to 'true' to show only workspaces with drift awaiting a manual action, 'false' to exclude them.
+	DriftDetected *bool
+	// DriftDetectionEnabled sets filter[drift-detection-enabled]. Is drift detection enabled
+	DriftDetectionEnabled *bool
+	// Environment sets filter[environment]. The ID of the Environment
+	Environment string
+	// EnvironmentName sets filter[environment][name]. The name of the Environment
+	EnvironmentName string
+	// EnvironmentType sets filter[environment-type]. Workspace environment type
+	EnvironmentType string
+	// Favorite sets filter[favorite]. Filter workspaces by favorite status. Set to 'true' to show only favorites, 'false' to exclude favorites.
+	Favorite string
+	// FederatedByEnv sets filter[federated-by-env]. The ID of the Environment that gives access to workspaces through federation.
+	FederatedByEnv string
+	// FederatedToEnv sets filter[federated-to-env]. The ID of the Environment that got access to workspaces through federation.
+	FederatedToEnv string
+	// HasResources sets filter[has-resources]. Has resources filter
+	HasResources string
+	// Name sets filter[name]. Workspace name
+	Name string
+	// ProviderConfiguration sets filter[provider-configuration]. The ID of the Provider configuration.
+	ProviderConfiguration string
+	// RunCreatedBy sets filter[run][created-by]. Last run created by filter
+	RunCreatedBy string
+	// RunResourceDrifts sets filter[run][resource-drifts]. Filter the workspaces by last run drifted resources count.
+	RunResourceDrifts string
+	// RunStatus sets filter[run][status]. Last run status
+	RunStatus string
+	// SoftwareVersion sets filter[software-version]. The ID of the Software Version
+	SoftwareVersion string
+	// StateConsumerOf sets filter[state-consumer-of]. Filter by remote state consumer source Workspace ID.
+	StateConsumerOf string
+	// Tag sets filter[tag]. Filter workspaces by tags
+	Tag string
+	// UpdatedAt sets filter[updated-at]. Date of workspace modification.
+	UpdatedAt string
+	// UpdatedBy sets filter[updated-by]. The ID of the User who update this workspace
+	UpdatedBy string
+	// VCSProvider sets filter[vcs-provider]. The ID of the VCS provider
+	VCSProvider string
+	// VCSRepoIdentifier sets filter[vcs-repo][identifier]. Filter by VCS repository
+	VCSRepoIdentifier string
+	// VCSRepoInaccessible sets filter[vcs-repo-inaccessible]. Filter workspaces by VCS repository access. Set to 'true' to show only workspaces whose VCS provider can no longer access the repository, 'false' to exclude them.
+	VCSRepoInaccessible *bool
+	// VarSet sets filter[var-set]. Filter by variable set ID(s) applied to the workspace.
+	VarSet string
+	// Workspace sets filter[workspace]. The ID(s) of the Workspace.
+	Workspace string
+}
+
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
+
+// Values of ListInclude.
+const (
+	ListIncludeAgentPool                  ListInclude = "agent-pool"
+	ListIncludeConfigurationVersion       ListInclude = "configuration-version"
+	ListIncludeCreatedBy                  ListInclude = "created-by"
+	ListIncludeCurrentRun                 ListInclude = "current-run"
+	ListIncludeDriftReport                ListInclude = "drift-report"
+	ListIncludeEnvironment                ListInclude = "environment"
+	ListIncludeLatestConfigurationVersion ListInclude = "latest-configuration-version"
+	ListIncludeLatestRun                  ListInclude = "latest-run"
+	ListIncludeLockedBy                   ListInclude = "locked-by"
+	ListIncludeLockedByRun                ListInclude = "locked-by-run"
+	ListIncludeModule                     ListInclude = "module"
+	ListIncludeModuleVersion              ListInclude = "module-version"
+	ListIncludeReadmeID                   ListInclude = "readme-id"
+	ListIncludeRunnerImageVersion         ListInclude = "runner-image-version"
+	ListIncludeTags                       ListInclude = "tags"
+	ListIncludeUpdatedBy                  ListInclude = "updated-by"
+	ListIncludeVCSProvider                ListInclude = "vcs-provider"
+)
+
+// ListSort is a value of the sort parameter of List.
+// Use client.Desc for descending order.
+type ListSort string
+
+// Values of ListSort.
+const (
+	ListSortCurrentRun  ListSort = "current-run"
+	ListSortEnvironment ListSort = "environment"
+	ListSortLatestRun   ListSort = "latest-run"
+	ListSortName        ListSort = "name"
+	ListSortUpdatedAt   ListSort = "updated-at"
+)
+
+// listOutputsRaw sends the ListOutputs request and returns the undecoded response; the caller closes its body.
+func (c *Client) listOutputsRaw(ctx context.Context, workspace string, opts *ListOutputsOptions) (*http.Response, error) {
+	path := "/workspaces/{workspace}/outputs"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
 	params := url.Values{}
 	if opts != nil {
-		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
-		}
-		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
-		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		if opts.Sensitive != nil {
+			params.Set("sensitive", strconv.FormatBool(*opts.Sensitive))
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
-// This endpoint returns a list of other workspaces that that were explicitly added as state consumers for given workspace.
-func (c *Client) ListRemoteStateConsumers(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) ([]*schemas.Workspace, error) {
-	resp, err := c.ListRemoteStateConsumersRaw(ctx, workspace, opts)
+// This endpoint returns a list of outputs from current state version run output. Depending on the account settings, a run of another workspace can read them only if the workspace state sharing settings allow it. Sensitive output values are `null` unless `sensitive=true` is requested. That requires the `state-versions:read` permission, and for a run of another workspace, access through the workspace state sharing settings. Sensitive values stay `null` when Scalr does not store the workspace state or it uses OpenTofu state encryption.
+func (c *Client) ListOutputs(ctx context.Context, workspace string, opts *ListOutputsOptions) ([]*schemas.WorkspaceOutput, error) {
+	resp, err := c.listOutputsRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data []schemas.Workspace `json:"data"`
+		Data []schemas.WorkspaceOutput `json:"data"`
 		Meta struct {
 			Pagination *client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	resources := make([]*schemas.Workspace, len(result.Data))
+	resources := make([]*schemas.WorkspaceOutput, len(result.Data))
 	for i := range result.Data {
 		resources[i] = &result.Data[i]
 	}
 	return resources, nil
 }
 
-// ListRemoteStateConsumersIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Workspace.ListRemoteStateConsumersIter(ctx, workspace, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListRemoteStateConsumersIter(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) iter.Seq2[schemas.Workspace, error] {
-	return func(yield func(schemas.Workspace, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Workspace{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListRemoteStateConsumersOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListRemoteStateConsumersRaw(ctx, workspace, pageOpts)
-			if err != nil {
-				yield(schemas.Workspace{}, err)
-				return
-			}
-			defer resp.Body.Close()
-
-			// Decode response
-			var result struct {
-				Data []schemas.Workspace `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-				yield(schemas.Workspace{}, fmt.Errorf("failed to decode response: %w", err))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
+// ListOutputsOptions holds the optional parameters of ListOutputs. A nil value is valid.
+type ListOutputsOptions struct {
+	Sensitive *bool
 }
 
-// ListRemoteStateConsumersPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Workspace.ListRemoteStateConsumersPaged(ctx, workspace, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListRemoteStateConsumersPaged(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) *client.Iterator[schemas.Workspace] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
+// listRemoteStateConsumersRaw sends the ListRemoteStateConsumers request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRemoteStateConsumersRaw(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) (*http.Response, error) {
+	path := "/workspaces/{workspace}/relationships/remote-state-consumers"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
+
+	params := url.Values{}
+	if opts != nil {
+		if opts.PageNumber > 0 {
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
+		}
+		if opts.PageSize > 0 {
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
 	}
 
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Workspace, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListRemoteStateConsumersOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListRemoteStateConsumersRaw(ctx, workspace, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Workspace `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Workspace, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
 	}
-
-	return client.NewIterator[schemas.Workspace](ctx, pageSize, fetchPage)
+	return httpResp, nil
 }
 
-// ListRemoteStateConsumersOptions holds optional parameters for ListRemoteStateConsumers
+// This endpoint returns a list of other workspaces that that were explicitly added as state consumers for given workspace.
+//
+// ListRemoteStateConsumers iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListRemoteStateConsumersPage to fetch a single page.
+//
+//	for item, err := range c.ListRemoteStateConsumers(ctx, workspace, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListRemoteStateConsumers(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) iter.Seq2[*schemas.Workspace, error] {
+	var pageOpts ListRemoteStateConsumersOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Workspace], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListRemoteStateConsumersPage(ctx, workspace, &o)
+	})
+}
+
+// ListRemoteStateConsumersPage fetches a single page of results with its pagination metadata.
+// Use ListRemoteStateConsumers to iterate over all results.
+func (c *Client) ListRemoteStateConsumersPage(ctx context.Context, workspace string, opts *ListRemoteStateConsumersOptions) (*client.Page[schemas.Workspace], error) {
+	resp, err := c.listRemoteStateConsumersRaw(ctx, workspace, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer client.CloseBody(resp.Body)
+
+	var result struct {
+		Data []schemas.Workspace `json:"data"`
+		Meta struct {
+			Pagination client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []json.RawMessage `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	page := &client.Page[schemas.Workspace]{
+		Items:      make([]*schemas.Workspace, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
+	for i := range result.Data {
+		page.Items[i] = &result.Data[i]
+	}
+	return page, nil
+}
+
+// ListRemoteStateConsumersOptions holds the optional parameters of ListRemoteStateConsumers. A nil value is valid.
 type ListRemoteStateConsumersOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
-	Filter   map[string]string
 }
 
-// This endpoint returns a list of [tags](tags.html#the-tag-resource), assigned to a workspace.
-func (c *Client) ListWorkspaceTagsRaw(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) (*client.Response, error) {
+// listTagsRaw sends the ListTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) listTagsRaw(ctx context.Context, workspace string, opts *ListTagsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
-		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of [tags](tags.html#the-tag-resource), assigned to a workspace.
-func (c *Client) ListWorkspaceTags(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) ([]*schemas.Tag, error) {
-	resp, err := c.ListWorkspaceTagsRaw(ctx, workspace, opts)
+//
+// ListTags iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListTagsPage to fetch a single page.
+//
+//	for item, err := range c.ListTags(ctx, workspace, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListTags(ctx context.Context, workspace string, opts *ListTagsOptions) iter.Seq2[*schemas.Tag, error] {
+	var pageOpts ListTagsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Tag], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListTagsPage(ctx, workspace, &o)
+	})
+}
+
+// ListTagsPage fetches a single page of results with its pagination metadata.
+// Use ListTags to iterate over all results.
+func (c *Client) ListTagsPage(ctx context.Context, workspace string, opts *ListTagsOptions) (*client.Page[schemas.Tag], error) {
+	resp, err := c.listTagsRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Tag `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	resources := make([]*schemas.Tag, len(result.Data))
+	page := &client.Page[schemas.Tag]{
+		Items:      make([]*schemas.Tag, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
+	return page, nil
 }
 
-// ListWorkspaceTagsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Workspace.ListWorkspaceTagsIter(ctx, workspace, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListWorkspaceTagsIter(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) iter.Seq2[schemas.Tag, error] {
-	return func(yield func(schemas.Tag, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Tag{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListWorkspaceTagsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListWorkspaceTagsRaw(ctx, workspace, pageOpts)
-			if err != nil {
-				yield(schemas.Tag{}, err)
-				return
-			}
-			defer resp.Body.Close()
-
-			// Decode response
-			var result struct {
-				Data []schemas.Tag `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-				yield(schemas.Tag{}, fmt.Errorf("failed to decode response: %w", err))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListWorkspaceTagsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Workspace.ListWorkspaceTagsPaged(ctx, workspace, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListWorkspaceTagsPaged(ctx context.Context, workspace string, opts *ListWorkspaceTagsOptions) *client.Iterator[schemas.Tag] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Tag, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListWorkspaceTagsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListWorkspaceTagsRaw(ctx, workspace, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Tag `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Tag, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Tag](ctx, pageSize, fetchPage)
-}
-
-// ListWorkspaceTagsOptions holds optional parameters for ListWorkspaceTags
-type ListWorkspaceTagsOptions struct {
+// ListTagsOptions holds the optional parameters of ListTags. A nil value is valid.
+type ListTagsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
-	Filter   map[string]string
 }
 
-// This endpoint returns a list of variable sets linked to the workspace.
-func (c *Client) ListWorkspaceVariableSetsRaw(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) (*client.Response, error) {
+// listVariableSetsRaw sends the ListVariableSets request and returns the undecoded response; the caller closes its body.
+func (c *Client) listVariableSetsRaw(ctx context.Context, workspace string, opts *ListVariableSetsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
-		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of variable sets linked to the workspace.
-func (c *Client) ListWorkspaceVariableSets(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) ([]*schemas.VariableSet, error) {
-	resp, err := c.ListWorkspaceVariableSetsRaw(ctx, workspace, opts)
+//
+// ListVariableSets iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListVariableSetsPage to fetch a single page.
+//
+//	for item, err := range c.ListVariableSets(ctx, workspace, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListVariableSets(ctx context.Context, workspace string, opts *ListVariableSetsOptions) iter.Seq2[*schemas.VariableSet, error] {
+	var pageOpts ListVariableSetsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.VariableSet], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListVariableSetsPage(ctx, workspace, &o)
+	})
+}
+
+// ListVariableSetsPage fetches a single page of results with its pagination metadata.
+// Use ListVariableSets to iterate over all results.
+func (c *Client) ListVariableSetsPage(ctx context.Context, workspace string, opts *ListVariableSetsOptions) (*client.Page[schemas.VariableSet], error) {
+	resp, err := c.listVariableSetsRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.VariableSet `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	resources := make([]*schemas.VariableSet, len(result.Data))
+	page := &client.Page[schemas.VariableSet]{
+		Items:      make([]*schemas.VariableSet, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
+	return page, nil
 }
 
-// ListWorkspaceVariableSetsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Workspace.ListWorkspaceVariableSetsIter(ctx, workspace, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListWorkspaceVariableSetsIter(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) iter.Seq2[schemas.VariableSet, error] {
-	return func(yield func(schemas.VariableSet, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.VariableSet{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListWorkspaceVariableSetsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListWorkspaceVariableSetsRaw(ctx, workspace, pageOpts)
-			if err != nil {
-				yield(schemas.VariableSet{}, err)
-				return
-			}
-			defer resp.Body.Close()
-
-			// Decode response
-			var result struct {
-				Data []schemas.VariableSet `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-				yield(schemas.VariableSet{}, fmt.Errorf("failed to decode response: %w", err))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListWorkspaceVariableSetsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Workspace.ListWorkspaceVariableSetsPaged(ctx, workspace, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListWorkspaceVariableSetsPaged(ctx context.Context, workspace string, opts *ListWorkspaceVariableSetsOptions) *client.Iterator[schemas.VariableSet] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.VariableSet, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListWorkspaceVariableSetsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListWorkspaceVariableSetsRaw(ctx, workspace, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.VariableSet `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.VariableSet, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.VariableSet](ctx, pageSize, fetchPage)
-}
-
-// ListWorkspaceVariableSetsOptions holds optional parameters for ListWorkspaceVariableSets
-type ListWorkspaceVariableSetsOptions struct {
+// ListVariableSetsOptions holds the optional parameters of ListVariableSets. A nil value is valid.
+type ListVariableSetsOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
-	Filter   map[string]string
 }
 
-// This endpoint locks a workspace.
-func (c *Client) LockWorkspaceRaw(ctx context.Context, workspace string, req *schemas.Reason) (*client.Response, error) {
+// lockRaw sends the Lock request and returns the undecoded response; the caller closes its body.
+func (c *Client) lockRaw(ctx context.Context, workspace string, req *schemas.ReasonRequest, opts *LockOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/lock"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint locks a workspace.
-func (c *Client) LockWorkspace(ctx context.Context, workspace string, req *schemas.Reason) (*schemas.Workspace, error) {
-	resp, err := c.LockWorkspaceRaw(ctx, workspace, req)
+func (c *Client) Lock(ctx context.Context, workspace string, req *schemas.ReasonRequest, opts *LockOptions) (*schemas.Workspace, error) {
+	resp, err := c.lockRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// Remove a workspace from the current user's favorites.
-func (c *Client) RemoveWorkspaceFromFavoritesRaw(ctx context.Context, workspace string) (*client.Response, error) {
+// LockOptions holds the optional parameters of Lock. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type LockOptions struct{}
+
+// removeFromFavoritesRaw sends the RemoveFromFavorites request and returns the undecoded response; the caller closes its body.
+func (c *Client) removeFromFavoritesRaw(ctx context.Context, workspace string, opts *RemoveFromFavoritesOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/unfavorite"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Remove a workspace from the current user's favorites.
-func (c *Client) RemoveWorkspaceFromFavorites(ctx context.Context, workspace string) (*schemas.Workspace, error) {
-	resp, err := c.RemoveWorkspaceFromFavoritesRaw(ctx, workspace)
+func (c *Client) RemoveFromFavorites(ctx context.Context, workspace string, opts *RemoveFromFavoritesOptions) (*schemas.Workspace, error) {
+	resp, err := c.removeFromFavoritesRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// This endpoint replaces a list of allowed remote state consumers for a given workspace.
-func (c *Client) ReplaceRemoteStateConsumersRaw(ctx context.Context, workspace string, req []schemas.Workspace) (*client.Response, error) {
+// RemoveFromFavoritesOptions holds the optional parameters of RemoveFromFavorites. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type RemoveFromFavoritesOptions struct{}
+
+// replaceRemoteStateConsumersRaw sends the ReplaceRemoteStateConsumers request and returns the undecoded response; the caller closes its body.
+func (c *Client) replaceRemoteStateConsumersRaw(ctx context.Context, workspace string, ids []string, opts *ReplaceRemoteStateConsumersOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/remote-state-consumers"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	body := jsonapi.Identifiers("workspaces", ids)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint replaces a list of allowed remote state consumers for a given workspace.
-func (c *Client) ReplaceRemoteStateConsumers(ctx context.Context, workspace string, req []schemas.Workspace) error {
-	resp, err := c.ReplaceRemoteStateConsumersRaw(ctx, workspace, req)
+func (c *Client) ReplaceRemoteStateConsumers(ctx context.Context, workspace string, ids []string, opts *ReplaceRemoteStateConsumersOptions) error {
+	resp, err := c.replaceRemoteStateConsumersRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// This endpoint completely replaces workspace's tags with provided list.
-func (c *Client) ReplaceWorkspaceTagsRaw(ctx context.Context, workspace string, req []schemas.Tag) (*client.Response, error) {
+// ReplaceRemoteStateConsumersOptions holds the optional parameters of ReplaceRemoteStateConsumers. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ReplaceRemoteStateConsumersOptions struct{}
+
+// replaceTagsRaw sends the ReplaceTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) replaceTagsRaw(ctx context.Context, workspace string, ids []string, opts *ReplaceTagsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/tags"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	body := jsonapi.Identifiers("tags", ids)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint completely replaces workspace's tags with provided list.
-func (c *Client) ReplaceWorkspaceTags(ctx context.Context, workspace string, req []schemas.Tag) error {
-	resp, err := c.ReplaceWorkspaceTagsRaw(ctx, workspace, req)
+func (c *Client) ReplaceTags(ctx context.Context, workspace string, ids []string, opts *ReplaceTagsOptions) error {
+	resp, err := c.replaceTagsRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// This endpoint replaces variable sets on the workspace with the provided values.
-func (c *Client) ReplaceWorkspaceVariableSetsRaw(ctx context.Context, workspace string, req []schemas.VariableSet) (*client.Response, error) {
+// ReplaceTagsOptions holds the optional parameters of ReplaceTags. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ReplaceTagsOptions struct{}
+
+// replaceVariableSetsRaw sends the ReplaceVariableSets request and returns the undecoded response; the caller closes its body.
+func (c *Client) replaceVariableSetsRaw(ctx context.Context, workspace string, ids []string, opts *ReplaceVariableSetsOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/relationships/var-sets"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	body := jsonapi.Identifiers("var-sets", ids)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint replaces variable sets on the workspace with the provided values.
-func (c *Client) ReplaceWorkspaceVariableSets(ctx context.Context, workspace string, req []schemas.VariableSet) error {
-	resp, err := c.ReplaceWorkspaceVariableSetsRaw(ctx, workspace, req)
+func (c *Client) ReplaceVariableSets(ctx context.Context, workspace string, ids []string, opts *ReplaceVariableSetsOptions) error {
+	resp, err := c.replaceVariableSetsRaw(ctx, workspace, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-func (c *Client) ResumeScheduleRaw(ctx context.Context, workspace string) (*client.Response, error) {
+// ReplaceVariableSetsOptions holds the optional parameters of ReplaceVariableSets. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ReplaceVariableSetsOptions struct{}
+
+// resumeScheduleRaw sends the ResumeSchedule request and returns the undecoded response; the caller closes its body.
+func (c *Client) resumeScheduleRaw(ctx context.Context, workspace string, opts *ResumeScheduleOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/resume-schedule"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
-func (c *Client) ResumeSchedule(ctx context.Context, workspace string) error {
-	resp, err := c.ResumeScheduleRaw(ctx, workspace)
+func (c *Client) ResumeSchedule(ctx context.Context, workspace string, opts *ResumeScheduleOptions) error {
+	resp, err := c.resumeScheduleRaw(ctx, workspace, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// This endpoint triggers a Configuration Version resync for a Workspace associated with a VCS repository.
-func (c *Client) ResyncWorkspaceRaw(ctx context.Context, workspace string) (*client.Response, error) {
+// ResumeScheduleOptions holds the optional parameters of ResumeSchedule. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ResumeScheduleOptions struct{}
+
+// resyncRaw sends the Resync request and returns the undecoded response; the caller closes its body.
+func (c *Client) resyncRaw(ctx context.Context, workspace string, opts *ResyncOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/resync"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint triggers a Configuration Version resync for a Workspace associated with a VCS repository.
-func (c *Client) ResyncWorkspace(ctx context.Context, workspace string) (*schemas.ConfigurationVersion, error) {
-	resp, err := c.ResyncWorkspaceRaw(ctx, workspace)
+func (c *Client) Resync(ctx context.Context, workspace string, opts *ResyncOptions) (*schemas.ConfigurationVersion, error) {
+	resp, err := c.resyncRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data     schemas.ConfigurationVersion `json:"data"`
-		Included []map[string]interface{}     `json:"included"`
+		Included []json.RawMessage            `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// An attribute set to `null` removes that schedule; an omitted one keeps it.
-func (c *Client) SetScheduleRaw(ctx context.Context, workspace string, req *schemas.WorkspaceSchedule) (*client.Response, error) {
+// ResyncOptions holds the optional parameters of Resync. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ResyncOptions struct{}
+
+// setScheduleRaw sends the SetSchedule request and returns the undecoded response; the caller closes its body.
+func (c *Client) setScheduleRaw(ctx context.Context, workspace string, req *schemas.WorkspaceScheduleRequest, opts *SetScheduleOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/set-schedule"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // An attribute set to `null` removes that schedule; an omitted one keeps it.
-func (c *Client) SetSchedule(ctx context.Context, workspace string, req *schemas.WorkspaceSchedule) (*schemas.Workspace, error) {
-	resp, err := c.SetScheduleRaw(ctx, workspace, req)
+func (c *Client) SetSchedule(ctx context.Context, workspace string, req *schemas.WorkspaceScheduleRequest, opts *SetScheduleOptions) (*schemas.Workspace, error) {
+	resp, err := c.setScheduleRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// This endpoint unlocks a workspace.
-func (c *Client) UnlockWorkspaceRaw(ctx context.Context, workspace string) (*client.Response, error) {
+// SetScheduleOptions holds the optional parameters of SetSchedule. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type SetScheduleOptions struct{}
+
+// unlockRaw sends the Unlock request and returns the undecoded response; the caller closes its body.
+func (c *Client) unlockRaw(ctx context.Context, workspace string, opts *UnlockOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}/actions/unlock"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint unlocks a workspace.
-func (c *Client) UnlockWorkspace(ctx context.Context, workspace string) (*schemas.Workspace, error) {
-	resp, err := c.UnlockWorkspaceRaw(ctx, workspace)
+func (c *Client) Unlock(ctx context.Context, workspace string, opts *UnlockOptions) (*schemas.Workspace, error) {
+	resp, err := c.unlockRaw(ctx, workspace, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-func (c *Client) UpdateWorkspaceRaw(ctx context.Context, workspace string, req *schemas.WorkspaceRequest) (*client.Response, error) {
+// UnlockOptions holds the optional parameters of Unlock. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UnlockOptions struct{}
+
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, workspace string, req *schemas.WorkspaceRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/workspaces/{workspace}"
+	if workspace == "" {
+		return nil, fmt.Errorf("workspace must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	body := map[string]any{"data": req}
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
-func (c *Client) UpdateWorkspace(ctx context.Context, workspace string, req *schemas.WorkspaceRequest) (*schemas.Workspace, error) {
-	resp, err := c.UpdateWorkspaceRaw(ctx, workspace, req)
+func (c *Client) Update(ctx context.Context, workspace string, req *schemas.WorkspaceRequest, opts *UpdateOptions) (*schemas.Workspace, error) {
+	resp, err := c.updateRaw(ctx, workspace, req, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Workspace        `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Workspace `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
+
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateOptions struct{}

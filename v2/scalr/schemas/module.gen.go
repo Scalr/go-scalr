@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -15,8 +16,8 @@ type ModuleSourceType string
 
 // ModuleSourceType constants
 const (
-	ModuleSourceTypeVcs    ModuleSourceType = "vcs"
 	ModuleSourceTypeDocker ModuleSourceType = "docker"
+	ModuleSourceTypeVCS    ModuleSourceType = "vcs"
 )
 
 // ModuleStatus represents the type for ModuleStatus
@@ -25,10 +26,10 @@ type ModuleStatus string
 
 // ModuleStatus constants
 const (
+	ModuleStatusErrored       ModuleStatus = "errored"
 	ModuleStatusNoVersionTags ModuleStatus = "no_version_tags"
 	ModuleStatusPending       ModuleStatus = "pending"
 	ModuleStatusSetupComplete ModuleStatus = "setup_complete"
-	ModuleStatusErrored       ModuleStatus = "errored"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -38,19 +39,7 @@ type Module struct {
 	Type          string              `json:"type"`
 	Attributes    ModuleAttributes    `json:"attributes"`
 	Relationships ModuleRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Module) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Module) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "modules"
+	Links         *ModuleLinks        `json:"links,omitempty"`
 }
 
 // ModuleAttributes holds the attributes for Module (response)
@@ -73,7 +62,7 @@ type ModuleAttributes struct {
 	SourceType ModuleSourceType `json:"source-type"`
 	// The Module's current status. Initial status: * `pending` - The initial status of a module once it has been created. Now Scalr will download the code from the VCS, and create a `module-version` resource for each matching Git tag. Ending statuses: * `no_version_tags` - a Module has been created, however the Module source repository has no tags. * `setup_complete` - a Module has been created, and at least one ModuleVersion has been successfully uploaded. Scalr assigns this status while some module-versions upload might be still in-progress. If you want to ensure a specific version was uploaded, you can poll [List Module Versions](module-versions.html#list-module-versions) for the `ok` status. * `errored` - Module has been created, however its synchronization has failed. Attribute `error-message` contains the details.
 	Status  ModuleStatus   `json:"status"`
-	VcsRepo *ModuleVcsRepo `json:"vcs-repo"`
+	VCSRepo *ModuleVCSRepo `json:"vcs-repo"`
 }
 
 // ModuleRelationships holds the relationships for Module (response)
@@ -95,7 +84,7 @@ type ModuleRelationships struct {
 	// The module namespace this module belongs to.
 	Namespace *ModuleNamespace `json:"namespace"`
 	// The module's VCS provider.
-	VcsProvider *VcsProvider `json:"vcs-provider"`
+	VCSProvider *VCSProvider `json:"vcs-provider"`
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
@@ -265,7 +254,7 @@ func (r *ModuleRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsProvider = &VcsProvider{
+			r.VCSProvider = &VCSProvider{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -274,135 +263,9 @@ func (r *ModuleRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ModuleRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-one relationship: CreatedBy
-	if r.CreatedBy != nil && r.CreatedBy.ID != "" {
-		key := r.CreatedBy.Type + ":" + r.CreatedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.CreatedBy = &full
-			}
-		}
-	}
-	// Populate to-one relationship: DockerIntegration
-	if r.DockerIntegration != nil && r.DockerIntegration.ID != "" {
-		key := r.DockerIntegration.Type + ":" + r.DockerIntegration.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full DockerIntegration
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.DockerIntegration = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-	// Populate to-one relationship: LatestModuleVersion
-	if r.LatestModuleVersion != nil && r.LatestModuleVersion.ID != "" {
-		key := r.LatestModuleVersion.Type + ":" + r.LatestModuleVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ModuleVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.LatestModuleVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: ModuleVersion
-	if r.ModuleVersion != nil && r.ModuleVersion.ID != "" {
-		key := r.ModuleVersion.Type + ":" + r.ModuleVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ModuleVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ModuleVersion = &full
-			}
-		}
-	}
-	// Populate to-many relationship: ModuleVersions
-	if r.ModuleVersions != nil {
-		for i, resource := range r.ModuleVersions {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full ModuleVersion
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.ModuleVersions[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: Namespace
-	if r.Namespace != nil && r.Namespace.ID != "" {
-		key := r.Namespace.Type + ":" + r.Namespace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ModuleNamespace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Namespace = &full
-			}
-		}
-	}
-	// Populate to-one relationship: VcsProvider
-	if r.VcsProvider != nil && r.VcsProvider.ID != "" {
-		key := r.VcsProvider.Type + ":" + r.VcsProvider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VcsProvider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsProvider = &full
-			}
-		}
-	}
+// ModuleLinks holds the resource links for Module (response only).
+type ModuleLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -420,45 +283,53 @@ func (r ModuleRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "modules"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ModuleRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ModuleRequest) GetResourceType() string {
-	return "modules"
+	return json.Marshal(Alias(r))
 }
 
 // ModuleAttributesRequest holds the attributes for Module (request)
 type ModuleAttributesRequest struct {
 	// Docker/OCI image repository path for OCI-backed modules.
-	DockerImage *value.Value[string] `json:"docker-image,omitempty"`
+	DockerImage *value.Value[string] `json:"docker-image,omitzero"`
 	// The module name.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// A name of a system, this module was written for. For multi-cloud modules this argument should match terraform provider name (ex: `aws` or `google`), in other cases the convention is to name it `system`
-	Provider *value.Value[string] `json:"provider,omitempty"`
+	Provider *value.Value[string] `json:"provider,omitzero"`
 	// The upstream source type for the module.
-	SourceType *value.Value[ModuleSourceType]     `json:"source-type,omitempty"`
-	VcsRepo    *value.Value[ModuleVcsRepoRequest] `json:"vcs-repo,omitempty"`
+	SourceType *value.Value[ModuleSourceType]     `json:"source-type,omitzero"`
+	VCSRepo    *value.Value[ModuleVCSRepoRequest] `json:"vcs-repo,omitzero"`
 }
 
 // ModuleRelationshipsRequest holds the relationships for Module (request)
 type ModuleRelationshipsRequest struct {
 	// Docker registry connection used by OCI-backed modules.
-	DockerIntegration *value.Value[DockerIntegration] `json:"docker-integration,omitempty"`
+	DockerIntegration *value.Value[string] `json:"docker-integration,omitzero"` // ID of the related docker-integrations
 	// The relationship `environment` is deprecated. Use `namespace` instead.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[string] `json:"environment,omitzero"` // ID of the related environments
 	// The module namespace this module belongs to.
-	Namespace *value.Value[ModuleNamespace] `json:"namespace,omitempty"`
+	Namespace *value.Value[string] `json:"namespace,omitzero"` // ID of the related module-namespaces
 	// The module's VCS provider.
-	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitempty"`
+	VCSProvider *value.Value[string] `json:"vcs-provider,omitzero"` // ID of the related vcs-providers
 }
 
-type ModuleVcsRepo struct {
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ModuleRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.DockerIntegration.IsSet() {
+		rels["docker-integration"] = jsonapi.ToOne("docker-integrations", r.DockerIntegration)
+	}
+	if r.Environment.IsSet() {
+		rels["environment"] = jsonapi.ToOne("environments", r.Environment)
+	}
+	if r.Namespace.IsSet() {
+		rels["namespace"] = jsonapi.ToOne("module-namespaces", r.Namespace)
+	}
+	if r.VCSProvider.IsSet() {
+		rels["vcs-provider"] = jsonapi.ToOne("vcs-providers", r.VCSProvider)
+	}
+	return json.Marshal(rels)
+}
+
+type ModuleVCSRepo struct {
 	// A reference to the module's VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. Azure DevOps Services has the format `<org>/<project>/<repo>`.
 	Identifier string `json:"identifier"`
 	// The repository sub-directory where the module source is located. If omitted or submitted as an empty string, this defaults to the repository's root.
@@ -467,11 +338,11 @@ type ModuleVcsRepo struct {
 	TagPrefix string `json:"tag-prefix"`
 }
 
-type ModuleVcsRepoRequest struct {
+type ModuleVCSRepoRequest struct {
 	// A reference to the module's VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. Azure DevOps Services has the format `<org>/<project>/<repo>`.
-	Identifier *value.Value[string] `json:"identifier,omitempty"`
+	Identifier *value.Value[string] `json:"identifier,omitzero"`
 	// The repository sub-directory where the module source is located. If omitted or submitted as an empty string, this defaults to the repository's root.
-	Path *value.Value[string] `json:"path,omitempty"`
+	Path *value.Value[string] `json:"path,omitzero"`
 	// Specify this attribute when a module's releases are namespaced within a repository's Git tags. This is usually the case for a mono repos with individually versioned components. For example if your module is tagged `my-module/v1.0.0` it's `tag_prefix` is `my-module/`.
-	TagPrefix *value.Value[string] `json:"tag-prefix,omitempty"`
+	TagPrefix *value.Value[string] `json:"tag-prefix,omitzero"`
 }

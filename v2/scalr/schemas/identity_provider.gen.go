@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -14,9 +15,9 @@ type IdentityProviderIdpType string
 
 // IdentityProviderIdpType constants
 const (
-	IdentityProviderIdpTypeScalr IdentityProviderIdpType = "scalr"
 	IdentityProviderIdpTypeLdap  IdentityProviderIdpType = "ldap"
-	IdentityProviderIdpTypeSaml  IdentityProviderIdpType = "saml"
+	IdentityProviderIdpTypeSAML  IdentityProviderIdpType = "saml"
+	IdentityProviderIdpTypeScalr IdentityProviderIdpType = "scalr"
 )
 
 // IdentityProviderVerificationStatus represents the type for IdentityProviderVerificationStatus
@@ -26,8 +27,8 @@ type IdentityProviderVerificationStatus string
 // IdentityProviderVerificationStatus constants
 const (
 	IdentityProviderVerificationStatusPending IdentityProviderVerificationStatus = "pending"
-	IdentityProviderVerificationStatusSuccess IdentityProviderVerificationStatus = "success"
 	IdentityProviderVerificationStatusRunning IdentityProviderVerificationStatus = "running"
+	IdentityProviderVerificationStatusSuccess IdentityProviderVerificationStatus = "success"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -37,19 +38,7 @@ type IdentityProvider struct {
 	Type          string                        `json:"type"`
 	Attributes    IdentityProviderAttributes    `json:"attributes"`
 	Relationships IdentityProviderRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r IdentityProvider) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r IdentityProvider) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "identity-providers"
+	Links         *IdentityProviderLinks        `json:"links,omitempty"`
 }
 
 // IdentityProviderAttributes holds the attributes for IdentityProvider (response)
@@ -97,35 +86,9 @@ func (r *IdentityProviderRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *IdentityProviderRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
+// IdentityProviderLinks holds the resource links for IdentityProvider (response only).
+type IdentityProviderLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -143,31 +106,30 @@ func (r IdentityProviderRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "identity-providers"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r IdentityProviderRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r IdentityProviderRequest) GetResourceType() string {
-	return "identity-providers"
+	return json.Marshal(Alias(r))
 }
 
 // IdentityProviderAttributesRequest holds the attributes for IdentityProvider (request)
 type IdentityProviderAttributesRequest struct {
 	// The IdP type. Can be one of `scalr`, `ldap`, or `saml`.
-	IdpType *value.Value[IdentityProviderIdpType] `json:"idp-type,omitempty"`
+	IdpType *value.Value[IdentityProviderIdpType] `json:"idp-type,omitzero"`
 	// The IdP name.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Represents the verification status with the external IdP (SAML/LDAP only)
-	VerificationStatus *value.Value[IdentityProviderVerificationStatus] `json:"verification-status,omitempty"`
+	VerificationStatus *value.Value[IdentityProviderVerificationStatus] `json:"verification-status,omitzero"`
 }
 
 // IdentityProviderRelationshipsRequest holds the relationships for IdentityProvider (request)
 type IdentityProviderRelationshipsRequest struct {
 	// The account this IdP belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r IdentityProviderRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	return json.Marshal(rels)
 }

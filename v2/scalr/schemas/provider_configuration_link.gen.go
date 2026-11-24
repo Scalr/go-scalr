@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -15,19 +16,7 @@ type ProviderConfigurationLink struct {
 	Type          string                                 `json:"type"`
 	Attributes    ProviderConfigurationLinkAttributes    `json:"attributes"`
 	Relationships ProviderConfigurationLinkRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderConfigurationLink) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderConfigurationLink) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "provider-configuration-links"
+	Links         *ProviderConfigurationLinkLinks        `json:"links,omitempty"`
 }
 
 // ProviderConfigurationLinkAttributes holds the attributes for ProviderConfigurationLink (response)
@@ -110,59 +99,9 @@ func (r *ProviderConfigurationLinkRelationships) UnmarshalJSON(data []byte) erro
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ProviderConfigurationLinkRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-	// Populate to-one relationship: ProviderConfiguration
-	if r.ProviderConfiguration != nil && r.ProviderConfiguration.ID != "" {
-		key := r.ProviderConfiguration.Type + ":" + r.ProviderConfiguration.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ProviderConfiguration
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ProviderConfiguration = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Workspace
-	if r.Workspace != nil && r.Workspace.ID != "" {
-		key := r.Workspace.Type + ":" + r.Workspace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Workspace = &full
-			}
-		}
-	}
+// ProviderConfigurationLinkLinks holds the resource links for ProviderConfigurationLink (response only).
+type ProviderConfigurationLinkLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -180,26 +119,25 @@ func (r ProviderConfigurationLinkRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "provider-configuration-links"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderConfigurationLinkRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderConfigurationLinkRequest) GetResourceType() string {
-	return "provider-configuration-links"
+	return json.Marshal(Alias(r))
 }
 
 // ProviderConfigurationLinkAttributesRequest holds the attributes for ProviderConfigurationLink (request)
 type ProviderConfigurationLinkAttributesRequest struct {
 	// Is used only for the workspace links. Meta-argument for using the same provider with different configurations for different resources.
-	Alias *value.Value[string] `json:"alias,omitempty"`
+	Alias *value.Value[string] `json:"alias,omitzero"`
 }
 
 // ProviderConfigurationLinkRelationshipsRequest holds the relationships for ProviderConfigurationLink (request)
 type ProviderConfigurationLinkRelationshipsRequest struct {
-	ProviderConfiguration *value.Value[ProviderConfiguration] `json:"provider-configuration,omitempty"`
+	ProviderConfiguration *value.Value[string] `json:"provider-configuration,omitzero"` // ID of the related provider-configurations
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ProviderConfigurationLinkRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.ProviderConfiguration.IsSet() {
+		rels["provider-configuration"] = jsonapi.ToOne("provider-configurations", r.ProviderConfiguration)
+	}
+	return json.Marshal(rels)
 }

@@ -2,9 +2,11 @@
 
 package schemas
 
+import "github.com/scalr/go-scalr/v2/scalr/value"
+
 // Represents a request for creating a VCS task.
-type VcsTaskRequest struct {
-	Branch       string `json:"branch,omitempty"`
-	CommitSha    string `json:"commit-sha,omitempty"`
-	RepositoryId string `json:"repository-id,omitempty"`
+type VCSTaskRequest struct {
+	Branch       *value.Value[string] `json:"branch,omitzero"`
+	CommitSHA    *value.Value[string] `json:"commit-sha,omitzero"`
+	RepositoryID *value.Value[string] `json:"repository-id,omitzero"`
 }

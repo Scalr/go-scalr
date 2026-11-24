@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -26,19 +27,7 @@ type ServiceAccount struct {
 	Type          string                      `json:"type"`
 	Attributes    ServiceAccountAttributes    `json:"attributes"`
 	Relationships ServiceAccountRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ServiceAccount) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ServiceAccount) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "service-accounts"
+	Links         *ServiceAccountLinks        `json:"links,omitempty"`
 }
 
 // ServiceAccountAttributes holds the attributes for ServiceAccount (response)
@@ -132,63 +121,9 @@ func (r *ServiceAccountRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ServiceAccountRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-one relationship: CreatedBy
-	if r.CreatedBy != nil && r.CreatedBy.ID != "" {
-		key := r.CreatedBy.Type + ":" + r.CreatedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.CreatedBy = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Owners
-	if r.Owners != nil {
-		for i, resource := range r.Owners {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Team
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Owners[i] = &full
-					}
-				}
-			}
-		}
-	}
+// ServiceAccountLinks holds the resource links for ServiceAccount (response only).
+type ServiceAccountLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -206,33 +141,35 @@ func (r ServiceAccountRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "service-accounts"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ServiceAccountRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ServiceAccountRequest) GetResourceType() string {
-	return "service-accounts"
+	return json.Marshal(Alias(r))
 }
 
 // ServiceAccountAttributesRequest holds the attributes for ServiceAccount (request)
 type ServiceAccountAttributesRequest struct {
 	// The service account description.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The service account name. The service account email will be created using this name.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The service account status. Can be: `Active`, `Inactive`.
-	Status *value.Value[ServiceAccountStatus] `json:"status,omitempty"`
+	Status *value.Value[ServiceAccountStatus] `json:"status,omitzero"`
 }
 
 // ServiceAccountRelationshipsRequest holds the relationships for ServiceAccount (request)
 type ServiceAccountRelationshipsRequest struct {
 	// The account ID, the service account belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
 	// The teams, the service account belongs to.
-	Owners *value.Value[[]Team] `json:"owners,omitempty"`
+	Owners *value.Value[[]string] `json:"owners,omitzero"` // IDs of the related teams
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ServiceAccountRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.Owners.IsSet() {
+		rels["owners"] = jsonapi.ToMany("teams", r.Owners)
+	}
+	return json.Marshal(rels)
 }

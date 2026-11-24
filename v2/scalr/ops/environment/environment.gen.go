@@ -7,10 +7,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"iter"
+	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -24,114 +27,119 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint assigns the list of [tags](/docs/tags-1) to the environment.
-func (c *Client) AddEnvironmentTagsRaw(ctx context.Context, environment string, req []schemas.Tag) (*client.Response, error) {
-	path := "/environments/{environment}/relationships/tags"
+// addFederatedRaw sends the AddFederated request and returns the undecoded response; the caller closes its body.
+func (c *Client) addFederatedRaw(ctx context.Context, environment string, ids []string, opts *AddFederatedOptions) (*http.Response, error) {
+	path := "/environments/{environment}/relationships/federated-environments"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	body := jsonapi.Identifiers("environments", ids)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
-// This endpoint assigns the list of [tags](/docs/tags-1) to the environment.
-func (c *Client) AddEnvironmentTags(ctx context.Context, environment string, req []schemas.Tag) error {
-	resp, err := c.AddEnvironmentTagsRaw(ctx, environment, req)
+func (c *Client) AddFederated(ctx context.Context, environment string, ids []string, opts *AddFederatedOptions) error {
+	resp, err := c.addFederatedRaw(ctx, environment, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// Add an environment to the current user's favorites.
-func (c *Client) AddEnvironmentToFavoritesRaw(ctx context.Context, environment string) (*client.Response, error) {
-	path := "/environments/{environment}/actions/favorite"
+// AddFederatedOptions holds the optional parameters of AddFederated. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AddFederatedOptions struct{}
+
+// addTagsRaw sends the AddTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) addTagsRaw(ctx context.Context, environment string, ids []string, opts *AddTagsOptions) (*http.Response, error) {
+	path := "/environments/{environment}/relationships/tags"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	body := jsonapi.Identifiers("tags", ids)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
+}
+
+// This endpoint assigns the list of [tags](/docs/tags-1) to the environment.
+func (c *Client) AddTags(ctx context.Context, environment string, ids []string, opts *AddTagsOptions) error {
+	resp, err := c.addTagsRaw(ctx, environment, ids, opts)
+	if err != nil {
+		return err
+	}
+	defer client.CloseBody(resp.Body)
+
+	return nil
+}
+
+// AddTagsOptions holds the optional parameters of AddTags. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AddTagsOptions struct{}
+
+// addToFavoritesRaw sends the AddToFavorites request and returns the undecoded response; the caller closes its body.
+func (c *Client) addToFavoritesRaw(ctx context.Context, environment string, opts *AddToFavoritesOptions) (*http.Response, error) {
+	path := "/environments/{environment}/actions/favorite"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
 }
 
 // Add an environment to the current user's favorites.
-func (c *Client) AddEnvironmentToFavorites(ctx context.Context, environment string) (*schemas.Environment, error) {
-	resp, err := c.AddEnvironmentToFavoritesRaw(ctx, environment)
+func (c *Client) AddToFavorites(ctx context.Context, environment string, opts *AddToFavoritesOptions) (*schemas.Environment, error) {
+	resp, err := c.addToFavoritesRaw(ctx, environment, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-func (c *Client) AddFederatedEnvironmentsRaw(ctx context.Context, environment string, req []schemas.Environment) (*client.Response, error) {
-	path := "/environments/{environment}/relationships/federated-environments"
-	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+// AddToFavoritesOptions holds the optional parameters of AddToFavorites. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AddToFavoritesOptions struct{}
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-func (c *Client) AddFederatedEnvironments(ctx context.Context, environment string, req []schemas.Environment) error {
-	resp, err := c.AddFederatedEnvironmentsRaw(ctx, environment, req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	return nil
-}
-
-// Create a new environment in the account.
-func (c *Client) CreateEnvironmentRaw(ctx context.Context, req *schemas.EnvironmentRequest, opts *CreateEnvironmentOptions) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.EnvironmentRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/environments"
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Fields (map[string]interface{})
-		// Complex type map[string]interface{} - skip for now
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -139,617 +147,344 @@ func (c *Client) CreateEnvironmentRaw(ctx context.Context, req *schemas.Environm
 	}
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	body := map[string]any{"data": req}
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Create a new environment in the account.
-func (c *Client) CreateEnvironment(ctx context.Context, req *schemas.EnvironmentRequest, opts *CreateEnvironmentOptions) (*schemas.Environment, error) {
-	resp, err := c.CreateEnvironmentRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.EnvironmentRequest, opts *CreateOptions) (*schemas.Environment, error) {
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// CreateEnvironmentOptions holds optional parameters for CreateEnvironment
-type CreateEnvironmentOptions struct {
-	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
-	Fields map[string]interface{}
-	Filter map[string]string
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
 
-func (c *Client) DeleteEnvironmentRaw(ctx context.Context, environment string) (*client.Response, error) {
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, environment string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/environments/{environment}"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
-func (c *Client) DeleteEnvironment(ctx context.Context, environment string) error {
-	resp, err := c.DeleteEnvironmentRaw(ctx, environment)
+func (c *Client) Delete(ctx context.Context, environment string, opts *DeleteOptions) error {
+	resp, err := c.deleteRaw(ctx, environment, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// This endpoint removes given [tags](/docs/tags-1) from the environment.
-func (c *Client) DeleteEnvironmentTagsRaw(ctx context.Context, environment string, req []schemas.Tag) (*client.Response, error) {
-	path := "/environments/{environment}/relationships/tags"
-	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteOptions struct{}
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Delete(ctx, path, body, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint removes given [tags](/docs/tags-1) from the environment.
-func (c *Client) DeleteEnvironmentTags(ctx context.Context, environment string, req []schemas.Tag) error {
-	resp, err := c.DeleteEnvironmentTagsRaw(ctx, environment, req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	return nil
-}
-
-// This endpoint removes provided environments from a list of federated one for a given environment.
-func (c *Client) DeleteFederatedEnvironmentRaw(ctx context.Context, environment string, req []schemas.Environment) (*client.Response, error) {
+// deleteFederatedRaw sends the DeleteFederated request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteFederatedRaw(ctx context.Context, environment string, ids []string, opts *DeleteFederatedOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/federated-environments"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Delete(ctx, path, body, nil)
+	body := jsonapi.Identifiers("environments", ids)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes provided environments from a list of federated one for a given environment.
-func (c *Client) DeleteFederatedEnvironment(ctx context.Context, environment string, req []schemas.Environment) error {
-	resp, err := c.DeleteFederatedEnvironmentRaw(ctx, environment, req)
+func (c *Client) DeleteFederated(ctx context.Context, environment string, ids []string, opts *DeleteFederatedOptions) error {
+	resp, err := c.deleteFederatedRaw(ctx, environment, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// Show details of a specific environment.
-func (c *Client) GetEnvironmentRaw(ctx context.Context, environment string, opts *GetEnvironmentOptions) (*client.Response, error) {
+// DeleteFederatedOptions holds the optional parameters of DeleteFederated. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteFederatedOptions struct{}
+
+// deleteTagsRaw sends the DeleteTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteTagsRaw(ctx context.Context, environment string, ids []string, opts *DeleteTagsOptions) (*http.Response, error) {
+	path := "/environments/{environment}/relationships/tags"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+
+	body := jsonapi.Identifiers("tags", ids)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// This endpoint removes given [tags](/docs/tags-1) from the environment.
+func (c *Client) DeleteTags(ctx context.Context, environment string, ids []string, opts *DeleteTagsOptions) error {
+	resp, err := c.deleteTagsRaw(ctx, environment, ids, opts)
+	if err != nil {
+		return err
+	}
+	defer client.CloseBody(resp.Body)
+
+	return nil
+}
+
+// DeleteTagsOptions holds the optional parameters of DeleteTags. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteTagsOptions struct{}
+
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, environment string, opts *GetOptions) (*http.Response, error) {
 	path := "/environments/{environment}"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: TrackAccess (bool)
-		params.Set("track_access", fmt.Sprintf("%t", opts.TrackAccess))
-		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+		if opts.TrackAccess != nil {
+			params.Set("track_access", strconv.FormatBool(*opts.TrackAccess))
 		}
-		// Handle parameter: Fields (map[string]interface{})
-		// Complex type map[string]interface{} - skip for now
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		if len(opts.Include) > 0 {
+			params.Set("include", client.JoinValues(opts.Include))
+		}
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific environment.
-func (c *Client) GetEnvironment(ctx context.Context, environment string, opts *GetEnvironmentOptions) (*schemas.Environment, error) {
-	resp, err := c.GetEnvironmentRaw(ctx, environment, opts)
+func (c *Client) Get(ctx context.Context, environment string, opts *GetOptions) (*schemas.Environment, error) {
+	resp, err := c.getRaw(ctx, environment, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// GetEnvironmentOptions holds optional parameters for GetEnvironment
-type GetEnvironmentOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// Track environment access by the user
-	TrackAccess bool
+	TrackAccess *bool
 	// The comma-separated list of relationship paths.
-	Include []string
-	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
-	Fields map[string]interface{}
-	Filter map[string]string
+	Include []GetInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
 
-// This endpoint returns a list of [tags](/docs/tags-1), assigned to an environment.
-func (c *Client) ListEnvironmentTagsRaw(ctx context.Context, environment string, opts *ListEnvironmentTagsOptions) (*client.Response, error) {
-	path := "/environments/{environment}/relationships/tags"
-	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
 
-	params := url.Values{}
-	if opts != nil {
-		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
-		}
-		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
-		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
+// Values of GetInclude.
+const (
+	GetIncludeAccount                       GetInclude = "account"
+	GetIncludeCreatedBy                     GetInclude = "created-by"
+	GetIncludeDefaultProviderConfigurations GetInclude = "default-provider-configurations"
+	GetIncludeDefaultWorkspaceAgentPool     GetInclude = "default-workspace-agent-pool"
+	GetIncludeDriftDetectionSchedules       GetInclude = "drift-detection-schedules"
+	GetIncludeLockedBy                      GetInclude = "locked-by"
+	GetIncludePolicyGroups                  GetInclude = "policy-groups"
+	GetIncludeProviderConfigurations        GetInclude = "provider-configurations"
+	GetIncludeStorageProfile                GetInclude = "storage-profile"
+	GetIncludeTags                          GetInclude = "tags"
+)
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint returns a list of [tags](/docs/tags-1), assigned to an environment.
-func (c *Client) ListEnvironmentTags(ctx context.Context, environment string, opts *ListEnvironmentTagsOptions) ([]*schemas.Tag, error) {
-	resp, err := c.ListEnvironmentTagsRaw(ctx, environment, opts)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data []schemas.Tag `json:"data"`
-		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
-		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	resources := make([]*schemas.Tag, len(result.Data))
-	for i := range result.Data {
-		resources[i] = &result.Data[i]
-	}
-	return resources, nil
-}
-
-// ListEnvironmentTagsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Environment.ListEnvironmentTagsIter(ctx, environment, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListEnvironmentTagsIter(ctx context.Context, environment string, opts *ListEnvironmentTagsOptions) iter.Seq2[schemas.Tag, error] {
-	return func(yield func(schemas.Tag, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Tag{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListEnvironmentTagsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListEnvironmentTagsRaw(ctx, environment, pageOpts)
-			if err != nil {
-				yield(schemas.Tag{}, err)
-				return
-			}
-			defer resp.Body.Close()
-
-			// Decode response
-			var result struct {
-				Data []schemas.Tag `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-				yield(schemas.Tag{}, fmt.Errorf("failed to decode response: %w", err))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListEnvironmentTagsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Environment.ListEnvironmentTagsPaged(ctx, environment, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListEnvironmentTagsPaged(ctx context.Context, environment string, opts *ListEnvironmentTagsOptions) *client.Iterator[schemas.Tag] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Tag, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListEnvironmentTagsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListEnvironmentTagsRaw(ctx, environment, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Tag `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Tag, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Tag](ctx, pageSize, fetchPage)
-}
-
-// ListEnvironmentTagsOptions holds optional parameters for ListEnvironmentTags
-type ListEnvironmentTagsOptions struct {
-	// Page number
-	PageNumber int
-	// Page size
-	PageSize int
-	Filter   map[string]string
-}
-
-// This endpoint lists account environments.
-func (c *Client) ListEnvironmentsRaw(ctx context.Context, opts *ListEnvironmentsOptions) (*client.Response, error) {
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/environments"
 
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Handle parameter: SortFavoriteFirst (string)
 		if opts.SortFavoriteFirst != "" {
 			params.Set("sort[favorite-first]", opts.SortFavoriteFirst)
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Handle parameter: Fields (map[string]interface{})
-		// Complex type map[string]interface{} - skip for now
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
+		}
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
+		}
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.Favorite != "" {
+			params.Set("filter[favorite]", opts.Filter.Favorite)
+		}
+		if opts.Filter.LatestRunDate != "" {
+			params.Set("filter[latest-run-date]", opts.Filter.LatestRunDate)
+		}
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.PolicyGroup != "" {
+			params.Set("filter[policy-group]", opts.Filter.PolicyGroup)
+		}
+		if opts.Filter.StorageProfile != "" {
+			params.Set("filter[storage-profile]", opts.Filter.StorageProfile)
+		}
+		if opts.Filter.Tag != "" {
+			params.Set("filter[tag]", opts.Filter.Tag)
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists account environments.
-func (c *Client) ListEnvironments(ctx context.Context, opts *ListEnvironmentsOptions) ([]*schemas.Environment, error) {
-	resp, err := c.ListEnvironmentsRaw(ctx, opts)
+//
+// List iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
+//
+//	for item, err := range c.List(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Environment, error] {
+	var pageOpts ListOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Environment], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListPage(ctx, &o)
+	})
+}
+
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Environment], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Environment `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	resources := make([]*schemas.Environment, len(result.Data))
+	page := &client.Page[schemas.Environment]{
+		Items:      make([]*schemas.Environment, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
+	return page, nil
 }
 
-// ListEnvironmentsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Environment.ListEnvironmentsIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListEnvironmentsIter(ctx context.Context, opts *ListEnvironmentsOptions) iter.Seq2[schemas.Environment, error] {
-	return func(yield func(schemas.Environment, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Environment{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListEnvironmentsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListEnvironmentsRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Environment{}, err)
-				return
-			}
-			defer resp.Body.Close()
-
-			// Decode response
-			var result struct {
-				Data []schemas.Environment `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-				yield(schemas.Environment{}, fmt.Errorf("failed to decode response: %w", err))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListEnvironmentsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Environment.ListEnvironmentsPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListEnvironmentsPaged(ctx context.Context, opts *ListEnvironmentsOptions) *client.Iterator[schemas.Environment] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Environment, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListEnvironmentsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListEnvironmentsRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Environment `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Environment, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Environment](ctx, pageSize, fetchPage)
-}
-
-// ListEnvironmentsOptions holds optional parameters for ListEnvironments
-type ListEnvironmentsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
@@ -759,394 +494,600 @@ type ListEnvironmentsOptions struct {
 	// When set to 'true', favorite environments are shown first, followed by non-favorites. Both groups respect the main sort order.
 	SortFavoriteFirst string
 	// The comma-separated list of attributes.
-	Sort []string
+	Sort []ListSort
 	// The comma-separated list of relationship paths.
-	Include []string
-	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
-	Fields map[string]interface{}
-	Filter map[string]string
+	Include []ListInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListFilter
 }
 
-func (c *Client) ListFederatedEnvironmentsRaw(ctx context.Context, environment string, opts *ListFederatedEnvironmentsOptions) (*client.Response, error) {
-	path := "/environments/{environment}/relationships/federated-environments"
+// ListFilter holds the filters of List.
+type ListFilter struct {
+	// Account sets filter[account]. The ID of the Account
+	Account string
+	// Environment sets filter[environment]. The ID of the Environment
+	Environment string
+	// Favorite sets filter[favorite]. Filter environments by favorite status. Set to 'true' to show only favorites, 'false' to exclude favorites.
+	Favorite string
+	// LatestRunDate sets filter[latest-run-date]. Filter by latest run date. Example: `filter[latest-run-date]=between:2022-01-01T00:00:00Z,2022-02-01T00:00:00Z`
+	LatestRunDate string
+	// Name sets filter[name]. The environment name filter.
+	Name string
+	// PolicyGroup sets filter[policy-group]. The ID of the Policy Group.
+	PolicyGroup string
+	// StorageProfile sets filter[storage-profile]. The ID of the Storage Profile.
+	StorageProfile string
+	// Tag sets filter[tag]. Filter environments by tags
+	Tag string
+}
+
+// ListSort is a value of the sort parameter of List.
+// Use client.Desc for descending order.
+type ListSort string
+
+// Values of ListSort.
+const (
+	ListSortAccount        ListSort = "account"
+	ListSortCreatedAt      ListSort = "created-at"
+	ListSortCreatedByEmail ListSort = "created-by-email"
+	ListSortName           ListSort = "name"
+)
+
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
+
+// Values of ListInclude.
+const (
+	ListIncludeAccount                       ListInclude = "account"
+	ListIncludeCreatedBy                     ListInclude = "created-by"
+	ListIncludeDefaultProviderConfigurations ListInclude = "default-provider-configurations"
+	ListIncludeDefaultWorkspaceAgentPool     ListInclude = "default-workspace-agent-pool"
+	ListIncludeDriftDetectionSchedules       ListInclude = "drift-detection-schedules"
+	ListIncludeLockedBy                      ListInclude = "locked-by"
+	ListIncludePolicyGroups                  ListInclude = "policy-groups"
+	ListIncludeProviderConfigurations        ListInclude = "provider-configurations"
+	ListIncludeStorageProfile                ListInclude = "storage-profile"
+	ListIncludeTags                          ListInclude = "tags"
+)
+
+// listDriftedWorkspacesRaw sends the ListDriftedWorkspaces request and returns the undecoded response; the caller closes its body.
+func (c *Client) listDriftedWorkspacesRaw(ctx context.Context, environment string, opts *ListDriftedWorkspacesOptions) (*http.Response, error) {
+	path := "/reports/environments/{environment}/drifted-workspaces"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
 	params := url.Values{}
 	if opts != nil {
+		if opts.Query != "" {
+			params.Set("query", opts.Query)
+		}
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		if len(opts.Sort) > 0 {
+			params.Set("sort", client.JoinValues(opts.Sort))
+		}
+		if opts.Format != "" {
+			params.Set("format", opts.Format)
+		}
+		if opts.Filter.IsDrifted != nil {
+			params.Set("filter[is-drifted]", strconv.FormatBool(*opts.Filter.IsDrifted))
+		}
+		if opts.Filter.LastCheckAt != "" {
+			params.Set("filter[last-check-at]", opts.Filter.LastCheckAt)
+		}
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
+		}
+		if opts.Filter.Tag != "" {
+			params.Set("filter[tag]", opts.Filter.Tag)
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
-func (c *Client) ListFederatedEnvironments(ctx context.Context, environment string, opts *ListFederatedEnvironmentsOptions) ([]*schemas.Environment, error) {
-	resp, err := c.ListFederatedEnvironmentsRaw(ctx, environment, opts)
+// This endpoint lists drifted workspaces.
+//
+// ListDriftedWorkspaces iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListDriftedWorkspacesPage to fetch a single page.
+//
+//	for item, err := range c.ListDriftedWorkspaces(ctx, environment, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListDriftedWorkspaces(ctx context.Context, environment string, opts *ListDriftedWorkspacesOptions) iter.Seq2[*schemas.DriftedWorkspace, error] {
+	var pageOpts ListDriftedWorkspacesOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.DriftedWorkspace], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListDriftedWorkspacesPage(ctx, environment, &o)
+	})
+}
+
+// ListDriftedWorkspacesPage fetches a single page of results with its pagination metadata.
+// Use ListDriftedWorkspaces to iterate over all results.
+func (c *Client) ListDriftedWorkspacesPage(ctx context.Context, environment string, opts *ListDriftedWorkspacesOptions) (*client.Page[schemas.DriftedWorkspace], error) {
+	resp, err := c.listDriftedWorkspacesRaw(ctx, environment, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
-		Data []schemas.Environment `json:"data"`
+		Data []schemas.DriftedWorkspace `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	resources := make([]*schemas.Environment, len(result.Data))
+	page := &client.Page[schemas.DriftedWorkspace]{
+		Items:      make([]*schemas.DriftedWorkspace, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
+	return page, nil
 }
 
-// ListFederatedEnvironmentsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Environment.ListFederatedEnvironmentsIter(ctx, environment, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListFederatedEnvironmentsIter(ctx context.Context, environment string, opts *ListFederatedEnvironmentsOptions) iter.Seq2[schemas.Environment, error] {
-	return func(yield func(schemas.Environment, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Environment{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListFederatedEnvironmentsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListFederatedEnvironmentsRaw(ctx, environment, pageOpts)
-			if err != nil {
-				yield(schemas.Environment{}, err)
-				return
-			}
-			defer resp.Body.Close()
-
-			// Decode response
-			var result struct {
-				Data []schemas.Environment `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-				yield(schemas.Environment{}, fmt.Errorf("failed to decode response: %w", err))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListFederatedEnvironmentsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Environment.ListFederatedEnvironmentsPaged(ctx, environment, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListFederatedEnvironmentsPaged(ctx context.Context, environment string, opts *ListFederatedEnvironmentsOptions) *client.Iterator[schemas.Environment] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Environment, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListFederatedEnvironmentsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListFederatedEnvironmentsRaw(ctx, environment, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Environment `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Environment, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Environment](ctx, pageSize, fetchPage)
-}
-
-// ListFederatedEnvironmentsOptions holds optional parameters for ListFederatedEnvironments
-type ListFederatedEnvironmentsOptions struct {
+// ListDriftedWorkspacesOptions holds the optional parameters of ListDriftedWorkspaces. A nil value is valid.
+type ListDriftedWorkspacesOptions struct {
+	// The search string. Supports search by workspace id or workspace name.
+	Query string
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
-	Filter   map[string]string
+	// The comma-separated list of attributes. `status` sorts by priority: `awaiting_manual_action` and `errored` first, `no_drift_detected` last. Ties are ordered by workspace name.
+	Sort []ListDriftedWorkspacesSort
+	// Format of the response. It can be 'json' or 'csv'.
+	Format string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListDriftedWorkspacesFilter
 }
 
-// This endpoint locks an environment.
-func (c *Client) LockEnvironmentRaw(ctx context.Context, environment string, req *schemas.EnvLockReason) (*client.Response, error) {
-	path := "/environments/{environment}/actions/lock"
-	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
-
-	// Plain JSON request (not JSON:API)
-	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
+// ListDriftedWorkspacesFilter holds the filters of ListDriftedWorkspaces.
+type ListDriftedWorkspacesFilter struct {
+	// IsDrifted sets filter[is-drifted]. Filter by whether the workspace has detected resource drift.
+	IsDrifted *bool
+	// LastCheckAt sets filter[last-check-at]. Filter by last drift check date range. Example: `filter[last-check-at]=between:2026-01-01T00:00:00Z,2026-02-01T00:00:00Z`.
+	LastCheckAt string
+	// Status sets filter[status]. Filter by drift report status.
+	Status string
+	// Tag sets filter[tag]. Filter by workspace tags.
+	Tag string
 }
 
-// This endpoint locks an environment.
-func (c *Client) LockEnvironment(ctx context.Context, environment string, req *schemas.EnvLockReason) (*schemas.Environment, error) {
-	resp, err := c.LockEnvironmentRaw(ctx, environment, req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
+// ListDriftedWorkspacesSort is a value of the sort parameter of ListDriftedWorkspaces.
+// Use client.Desc for descending order.
+type ListDriftedWorkspacesSort string
 
-	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
+// Values of ListDriftedWorkspacesSort.
+const (
+	ListDriftedWorkspacesSortDriftedResourcesCount ListDriftedWorkspacesSort = "drifted-resources-count"
+	ListDriftedWorkspacesSortStatus                ListDriftedWorkspacesSort = "status"
+	ListDriftedWorkspacesSortWorkspaceName         ListDriftedWorkspacesSort = "workspace-name"
+)
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
-	}
-	return &result.Data, nil
-}
-
-// Remove an environment from the current user's favorites.
-func (c *Client) RemoveEnvironmentFromFavoritesRaw(ctx context.Context, environment string) (*client.Response, error) {
-	path := "/environments/{environment}/actions/unfavorite"
-	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
-
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// Remove an environment from the current user's favorites.
-func (c *Client) RemoveEnvironmentFromFavorites(ctx context.Context, environment string) (*schemas.Environment, error) {
-	resp, err := c.RemoveEnvironmentFromFavoritesRaw(ctx, environment)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
-	}
-	return &result.Data, nil
-}
-
-// This endpoint completely replaces environment's tags with provided list.
-func (c *Client) ReplaceEnvironmentTagsRaw(ctx context.Context, environment string, req []schemas.Tag) (*client.Response, error) {
-	path := "/environments/{environment}/relationships/tags"
-	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
-
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint completely replaces environment's tags with provided list.
-func (c *Client) ReplaceEnvironmentTags(ctx context.Context, environment string, req []schemas.Tag) error {
-	resp, err := c.ReplaceEnvironmentTagsRaw(ctx, environment, req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	return nil
-}
-
-func (c *Client) ReplaceFederatedEnvironmentsRaw(ctx context.Context, environment string, req []schemas.Environment) (*client.Response, error) {
+// listFederatedRaw sends the ListFederated request and returns the undecoded response; the caller closes its body.
+func (c *Client) listFederatedRaw(ctx context.Context, environment string, opts *ListFederatedOptions) (*http.Response, error) {
 	path := "/environments/{environment}/relationships/federated-environments"
-	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
-
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
 	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-func (c *Client) ReplaceFederatedEnvironments(ctx context.Context, environment string, req []schemas.Environment) error {
-	resp, err := c.ReplaceFederatedEnvironmentsRaw(ctx, environment, req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	return nil
-}
-
-// This endpoint unlocks an environment.
-func (c *Client) UnlockEnvironmentRaw(ctx context.Context, environment string) (*client.Response, error) {
-	path := "/environments/{environment}/actions/unlock"
-	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
-
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// This endpoint unlocks an environment.
-func (c *Client) UnlockEnvironment(ctx context.Context, environment string) (*schemas.Environment, error) {
-	resp, err := c.UnlockEnvironmentRaw(ctx, environment)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
-	}
-	return &result.Data, nil
-}
-
-func (c *Client) UpdateEnvironmentRaw(ctx context.Context, environment string, req *schemas.EnvironmentRequest, opts *UpdateEnvironmentOptions) (*client.Response, error) {
-	path := "/environments/{environment}"
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Fields (map[string]interface{})
-		// Complex type map[string]interface{} - skip for now
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		if opts.PageNumber > 0 {
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
+		}
+		if opts.PageSize > 0 {
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// ListFederated iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListFederatedPage to fetch a single page.
+//
+//	for item, err := range c.ListFederated(ctx, environment, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListFederated(ctx context.Context, environment string, opts *ListFederatedOptions) iter.Seq2[*schemas.Environment, error] {
+	var pageOpts ListFederatedOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Environment], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListFederatedPage(ctx, environment, &o)
+	})
+}
+
+// ListFederatedPage fetches a single page of results with its pagination metadata.
+// Use ListFederated to iterate over all results.
+func (c *Client) ListFederatedPage(ctx context.Context, environment string, opts *ListFederatedOptions) (*client.Page[schemas.Environment], error) {
+	resp, err := c.listFederatedRaw(ctx, environment, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer client.CloseBody(resp.Body)
+
+	var result struct {
+		Data []schemas.Environment `json:"data"`
+		Meta struct {
+			Pagination client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []json.RawMessage `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	page := &client.Page[schemas.Environment]{
+		Items:      make([]*schemas.Environment, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
+	for i := range result.Data {
+		page.Items[i] = &result.Data[i]
+	}
+	return page, nil
+}
+
+// ListFederatedOptions holds the optional parameters of ListFederated. A nil value is valid.
+type ListFederatedOptions struct {
+	// Page number
+	PageNumber int
+	// Page size
+	PageSize int
+}
+
+// listTagsRaw sends the ListTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) listTagsRaw(ctx context.Context, environment string, opts *ListTagsOptions) (*http.Response, error) {
+	path := "/environments/{environment}/relationships/tags"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+
+	params := url.Values{}
+	if opts != nil {
+		if opts.PageNumber > 0 {
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
+		}
+		if opts.PageSize > 0 {
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// This endpoint returns a list of [tags](/docs/tags-1), assigned to an environment.
+//
+// ListTags iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListTagsPage to fetch a single page.
+//
+//	for item, err := range c.ListTags(ctx, environment, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListTags(ctx context.Context, environment string, opts *ListTagsOptions) iter.Seq2[*schemas.Tag, error] {
+	var pageOpts ListTagsOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Tag], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListTagsPage(ctx, environment, &o)
+	})
+}
+
+// ListTagsPage fetches a single page of results with its pagination metadata.
+// Use ListTags to iterate over all results.
+func (c *Client) ListTagsPage(ctx context.Context, environment string, opts *ListTagsOptions) (*client.Page[schemas.Tag], error) {
+	resp, err := c.listTagsRaw(ctx, environment, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer client.CloseBody(resp.Body)
+
+	var result struct {
+		Data []schemas.Tag `json:"data"`
+		Meta struct {
+			Pagination client.Pagination `json:"pagination"`
+		} `json:"meta"`
+		Included []json.RawMessage `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	page := &client.Page[schemas.Tag]{
+		Items:      make([]*schemas.Tag, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
+	for i := range result.Data {
+		page.Items[i] = &result.Data[i]
+	}
+	return page, nil
+}
+
+// ListTagsOptions holds the optional parameters of ListTags. A nil value is valid.
+type ListTagsOptions struct {
+	// Page number
+	PageNumber int
+	// Page size
+	PageSize int
+}
+
+// lockRaw sends the Lock request and returns the undecoded response; the caller closes its body.
+func (c *Client) lockRaw(ctx context.Context, environment string, req *schemas.EnvLockReasonRequest, opts *LockOptions) (*http.Response, error) {
+	path := "/environments/{environment}/actions/lock"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+
+	// Plain JSON request (not JSON:API)
+	headers := map[string]string{"Content-Type": "application/json"}
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// This endpoint locks an environment.
+func (c *Client) Lock(ctx context.Context, environment string, req *schemas.EnvLockReasonRequest, opts *LockOptions) (*schemas.Environment, error) {
+	resp, err := c.lockRaw(ctx, environment, req, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer client.CloseBody(resp.Body)
+
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
+	var result struct {
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
+	}
+	return &result.Data, nil
+}
+
+// LockOptions holds the optional parameters of Lock. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type LockOptions struct{}
+
+// removeFromFavoritesRaw sends the RemoveFromFavorites request and returns the undecoded response; the caller closes its body.
+func (c *Client) removeFromFavoritesRaw(ctx context.Context, environment string, opts *RemoveFromFavoritesOptions) (*http.Response, error) {
+	path := "/environments/{environment}/actions/unfavorite"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// Remove an environment from the current user's favorites.
+func (c *Client) RemoveFromFavorites(ctx context.Context, environment string, opts *RemoveFromFavoritesOptions) (*schemas.Environment, error) {
+	resp, err := c.removeFromFavoritesRaw(ctx, environment, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer client.CloseBody(resp.Body)
+
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
+	var result struct {
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
+	}
+	return &result.Data, nil
+}
+
+// RemoveFromFavoritesOptions holds the optional parameters of RemoveFromFavorites. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type RemoveFromFavoritesOptions struct{}
+
+// replaceFederatedRaw sends the ReplaceFederated request and returns the undecoded response; the caller closes its body.
+func (c *Client) replaceFederatedRaw(ctx context.Context, environment string, ids []string, opts *ReplaceFederatedOptions) (*http.Response, error) {
+	path := "/environments/{environment}/relationships/federated-environments"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+
+	body := jsonapi.Identifiers("environments", ids)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+func (c *Client) ReplaceFederated(ctx context.Context, environment string, ids []string, opts *ReplaceFederatedOptions) error {
+	resp, err := c.replaceFederatedRaw(ctx, environment, ids, opts)
+	if err != nil {
+		return err
+	}
+	defer client.CloseBody(resp.Body)
+
+	return nil
+}
+
+// ReplaceFederatedOptions holds the optional parameters of ReplaceFederated. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ReplaceFederatedOptions struct{}
+
+// replaceTagsRaw sends the ReplaceTags request and returns the undecoded response; the caller closes its body.
+func (c *Client) replaceTagsRaw(ctx context.Context, environment string, ids []string, opts *ReplaceTagsOptions) (*http.Response, error) {
+	path := "/environments/{environment}/relationships/tags"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+
+	body := jsonapi.Identifiers("tags", ids)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// This endpoint completely replaces environment's tags with provided list.
+func (c *Client) ReplaceTags(ctx context.Context, environment string, ids []string, opts *ReplaceTagsOptions) error {
+	resp, err := c.replaceTagsRaw(ctx, environment, ids, opts)
+	if err != nil {
+		return err
+	}
+	defer client.CloseBody(resp.Body)
+
+	return nil
+}
+
+// ReplaceTagsOptions holds the optional parameters of ReplaceTags. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ReplaceTagsOptions struct{}
+
+// unlockRaw sends the Unlock request and returns the undecoded response; the caller closes its body.
+func (c *Client) unlockRaw(ctx context.Context, environment string, opts *UnlockOptions) (*http.Response, error) {
+	path := "/environments/{environment}/actions/unlock"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// This endpoint unlocks an environment.
+func (c *Client) Unlock(ctx context.Context, environment string, opts *UnlockOptions) (*schemas.Environment, error) {
+	resp, err := c.unlockRaw(ctx, environment, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer client.CloseBody(resp.Body)
+
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
+	var result struct {
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
+	}
+	return &result.Data, nil
+}
+
+// UnlockOptions holds the optional parameters of Unlock. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UnlockOptions struct{}
+
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, environment string, req *schemas.EnvironmentRequest, opts *UpdateOptions) (*http.Response, error) {
+	path := "/environments/{environment}"
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+
+	params := url.Values{}
+	if opts != nil {
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
@@ -1154,39 +1095,40 @@ func (c *Client) UpdateEnvironmentRaw(ctx context.Context, environment string, r
 	}
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	body := map[string]any{"data": req}
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
-func (c *Client) UpdateEnvironment(ctx context.Context, environment string, req *schemas.EnvironmentRequest, opts *UpdateEnvironmentOptions) (*schemas.Environment, error) {
-	resp, err := c.UpdateEnvironmentRaw(ctx, environment, req, opts)
+func (c *Client) Update(ctx context.Context, environment string, req *schemas.EnvironmentRequest, opts *UpdateOptions) (*schemas.Environment, error) {
+	resp, err := c.updateRaw(ctx, environment, req, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Environment      `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Environment `json:"data"`
+		Included []json.RawMessage   `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// UpdateEnvironmentOptions holds optional parameters for UpdateEnvironment
-type UpdateEnvironmentOptions struct {
-	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
-	Fields map[string]interface{}
-	Filter map[string]string
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+type UpdateOptions struct {
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }

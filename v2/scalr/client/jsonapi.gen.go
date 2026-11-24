@@ -5,7 +5,6 @@ package client
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
 )
 
 // JSONAPIError represents a JSON:API error object
@@ -35,51 +34,10 @@ func (e *JSONAPIError) Error() string {
 	return msg
 }
 
-// JSONAPIDocument represents a JSON:API document
-type JSONAPIDocument struct {
+// jsonapiDocument represents a JSON:API document
+type jsonapiDocument struct {
 	Data     json.RawMessage   `json:"data"`
 	Included []json.RawMessage `json:"included"`
 	Meta     json.RawMessage   `json:"meta"`
 	Errors   []*JSONAPIError   `json:"errors"`
-}
-
-// ListingMeta represents pagination metadata
-type ListingMeta struct {
-	Pagination struct {
-		CurrentPage int  `json:"current-page"`
-		PageSize    int  `json:"page-size"`
-		PrevPage    *int `json:"prev-page"`
-		NextPage    *int `json:"next-page"`
-		TotalPages  int  `json:"total-pages"`
-		TotalCount  int  `json:"total-count"`
-	} `json:"pagination"`
-}
-
-// ResourceIdentifier represents a JSON:API resource identifier
-type ResourceIdentifier struct {
-	ID   string `json:"id"`
-	Type string `json:"type"`
-}
-
-// ResourceLike is an interface for types that can be used as resource identifiers
-// All schema types implement this interface
-type ResourceLike interface {
-	GetID() string
-	GetResourceType() string
-}
-
-// Response wraps the standard http.Response with additional metadata
-type Response struct {
-	*http.Response
-	Pagination *Pagination
-}
-
-// Pagination holds pagination metadata from JSON:API responses
-type Pagination struct {
-	CurrentPage int  `json:"current-page"`
-	PageSize    int  `json:"page-size"`
-	PrevPage    *int `json:"prev-page"`
-	NextPage    *int `json:"next-page"`
-	TotalPages  int  `json:"total-pages"`
-	TotalCount  int  `json:"total-count"`
 }

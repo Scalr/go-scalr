@@ -8,10 +8,13 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -25,71 +28,81 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Interrupt a run that is currently planning or applying. Performing a cancel is roughly equivalent to hitting `ctrl+c` during a Terraform plan or apply on the CLI. The running Terraform process is sent an `INT` signal, which instructs Terraform to end its work and wrap up in the safest way possible.
-func (c *Client) CancelRunRaw(ctx context.Context, run string, req *schemas.Comment) (*client.Response, error) {
+// cancelRaw sends the Cancel request and returns the undecoded response; the caller closes its body.
+func (c *Client) cancelRaw(ctx context.Context, run string, req *schemas.CommentRequest, opts *CancelOptions) (*http.Response, error) {
 	path := "/runs/{run}/actions/cancel"
+	if run == "" {
+		return nil, fmt.Errorf("run must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{run}", url.PathEscape(run))
 
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Interrupt a run that is currently planning or applying. Performing a cancel is roughly equivalent to hitting `ctrl+c` during a Terraform plan or apply on the CLI. The running Terraform process is sent an `INT` signal, which instructs Terraform to end its work and wrap up in the safest way possible.
-func (c *Client) CancelRun(ctx context.Context, run string, req *schemas.Comment) error {
-	resp, err := c.CancelRunRaw(ctx, run, req)
+func (c *Client) Cancel(ctx context.Context, run string, req *schemas.CommentRequest, opts *CancelOptions) error {
+	resp, err := c.cancelRaw(ctx, run, req, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// Apply a run that is paused waiting for confirmation after a plan. This includes runs in the `planned` and `policy_checked` states. This action is only required for runs that can't be auto-applied.
-func (c *Client) ConfirmRunRaw(ctx context.Context, run string, req *schemas.ConfirmRequest) (*client.Response, error) {
+// CancelOptions holds the optional parameters of Cancel. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CancelOptions struct{}
+
+// confirmRaw sends the Confirm request and returns the undecoded response; the caller closes its body.
+func (c *Client) confirmRaw(ctx context.Context, run string, req *schemas.ConfirmRequest, opts *ConfirmOptions) (*http.Response, error) {
 	path := "/runs/{run}/actions/apply"
+	if run == "" {
+		return nil, fmt.Errorf("run must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{run}", url.PathEscape(run))
 
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Apply a run that is paused waiting for confirmation after a plan. This includes runs in the `planned` and `policy_checked` states. This action is only required for runs that can't be auto-applied.
-func (c *Client) ConfirmRun(ctx context.Context, run string, req *schemas.ConfirmRequest) error {
-	resp, err := c.ConfirmRunRaw(ctx, run, req)
+func (c *Client) Confirm(ctx context.Context, run string, req *schemas.ConfirmRequest, opts *ConfirmOptions) error {
+	resp, err := c.confirmRaw(ctx, run, req, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// A run performs terraform plan and apply using a configuration version and the workspace's current variables. If the configuration version is omitted, the run will be created using the workspace's latest configuration version. If you want to create a dry run, specify `is-dry: true` or reference configuration version with `is-dry: true` in the relationships.
-func (c *Client) CreateRunRaw(ctx context.Context, req *schemas.RunRequest, opts *CreateRunOptions) (*client.Response, error) {
+// ConfirmOptions holds the optional parameters of Confirm. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ConfirmOptions struct{}
+
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.RunRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/runs"
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: VcsUserId (int)
-		// Complex type int - skip for now
-		// Handle parameter: VcsTaskId (string)
-		if opts.VcsTaskId != "" {
-			params.Set("vcs-task-id", opts.VcsTaskId)
+		if opts.VCSUserID != nil {
+			params.Set("vcs-user-id", strconv.Itoa(*opts.VCSUserID))
 		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		if opts.VCSTaskID != "" {
+			params.Set("vcs-task-id", opts.VCSTaskID)
 		}
 	}
 	if len(params) > 0 {
@@ -97,669 +110,659 @@ func (c *Client) CreateRunRaw(ctx context.Context, req *schemas.RunRequest, opts
 	}
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	body := map[string]any{"data": req}
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // A run performs terraform plan and apply using a configuration version and the workspace's current variables. If the configuration version is omitted, the run will be created using the workspace's latest configuration version. If you want to create a dry run, specify `is-dry: true` or reference configuration version with `is-dry: true` in the relationships.
-func (c *Client) CreateRun(ctx context.Context, req *schemas.RunRequest, opts *CreateRunOptions) (*schemas.Run, error) {
-	resp, err := c.CreateRunRaw(ctx, req, opts)
+func (c *Client) Create(ctx context.Context, req *schemas.RunRequest, opts *CreateOptions) (*schemas.Run, error) {
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Run              `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Run       `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// CreateRunOptions holds optional parameters for CreateRun
-type CreateRunOptions struct {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+type CreateOptions struct {
 	// The ID of VCS user who triggered the run. It is for the internal use only.
-	VcsUserId int
+	VCSUserID *int
 	// The ID of a VCS task which triggered the run. Internal use only.
-	VcsTaskId string
-	Filter    map[string]string
+	VCSTaskID string
 }
 
-// Skip any remaining work on runs that are paused waiting for confirmation or priority. This includes runs in the `pending`, `planned`, `policy_checked` and `policy_override` states.
-func (c *Client) DiscardRunRaw(ctx context.Context, run string, req *schemas.Comment) (*client.Response, error) {
+// discardRaw sends the Discard request and returns the undecoded response; the caller closes its body.
+func (c *Client) discardRaw(ctx context.Context, run string, req *schemas.CommentRequest, opts *DiscardOptions) (*http.Response, error) {
 	path := "/runs/{run}/actions/discard"
+	if run == "" {
+		return nil, fmt.Errorf("run must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{run}", url.PathEscape(run))
 
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Skip any remaining work on runs that are paused waiting for confirmation or priority. This includes runs in the `pending`, `planned`, `policy_checked` and `policy_override` states.
-func (c *Client) DiscardRun(ctx context.Context, run string, req *schemas.Comment) error {
-	resp, err := c.DiscardRunRaw(ctx, run, req)
+func (c *Client) Discard(ctx context.Context, run string, req *schemas.CommentRequest, opts *DiscardOptions) error {
+	resp, err := c.discardRaw(ctx, run, req, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// Get a Zip archive with policy check input data generated for a given run. See [Policy Input](https://docs.scalr.io/docs/policy-as-code) data structure.
-func (c *Client) DownloadPolicyInputRaw(ctx context.Context, run string, opts *DownloadPolicyInputOptions) (*client.Response, error) {
+// DiscardOptions holds the optional parameters of Discard. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DiscardOptions struct{}
+
+// downloadPolicyInputRaw sends the DownloadPolicyInput request and returns the undecoded response; the caller closes its body.
+func (c *Client) downloadPolicyInputRaw(ctx context.Context, run string, opts *DownloadPolicyInputOptions) (*http.Response, error) {
 	path := "/runs/{run}/policy-input"
+	if run == "" {
+		return nil, fmt.Errorf("run must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{run}", url.PathEscape(run))
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Stage (string)
 		if opts.Stage != "" {
 			params.Set("stage", opts.Stage)
-		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Get a Zip archive with policy check input data generated for a given run. See [Policy Input](https://docs.scalr.io/docs/policy-as-code) data structure.
-func (c *Client) DownloadPolicyInput(ctx context.Context, run string, opts *DownloadPolicyInputOptions) (string, error) {
-	resp, err := c.DownloadPolicyInputRaw(ctx, run, opts)
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) DownloadPolicyInput(ctx context.Context, run string, opts *DownloadPolicyInputOptions) (io.ReadCloser, error) {
+	resp, err := c.downloadPolicyInputRaw(ctx, run, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		client.CloseBody(resp.Body)
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
-// DownloadPolicyInputOptions holds optional parameters for DownloadPolicyInput
+// DownloadPolicyInputOptions holds the optional parameters of DownloadPolicyInput. A nil value is valid.
 type DownloadPolicyInputOptions struct {
 	// The run stage
-	Stage  string
-	Filter map[string]string
+	Stage string
 }
 
-// Cancel all previous runs in pending or waiting for confirmation statuses. If the workspace is locked by a finished run, the lock will be automatically removed to allow the forced run to proceed.
-func (c *Client) ForceRunRaw(ctx context.Context, run string, req *schemas.Comment) (*client.Response, error) {
+// forceRaw sends the Force request and returns the undecoded response; the caller closes its body.
+func (c *Client) forceRaw(ctx context.Context, run string, req *schemas.CommentRequest, opts *ForceOptions) (*http.Response, error) {
 	path := "/runs/{run}/actions/force"
+	if run == "" {
+		return nil, fmt.Errorf("run must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{run}", url.PathEscape(run))
 
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Cancel all previous runs in pending or waiting for confirmation statuses. If the workspace is locked by a finished run, the lock will be automatically removed to allow the forced run to proceed.
-func (c *Client) ForceRun(ctx context.Context, run string, req *schemas.Comment) error {
-	resp, err := c.ForceRunRaw(ctx, run, req)
+func (c *Client) Force(ctx context.Context, run string, req *schemas.CommentRequest, opts *ForceOptions) error {
+	resp, err := c.forceRaw(ctx, run, req, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// Show details of a specific run.
-func (c *Client) GetRunRaw(ctx context.Context, run string, opts *GetRunOptions) (*client.Response, error) {
+// ForceOptions holds the optional parameters of Force. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ForceOptions struct{}
+
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, run string, opts *GetOptions) (*http.Response, error) {
 	path := "/runs/{run}"
+	if run == "" {
+		return nil, fmt.Errorf("run must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{run}", url.PathEscape(run))
 
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Handle parameter: Fields (map[string]interface{})
-		// Complex type map[string]interface{} - skip for now
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific run.
-func (c *Client) GetRun(ctx context.Context, run string, opts *GetRunOptions) (*schemas.Run, error) {
-	resp, err := c.GetRunRaw(ctx, run, opts)
+func (c *Client) Get(ctx context.Context, run string, opts *GetOptions) (*schemas.Run, error) {
+	resp, err := c.getRaw(ctx, run, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Run              `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Run       `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// GetRunOptions holds optional parameters for GetRun
-type GetRunOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
-	Fields map[string]interface{}
-	Filter map[string]string
+	Include []GetInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
 }
 
-// This endpoint lists runs for a specific workspace.
-func (c *Client) GetRunsRaw(ctx context.Context, opts *GetRunsOptions) (*client.Response, error) {
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
+
+// Values of GetInclude.
+const (
+	GetIncludeApply                GetInclude = "apply"
+	GetIncludeConfigurationVersion GetInclude = "configuration-version"
+	GetIncludeCostEstimate         GetInclude = "cost-estimate"
+	GetIncludeCreatedBy            GetInclude = "created-by"
+	GetIncludeCreatedByRun         GetInclude = "created-by-run"
+	GetIncludeEnvironment          GetInclude = "environment"
+	GetIncludePlan                 GetInclude = "plan"
+	GetIncludePolicyChecks         GetInclude = "policy-checks"
+	GetIncludeStatusTransitions    GetInclude = "status-transitions"
+	GetIncludeTags                 GetInclude = "tags"
+	GetIncludeVCSRevision          GetInclude = "vcs-revision"
+	GetIncludeWorkspace            GetInclude = "workspace"
+)
+
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/runs"
 
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Handle parameter: Scheduled (string)
 		if opts.Scheduled != "" {
 			params.Set("scheduled", opts.Scheduled)
 		}
-		// Handle parameter: Fields (map[string]interface{})
-		// Complex type map[string]interface{} - skip for now
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
+		}
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
+		}
+		if opts.Filter.Actor != "" {
+			params.Set("filter[actor]", opts.Filter.Actor)
+		}
+		if opts.Filter.CreatedAt != "" {
+			params.Set("filter[created-at]", opts.Filter.CreatedAt)
+		}
+		if opts.Filter.CreatedBy != "" {
+			params.Set("filter[created-by]", opts.Filter.CreatedBy)
+		}
+		if opts.Filter.CreatedByRun != "" {
+			params.Set("filter[created-by-run]", opts.Filter.CreatedByRun)
+		}
+		if opts.Filter.EnvOrWs != "" {
+			params.Set("filter[env-or-ws]", opts.Filter.EnvOrWs)
+		}
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.IsDry != "" {
+			params.Set("filter[is-dry]", opts.Filter.IsDry)
+		}
+		if opts.Filter.ResourceDrifts != "" {
+			params.Set("filter[resource-drifts]", opts.Filter.ResourceDrifts)
+		}
+		if opts.Filter.Run != "" {
+			params.Set("filter[run]", opts.Filter.Run)
+		}
+		if opts.Filter.Source != "" {
+			params.Set("filter[source]", opts.Filter.Source)
+		}
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
+		}
+		if opts.Filter.Tag != "" {
+			params.Set("filter[tag]", opts.Filter.Tag)
+		}
+		if opts.Filter.VCSRevision != "" {
+			params.Set("filter[vcs-revision]", opts.Filter.VCSRevision)
+		}
+		if opts.Filter.Workspace != "" {
+			params.Set("filter[workspace]", opts.Filter.Workspace)
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists runs for a specific workspace.
-func (c *Client) GetRuns(ctx context.Context, opts *GetRunsOptions) ([]*schemas.Run, error) {
-	resp, err := c.GetRunsRaw(ctx, opts)
+//
+// List iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
+//
+//	for item, err := range c.List(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Run, error] {
+	var pageOpts ListOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Run], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListPage(ctx, &o)
+	})
+}
+
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Run], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Run `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	resources := make([]*schemas.Run, len(result.Data))
+	page := &client.Page[schemas.Run]{
+		Items:      make([]*schemas.Run, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
+	return page, nil
 }
 
-// GetRunsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Run.GetRunsIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) GetRunsIter(ctx context.Context, opts *GetRunsOptions) iter.Seq2[schemas.Run, error] {
-	return func(yield func(schemas.Run, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Run{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &GetRunsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.GetRunsRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Run{}, err)
-				return
-			}
-			defer resp.Body.Close()
-
-			// Decode response
-			var result struct {
-				Data []schemas.Run `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-				yield(schemas.Run{}, fmt.Errorf("failed to decode response: %w", err))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// GetRunsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Run.GetRunsPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) GetRunsPaged(ctx context.Context, opts *GetRunsOptions) *client.Iterator[schemas.Run] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Run, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &GetRunsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.GetRunsRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Run `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Run, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Run](ctx, pageSize, fetchPage)
-}
-
-// GetRunsOptions holds optional parameters for GetRuns
-type GetRunsOptions struct {
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListInclude
 	// Query string
 	Query string
 	// List only runs that are scheduled.
 	Scheduled string
-	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
-	Fields map[string]interface{}
-	Filter map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListFilter
 }
 
-// This endpoint lists Runs Queue on allowed scopes.
-func (c *Client) GetRunsQueueRaw(ctx context.Context, opts *GetRunsQueueOptions) (*client.Response, error) {
+// ListFilter holds the filters of List.
+type ListFilter struct {
+	// Account sets filter[account]. The account ID to list runs for.
+	Account string
+	// Actor sets filter[actor]. Filter runs by who created them, e.g. `in:ai-agent,service-account`.
+	Actor string
+	// CreatedAt sets filter[created-at]. The run created at filter.
+	CreatedAt string
+	// CreatedBy sets filter[created-by]. The ID of the User who triggered this run
+	CreatedBy string
+	// CreatedByRun sets filter[created-by-run]. The ID of the Run which triggered this run
+	CreatedByRun string
+	// EnvOrWs sets filter[env-or-ws]. The list of environment or workspaces IDs to match
+	EnvOrWs string
+	// Environment sets filter[environment]. The environment ID to list runs for.
+	Environment string
+	// IsDry sets filter[is-dry]. The is dry runs filter.
+	IsDry string
+	// ResourceDrifts sets filter[resource-drifts]. Filter the runs by drifted resources count.
+	ResourceDrifts string
+	// Run sets filter[run]. The comma-separated list of run IDs.
+	Run string
+	// Source sets filter[source]. The run source filter.
+	Source string
+	// Status sets filter[status]. The run status filter.
+	Status string
+	// Tag sets filter[tag]. Filter runs by tags.
+	Tag string
+	// VCSRevision sets filter[vcs-revision]. Commit sha that affected runs
+	VCSRevision string
+	// Workspace sets filter[workspace]. The workspace ID to list runs for.
+	Workspace string
+}
+
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
+
+// Values of ListInclude.
+const (
+	ListIncludeApply                ListInclude = "apply"
+	ListIncludeConfigurationVersion ListInclude = "configuration-version"
+	ListIncludeCostEstimate         ListInclude = "cost-estimate"
+	ListIncludeCreatedBy            ListInclude = "created-by"
+	ListIncludeCreatedByRun         ListInclude = "created-by-run"
+	ListIncludeEnvironment          ListInclude = "environment"
+	ListIncludePlan                 ListInclude = "plan"
+	ListIncludePolicyChecks         ListInclude = "policy-checks"
+	ListIncludeStatusTransitions    ListInclude = "status-transitions"
+	ListIncludeTags                 ListInclude = "tags"
+	ListIncludeVCSRevision          ListInclude = "vcs-revision"
+	ListIncludeWorkspace            ListInclude = "workspace"
+)
+
+// listQueueRaw sends the ListQueue request and returns the undecoded response; the caller closes its body.
+func (c *Client) listQueueRaw(ctx context.Context, opts *ListQueueOptions) (*http.Response, error) {
 	path := "/runs-queue"
 
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
-		// Handle parameter: Scheduled (string)
 		if opts.Scheduled != "" {
 			params.Set("scheduled", opts.Scheduled)
 		}
-		// Handle parameter: Fields (map[string]interface{})
-		// Complex type map[string]interface{} - skip for now
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
+		}
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
+		}
+		if opts.Filter.Actor != "" {
+			params.Set("filter[actor]", opts.Filter.Actor)
+		}
+		if opts.Filter.CreatedAt != "" {
+			params.Set("filter[created-at]", opts.Filter.CreatedAt)
+		}
+		if opts.Filter.CreatedBy != "" {
+			params.Set("filter[created-by]", opts.Filter.CreatedBy)
+		}
+		if opts.Filter.CreatedByRun != "" {
+			params.Set("filter[created-by-run]", opts.Filter.CreatedByRun)
+		}
+		if opts.Filter.EnvOrWs != "" {
+			params.Set("filter[env-or-ws]", opts.Filter.EnvOrWs)
+		}
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.IsDry != "" {
+			params.Set("filter[is-dry]", opts.Filter.IsDry)
+		}
+		if opts.Filter.ResourceDrifts != "" {
+			params.Set("filter[resource-drifts]", opts.Filter.ResourceDrifts)
+		}
+		if opts.Filter.Run != "" {
+			params.Set("filter[run]", opts.Filter.Run)
+		}
+		if opts.Filter.Source != "" {
+			params.Set("filter[source]", opts.Filter.Source)
+		}
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
+		}
+		if opts.Filter.Tag != "" {
+			params.Set("filter[tag]", opts.Filter.Tag)
+		}
+		if opts.Filter.VCSRevision != "" {
+			params.Set("filter[vcs-revision]", opts.Filter.VCSRevision)
+		}
+		if opts.Filter.Workspace != "" {
+			params.Set("filter[workspace]", opts.Filter.Workspace)
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists Runs Queue on allowed scopes.
-func (c *Client) GetRunsQueue(ctx context.Context, opts *GetRunsQueueOptions) ([]*schemas.Run, error) {
-	resp, err := c.GetRunsQueueRaw(ctx, opts)
+//
+// ListQueue iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListQueuePage to fetch a single page.
+//
+//	for item, err := range c.ListQueue(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListQueue(ctx context.Context, opts *ListQueueOptions) iter.Seq2[*schemas.Run, error] {
+	var pageOpts ListQueueOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Run], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListQueuePage(ctx, &o)
+	})
+}
+
+// ListQueuePage fetches a single page of results with its pagination metadata.
+// Use ListQueue to iterate over all results.
+func (c *Client) ListQueuePage(ctx context.Context, opts *ListQueueOptions) (*client.Page[schemas.Run], error) {
+	resp, err := c.listQueueRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Run `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	resources := make([]*schemas.Run, len(result.Data))
+	page := &client.Page[schemas.Run]{
+		Items:      make([]*schemas.Run, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
+	return page, nil
 }
 
-// GetRunsQueueIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Run.GetRunsQueueIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) GetRunsQueueIter(ctx context.Context, opts *GetRunsQueueOptions) iter.Seq2[schemas.Run, error] {
-	return func(yield func(schemas.Run, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Run{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &GetRunsQueueOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.GetRunsQueueRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Run{}, err)
-				return
-			}
-			defer resp.Body.Close()
-
-			// Decode response
-			var result struct {
-				Data []schemas.Run `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-				yield(schemas.Run{}, fmt.Errorf("failed to decode response: %w", err))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// GetRunsQueuePaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Run.GetRunsQueuePaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) GetRunsQueuePaged(ctx context.Context, opts *GetRunsQueueOptions) *client.Iterator[schemas.Run] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Run, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &GetRunsQueueOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.GetRunsQueueRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Run `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Run, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Run](ctx, pageSize, fetchPage)
-}
-
-// GetRunsQueueOptions holds optional parameters for GetRunsQueue
-type GetRunsQueueOptions struct {
+// ListQueueOptions holds the optional parameters of ListQueue. A nil value is valid.
+type ListQueueOptions struct {
 	// Page number
 	PageNumber int
 	// Page size
 	PageSize int
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListQueueInclude
 	// Query string
 	Query string
 	// List only runs that are scheduled.
 	Scheduled string
-	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
-	Fields map[string]interface{}
-	Filter map[string]string
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListQueueFilter
 }
+
+// ListQueueFilter holds the filters of ListQueue.
+type ListQueueFilter struct {
+	// Account sets filter[account]. The account ID to list runs for.
+	Account string
+	// Actor sets filter[actor]. Filter runs by who created them, e.g. `in:ai-agent,service-account`.
+	Actor string
+	// CreatedAt sets filter[created-at]. The run created at filter.
+	CreatedAt string
+	// CreatedBy sets filter[created-by]. The ID of the User who triggered this run
+	CreatedBy string
+	// CreatedByRun sets filter[created-by-run]. The ID of the Run which triggered this run
+	CreatedByRun string
+	// EnvOrWs sets filter[env-or-ws]. The list of environment or workspaces IDs to match
+	EnvOrWs string
+	// Environment sets filter[environment]. The environment ID to list runs for.
+	Environment string
+	// IsDry sets filter[is-dry]. The is dry runs filter.
+	IsDry string
+	// ResourceDrifts sets filter[resource-drifts]. Filter the runs by drifted resources count.
+	ResourceDrifts string
+	// Run sets filter[run]. The comma-separated list of run IDs.
+	Run string
+	// Source sets filter[source]. The run source filter.
+	Source string
+	// Status sets filter[status]. The run status filter.
+	Status string
+	// Tag sets filter[tag]. Filter runs by tags.
+	Tag string
+	// VCSRevision sets filter[vcs-revision]. Commit sha that affected runs
+	VCSRevision string
+	// Workspace sets filter[workspace]. The workspace ID to list runs for.
+	Workspace string
+}
+
+// ListQueueInclude is a value of the include parameter of ListQueue.
+type ListQueueInclude string
+
+// Values of ListQueueInclude.
+const (
+	ListQueueIncludeApply                ListQueueInclude = "apply"
+	ListQueueIncludeConfigurationVersion ListQueueInclude = "configuration-version"
+	ListQueueIncludeCostEstimate         ListQueueInclude = "cost-estimate"
+	ListQueueIncludeCreatedBy            ListQueueInclude = "created-by"
+	ListQueueIncludeCreatedByRun         ListQueueInclude = "created-by-run"
+	ListQueueIncludeEnvironment          ListQueueInclude = "environment"
+	ListQueueIncludePlan                 ListQueueInclude = "plan"
+	ListQueueIncludePolicyChecks         ListQueueInclude = "policy-checks"
+	ListQueueIncludeStatusTransitions    ListQueueInclude = "status-transitions"
+	ListQueueIncludeTags                 ListQueueInclude = "tags"
+	ListQueueIncludeVCSRevision          ListQueueInclude = "vcs-revision"
+	ListQueueIncludeWorkspace            ListQueueInclude = "workspace"
+)

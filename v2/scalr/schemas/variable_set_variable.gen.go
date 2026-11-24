@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -15,8 +16,8 @@ type VariableSetVariableCategory string
 
 // VariableSetVariableCategory constants
 const (
-	VariableSetVariableCategoryTerraform VariableSetVariableCategory = "terraform"
 	VariableSetVariableCategoryShell     VariableSetVariableCategory = "shell"
+	VariableSetVariableCategoryTerraform VariableSetVariableCategory = "terraform"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -26,19 +27,7 @@ type VariableSetVariable struct {
 	Type          string                           `json:"type"`
 	Attributes    VariableSetVariableAttributes    `json:"attributes"`
 	Relationships VariableSetVariableRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r VariableSetVariable) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r VariableSetVariable) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "var-set-variables"
+	Links         *VariableSetVariableLinks        `json:"links,omitempty"`
 }
 
 // VariableSetVariableAttributes holds the attributes for VariableSetVariable (response)
@@ -118,47 +107,9 @@ func (r *VariableSetVariableRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *VariableSetVariableRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-one relationship: VarSet
-	if r.VarSet != nil && r.VarSet.ID != "" {
-		key := r.VarSet.Type + ":" + r.VarSet.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VariableSet
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VarSet = &full
-			}
-		}
-	}
+// VariableSetVariableLinks holds the resource links for VariableSetVariable (response only).
+type VariableSetVariableLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -176,39 +127,38 @@ func (r VariableSetVariableRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "var-set-variables"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r VariableSetVariableRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r VariableSetVariableRequest) GetResourceType() string {
-	return "var-set-variables"
+	return json.Marshal(Alias(r))
 }
 
 // VariableSetVariableAttributesRequest holds the attributes for VariableSetVariable (request)
 type VariableSetVariableAttributesRequest struct {
 	// * `terraform` - values to be passed to terraform input variables of the same name. * `shell` - environment variables. They will be injected via `export` during a terraform run.
-	Category *value.Value[VariableSetVariableCategory] `json:"category,omitempty"`
+	Category *value.Value[VariableSetVariableCategory] `json:"category,omitzero"`
 	// Variable description.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// Indicates whether the variable can be overridden on a lower scope down the Scalr organizational model.
-	Final *value.Value[bool] `json:"final,omitempty"`
+	Final *value.Value[bool] `json:"final,omitzero"`
 	// Indicates whether the value of the variable is a string of HCL code. Not applicable to `shell` category variables.
-	Hcl *value.Value[bool] `json:"hcl,omitempty"`
+	Hcl *value.Value[bool] `json:"hcl,omitzero"`
 	// Variable name. Must correspond to the name of a Terraform input variable in the configuration if category is terraform.
-	Key *value.Value[string] `json:"key,omitempty"`
+	Key *value.Value[string] `json:"key,omitzero"`
 	// Indicates whether the value is sensitive. When set to `true`, then the variable value is not visible after being written.
-	Sensitive *value.Value[bool] `json:"sensitive,omitempty"`
+	Sensitive *value.Value[bool] `json:"sensitive,omitzero"`
 	// Variable value. Not visible if `sensitive: true` is enabled
-	Value *value.Value[string] `json:"value,omitempty"`
+	Value *value.Value[string] `json:"value,omitzero"`
 }
 
 // VariableSetVariableRelationshipsRequest holds the relationships for VariableSetVariable (request)
 type VariableSetVariableRelationshipsRequest struct {
 	// The variable set this variable belongs to.
-	VarSet *value.Value[VariableSet] `json:"var-set,omitempty"`
+	VarSet *value.Value[string] `json:"var-set,omitzero"` // ID of the related var-sets
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r VariableSetVariableRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.VarSet.IsSet() {
+		rels["var-set"] = jsonapi.ToOne("var-sets", r.VarSet)
+	}
+	return json.Marshal(rels)
 }

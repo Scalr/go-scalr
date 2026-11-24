@@ -15,10 +15,10 @@ type ContainerImageSyncStatus string
 
 // ContainerImageSyncStatus constants
 const (
-	ContainerImageSyncStatusPending    ContainerImageSyncStatus = "pending"
-	ContainerImageSyncStatusSynced     ContainerImageSyncStatus = "synced"
 	ContainerImageSyncStatusFailed     ContainerImageSyncStatus = "failed"
 	ContainerImageSyncStatusNoVersions ContainerImageSyncStatus = "no_versions"
+	ContainerImageSyncStatusPending    ContainerImageSyncStatus = "pending"
+	ContainerImageSyncStatusSynced     ContainerImageSyncStatus = "synced"
 )
 
 // ContainerImageVisibility represents the type for ContainerImageVisibility
@@ -27,8 +27,8 @@ type ContainerImageVisibility string
 
 // ContainerImageVisibility constants
 const (
-	ContainerImageVisibilitySystem ContainerImageVisibility = "system"
 	ContainerImageVisibilityPublic ContainerImageVisibility = "public"
+	ContainerImageVisibilitySystem ContainerImageVisibility = "system"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -38,19 +38,7 @@ type ContainerImage struct {
 	Type          string                      `json:"type"`
 	Attributes    ContainerImageAttributes    `json:"attributes"`
 	Relationships ContainerImageRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ContainerImage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ContainerImage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "container-images"
+	Links         *ContainerImageLinks        `json:"links,omitempty"`
 }
 
 // ContainerImageAttributes holds the attributes for ContainerImage (response)
@@ -64,7 +52,7 @@ type ContainerImageAttributes struct {
 	// The container image repository name without a tag, for example scalr/runner.
 	Name string `json:"name"`
 	// Public OCI registry URL. Defaults to Docker Hub when omitted and cannot be changed after registration.
-	RegistryUrl string `json:"registry-url"`
+	RegistryURL string `json:"registry-url"`
 	// Repository path within the registry, without a host, tag, or digest, for example `myorg/runner`. It cannot be changed after registration.
 	Repository string `json:"repository"`
 	// The last synchronization error, if any.
@@ -110,35 +98,9 @@ func (r *ContainerImageRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ContainerImageRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: LatestVersion
-	if r.LatestVersion != nil && r.LatestVersion.ID != "" {
-		key := r.LatestVersion.Type + ":" + r.LatestVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ContainerImageVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.LatestVersion = &full
-			}
-		}
-	}
+// ContainerImageLinks holds the resource links for ContainerImage (response only).
+type ContainerImageLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -156,27 +118,22 @@ func (r ContainerImageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "container-images"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ContainerImageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ContainerImageRequest) GetResourceType() string {
-	return "container-images"
+	return json.Marshal(Alias(r))
 }
 
 // ContainerImageAttributesRequest holds the attributes for ContainerImage (request)
 type ContainerImageAttributesRequest struct {
 	// Public OCI registry URL. Defaults to Docker Hub when omitted and cannot be changed after registration.
-	RegistryUrl *value.Value[string] `json:"registry-url,omitempty"`
+	RegistryURL *value.Value[string] `json:"registry-url,omitzero"`
 	// Repository path within the registry, without a host, tag, or digest, for example `myorg/runner`. It cannot be changed after registration.
-	Repository *value.Value[string] `json:"repository,omitempty"`
+	Repository *value.Value[string] `json:"repository,omitzero"`
 }
 
 // ContainerImageRelationshipsRequest holds the relationships for ContainerImage (request)
-type ContainerImageRelationshipsRequest struct {
+type ContainerImageRelationshipsRequest struct{}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ContainerImageRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

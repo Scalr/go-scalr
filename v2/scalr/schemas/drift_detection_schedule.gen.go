@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -14,8 +15,8 @@ type DriftDetectionScheduleRunMode string
 
 // DriftDetectionScheduleRunMode constants
 const (
-	DriftDetectionScheduleRunModeRefreshOnly DriftDetectionScheduleRunMode = "refresh-only"
 	DriftDetectionScheduleRunModePlan        DriftDetectionScheduleRunMode = "plan"
+	DriftDetectionScheduleRunModeRefreshOnly DriftDetectionScheduleRunMode = "refresh-only"
 )
 
 // DriftDetectionScheduleSchedule represents the type for DriftDetectionScheduleSchedule
@@ -34,12 +35,12 @@ type DriftDetectionScheduleTimeWindow string
 
 // DriftDetectionScheduleTimeWindow constants
 const (
-	DriftDetectionScheduleTimeWindow00000400 DriftDetectionScheduleTimeWindow = "00:00-04:00"
-	DriftDetectionScheduleTimeWindow04000800 DriftDetectionScheduleTimeWindow = "04:00-08:00"
-	DriftDetectionScheduleTimeWindow08001200 DriftDetectionScheduleTimeWindow = "08:00-12:00"
-	DriftDetectionScheduleTimeWindow12001600 DriftDetectionScheduleTimeWindow = "12:00-16:00"
-	DriftDetectionScheduleTimeWindow16002000 DriftDetectionScheduleTimeWindow = "16:00-20:00"
-	DriftDetectionScheduleTimeWindow20002400 DriftDetectionScheduleTimeWindow = "20:00-24:00"
+	DriftDetectionScheduleTimeWindow0000To0400 DriftDetectionScheduleTimeWindow = "00:00-04:00"
+	DriftDetectionScheduleTimeWindow0400To0800 DriftDetectionScheduleTimeWindow = "04:00-08:00"
+	DriftDetectionScheduleTimeWindow0800To1200 DriftDetectionScheduleTimeWindow = "08:00-12:00"
+	DriftDetectionScheduleTimeWindow1200To1600 DriftDetectionScheduleTimeWindow = "12:00-16:00"
+	DriftDetectionScheduleTimeWindow1600To2000 DriftDetectionScheduleTimeWindow = "16:00-20:00"
+	DriftDetectionScheduleTimeWindow2000To2400 DriftDetectionScheduleTimeWindow = "20:00-24:00"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -49,19 +50,6 @@ type DriftDetectionSchedule struct {
 	Type          string                              `json:"type"`
 	Attributes    DriftDetectionScheduleAttributes    `json:"attributes"`
 	Relationships DriftDetectionScheduleRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r DriftDetectionSchedule) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r DriftDetectionSchedule) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "drift-detection-schedule"
 }
 
 // DriftDetectionScheduleAttributes holds the attributes for DriftDetectionSchedule (response)
@@ -111,37 +99,6 @@ func (r *DriftDetectionScheduleRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *DriftDetectionScheduleRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 
 type DriftDetectionScheduleRequest struct {
@@ -157,47 +114,59 @@ func (r DriftDetectionScheduleRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "drift-detection-schedule"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r DriftDetectionScheduleRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r DriftDetectionScheduleRequest) GetResourceType() string {
-	return "drift-detection-schedule"
+	return json.Marshal(Alias(r))
 }
 
 // DriftDetectionScheduleAttributesRequest holds the attributes for DriftDetectionSchedule (request)
 type DriftDetectionScheduleAttributesRequest struct {
 	// The run mode of the drift detection.
-	RunMode *value.Value[DriftDetectionScheduleRunMode] `json:"run-mode,omitempty"`
+	RunMode *value.Value[DriftDetectionScheduleRunMode] `json:"run-mode,omitzero"`
 	// The schedule of the drift detection.
-	Schedule *value.Value[DriftDetectionScheduleSchedule] `json:"schedule,omitempty"`
+	Schedule *value.Value[DriftDetectionScheduleSchedule] `json:"schedule,omitzero"`
 	// Preferred UTC time window within which drift checks are scheduled.
-	TimeWindow *value.Value[DriftDetectionScheduleTimeWindow] `json:"time-window,omitempty"`
+	TimeWindow *value.Value[DriftDetectionScheduleTimeWindow] `json:"time-window,omitzero"`
 	// The workspace filters to monitor for drift.
-	WorkspaceFilters *value.Value[DriftDetectionScheduleWorkspaceFiltersRequest] `json:"workspace-filters,omitempty"`
+	WorkspaceFilters *value.Value[DriftDetectionScheduleWorkspaceFiltersRequest] `json:"workspace-filters,omitzero"`
 }
 
 // DriftDetectionScheduleRelationshipsRequest holds the relationships for DriftDetectionSchedule (request)
 type DriftDetectionScheduleRelationshipsRequest struct {
 	// The environment this drift detection schedule belongs to.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[string] `json:"environment,omitzero"` // ID of the related environments
 }
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r DriftDetectionScheduleRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environment.IsSet() {
+		rels["environment"] = jsonapi.ToOne("environments", r.Environment)
+	}
+	return json.Marshal(rels)
+}
+
+// DriftDetectionScheduleWorkspaceFiltersEnvironmentType represents the type for DriftDetectionScheduleWorkspaceFiltersEnvironmentType
+
+type DriftDetectionScheduleWorkspaceFiltersEnvironmentType string
+
+// DriftDetectionScheduleWorkspaceFiltersEnvironmentType constants
+const (
+	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypeDevelopment DriftDetectionScheduleWorkspaceFiltersEnvironmentType = "development"
+	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypeProduction  DriftDetectionScheduleWorkspaceFiltersEnvironmentType = "production"
+	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypeStaging     DriftDetectionScheduleWorkspaceFiltersEnvironmentType = "staging"
+	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypeTesting     DriftDetectionScheduleWorkspaceFiltersEnvironmentType = "testing"
+	DriftDetectionScheduleWorkspaceFiltersEnvironmentTypeUnmapped    DriftDetectionScheduleWorkspaceFiltersEnvironmentType = "unmapped"
+)
 
 // The workspace filters to monitor for drift.
 type DriftDetectionScheduleWorkspaceFilters struct {
-	EnvironmentTypes []string `json:"environment-types"`
-	NamePatterns     []string `json:"name-patterns"`
-	Tags             []string `json:"tags"`
+	EnvironmentTypes []DriftDetectionScheduleWorkspaceFiltersEnvironmentType `json:"environment-types"`
+	NamePatterns     []string                                                `json:"name-patterns"`
+	Tags             []string                                                `json:"tags"`
 }
 
 // The workspace filters to monitor for drift. (for requests)
 type DriftDetectionScheduleWorkspaceFiltersRequest struct {
-	EnvironmentTypes *value.Value[[]string] `json:"environment-types,omitempty"`
-	NamePatterns     *value.Value[[]string] `json:"name-patterns,omitempty"`
-	Tags             *value.Value[[]string] `json:"tags,omitempty"`
+	EnvironmentTypes *value.Value[[]DriftDetectionScheduleWorkspaceFiltersEnvironmentType] `json:"environment-types,omitzero"`
+	NamePatterns     *value.Value[[]string]                                                `json:"name-patterns,omitzero"`
+	Tags             *value.Value[[]string]                                                `json:"tags,omitzero"`
 }

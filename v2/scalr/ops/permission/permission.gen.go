@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -23,65 +24,78 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Show details of a specific Scalr IAM Permission.
-func (c *Client) GetPermissionRaw(ctx context.Context, permission string) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, permission string, opts *GetOptions) (*http.Response, error) {
 	path := "/permissions/{permission}"
+	if permission == "" {
+		return nil, fmt.Errorf("permission must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{permission}", url.PathEscape(permission))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Scalr IAM Permission.
-func (c *Client) GetPermission(ctx context.Context, permission string) (*schemas.Permission, error) {
-	resp, err := c.GetPermissionRaw(ctx, permission)
+func (c *Client) Get(ctx context.Context, permission string, opts *GetOptions) (*schemas.Permission, error) {
+	resp, err := c.getRaw(ctx, permission, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
-	var result struct {
-		Data     schemas.Permission       `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	var result struct {
+		Data     schemas.Permission `json:"data"`
+		Included []json.RawMessage  `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil
 }
 
-// This endpoint returns a list of all Scalr [IAM](/docs/identity-and-access-management) permissions, available to use in a [Role](/docs/identity-and-access-management#roles) resource.
-func (c *Client) GetPermissionsRaw(ctx context.Context) (*client.Response, error) {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetOptions struct{}
+
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/permissions"
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of all Scalr [IAM](/docs/identity-and-access-management) permissions, available to use in a [Role](/docs/identity-and-access-management#roles) resource.
-func (c *Client) GetPermissions(ctx context.Context) ([]*schemas.Permission, error) {
-	resp, err := c.GetPermissionsRaw(ctx)
+func (c *Client) List(ctx context.Context, opts *ListOptions) ([]*schemas.Permission, error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
 		Data []schemas.Permission `json:"data"`
 		Meta struct {
 			Pagination *client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	resources := make([]*schemas.Permission, len(result.Data))
@@ -90,3 +104,7 @@ func (c *Client) GetPermissions(ctx context.Context) ([]*schemas.Permission, err
 	}
 	return resources, nil
 }
+
+// ListOptions holds the optional parameters of List. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ListOptions struct{}

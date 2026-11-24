@@ -5,59 +5,60 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// ProviderConfigurationAwsAccountType represents the type for ProviderConfigurationAwsAccountType
+// ProviderConfigurationAWSAccountType represents the type for ProviderConfigurationAWSAccountType
 // The type of AWS account, available options: `regular`, `gov-cloud`, `cn-cloud`.
-type ProviderConfigurationAwsAccountType string
+type ProviderConfigurationAWSAccountType string
 
-// ProviderConfigurationAwsAccountType constants
+// ProviderConfigurationAWSAccountType constants
 const (
-	ProviderConfigurationAwsAccountTypeRegular  ProviderConfigurationAwsAccountType = "regular"
-	ProviderConfigurationAwsAccountTypeGovCloud ProviderConfigurationAwsAccountType = "gov-cloud"
-	ProviderConfigurationAwsAccountTypeCnCloud  ProviderConfigurationAwsAccountType = "cn-cloud"
+	ProviderConfigurationAWSAccountTypeCnCloud  ProviderConfigurationAWSAccountType = "cn-cloud"
+	ProviderConfigurationAWSAccountTypeGovCloud ProviderConfigurationAWSAccountType = "gov-cloud"
+	ProviderConfigurationAWSAccountTypeRegular  ProviderConfigurationAWSAccountType = "regular"
 )
 
-// ProviderConfigurationAwsCredentialsSource represents the type for ProviderConfigurationAwsCredentialsSource
+// ProviderConfigurationAWSCredentialsSource represents the type for ProviderConfigurationAWSCredentialsSource
 // The credential source for the initial assume-role call. Applicable when the trusted entity type is `aws_service`. Available options: `Ec2InstanceMetadata`, `EcsContainer`. Defaults to `Ec2InstanceMetadata`.
-type ProviderConfigurationAwsCredentialsSource string
+type ProviderConfigurationAWSCredentialsSource string
 
-// ProviderConfigurationAwsCredentialsSource constants
+// ProviderConfigurationAWSCredentialsSource constants
 const (
-	ProviderConfigurationAwsCredentialsSourceEc2InstanceMetadata ProviderConfigurationAwsCredentialsSource = "Ec2InstanceMetadata"
-	ProviderConfigurationAwsCredentialsSourceEcsContainer        ProviderConfigurationAwsCredentialsSource = "EcsContainer"
+	ProviderConfigurationAWSCredentialsSourceEc2InstanceMetadata ProviderConfigurationAWSCredentialsSource = "Ec2InstanceMetadata"
+	ProviderConfigurationAWSCredentialsSourceEcsContainer        ProviderConfigurationAWSCredentialsSource = "EcsContainer"
 )
 
-// ProviderConfigurationAwsCredentialsType represents the type for ProviderConfigurationAwsCredentialsType
+// ProviderConfigurationAWSCredentialsType represents the type for ProviderConfigurationAWSCredentialsType
 // The type of AWS credential, available options: `access_keys`, `role_delegation`, `oidc`.
-type ProviderConfigurationAwsCredentialsType string
+type ProviderConfigurationAWSCredentialsType string
 
-// ProviderConfigurationAwsCredentialsType constants
+// ProviderConfigurationAWSCredentialsType constants
 const (
-	ProviderConfigurationAwsCredentialsTypeRoleDelegation ProviderConfigurationAwsCredentialsType = "role_delegation"
-	ProviderConfigurationAwsCredentialsTypeAccessKeys     ProviderConfigurationAwsCredentialsType = "access_keys"
-	ProviderConfigurationAwsCredentialsTypeOidc           ProviderConfigurationAwsCredentialsType = "oidc"
+	ProviderConfigurationAWSCredentialsTypeAccessKeys     ProviderConfigurationAWSCredentialsType = "access_keys"
+	ProviderConfigurationAWSCredentialsTypeOIDC           ProviderConfigurationAWSCredentialsType = "oidc"
+	ProviderConfigurationAWSCredentialsTypeRoleDelegation ProviderConfigurationAWSCredentialsType = "role_delegation"
 )
 
-// ProviderConfigurationAwsDefaultTagsStrategy represents the type for ProviderConfigurationAwsDefaultTagsStrategy
+// ProviderConfigurationAWSDefaultTagsStrategy represents the type for ProviderConfigurationAWSDefaultTagsStrategy
 // On duplicate key behaviour for default tags. Available options: - `skip`: the existing tags will not be changed - `update`: the existing tags will be replaced with the new one
-type ProviderConfigurationAwsDefaultTagsStrategy string
+type ProviderConfigurationAWSDefaultTagsStrategy string
 
-// ProviderConfigurationAwsDefaultTagsStrategy constants
+// ProviderConfigurationAWSDefaultTagsStrategy constants
 const (
-	ProviderConfigurationAwsDefaultTagsStrategySkip   ProviderConfigurationAwsDefaultTagsStrategy = "skip"
-	ProviderConfigurationAwsDefaultTagsStrategyUpdate ProviderConfigurationAwsDefaultTagsStrategy = "update"
+	ProviderConfigurationAWSDefaultTagsStrategySkip   ProviderConfigurationAWSDefaultTagsStrategy = "skip"
+	ProviderConfigurationAWSDefaultTagsStrategyUpdate ProviderConfigurationAWSDefaultTagsStrategy = "update"
 )
 
-// ProviderConfigurationAwsTrustedEntityType represents the type for ProviderConfigurationAwsTrustedEntityType
+// ProviderConfigurationAWSTrustedEntityType represents the type for ProviderConfigurationAWSTrustedEntityType
 // Trusted entity type, available options: `aws_account`, `aws_service`. This option is required with the `role_delegation` credential type.
-type ProviderConfigurationAwsTrustedEntityType string
+type ProviderConfigurationAWSTrustedEntityType string
 
-// ProviderConfigurationAwsTrustedEntityType constants
+// ProviderConfigurationAWSTrustedEntityType constants
 const (
-	ProviderConfigurationAwsTrustedEntityTypeAwsAccount ProviderConfigurationAwsTrustedEntityType = "aws_account"
-	ProviderConfigurationAwsTrustedEntityTypeAwsService ProviderConfigurationAwsTrustedEntityType = "aws_service"
+	ProviderConfigurationAWSTrustedEntityTypeAWSAccount ProviderConfigurationAWSTrustedEntityType = "aws_account"
+	ProviderConfigurationAWSTrustedEntityTypeAWSService ProviderConfigurationAWSTrustedEntityType = "aws_service"
 )
 
 // ProviderConfigurationAzurermAuthType represents the type for ProviderConfigurationAzurermAuthType
@@ -67,7 +68,7 @@ type ProviderConfigurationAzurermAuthType string
 // ProviderConfigurationAzurermAuthType constants
 const (
 	ProviderConfigurationAzurermAuthTypeClientSecrets ProviderConfigurationAzurermAuthType = "client-secrets"
-	ProviderConfigurationAzurermAuthTypeOidc          ProviderConfigurationAzurermAuthType = "oidc"
+	ProviderConfigurationAzurermAuthTypeOIDC          ProviderConfigurationAzurermAuthType = "oidc"
 )
 
 // ProviderConfigurationGoogleAuthType represents the type for ProviderConfigurationGoogleAuthType
@@ -76,8 +77,8 @@ type ProviderConfigurationGoogleAuthType string
 
 // ProviderConfigurationGoogleAuthType constants
 const (
+	ProviderConfigurationGoogleAuthTypeOIDC              ProviderConfigurationGoogleAuthType = "oidc"
 	ProviderConfigurationGoogleAuthTypeServiceAccountKey ProviderConfigurationGoogleAuthType = "service-account-key"
-	ProviderConfigurationGoogleAuthTypeOidc              ProviderConfigurationGoogleAuthType = "oidc"
 )
 
 // ProviderConfigurationGoogleDefaultLabelStrategy represents the type for ProviderConfigurationGoogleDefaultLabelStrategy
@@ -107,61 +108,49 @@ type ProviderConfiguration struct {
 	Type          string                             `json:"type"`
 	Attributes    ProviderConfigurationAttributes    `json:"attributes"`
 	Relationships ProviderConfigurationRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderConfiguration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderConfiguration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "provider-configurations"
+	Links         *ProviderConfigurationLinks        `json:"links,omitempty"`
 }
 
 // ProviderConfigurationAttributes holds the attributes for ProviderConfiguration (response)
 type ProviderConfigurationAttributes struct {
+	// AWS access key. This option is required with the `access_keys` credential type.
+	AWSAccessKey *string `json:"aws-access-key"`
+	// The type of AWS account, available options: `regular`, `gov-cloud`, `cn-cloud`.
+	AWSAccountType *ProviderConfigurationAWSAccountType `json:"aws-account-type"`
+	// The value of the aud claim for the identity token.
+	AWSAudience *string `json:"aws-audience"`
+	// The credential source for the initial assume-role call. Applicable when the trusted entity type is `aws_service`. Available options: `Ec2InstanceMetadata`, `EcsContainer`. Defaults to `Ec2InstanceMetadata`.
+	AWSCredentialsSource *ProviderConfigurationAWSCredentialsSource `json:"aws-credentials-source"`
+	// The type of AWS credential, available options: `access_keys`, `role_delegation`, `oidc`.
+	AWSCredentialsType *ProviderConfigurationAWSCredentialsType `json:"aws-credentials-type"`
+	// Default tags to be applied to all resources created by this provider configuration.
+	AWSDefaultTags *map[string]any `json:"aws-default-tags"`
+	// Fail the run when the `default_tags` block of the aws provider in the configuration cannot be evaluated to merge with `aws-default-tags`. When disabled, the run continues without the Scalr default tags and shows a warning.
+	AWSDefaultTagsFailOnMergeError *bool `json:"aws-default-tags-fail-on-merge-error"`
+	// On duplicate key behaviour for default tags. Available options: - `skip`: the existing tags will not be changed - `update`: the existing tags will be replaced with the new one
+	AWSDefaultTagsStrategy *ProviderConfigurationAWSDefaultTagsStrategy `json:"aws-default-tags-strategy"`
+	// External identifier to use when assuming the role. This option is required with the `role_delegation` credential type.
+	AWSExternalID *string `json:"aws-external-id"`
+	// Amazon Resource Name (ARN) of the IAM Role to assume. This option is required with the `role_delegation` and `oidc` credential type.
+	AWSRoleArn *string `json:"aws-role-arn"`
+	// AWS secret key. This option is required with the `access_keys` credential type.
+	AWSSecretKey *string `json:"aws-secret-key"`
+	// Trusted entity type, available options: `aws_account`, `aws_service`. This option is required with the `role_delegation` credential type.
+	AWSTrustedEntityType *ProviderConfigurationAWSTrustedEntityType `json:"aws-trusted-entity-type"`
 	// Use this provider configuration only for the apply phase. This option is available only for built in AWS providers.
 	ApplyOnly bool `json:"apply-only"`
-	// AWS access key. This option is required with the `access_keys` credential type.
-	AwsAccessKey *string `json:"aws-access-key"`
-	// The type of AWS account, available options: `regular`, `gov-cloud`, `cn-cloud`.
-	AwsAccountType *ProviderConfigurationAwsAccountType `json:"aws-account-type"`
-	// The value of the aud claim for the identity token.
-	AwsAudience *string `json:"aws-audience"`
-	// The credential source for the initial assume-role call. Applicable when the trusted entity type is `aws_service`. Available options: `Ec2InstanceMetadata`, `EcsContainer`. Defaults to `Ec2InstanceMetadata`.
-	AwsCredentialsSource *ProviderConfigurationAwsCredentialsSource `json:"aws-credentials-source"`
-	// The type of AWS credential, available options: `access_keys`, `role_delegation`, `oidc`.
-	AwsCredentialsType *ProviderConfigurationAwsCredentialsType `json:"aws-credentials-type"`
-	// Default tags to be applied to all resources created by this provider configuration.
-	AwsDefaultTags *map[string]interface{} `json:"aws-default-tags"`
-	// Fail the run when the `default_tags` block of the aws provider in the configuration cannot be evaluated to merge with `aws-default-tags`. When disabled, the run continues without the Scalr default tags and shows a warning.
-	AwsDefaultTagsFailOnMergeError *bool `json:"aws-default-tags-fail-on-merge-error"`
-	// On duplicate key behaviour for default tags. Available options: - `skip`: the existing tags will not be changed - `update`: the existing tags will be replaced with the new one
-	AwsDefaultTagsStrategy *ProviderConfigurationAwsDefaultTagsStrategy `json:"aws-default-tags-strategy"`
-	// External identifier to use when assuming the role. This option is required with the `role_delegation` credential type.
-	AwsExternalId *string `json:"aws-external-id"`
-	// Amazon Resource Name (ARN) of the IAM Role to assume. This option is required with the `role_delegation` and `oidc` credential type.
-	AwsRoleArn *string `json:"aws-role-arn"`
-	// AWS secret key. This option is required with the `access_keys` credential type.
-	AwsSecretKey *string `json:"aws-secret-key"`
-	// Trusted entity type, available options: `aws_account`, `aws_service`. This option is required with the `role_delegation` credential type.
-	AwsTrustedEntityType *ProviderConfigurationAwsTrustedEntityType `json:"aws-trusted-entity-type"`
 	// The value of the aud claim for the identity token.
 	AzurermAudience *string `json:"azurerm-audience"`
 	// The type of azurerm credentials, available options: `client-secrets`, `oidc`.
 	AzurermAuthType *ProviderConfigurationAzurermAuthType `json:"azurerm-auth-type"`
 	// The Client ID which should be used.
-	AzurermClientId *string `json:"azurerm-client-id"`
+	AzurermClientID *string `json:"azurerm-client-id"`
 	// The Client Secret which should be used.
 	AzurermClientSecret *string `json:"azurerm-client-secret"`
 	// The Subscription ID which should be used.
-	AzurermSubscriptionId *string `json:"azurerm-subscription-id"`
+	AzurermSubscriptionID *string `json:"azurerm-subscription-id"`
 	// The Tenant ID should be used.
-	AzurermTenantId *string `json:"azurerm-tenant-id"`
+	AzurermTenantID *string `json:"azurerm-tenant-id"`
 	// Contains the error message if the provider configuration is in an `errored` status.
 	ErrorMessage *string `json:"error-message"`
 	// Export provider variables into the run environment. This option is available only for built in providers.
@@ -173,7 +162,7 @@ type ProviderConfigurationAttributes struct {
 	// On duplicate key behaviour for default labels. Available options: - `skip`: the existing labels will not be changed - `update`: the existing labels will be replaced with the new one
 	GoogleDefaultLabelStrategy *ProviderConfigurationGoogleDefaultLabelStrategy `json:"google-default-label-strategy"`
 	// Default labels to be applied to all resources created by this provider configuration.
-	GoogleDefaultLabels *map[string]interface{} `json:"google-default-labels"`
+	GoogleDefaultLabels *map[string]any `json:"google-default-labels"`
 	// Fail the run when `default_labels` of the google provider in the configuration cannot be evaluated to merge with `google-default-labels`. When disabled, the run continues without the Scalr default labels and shows a warning.
 	GoogleDefaultLabelsFailOnMergeError *bool `json:"google-default-labels-fail-on-merge-error"`
 	// The default project to manage resources in. If another project is specified on a resource, it will take precedence.
@@ -197,7 +186,7 @@ type ProviderConfigurationAttributes struct {
 	// The name of a Scalr provider configuration. This field is unique for the account.
 	Name string `json:"name"`
 	// The name of a Terraform provider.
-	ProviderName interface{} `json:"provider-name"`
+	ProviderName string `json:"provider-name"`
 	// The Scalr hostname which should be used.
 	ScalrHostname *string `json:"scalr-hostname"`
 	// The Scalr token which should be used.
@@ -332,99 +321,9 @@ func (r *ProviderConfigurationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ProviderConfigurationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Owners
-	if r.Owners != nil {
-		for i, resource := range r.Owners {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Team
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Owners[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Parameters
-	if r.Parameters != nil {
-		for i, resource := range r.Parameters {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full ProviderConfigurationParameter
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Parameters[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Tags
-	if r.Tags != nil {
-		for i, resource := range r.Tags {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Tag
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Tags[i] = &full
-					}
-				}
-			}
-		}
-	}
+// ProviderConfigurationLinks holds the resource links for ProviderConfiguration (response only).
+type ProviderConfigurationLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -442,102 +341,110 @@ func (r ProviderConfigurationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "provider-configurations"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderConfigurationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderConfigurationRequest) GetResourceType() string {
-	return "provider-configurations"
+	return json.Marshal(Alias(r))
 }
 
 // ProviderConfigurationAttributesRequest holds the attributes for ProviderConfiguration (request)
 type ProviderConfigurationAttributesRequest struct {
-	// Use this provider configuration only for the apply phase. This option is available only for built in AWS providers.
-	ApplyOnly *value.Value[bool] `json:"apply-only,omitempty"`
 	// AWS access key. This option is required with the `access_keys` credential type.
-	AwsAccessKey *value.Value[string] `json:"aws-access-key,omitempty"`
+	AWSAccessKey *value.Value[string] `json:"aws-access-key,omitzero"`
 	// The type of AWS account, available options: `regular`, `gov-cloud`, `cn-cloud`.
-	AwsAccountType *value.Value[ProviderConfigurationAwsAccountType] `json:"aws-account-type,omitempty"`
+	AWSAccountType *value.Value[ProviderConfigurationAWSAccountType] `json:"aws-account-type,omitzero"`
 	// The value of the aud claim for the identity token.
-	AwsAudience *value.Value[string] `json:"aws-audience,omitempty"`
+	AWSAudience *value.Value[string] `json:"aws-audience,omitzero"`
 	// The credential source for the initial assume-role call. Applicable when the trusted entity type is `aws_service`. Available options: `Ec2InstanceMetadata`, `EcsContainer`. Defaults to `Ec2InstanceMetadata`.
-	AwsCredentialsSource *value.Value[ProviderConfigurationAwsCredentialsSource] `json:"aws-credentials-source,omitempty"`
+	AWSCredentialsSource *value.Value[ProviderConfigurationAWSCredentialsSource] `json:"aws-credentials-source,omitzero"`
 	// The type of AWS credential, available options: `access_keys`, `role_delegation`, `oidc`.
-	AwsCredentialsType *value.Value[ProviderConfigurationAwsCredentialsType] `json:"aws-credentials-type,omitempty"`
+	AWSCredentialsType *value.Value[ProviderConfigurationAWSCredentialsType] `json:"aws-credentials-type,omitzero"`
 	// Default tags to be applied to all resources created by this provider configuration.
-	AwsDefaultTags *value.Value[map[string]interface{}] `json:"aws-default-tags,omitempty"`
+	AWSDefaultTags *value.Value[map[string]any] `json:"aws-default-tags,omitzero"`
 	// Fail the run when the `default_tags` block of the aws provider in the configuration cannot be evaluated to merge with `aws-default-tags`. When disabled, the run continues without the Scalr default tags and shows a warning.
-	AwsDefaultTagsFailOnMergeError *value.Value[bool] `json:"aws-default-tags-fail-on-merge-error,omitempty"`
+	AWSDefaultTagsFailOnMergeError *value.Value[bool] `json:"aws-default-tags-fail-on-merge-error,omitzero"`
 	// On duplicate key behaviour for default tags. Available options: - `skip`: the existing tags will not be changed - `update`: the existing tags will be replaced with the new one
-	AwsDefaultTagsStrategy *value.Value[ProviderConfigurationAwsDefaultTagsStrategy] `json:"aws-default-tags-strategy,omitempty"`
+	AWSDefaultTagsStrategy *value.Value[ProviderConfigurationAWSDefaultTagsStrategy] `json:"aws-default-tags-strategy,omitzero"`
 	// External identifier to use when assuming the role. This option is required with the `role_delegation` credential type.
-	AwsExternalId *value.Value[string] `json:"aws-external-id,omitempty"`
+	AWSExternalID *value.Value[string] `json:"aws-external-id,omitzero"`
 	// Amazon Resource Name (ARN) of the IAM Role to assume. This option is required with the `role_delegation` and `oidc` credential type.
-	AwsRoleArn *value.Value[string] `json:"aws-role-arn,omitempty"`
+	AWSRoleArn *value.Value[string] `json:"aws-role-arn,omitzero"`
 	// AWS secret key. This option is required with the `access_keys` credential type.
-	AwsSecretKey *value.Value[string] `json:"aws-secret-key,omitempty"`
+	AWSSecretKey *value.Value[string] `json:"aws-secret-key,omitzero"`
 	// Trusted entity type, available options: `aws_account`, `aws_service`. This option is required with the `role_delegation` credential type.
-	AwsTrustedEntityType *value.Value[ProviderConfigurationAwsTrustedEntityType] `json:"aws-trusted-entity-type,omitempty"`
+	AWSTrustedEntityType *value.Value[ProviderConfigurationAWSTrustedEntityType] `json:"aws-trusted-entity-type,omitzero"`
+	// Use this provider configuration only for the apply phase. This option is available only for built in AWS providers.
+	ApplyOnly *value.Value[bool] `json:"apply-only,omitzero"`
 	// The value of the aud claim for the identity token.
-	AzurermAudience *value.Value[string] `json:"azurerm-audience,omitempty"`
+	AzurermAudience *value.Value[string] `json:"azurerm-audience,omitzero"`
 	// The type of azurerm credentials, available options: `client-secrets`, `oidc`.
-	AzurermAuthType *value.Value[ProviderConfigurationAzurermAuthType] `json:"azurerm-auth-type,omitempty"`
+	AzurermAuthType *value.Value[ProviderConfigurationAzurermAuthType] `json:"azurerm-auth-type,omitzero"`
 	// The Client ID which should be used.
-	AzurermClientId *value.Value[string] `json:"azurerm-client-id,omitempty"`
+	AzurermClientID *value.Value[string] `json:"azurerm-client-id,omitzero"`
 	// The Client Secret which should be used.
-	AzurermClientSecret *value.Value[string] `json:"azurerm-client-secret,omitempty"`
+	AzurermClientSecret *value.Value[string] `json:"azurerm-client-secret,omitzero"`
 	// The Subscription ID which should be used.
-	AzurermSubscriptionId *value.Value[string] `json:"azurerm-subscription-id,omitempty"`
+	AzurermSubscriptionID *value.Value[string] `json:"azurerm-subscription-id,omitzero"`
 	// The Tenant ID should be used.
-	AzurermTenantId *value.Value[string] `json:"azurerm-tenant-id,omitempty"`
+	AzurermTenantID *value.Value[string] `json:"azurerm-tenant-id,omitzero"`
 	// Export provider variables into the run environment. This option is available only for built in providers.
-	ExportShellVariables *value.Value[bool] `json:"export-shell-variables,omitempty"`
+	ExportShellVariables *value.Value[bool] `json:"export-shell-variables,omitzero"`
 	// Authentication type to access GCP.
-	GoogleAuthType *value.Value[ProviderConfigurationGoogleAuthType] `json:"google-auth-type,omitempty"`
+	GoogleAuthType *value.Value[ProviderConfigurationGoogleAuthType] `json:"google-auth-type,omitzero"`
 	// Service account key file in JSON format.
-	GoogleCredentials *value.Value[string] `json:"google-credentials,omitempty"`
+	GoogleCredentials *value.Value[string] `json:"google-credentials,omitzero"`
 	// On duplicate key behaviour for default labels. Available options: - `skip`: the existing labels will not be changed - `update`: the existing labels will be replaced with the new one
-	GoogleDefaultLabelStrategy *value.Value[ProviderConfigurationGoogleDefaultLabelStrategy] `json:"google-default-label-strategy,omitempty"`
+	GoogleDefaultLabelStrategy *value.Value[ProviderConfigurationGoogleDefaultLabelStrategy] `json:"google-default-label-strategy,omitzero"`
 	// Default labels to be applied to all resources created by this provider configuration.
-	GoogleDefaultLabels *value.Value[map[string]interface{}] `json:"google-default-labels,omitempty"`
+	GoogleDefaultLabels *value.Value[map[string]any] `json:"google-default-labels,omitzero"`
 	// Fail the run when `default_labels` of the google provider in the configuration cannot be evaluated to merge with `google-default-labels`. When disabled, the run continues without the Scalr default labels and shows a warning.
-	GoogleDefaultLabelsFailOnMergeError *value.Value[bool] `json:"google-default-labels-fail-on-merge-error,omitempty"`
+	GoogleDefaultLabelsFailOnMergeError *value.Value[bool] `json:"google-default-labels-fail-on-merge-error,omitzero"`
 	// The default project to manage resources in. If another project is specified on a resource, it will take precedence.
-	GoogleProject *value.Value[string] `json:"google-project,omitempty"`
+	GoogleProject *value.Value[string] `json:"google-project,omitzero"`
 	// The service account email Scalr will use when authenticating to GCP.
-	GoogleServiceAccountEmail *value.Value[string] `json:"google-service-account-email,omitempty"`
+	GoogleServiceAccountEmail *value.Value[string] `json:"google-service-account-email,omitzero"`
 	// If the project will be enforced.
-	GoogleUseDefaultProject *value.Value[bool] `json:"google-use-default-project,omitempty"`
+	GoogleUseDefaultProject *value.Value[bool] `json:"google-use-default-project,omitzero"`
 	// The canonical name of the workload identity provider.
-	GoogleWorkloadProviderName *value.Value[string] `json:"google-workload-provider-name,omitempty"`
+	GoogleWorkloadProviderName *value.Value[string] `json:"google-workload-provider-name,omitzero"`
 	// Indicates whether the provider configuration can be used in module tests.
-	IsAllowedInModuleTest *value.Value[bool] `json:"is-allowed-in-module-test,omitempty"`
+	IsAllowedInModuleTest *value.Value[bool] `json:"is-allowed-in-module-test,omitzero"`
 	// Determines if a provider configuration is custom. Note: custom provider configurations do not support built-in features like exporting as shell variables or on-save validation. Provider configuration will be validated during the run only.
-	IsCustom *value.Value[bool] `json:"is-custom,omitempty"`
+	IsCustom *value.Value[bool] `json:"is-custom,omitzero"`
 	// Indicates whether the provider configuration can be used in any workspace of the account without directly linking it to the environment.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// The name of a Scalr provider configuration. This field is unique for the account.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The name of a Terraform provider.
-	ProviderName *value.Value[interface{}] `json:"provider-name,omitempty"`
+	ProviderName *value.Value[string] `json:"provider-name,omitzero"`
 	// The Scalr hostname which should be used.
-	ScalrHostname *value.Value[string] `json:"scalr-hostname,omitempty"`
+	ScalrHostname *value.Value[string] `json:"scalr-hostname,omitzero"`
 	// The Scalr token which should be used.
-	ScalrToken *value.Value[string] `json:"scalr-token,omitempty"`
+	ScalrToken *value.Value[string] `json:"scalr-token,omitzero"`
 }
 
 // ProviderConfigurationRelationshipsRequest holds the relationships for ProviderConfiguration (request)
 type ProviderConfigurationRelationshipsRequest struct {
 	// The account this provider configuration belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
 	// The list of environments attached to the provider configuration. Can be used to bulk link/unlink environments.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
 	// The teams, the provider configuration belongs to.
-	Owners *value.Value[[]Team] `json:"owners,omitempty"`
-	Tags   *value.Value[[]Tag]  `json:"tags,omitempty"`
+	Owners *value.Value[[]string] `json:"owners,omitzero"` // IDs of the related teams
+	Tags   *value.Value[[]string] `json:"tags,omitzero"`   // IDs of the related tags
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ProviderConfigurationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	if r.Owners.IsSet() {
+		rels["owners"] = jsonapi.ToMany("teams", r.Owners)
+	}
+	if r.Tags.IsSet() {
+		rels["tags"] = jsonapi.ToMany("tags", r.Tags)
+	}
+	return json.Marshal(rels)
 }

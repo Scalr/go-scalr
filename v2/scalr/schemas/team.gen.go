@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -15,19 +16,7 @@ type Team struct {
 	Type          string            `json:"type"`
 	Attributes    TeamAttributes    `json:"attributes"`
 	Relationships TeamRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Team) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Team) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "teams"
+	Links         *TeamLinks        `json:"links,omitempty"`
 }
 
 // TeamAttributes holds the attributes for Team (response)
@@ -116,63 +105,9 @@ func (r *TeamRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *TeamRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-one relationship: IdentityProvider
-	if r.IdentityProvider != nil && r.IdentityProvider.ID != "" {
-		key := r.IdentityProvider.Type + ":" + r.IdentityProvider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full IdentityProvider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.IdentityProvider = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Users
-	if r.Users != nil {
-		for i, resource := range r.Users {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full User
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Users[i] = &full
-					}
-				}
-			}
-		}
-	}
+// TeamLinks holds the resource links for Team (response only).
+type TeamLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -190,29 +125,28 @@ func (r TeamRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "teams"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TeamRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TeamRequest) GetResourceType() string {
-	return "teams"
+	return json.Marshal(Alias(r))
 }
 
 // TeamAttributesRequest holds the attributes for Team (request)
 type TeamAttributesRequest struct {
 	// The verbose description of the team.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The name of the team.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // TeamRelationshipsRequest holds the relationships for Team (request)
 type TeamRelationshipsRequest struct {
 	// The list of users in the team.
-	Users *value.Value[[]User] `json:"users,omitempty"`
+	Users *value.Value[[]string] `json:"users,omitzero"` // IDs of the related users
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r TeamRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Users.IsSet() {
+		rels["users"] = jsonapi.ToMany("users", r.Users)
+	}
+	return json.Marshal(rels)
 }

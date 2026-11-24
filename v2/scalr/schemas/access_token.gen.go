@@ -16,19 +16,7 @@ type AccessToken struct {
 	Type          string                   `json:"type"`
 	Attributes    AccessTokenAttributes    `json:"attributes"`
 	Relationships AccessTokenRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AccessToken) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AccessToken) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "access-tokens"
+	Links         *AccessTokenLinks        `json:"links,omitempty"`
 }
 
 // AccessTokenAttributes holds the attributes for AccessToken (response)
@@ -86,35 +74,9 @@ func (r *AccessTokenRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *AccessTokenRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: CreatedBy
-	if r.CreatedBy != nil && r.CreatedBy.ID != "" {
-		key := r.CreatedBy.Type + ":" + r.CreatedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.CreatedBy = &full
-			}
-		}
-	}
+// AccessTokenLinks holds the resource links for AccessToken (response only).
+type AccessTokenLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -132,29 +94,24 @@ func (r AccessTokenRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "access-tokens"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AccessTokenRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AccessTokenRequest) GetResourceType() string {
-	return "access-tokens"
+	return json.Marshal(Alias(r))
 }
 
 // AccessTokenAttributesRequest holds the attributes for AccessToken (request)
 type AccessTokenAttributesRequest struct {
 	// The description of the token.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The number of minutes until the token expires.
-	ExpiresIn *value.Value[int] `json:"expires-in,omitempty"`
+	ExpiresIn *value.Value[int] `json:"expires-in,omitzero"`
 	// The name of the token.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // AccessTokenRelationshipsRequest holds the relationships for AccessToken (request)
-type AccessTokenRelationshipsRequest struct {
+type AccessTokenRelationshipsRequest struct{}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r AccessTokenRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

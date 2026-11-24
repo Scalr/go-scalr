@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -24,10 +25,10 @@ type ModuleVersionStatus string
 
 // ModuleVersionStatus constants
 const (
-	ModuleVersionStatusNotUploaded   ModuleVersionStatus = "not_uploaded"
-	ModuleVersionStatusPending       ModuleVersionStatus = "pending"
-	ModuleVersionStatusOk            ModuleVersionStatus = "ok"
 	ModuleVersionStatusErrored       ModuleVersionStatus = "errored"
+	ModuleVersionStatusNotUploaded   ModuleVersionStatus = "not_uploaded"
+	ModuleVersionStatusOk            ModuleVersionStatus = "ok"
+	ModuleVersionStatusPending       ModuleVersionStatus = "pending"
 	ModuleVersionStatusPendingDelete ModuleVersionStatus = "pending_delete"
 )
 
@@ -38,19 +39,7 @@ type ModuleVersion struct {
 	Type          string                     `json:"type"`
 	Attributes    ModuleVersionAttributes    `json:"attributes"`
 	Relationships ModuleVersionRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ModuleVersion) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ModuleVersion) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "module-versions"
+	Links         *ModuleVersionLinks        `json:"links,omitempty"`
 }
 
 // ModuleVersionAttributes holds the attributes for ModuleVersion (response)
@@ -58,21 +47,21 @@ type ModuleVersionAttributes struct {
 	// The resource creation timestamp.
 	CreatedAt time.Time `json:"created-at"`
 	// The list of modules this version depends on.
-	Dependencies *map[string]interface{} `json:"dependencies"`
+	Dependencies *map[string]json.RawMessage `json:"dependencies"`
 	// README contents. This file should be named README or README.md. The latter will be processed as [CommonMark](https://commonmark.org/).
 	Details *string `json:"details"`
 	// This field contains the error description, when this module version's status is `errored`.
 	ErrorMessage *string `json:"error-message"`
 	// Input Variables.
-	Inputs *[]interface{} `json:"inputs"`
+	Inputs *[]json.RawMessage `json:"inputs"`
 	// Indicates the source of the restriction.
 	IsForbiddenBy *ModuleVersionIsForbiddenBy `json:"is-forbidden-by"`
 	// Module version marked as root will allow the [creation of workspaces](../../module.html#deployable-modules) directly from the registry, as well as standard module usage.
 	IsRootModule bool `json:"is-root-module"`
 	// Output Values.
-	Outputs *[]map[string]interface{} `json:"outputs"`
+	Outputs *[]ModuleVersionOutput `json:"outputs"`
 	// Declared resources.
-	Resources *[]map[string]interface{} `json:"resources"`
+	Resources *[]ModuleVersionResource `json:"resources"`
 	// A blob size in bytes.
 	Size *int `json:"size"`
 	// The module version's current status. Initial status: * `not_uploaded` - Module version has been created, however the code has not been uploaded. Transitional statuses: * `pending` - Module version has been created and is currently synchronizing. * `pending_delete` - Module version has been deleted from the repository and pending deletion from the registry. Ending statuses: * `ok` - Module version has been created and the code has been uploaded. * `errored` - Module version has been created, however its synchronization has failed. Attribute `error-message` contains the details.
@@ -86,7 +75,7 @@ type ModuleVersionRelationships struct {
 	// The module this version belongs to.
 	Module *Module `json:"module"`
 	// The Git commit information when the module version was uploaded from a VCS.
-	VcsRevision *VcsRevision `json:"vcs-revision"`
+	VCSRevision *VCSRevision `json:"vcs-revision"`
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
@@ -127,7 +116,7 @@ func (r *ModuleVersionRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsRevision = &VcsRevision{
+			r.VCSRevision = &VCSRevision{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -136,47 +125,11 @@ func (r *ModuleVersionRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ModuleVersionRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Module
-	if r.Module != nil && r.Module.ID != "" {
-		key := r.Module.Type + ":" + r.Module.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Module
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Module = &full
-			}
-		}
-	}
-	// Populate to-one relationship: VcsRevision
-	if r.VcsRevision != nil && r.VcsRevision.ID != "" {
-		key := r.VcsRevision.Type + ":" + r.VcsRevision.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VcsRevision
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsRevision = &full
-			}
-		}
-	}
+// ModuleVersionLinks holds the resource links for ModuleVersion (response only).
+type ModuleVersionLinks struct {
+	// The URL to download the tar.gz archive with module version source code.
+	Download *string `json:"download"`
+	Self     string  `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -194,27 +147,38 @@ func (r ModuleVersionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "module-versions"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ModuleVersionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ModuleVersionRequest) GetResourceType() string {
-	return "module-versions"
+	return json.Marshal(Alias(r))
 }
 
 // ModuleVersionAttributesRequest holds the attributes for ModuleVersion (request)
 type ModuleVersionAttributesRequest struct {
 	// Semantic Version.
-	Version *value.Value[string] `json:"version,omitempty"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }
 
 // ModuleVersionRelationshipsRequest holds the relationships for ModuleVersion (request)
 type ModuleVersionRelationshipsRequest struct {
 	// The module this version belongs to.
-	Module *value.Value[Module] `json:"module,omitempty"`
+	Module *value.Value[string] `json:"module,omitzero"` // ID of the related modules
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ModuleVersionRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Module.IsSet() {
+		rels["module"] = jsonapi.ToOne("modules", r.Module)
+	}
+	return json.Marshal(rels)
+}
+
+type ModuleVersionOutput struct {
+	Description string           `json:"description"`
+	Name        string           `json:"name"`
+	Sensitive   bool             `json:"sensitive"`
+	Value       *json.RawMessage `json:"value"`
+}
+
+type ModuleVersionResource struct {
+	Address string `json:"address"`
+	Type    string `json:"type"`
 }

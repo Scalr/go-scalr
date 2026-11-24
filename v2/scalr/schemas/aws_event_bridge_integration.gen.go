@@ -27,25 +27,13 @@ type AWSEventBridgeIntegration struct {
 	Type          string                                 `json:"type"`
 	Attributes    AWSEventBridgeIntegrationAttributes    `json:"attributes"`
 	Relationships AWSEventBridgeIntegrationRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AWSEventBridgeIntegration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AWSEventBridgeIntegration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "aws-event-bridge-integrations"
+	Links         *AWSEventBridgeIntegrationLinks        `json:"links,omitempty"`
 }
 
 // AWSEventBridgeIntegrationAttributes holds the attributes for AWSEventBridgeIntegration (response)
 type AWSEventBridgeIntegrationAttributes struct {
 	// The AWS account ID, 12 digits.
-	AwsAccountId string `json:"aws-account-id"`
+	AWSAccountID string `json:"aws-account-id"`
 	// Message from service that points to nature of a problem
 	ErrMessage *string `json:"err-message"`
 	// The name of the partner event source.
@@ -95,35 +83,9 @@ func (r *AWSEventBridgeIntegrationRelationships) UnmarshalJSON(data []byte) erro
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *AWSEventBridgeIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
+// AWSEventBridgeIntegrationLinks holds the resource links for AWSEventBridgeIntegration (response only).
+type AWSEventBridgeIntegrationLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -141,31 +103,26 @@ func (r AWSEventBridgeIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "aws-event-bridge-integrations"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AWSEventBridgeIntegrationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AWSEventBridgeIntegrationRequest) GetResourceType() string {
-	return "aws-event-bridge-integrations"
+	return json.Marshal(Alias(r))
 }
 
 // AWSEventBridgeIntegrationAttributesRequest holds the attributes for AWSEventBridgeIntegration (request)
 type AWSEventBridgeIntegrationAttributesRequest struct {
 	// The AWS account ID, 12 digits.
-	AwsAccountId *value.Value[string] `json:"aws-account-id,omitempty"`
+	AWSAccountID *value.Value[string] `json:"aws-account-id,omitzero"`
 	// Connection name
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The AWS region name.
-	Region *value.Value[string] `json:"region,omitempty"`
+	Region *value.Value[string] `json:"region,omitzero"`
 	// Status of integration.
-	Status *value.Value[AWSEventBridgeIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[AWSEventBridgeIntegrationStatus] `json:"status,omitzero"`
 }
 
 // AWSEventBridgeIntegrationRelationshipsRequest holds the relationships for AWSEventBridgeIntegration (request)
-type AWSEventBridgeIntegrationRelationshipsRequest struct {
+type AWSEventBridgeIntegrationRelationshipsRequest struct{}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r AWSEventBridgeIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

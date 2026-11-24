@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -27,19 +28,6 @@ type AgentPoolMTLSCertificate struct {
 	Type          string                                `json:"type"`
 	Attributes    AgentPoolMTLSCertificateAttributes    `json:"attributes"`
 	Relationships AgentPoolMTLSCertificateRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AgentPoolMTLSCertificate) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AgentPoolMTLSCertificate) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "agent-pool-mtls-certificates"
 }
 
 // AgentPoolMTLSCertificateAttributes holds the attributes for AgentPoolMTLSCertificate (response)
@@ -111,49 +99,6 @@ func (r *AgentPoolMTLSCertificateRelationships) UnmarshalJSON(data []byte) error
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *AgentPoolMTLSCertificateRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-one relationship: AgentPool
-	if r.AgentPool != nil && r.AgentPool.ID != "" {
-		key := r.AgentPool.Type + ":" + r.AgentPool.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full AgentPool
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.AgentPool = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // An mTLS client certificate issued for an agent pool. Each certificate is bound to an agent pool and account. Its SHA-256 fingerprint is checked during mTLS enforcement to determine whether an agent connection is accepted. (for requests)
 type AgentPoolMTLSCertificateRequest struct {
@@ -169,37 +114,39 @@ func (r AgentPoolMTLSCertificateRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "agent-pool-mtls-certificates"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AgentPoolMTLSCertificateRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AgentPoolMTLSCertificateRequest) GetResourceType() string {
-	return "agent-pool-mtls-certificates"
+	return json.Marshal(Alias(r))
 }
 
 // AgentPoolMTLSCertificateAttributesRequest holds the attributes for AgentPoolMTLSCertificate (request)
 type AgentPoolMTLSCertificateAttributesRequest struct {
 	// UTC datetime when the certificate was issued.
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 	// SHA-256 fingerprint of the certificate as a hex string.
-	Fingerprint *value.Value[string] `json:"fingerprint,omitempty"`
+	Fingerprint *value.Value[string] `json:"fingerprint,omitzero"`
 	// UTC datetime after which the certificate expires.
-	NotValidAfter *value.Value[time.Time] `json:"not-valid-after,omitempty"`
+	NotValidAfter *value.Value[time.Time] `json:"not-valid-after,omitzero"`
 	// Certificate serial number as a hexadecimal string.
-	SerialNumber *value.Value[string] `json:"serial-number,omitempty"`
+	SerialNumber *value.Value[string] `json:"serial-number,omitzero"`
 	// Certificate status: active, expired, or revoked.
-	Status *value.Value[AgentPoolMTLSCertificateStatus] `json:"status,omitempty"`
+	Status *value.Value[AgentPoolMTLSCertificateStatus] `json:"status,omitzero"`
 }
 
 // AgentPoolMTLSCertificateRelationshipsRequest holds the relationships for AgentPoolMTLSCertificate (request)
 type AgentPoolMTLSCertificateRelationshipsRequest struct {
 	// The account this certificate belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
 	// The agent pool this certificate belongs to.
-	AgentPool *value.Value[AgentPool] `json:"agent-pool,omitempty"`
+	AgentPool *value.Value[string] `json:"agent-pool,omitzero"` // ID of the related agent-pools
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r AgentPoolMTLSCertificateRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.AgentPool.IsSet() {
+		rels["agent-pool"] = jsonapi.ToOne("agent-pools", r.AgentPool)
+	}
+	return json.Marshal(rels)
 }

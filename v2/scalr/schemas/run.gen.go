@@ -6,7 +6,22 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
+)
+
+// RunAITool represents the type for RunAITool
+
+type RunAITool string
+
+// RunAITool constants
+const (
+	RunAIToolClaudeCode RunAITool = "claude-code"
+	RunAIToolCodex      RunAITool = "codex"
+	RunAIToolCopilot    RunAITool = "copilot"
+	RunAIToolCursor     RunAITool = "cursor"
+	RunAIToolGemini     RunAITool = "gemini"
+	RunAIToolOther      RunAITool = "other"
 )
 
 // RunActor represents the type for RunActor
@@ -15,11 +30,11 @@ type RunActor string
 
 // RunActor constants
 const (
+	RunActorAIAgent        RunActor = "ai-agent"
+	RunActorScalrSystem    RunActor = "scalr-system"
+	RunActorServiceAccount RunActor = "service-account"
 	RunActorUnknown        RunActor = "unknown"
 	RunActorUser           RunActor = "user"
-	RunActorServiceAccount RunActor = "service-account"
-	RunActorAiAgent        RunActor = "ai-agent"
-	RunActorScalrSystem    RunActor = "scalr-system"
 )
 
 // RunIacPlatform represents the type for RunIacPlatform
@@ -28,8 +43,8 @@ type RunIacPlatform string
 
 // RunIacPlatform constants
 const (
-	RunIacPlatformTerraform RunIacPlatform = "terraform"
 	RunIacPlatformOpentofu  RunIacPlatform = "opentofu"
+	RunIacPlatformTerraform RunIacPlatform = "terraform"
 )
 
 // RunStatus represents the type for RunStatus
@@ -38,34 +53,34 @@ type RunStatus string
 
 // RunStatus constants
 const (
-	RunStatusPending            RunStatus = "pending"
-	RunStatusPrePlanQueued      RunStatus = "pre_plan_queued"
-	RunStatusPrePlanRunning     RunStatus = "pre_plan_running"
-	RunStatusPrePlanFinished    RunStatus = "pre_plan_finished"
-	RunStatusPlanQueued         RunStatus = "plan_queued"
-	RunStatusPlanning           RunStatus = "planning"
-	RunStatusPlanned            RunStatus = "planned"
-	RunStatusConfirmed          RunStatus = "confirmed"
-	RunStatusDiscarded          RunStatus = "discarded"
-	RunStatusPlannedAndFinished RunStatus = "planned_and_finished"
-	RunStatusPlannedAndSaved    RunStatus = "planned_and_saved"
-	RunStatusPostPlanRunning    RunStatus = "post_plan_running"
-	RunStatusPostPlanFinished   RunStatus = "post_plan_finished"
-	RunStatusCostEstimating     RunStatus = "cost_estimating"
-	RunStatusCostEstimated      RunStatus = "cost_estimated"
-	RunStatusPolicyChecking     RunStatus = "policy_checking"
-	RunStatusPolicyOverride     RunStatus = "policy_override"
-	RunStatusPolicyChecked      RunStatus = "policy_checked"
-	RunStatusPreApplyQueued     RunStatus = "pre_apply_queued"
-	RunStatusPreApplyRunning    RunStatus = "pre_apply_running"
-	RunStatusPreApplyFinished   RunStatus = "pre_apply_finished"
+	RunStatusApplied            RunStatus = "applied"
 	RunStatusApplyQueued        RunStatus = "apply_queued"
 	RunStatusApplying           RunStatus = "applying"
-	RunStatusApplied            RunStatus = "applied"
-	RunStatusPostApplyRunning   RunStatus = "post_apply_running"
-	RunStatusPostApplyFinished  RunStatus = "post_apply_finished"
-	RunStatusErrored            RunStatus = "errored"
 	RunStatusCanceled           RunStatus = "canceled"
+	RunStatusConfirmed          RunStatus = "confirmed"
+	RunStatusCostEstimated      RunStatus = "cost_estimated"
+	RunStatusCostEstimating     RunStatus = "cost_estimating"
+	RunStatusDiscarded          RunStatus = "discarded"
+	RunStatusErrored            RunStatus = "errored"
+	RunStatusPending            RunStatus = "pending"
+	RunStatusPlanQueued         RunStatus = "plan_queued"
+	RunStatusPlanned            RunStatus = "planned"
+	RunStatusPlannedAndFinished RunStatus = "planned_and_finished"
+	RunStatusPlannedAndSaved    RunStatus = "planned_and_saved"
+	RunStatusPlanning           RunStatus = "planning"
+	RunStatusPolicyChecked      RunStatus = "policy_checked"
+	RunStatusPolicyChecking     RunStatus = "policy_checking"
+	RunStatusPolicyOverride     RunStatus = "policy_override"
+	RunStatusPostApplyFinished  RunStatus = "post_apply_finished"
+	RunStatusPostApplyRunning   RunStatus = "post_apply_running"
+	RunStatusPostPlanFinished   RunStatus = "post_plan_finished"
+	RunStatusPostPlanRunning    RunStatus = "post_plan_running"
+	RunStatusPreApplyFinished   RunStatus = "pre_apply_finished"
+	RunStatusPreApplyQueued     RunStatus = "pre_apply_queued"
+	RunStatusPreApplyRunning    RunStatus = "pre_apply_running"
+	RunStatusPrePlanFinished    RunStatus = "pre_plan_finished"
+	RunStatusPrePlanQueued      RunStatus = "pre_plan_queued"
+	RunStatusPrePlanRunning     RunStatus = "pre_plan_running"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -75,23 +90,15 @@ type Run struct {
 	Type          string           `json:"type"`
 	Attributes    RunAttributes    `json:"attributes"`
 	Relationships RunRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Run) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Run) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "runs"
+	Links         *RunLinks        `json:"links,omitempty"`
 }
 
 // RunAttributes holds the attributes for Run (response)
 type RunAttributes struct {
+	// Whether the commit messages of the run's VCS revision carry the markers of AI coding tools, such as a `Co-authored-by` trailer of an AI tool. Scalr detects the markers when it receives the commits and copies the result to the run when the run is created. `null` when unknown, for example when the run has no VCS revision, or Scalr could not list all its commits and found no markers in the listed ones. Commit authors write these markers themselves, so the value is informational, not a security control.
+	AIAssisted *bool `json:"ai-assisted"`
+	// The AI coding tools whose markers the commit messages of the run's VCS revision carry, in a fixed order. Empty unless `ai-assisted` is `true`. If Scalr could only read part of the commit range, this list may be incomplete. Commit authors write these markers themselves.
+	AITools []RunAITool `json:"ai-tools"`
 	// The category of the principal that created the run, determined by Scalr from the request credentials and client headers. The identity itself is the `created-by` relationship.
 	Actor RunActor `json:"actor"`
 	// The UTC datetime at which the Apply should be queued.
@@ -107,13 +114,13 @@ type RunAttributes struct {
 	// The IaC platform for the run.
 	IacPlatform RunIacPlatform `json:"iac-platform"`
 	// Terraform input variables that were passed into the workspace.
-	Inputs *[]map[string]interface{} `json:"inputs"`
+	Inputs *[]RunInput `json:"inputs"`
 	// Indicates if this run is a destroy that will destroy all provisioned infrastructure in the current state.
 	IsDestroy bool `json:"is-destroy"`
 	IsDry     bool `json:"is-dry"`
 	// Specifies the explanation message to associate with the run.
-	Message     *string                `json:"message"`
-	Permissions map[string]interface{} `json:"permissions"`
+	Message     *string        `json:"message"`
+	Permissions map[string]any `json:"permissions"`
 	// The UTC datetime at which the Plan should be queued.
 	PlanAt          *time.Time `json:"plan-at"`
 	PositionInQueue *int       `json:"position-in-queue"`
@@ -126,15 +133,15 @@ type RunAttributes struct {
 	// The run is a saved plan run that stops at planned_and_saved status.
 	SavePlan *bool `json:"save-plan"`
 	// The origin of the run.
-	Source interface{} `json:"source"`
+	Source string `json:"source"`
 	// The Run's current status. Initial status: * `pending` - The initial status of a run once it has been created. Scalr processes each workspace's runs in the order they were queued, and a run remains pending until every run before it has completed. The exception are Runs having `is-dry: true`. Such runs don't modify a workspace's state, and could run in a parallel until the account's runs quota limit. Plan stage: * `plan_queued` - The plan is queued and waiting for capacity/and or quota to be available. * `planning` - Scalr is currently running `terraform plan`. * `planned` - `terraform plan` has finished. Scalr proceeds to any configured post-plan, cost-estimate, or policy-check stage. If no later stage remains and apply requires manual approval, the run waits in this state for confirmation. * `planned_and_saved` - `terraform plan` has finished and the run waits for apply with the saved plan to be confirmed. * `confirmed` - Run has been confirmed to apply. Post-plan run tasks stage (optional): * `post_plan_running` - Scalr is currently executing the post-plan run tasks (e.g. the Wiz scan). * `post_plan_finished` - The post-plan run tasks have finished. Scalr proceeds to cost estimation or policy checks when configured. Otherwise, an apply that requires manual approval waits in this state for confirmation. Cost estimate stage (optional): * `cost_estimating` - Scalr is currently calculating the cost estimate for the plan. * `cost_estimated` - The cost estimation stage has finished. Policy check stage (optional): * `policy_checking` - Scalr is currently checking the plan against the environment's policies. * `policy_checked` - The policy check succeeded, and Policy Engine will allow an apply to proceed. Scalr sometimes pauses in this state, depending on workspace settings. * `policy_override` - The policy check finished, but at least one `soft-mandatory` policy failed, so an apply cannot proceed without approval from a user having `policy-checks:override` permission. The run pauses in this state. Apply stage: * `apply_queued` - The apply is queued and waiting for capacity/and or quota to be available. * `applying` - Scalr is currently running `terraform apply`. * `applied` - Scalr has successfully finished applying. Ending statuses: * `planned_and_finished` - The plan pipeline and all configured post-plan stages have finished, and no apply is required. This is the final state for plan-only runs and runs without changes. * `planned_and_saved` - Saved plan run's plan has finished and is awaiting confirmation. The plan can be applied later using UI/API or terraform apply with the saved plan file. * `errored` - The run has finished with an error. The attribute `error-message` has the details. * `discarded` - A user chose not to continue this run from a confirmation state * `canceled` - A user interrupted the run from any active stage.
 	Status RunStatus `json:"status"`
 	// Timestamps of transition to prior and current statuses.
-	StatusTimestamps map[string]interface{} `json:"status-timestamps"`
+	StatusTimestamps map[string]time.Time `json:"status-timestamps"`
 	// If non-empty, requests that Terraform should create a plan including actions only for the given objects (specified using resource address syntax) and the objects they depend on.
 	TargetAddrs *[]string `json:"target-addrs"`
 	// Run scope variables.
-	Variables *[]map[string]interface{} `json:"variables"`
+	Variables *[]RunVariable `json:"variables"`
 }
 
 // RunRelationships holds the relationships for Run (response)
@@ -161,7 +168,7 @@ type RunRelationships struct {
 	StatusTransitions []*StatusTransition `json:"status-transitions"`
 	Tags              []*Tag              `json:"tags"`
 	// Relation to the Git commit information, when the run's `configuration-version` source is `vcs`
-	VcsRevision *VcsRevision `json:"vcs-revision"`
+	VCSRevision *VCSRevision `json:"vcs-revision"`
 	// The workspace this Run belongs to.
 	Workspace *Workspace `json:"workspace"`
 }
@@ -396,7 +403,7 @@ func (r *RunRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsRevision = &VcsRevision{
+			r.VCSRevision = &VCSRevision{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -423,195 +430,9 @@ func (r *RunRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *RunRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Apply
-	if r.Apply != nil && r.Apply.ID != "" {
-		key := r.Apply.Type + ":" + r.Apply.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Apply
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Apply = &full
-			}
-		}
-	}
-	// Populate to-one relationship: ConfigurationVersion
-	if r.ConfigurationVersion != nil && r.ConfigurationVersion.ID != "" {
-		key := r.ConfigurationVersion.Type + ":" + r.ConfigurationVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ConfigurationVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ConfigurationVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: CostEstimate
-	if r.CostEstimate != nil && r.CostEstimate.ID != "" {
-		key := r.CostEstimate.Type + ":" + r.CostEstimate.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full CostEstimate
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.CostEstimate = &full
-			}
-		}
-	}
-	// Populate to-one relationship: CreatedBy
-	if r.CreatedBy != nil && r.CreatedBy.ID != "" {
-		key := r.CreatedBy.Type + ":" + r.CreatedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.CreatedBy = &full
-			}
-		}
-	}
-	// Populate to-one relationship: CreatedByRun
-	if r.CreatedByRun != nil && r.CreatedByRun.ID != "" {
-		key := r.CreatedByRun.Type + ":" + r.CreatedByRun.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.CreatedByRun = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Plan
-	if r.Plan != nil && r.Plan.ID != "" {
-		key := r.Plan.Type + ":" + r.Plan.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Plan
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Plan = &full
-			}
-		}
-	}
-	// Populate to-many relationship: PolicyChecks
-	if r.PolicyChecks != nil {
-		for i, resource := range r.PolicyChecks {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full PolicyCheck
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.PolicyChecks[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: StateVersions
-	if r.StateVersions != nil {
-		for i, resource := range r.StateVersions {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full StateVersion
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.StateVersions[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: StatusTransitions
-	if r.StatusTransitions != nil {
-		for i, resource := range r.StatusTransitions {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full StatusTransition
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.StatusTransitions[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Tags
-	if r.Tags != nil {
-		for i, resource := range r.Tags {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Tag
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Tags[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: VcsRevision
-	if r.VcsRevision != nil && r.VcsRevision.ID != "" {
-		key := r.VcsRevision.Type + ":" + r.VcsRevision.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VcsRevision
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsRevision = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Workspace
-	if r.Workspace != nil && r.Workspace.ID != "" {
-		key := r.Workspace.Type + ":" + r.Workspace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Workspace = &full
-			}
-		}
-	}
+// RunLinks holds the resource links for Run (response only).
+type RunLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -629,54 +450,110 @@ func (r RunRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "runs"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r RunRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r RunRequest) GetResourceType() string {
-	return "runs"
+	return json.Marshal(Alias(r))
 }
 
 // RunAttributesRequest holds the attributes for Run (request)
 type RunAttributesRequest struct {
 	// Indicates whether `terraform apply` should automatically run when terraform plan ends without error. Defaults to the current Auto Apply setting in the workspace. Auto-apply will be disallowed as a safety restriction if the workspace's current state version originates from an open Pull Request and the branch of this Pull Request is different from the branch of the run's configuration version. This prevents automatic applies when the current state is potentially based on unmerged code.
-	AutoApply *value.Value[bool] `json:"auto-apply,omitempty"`
+	AutoApply *value.Value[bool] `json:"auto-apply,omitzero"`
 	// Terraform input variables that were passed into the workspace.
-	Inputs *value.Value[[]map[string]interface{}] `json:"inputs,omitempty"`
+	Inputs *value.Value[[]RunInputRequest] `json:"inputs,omitzero"`
 	// Indicates if this run is a destroy that will destroy all provisioned infrastructure in the current state.
-	IsDestroy *value.Value[bool] `json:"is-destroy,omitempty"`
-	IsDry     *value.Value[bool] `json:"is-dry,omitempty"`
+	IsDestroy *value.Value[bool] `json:"is-destroy,omitzero"`
+	IsDry     *value.Value[bool] `json:"is-dry,omitzero"`
 	// Specifies the explanation message to associate with the run.
-	Message *value.Value[string] `json:"message,omitempty"`
+	Message *value.Value[string] `json:"message,omitzero"`
 	// The UTC datetime at which the Plan should be queued.
-	PlanAt *value.Value[time.Time] `json:"plan-at,omitempty"`
+	PlanAt *value.Value[time.Time] `json:"plan-at,omitzero"`
 	// Specifies whether or not to refresh the state before a plan.
-	Refresh *value.Value[bool] `json:"refresh,omitempty"`
+	Refresh *value.Value[bool] `json:"refresh,omitzero"`
 	// Specifies whether this run should use the refresh-only plan mode.
-	RefreshOnly *value.Value[bool] `json:"refresh-only,omitempty"`
+	RefreshOnly *value.Value[bool] `json:"refresh-only,omitzero"`
 	// Specifies an optional list of resource addresses to force replacement of a particular resource. If the plan would've normally produced an update or no-op action for this instance, Terraform will plan to replace it instead.
-	ReplaceAddrs *value.Value[[]string] `json:"replace-addrs,omitempty"`
+	ReplaceAddrs *value.Value[[]string] `json:"replace-addrs,omitzero"`
 	// The run is a saved plan run that stops at planned_and_saved status.
-	SavePlan *value.Value[bool] `json:"save-plan,omitempty"`
+	SavePlan *value.Value[bool] `json:"save-plan,omitzero"`
 	// The origin of the run.
-	Source *value.Value[interface{}] `json:"source,omitempty"`
+	Source *value.Value[string] `json:"source,omitzero"`
 	// If non-empty, requests that Terraform should create a plan including actions only for the given objects (specified using resource address syntax) and the objects they depend on.
-	TargetAddrs *value.Value[[]string] `json:"target-addrs,omitempty"`
+	TargetAddrs *value.Value[[]string] `json:"target-addrs,omitzero"`
 	// Run scope variables.
-	Variables *value.Value[[]map[string]interface{}] `json:"variables,omitempty"`
+	Variables *value.Value[[]RunVariableRequest] `json:"variables,omitzero"`
 }
 
 // RunRelationshipsRequest holds the relationships for Run (request)
 type RunRelationshipsRequest struct {
 	// The Run's configuration version.
-	ConfigurationVersion *value.Value[ConfigurationVersion] `json:"configuration-version,omitempty"`
+	ConfigurationVersion *value.Value[string] `json:"configuration-version,omitzero"` // ID of the related configuration-versions
 	// Upstream Run that has triggered this run.
-	CreatedByRun *value.Value[Run] `json:"created-by-run,omitempty"`
+	CreatedByRun *value.Value[string] `json:"created-by-run,omitzero"` // ID of the related runs
 	// The workspace this Run belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[string] `json:"workspace,omitzero"` // ID of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r RunRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.ConfigurationVersion.IsSet() {
+		rels["configuration-version"] = jsonapi.ToOne("configuration-versions", r.ConfigurationVersion)
+	}
+	if r.CreatedByRun.IsSet() {
+		rels["created-by-run"] = jsonapi.ToOne("runs", r.CreatedByRun)
+	}
+	if r.Workspace.IsSet() {
+		rels["workspace"] = jsonapi.ToOne("workspaces", r.Workspace)
+	}
+	return json.Marshal(rels)
+}
+
+type RunInput struct {
+	Description string           `json:"description"`
+	Name        string           `json:"name"`
+	Sensitive   bool             `json:"sensitive"`
+	Value       *json.RawMessage `json:"value"`
+}
+
+// RunVariableCategory represents the type for RunVariableCategory
+// * `terraform` - Values to be passed to terraform input variables of the same name. * `env` - shell environment variables. They will be injected via `export` during a terraform run.
+type RunVariableCategory string
+
+// RunVariableCategory constants
+const (
+	RunVariableCategoryEnv       RunVariableCategory = "env"
+	RunVariableCategoryShell     RunVariableCategory = "shell"
+	RunVariableCategoryTerraform RunVariableCategory = "terraform"
+)
+
+type RunVariable struct {
+	// * `terraform` - Values to be passed to terraform input variables of the same name. * `env` - shell environment variables. They will be injected via `export` during a terraform run.
+	Category RunVariableCategory `json:"category"`
+	// Indicates whether the value of the variable is a string of HCL code.
+	Hcl bool `json:"hcl"`
+	// Variable name. Must correspond to the name of a Terraform input variable in the configuration if category is terraform.
+	Key string `json:"key"`
+	// Indicates whether the value is sensitive. When set to `true` then the variable is not visible after being written.
+	Sensitive bool `json:"sensitive"`
+	// Variable value. Not visible if sensitive: true is enabled
+	Value *string `json:"value"`
+}
+
+type RunInputRequest struct {
+	Description *value.Value[string]          `json:"description,omitzero"`
+	Name        *value.Value[string]          `json:"name,omitzero"`
+	Sensitive   *value.Value[bool]            `json:"sensitive,omitzero"`
+	Value       *value.Value[json.RawMessage] `json:"value,omitzero"`
+}
+
+type RunVariableRequest struct {
+	// * `terraform` - Values to be passed to terraform input variables of the same name. * `env` - shell environment variables. They will be injected via `export` during a terraform run.
+	Category *value.Value[RunVariableCategory] `json:"category,omitzero"`
+	// Indicates whether the value of the variable is a string of HCL code.
+	Hcl *value.Value[bool] `json:"hcl,omitzero"`
+	// Variable name. Must correspond to the name of a Terraform input variable in the configuration if category is terraform.
+	Key *value.Value[string] `json:"key,omitzero"`
+	// Indicates whether the value is sensitive. When set to `true` then the variable is not visible after being written.
+	Sensitive *value.Value[bool] `json:"sensitive,omitzero"`
+	// Variable value. Not visible if sensitive: true is enabled
+	Value *value.Value[string] `json:"value,omitzero"`
 }

@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -26,19 +27,7 @@ type RunScheduleRule struct {
 	Type          string                       `json:"type"`
 	Attributes    RunScheduleRuleAttributes    `json:"attributes"`
 	Relationships RunScheduleRuleRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r RunScheduleRule) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r RunScheduleRule) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "run-schedule-rules"
+	Links         *RunScheduleRuleLinks        `json:"links,omitempty"`
 }
 
 // RunScheduleRuleAttributes holds the attributes for RunScheduleRule (response)
@@ -84,35 +73,9 @@ func (r *RunScheduleRuleRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *RunScheduleRuleRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Workspace
-	if r.Workspace != nil && r.Workspace.ID != "" {
-		key := r.Workspace.Type + ":" + r.Workspace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Workspace = &full
-			}
-		}
-	}
+// RunScheduleRuleLinks holds the resource links for RunScheduleRule (response only).
+type RunScheduleRuleLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -130,29 +93,28 @@ func (r RunScheduleRuleRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "run-schedule-rules"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r RunScheduleRuleRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r RunScheduleRuleRequest) GetResourceType() string {
-	return "run-schedule-rules"
+	return json.Marshal(Alias(r))
 }
 
 // RunScheduleRuleAttributesRequest holds the attributes for RunScheduleRule (request)
 type RunScheduleRuleAttributesRequest struct {
 	// Cron expression for scheduled runs. Time should be in UTC.
-	Schedule *value.Value[string] `json:"schedule,omitempty"`
+	Schedule *value.Value[string] `json:"schedule,omitzero"`
 	// Mode of the scheduled run.
-	ScheduleMode *value.Value[RunScheduleRuleScheduleMode] `json:"schedule-mode,omitempty"`
+	ScheduleMode *value.Value[RunScheduleRuleScheduleMode] `json:"schedule-mode,omitzero"`
 }
 
 // RunScheduleRuleRelationshipsRequest holds the relationships for RunScheduleRule (request)
 type RunScheduleRuleRelationshipsRequest struct {
 	// Workspace in which new runs will be created.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[string] `json:"workspace,omitzero"` // ID of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r RunScheduleRuleRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Workspace.IsSet() {
+		rels["workspace"] = jsonapi.ToOne("workspaces", r.Workspace)
+	}
+	return json.Marshal(rels)
 }

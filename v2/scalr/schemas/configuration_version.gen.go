@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -27,19 +28,7 @@ type ConfigurationVersion struct {
 	Type          string                            `json:"type"`
 	Attributes    ConfigurationVersionAttributes    `json:"attributes"`
 	Relationships ConfigurationVersionRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ConfigurationVersion) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ConfigurationVersion) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "configuration-versions"
+	Links         *ConfigurationVersionLinks        `json:"links,omitempty"`
 }
 
 // ConfigurationVersionAttributes holds the attributes for ConfigurationVersion (response)
@@ -51,7 +40,7 @@ type ConfigurationVersionAttributes struct {
 	// This field contains the error description, when this configuration version's status is `errored`.
 	ErrorMessage *string `json:"error-message"`
 	// The input variables definitions. Example: ```js [ { "description": "The name of the CloudSQL database.", "name": "cloudsql_database", "type": "string" }, {"...": ""..."} ] ```
-	Inputs []interface{} `json:"inputs"`
+	Inputs []json.RawMessage `json:"inputs"`
 	// Indicates the configuration version can only be used to perform dry runs that comprise the plan, cost estimation (if enabled) and policy checks. With this set to `true` the configuration cannot be used for an apply and never requires confirmation.
 	IsDry bool `json:"is-dry"`
 	// A blob size in bytes.
@@ -61,13 +50,13 @@ type ConfigurationVersionAttributes struct {
 	// The Configuration version's current status. * `pending` - waiting for the configuration files to upload. * `uploaded` - upload successful. At this point if the `auto-queue-runs: true` the new run should be `queued`. * `errored` - uploaded files post processing failed. Attribute `error-message` contains the details.
 	Status ConfigurationVersionStatus `json:"status"`
 	// Date/Time of transition to each status that has occurred.
-	StatusTimestamps map[string]interface{} `json:"status-timestamps"`
+	StatusTimestamps map[string]time.Time `json:"status-timestamps"`
 }
 
 // ConfigurationVersionRelationships holds the relationships for ConfigurationVersion (response)
 type ConfigurationVersionRelationships struct {
 	// When configuration version was uploaded from a VCS, this relation points to the Git commit information
-	VcsRevision *VcsRevision `json:"vcs-revision"`
+	VCSRevision *VCSRevision `json:"vcs-revision"`
 	// The workspace the configuration version belongs to.
 	Workspace *Workspace `json:"workspace"`
 }
@@ -92,7 +81,7 @@ func (r *ConfigurationVersionRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsRevision = &VcsRevision{
+			r.VCSRevision = &VCSRevision{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -119,47 +108,11 @@ func (r *ConfigurationVersionRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ConfigurationVersionRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: VcsRevision
-	if r.VcsRevision != nil && r.VcsRevision.ID != "" {
-		key := r.VcsRevision.Type + ":" + r.VcsRevision.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VcsRevision
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsRevision = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Workspace
-	if r.Workspace != nil && r.Workspace.ID != "" {
-		key := r.Workspace.Type + ":" + r.Workspace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Workspace = &full
-			}
-		}
-	}
+// ConfigurationVersionLinks holds the resource links for ConfigurationVersion (response only).
+type ConfigurationVersionLinks struct {
+	Self string `json:"self"`
+	// URL for terraform configuration templates upload, that could be used to `PUT` a tar.gz archive of a local workspace directory. Available only in the create `configuration-versions` response.
+	Upload *string `json:"upload"`
 }
 
 // Request version - used when marshalling for API requests
@@ -177,29 +130,28 @@ func (r ConfigurationVersionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "configuration-versions"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ConfigurationVersionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ConfigurationVersionRequest) GetResourceType() string {
-	return "configuration-versions"
+	return json.Marshal(Alias(r))
 }
 
 // ConfigurationVersionAttributesRequest holds the attributes for ConfigurationVersion (request)
 type ConfigurationVersionAttributesRequest struct {
 	// Indicates if a run should automatically be queued when the configuration has been uploaded.
-	AutoQueueRuns *value.Value[bool] `json:"auto-queue-runs,omitempty"`
+	AutoQueueRuns *value.Value[bool] `json:"auto-queue-runs,omitzero"`
 	// Indicates the configuration version can only be used to perform dry runs that comprise the plan, cost estimation (if enabled) and policy checks. With this set to `true` the configuration cannot be used for an apply and never requires confirmation.
-	IsDry *value.Value[bool] `json:"is-dry,omitempty"`
+	IsDry *value.Value[bool] `json:"is-dry,omitzero"`
 }
 
 // ConfigurationVersionRelationshipsRequest holds the relationships for ConfigurationVersion (request)
 type ConfigurationVersionRelationshipsRequest struct {
 	// The workspace the configuration version belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[string] `json:"workspace,omitzero"` // ID of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ConfigurationVersionRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Workspace.IsSet() {
+		rels["workspace"] = jsonapi.ToOne("workspaces", r.Workspace)
+	}
+	return json.Marshal(rels)
 }
