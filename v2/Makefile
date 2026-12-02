@@ -1,13 +1,17 @@
 .PHONY: build generate test lint
 
+spec_path := taco/openapi/openapi-public.yml
+OPENAPI_SPEC ?= $(firstword $(wildcard ../../scalr/$(spec_path) ../../fatmouse/$(spec_path)))
+
 build: ## Build the generator
 	@echo "Building generator..."
 	@go build -o bin/scalr-gen ./cmd/scalr-gen
 	@echo "✓ Built bin/scalr-gen"
 
 generate: ## Generate public API client from OpenAPI spec
+	$(if $(OPENAPI_SPEC),,$(error Set OPENAPI_SPEC to the path of openapi-public.yml))
 	@go run ./cmd/scalr-gen \
-		--spec=../../fatmouse/taco/openapi/openapi-public.yml \
+		--spec="$(OPENAPI_SPEC)" \
 		--package=scalr
 
 test: ## Run tests
