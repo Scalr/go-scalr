@@ -13,7 +13,7 @@ repos:
     rev: v6.0.0
     hooks:
       # Go files are covered by the formatters. openapi-public.yml is a verbatim copy of the
-      # fatmouse spec: releases match it byte for byte.
+      # Scalr API spec: releases match it byte for byte.
       - id: trailing-whitespace
         args: [--markdown-linebreak-ext=md]
         exclude: \.go$|^v2/openapi-public\.yml$

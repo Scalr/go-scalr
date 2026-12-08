@@ -2,7 +2,7 @@
 
 # make generate regenerates the client from the committed openapi-public.yml. To take a new spec,
 # point SPEC_PATH at it; it replaces openapi-public.yml once the client generated from it compiles:
-#   make generate SPEC_PATH=../../fatmouse/taco/openapi/openapi-public.yml
+#   make generate SPEC_PATH=../../scalr/taco/openapi/openapi-public.yml
 SPEC_PATH ?=
 
 GOLANGCI_LINT_VERSION := v2.15.0
