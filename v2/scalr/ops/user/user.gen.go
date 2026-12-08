@@ -50,7 +50,7 @@ func (c *Client) createRaw(ctx context.Context, req *schemas.CreateUserRequest, 
 	return httpResp, nil
 }
 
-// Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) user owned by the account from the request hostname. The admin API accepts an explicit account instead. To grant access, invite the user through /accounts/:id/actions/invite.
+// Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) user owned by the account from the request hostname. The admin API requires an explicit account instead. To grant access, invite the user through /accounts/:id/actions/invite.
 func (c *Client) Create(ctx context.Context, req *schemas.CreateUserRequest, opts *CreateOptions) (*schemas.CreateUser, error) {
 	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
@@ -359,9 +359,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 
 // ListOptions holds the optional parameters of List. A nil value is valid.
 type ListOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []ListInclude
@@ -519,9 +519,9 @@ func (c *Client) ListAccountUsersPage(ctx context.Context, opts *ListAccountUser
 type ListAccountUsersOptions struct {
 	// Query string
 	Query string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []ListAccountUsersSort

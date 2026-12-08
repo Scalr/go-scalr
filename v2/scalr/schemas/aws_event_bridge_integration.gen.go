@@ -8,6 +8,16 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
+// AWSEventBridgeIntegrationEvent represents the type for AWSEventBridgeIntegrationEvent
+
+type AWSEventBridgeIntegrationEvent string
+
+// AWSEventBridgeIntegrationEvent constants
+const (
+	AWSEventBridgeIntegrationEventDriftDetected AWSEventBridgeIntegrationEvent = "DriftDetected"
+	AWSEventBridgeIntegrationEventRunExecuted   AWSEventBridgeIntegrationEvent = "RunExecuted"
+)
+
 // AWSEventBridgeIntegrationStatus represents the type for AWSEventBridgeIntegrationStatus
 // Status of integration.
 type AWSEventBridgeIntegrationStatus string
@@ -40,6 +50,8 @@ type AWSEventBridgeIntegrationAttributes struct {
 	EventSource string `json:"event-source"`
 	// The ARN of the partner event source.
 	EventSourceArn string `json:"event-source-arn"`
+	// The run and drift events to post to the event bus, named after the `detail-type` of the posted event. Defaults to `RunExecuted` when omitted on creation. `RunExecuted` also covers `RunPolicyOverrideNeeded`, which a run posts when it stops for a policy override. Audit log, workspace source change and module test events are always posted and ignore this list.
+	Events []AWSEventBridgeIntegrationEvent `json:"events"`
 	// Connection name
 	Name string `json:"name"`
 	// The AWS region name.
@@ -110,6 +122,8 @@ func (r AWSEventBridgeIntegrationRequest) MarshalJSON() ([]byte, error) {
 type AWSEventBridgeIntegrationAttributesRequest struct {
 	// The AWS account ID, 12 digits.
 	AWSAccountID *value.Value[string] `json:"aws-account-id,omitzero"`
+	// The run and drift events to post to the event bus, named after the `detail-type` of the posted event. Defaults to `RunExecuted` when omitted on creation. `RunExecuted` also covers `RunPolicyOverrideNeeded`, which a run posts when it stops for a policy override. Audit log, workspace source change and module test events are always posted and ignore this list.
+	Events *value.Value[[]AWSEventBridgeIntegrationEvent] `json:"events,omitzero"`
 	// Connection name
 	Name *value.Value[string] `json:"name,omitzero"`
 	// The AWS region name.

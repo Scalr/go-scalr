@@ -349,9 +349,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 
 // ListOptions holds the optional parameters of List. A nil value is valid.
 type ListOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []ListSort
@@ -491,9 +491,9 @@ func (c *Client) ListTagsPage(ctx context.Context, providerConfiguration string,
 
 // ListTagsOptions holds the optional parameters of ListTags. A nil value is valid.
 type ListTagsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 }
 
@@ -593,9 +593,9 @@ func (c *Client) ListWorkspaceUsagePage(ctx context.Context, providerConfigurati
 
 // ListWorkspaceUsageOptions holds the optional parameters of ListWorkspaceUsage. A nil value is valid.
 type ListWorkspaceUsageOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []ListWorkspaceUsageSort

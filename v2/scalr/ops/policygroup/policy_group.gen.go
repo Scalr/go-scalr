@@ -371,9 +371,9 @@ type ListOptions struct {
 	Query string
 	// The comma-separated list of attributes.
 	Sort []ListSort
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
 	Fields map[string][]string
@@ -542,9 +542,9 @@ type ListPullRequestPolicyCheckResultsOptions struct {
 	Query string
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []ListPullRequestPolicyCheckResultsSort

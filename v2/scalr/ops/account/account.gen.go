@@ -316,9 +316,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 
 // ListOptions holds the optional parameters of List. A nil value is valid.
 type ListOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []ListInclude
@@ -432,9 +432,9 @@ func (c *Client) ListSSOBypassUsersPage(ctx context.Context, account string, opt
 
 // ListSSOBypassUsersOptions holds the optional parameters of ListSSOBypassUsers. A nil value is valid.
 type ListSSOBypassUsersOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 }
 

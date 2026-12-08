@@ -127,9 +127,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 type ListOptions struct {
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
-	// Page number.
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size.
+	// The maximum number of items to return per page.
 	PageSize int
 	// Query by token and user email
 	Query string

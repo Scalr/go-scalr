@@ -485,9 +485,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 
 // ListOptions holds the optional parameters of List. A nil value is valid.
 type ListOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// Query string, search by id, name.
 	Query string
@@ -662,9 +662,9 @@ func (c *Client) ListDriftedWorkspacesPage(ctx context.Context, environment stri
 type ListDriftedWorkspacesOptions struct {
 	// The search string. Supports search by workspace id or workspace name.
 	Query string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes. `status` sorts by priority: `awaiting_manual_action` and `errored` first, `no_drift_detected` last. Ties are ordered by workspace name.
 	Sort []ListDriftedWorkspacesSort
@@ -782,9 +782,9 @@ func (c *Client) ListFederatedPage(ctx context.Context, environment string, opts
 
 // ListFederatedOptions holds the optional parameters of ListFederated. A nil value is valid.
 type ListFederatedOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 }
 
@@ -875,9 +875,9 @@ func (c *Client) ListTagsPage(ctx context.Context, environment string, opts *Lis
 
 // ListTagsOptions holds the optional parameters of ListTags. A nil value is valid.
 type ListTagsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 }
 

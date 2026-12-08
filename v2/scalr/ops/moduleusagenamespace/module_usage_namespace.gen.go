@@ -129,9 +129,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 type ListOptions struct {
 	// The search string. Supports search by module source, namespace name or ID.
 	Query string
-	// Page number.
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size.
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []ListSort

@@ -522,6 +522,9 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response
 		if opts.Filter.AgentPool != "" {
 			params.Set("filter[agent-pool]", opts.Filter.AgentPool)
 		}
+		if opts.Filter.ConfigurationSource != "" {
+			params.Set("filter[configuration-source]", opts.Filter.ConfigurationSource)
+		}
 		if opts.Filter.CreatedBy != "" {
 			params.Set("filter[created-by]", opts.Filter.CreatedBy)
 		}
@@ -554,6 +557,12 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response
 		}
 		if opts.Filter.HasResources != "" {
 			params.Set("filter[has-resources]", opts.Filter.HasResources)
+		}
+		if opts.Filter.IacPlatform != "" {
+			params.Set("filter[iac-platform]", opts.Filter.IacPlatform)
+		}
+		if opts.Filter.IacVersionNotAllowed != nil {
+			params.Set("filter[iac-version-not-allowed]", strconv.FormatBool(*opts.Filter.IacVersionNotAllowed))
 		}
 		if opts.Filter.Name != "" {
 			params.Set("filter[name]", opts.Filter.Name)
@@ -672,9 +681,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 
 // ListOptions holds the optional parameters of List. A nil value is valid.
 type ListOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// Query string, search by id, name.
 	Query string
@@ -696,6 +705,8 @@ type ListFilter struct {
 	Account string
 	// AgentPool sets filter[agent-pool]. The ID(s) of the Agent Pool.
 	AgentPool string
+	// ConfigurationSource sets filter[configuration-source]. Filter workspaces by the type of the configuration source: `vcs`, `module` or `cli`.
+	ConfigurationSource string
 	// CreatedBy sets filter[created-by]. The ID of the User who created this workspace
 	CreatedBy string
 	// DeletionProtectionEnabled sets filter[deletion-protection-enabled]. Deletion protection enabled filter
@@ -718,6 +729,10 @@ type ListFilter struct {
 	FederatedToEnv string
 	// HasResources sets filter[has-resources]. Has resources filter
 	HasResources string
+	// IacPlatform sets filter[iac-platform]. The IaC platform of the workspace
+	IacPlatform string
+	// IacVersionNotAllowed sets filter[iac-version-not-allowed]. Filter workspaces by the allowed IaC version range of the account. Set to 'true' to show only workspaces on a version outside the range, 'false' to exclude them.
+	IacVersionNotAllowed *bool
 	// Name sets filter[name]. Workspace name
 	Name string
 	// ProviderConfiguration sets filter[provider-configuration]. The ID of the Provider configuration.
@@ -933,9 +948,9 @@ func (c *Client) ListRemoteStateConsumersPage(ctx context.Context, workspace str
 
 // ListRemoteStateConsumersOptions holds the optional parameters of ListRemoteStateConsumers. A nil value is valid.
 type ListRemoteStateConsumersOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 }
 
@@ -1026,9 +1041,9 @@ func (c *Client) ListTagsPage(ctx context.Context, workspace string, opts *ListT
 
 // ListTagsOptions holds the optional parameters of ListTags. A nil value is valid.
 type ListTagsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 }
 
@@ -1119,9 +1134,9 @@ func (c *Client) ListVariableSetsPage(ctx context.Context, workspace string, opt
 
 // ListVariableSetsOptions holds the optional parameters of ListVariableSets. A nil value is valid.
 type ListVariableSetsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 }
 

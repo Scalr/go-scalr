@@ -191,9 +191,9 @@ func (c *Client) ListPage(ctx context.Context, agentPool string, opts *ListOptio
 type ListOptions struct {
 	// Search certificates by partial SHA-256 fingerprint.
 	Query string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []ListSort

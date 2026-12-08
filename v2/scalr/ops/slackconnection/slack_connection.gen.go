@@ -239,8 +239,8 @@ type ListChannelsOptions struct {
 	Query string
 	// Invalidate cache for the request
 	IgnoreCache string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 }

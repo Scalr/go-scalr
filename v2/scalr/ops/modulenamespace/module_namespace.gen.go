@@ -69,6 +69,37 @@ func (c *Client) Create(ctx context.Context, req *schemas.ModuleNamespaceRequest
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
 type CreateOptions struct{}
 
+// createEnvironmentsRaw sends the CreateEnvironments request and returns the undecoded response; the caller closes its body.
+func (c *Client) createEnvironmentsRaw(ctx context.Context, moduleNamespace string, ids []string, opts *CreateEnvironmentsOptions) (*http.Response, error) {
+	path := "/module-namespaces/{module_namespace}/relationships/environments"
+	if moduleNamespace == "" {
+		return nil, fmt.Errorf("moduleNamespace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{module_namespace}", url.PathEscape(moduleNamespace))
+
+	body := jsonapi.Identifiers("environments", ids)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// Link environments to a module namespace. Environments that are already linked are left untouched, and links created by other means are preserved.
+func (c *Client) CreateEnvironments(ctx context.Context, moduleNamespace string, ids []string, opts *CreateEnvironmentsOptions) error {
+	resp, err := c.createEnvironmentsRaw(ctx, moduleNamespace, ids, opts)
+	if err != nil {
+		return err
+	}
+	defer client.CloseBody(resp.Body)
+
+	return nil
+}
+
+// CreateEnvironmentsOptions holds the optional parameters of CreateEnvironments. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateEnvironmentsOptions struct{}
+
 // deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
 func (c *Client) deleteRaw(ctx context.Context, moduleNamespace string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/module-namespaces/{module_namespace}"
@@ -98,6 +129,40 @@ func (c *Client) Delete(ctx context.Context, moduleNamespace string, opts *Delet
 // DeleteOptions holds the optional parameters of Delete. A nil value is valid.
 // It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
 type DeleteOptions struct{}
+
+// deleteEnvironmentsRaw sends the DeleteEnvironments request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteEnvironmentsRaw(ctx context.Context, moduleNamespace, environment string, opts *DeleteEnvironmentsOptions) (*http.Response, error) {
+	path := "/module-namespaces/{module_namespace}/relationships/environments/{environment}"
+	if moduleNamespace == "" {
+		return nil, fmt.Errorf("moduleNamespace must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{module_namespace}", url.PathEscape(moduleNamespace))
+	if environment == "" {
+		return nil, fmt.Errorf("environment must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
+
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// Unlink a single environment from a module namespace. Other environment links are left untouched.
+func (c *Client) DeleteEnvironments(ctx context.Context, moduleNamespace, environment string, opts *DeleteEnvironmentsOptions) error {
+	resp, err := c.deleteEnvironmentsRaw(ctx, moduleNamespace, environment, opts)
+	if err != nil {
+		return err
+	}
+	defer client.CloseBody(resp.Body)
+
+	return nil
+}
+
+// DeleteEnvironmentsOptions holds the optional parameters of DeleteEnvironments. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteEnvironmentsOptions struct{}
 
 // getRaw sends the Get request and returns the undecoded response; the caller closes its body.
 func (c *Client) getRaw(ctx context.Context, moduleNamespace string, opts *GetOptions) (*http.Response, error) {
@@ -238,9 +303,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 
 // ListOptions holds the optional parameters of List. A nil value is valid.
 type ListOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []ListSort

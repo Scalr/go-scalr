@@ -9,6 +9,7 @@ type AccountMetrics struct {
 	BillingsRunsCount        int `json:"billings-runs-count,omitempty"`
 	EnvironmentsCount        int `json:"environments-count,omitempty"`
 	QuotaMaxConcurrency      int `json:"quota-max-concurrency,omitempty"`
+	RunsAiassistedCount      int `json:"runs-ai-assisted-count,omitempty"`
 	RunsAwaitingConfirmation int `json:"runs-awaiting-confirmation,omitempty"`
 	RunsConcurrency          int `json:"runs-concurrency,omitempty"`
 	RunsCount                int `json:"runs-count,omitempty"`

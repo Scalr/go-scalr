@@ -286,9 +286,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 type ListOptions struct {
 	// Full text search based on a VCS provider's `name`
 	Query string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []ListSort

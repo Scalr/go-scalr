@@ -468,9 +468,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 
 // ListOptions holds the optional parameters of List. A nil value is valid.
 type ListOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []ListInclude
@@ -628,9 +628,9 @@ func (c *Client) ListAssumePoliciesPage(ctx context.Context, opts *ListAssumePol
 type ListAssumePoliciesOptions struct {
 	// The comma-separated list of relationship paths.
 	Include []ListAssumePoliciesInclude
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []ListAssumePoliciesSort

@@ -91,6 +91,9 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response
 		if opts.Filter.Deprecated != "" {
 			params.Set("filter[deprecated]", opts.Filter.Deprecated)
 		}
+		if opts.Filter.IacVersionNotAllowed != nil {
+			params.Set("filter[iac-version-not-allowed]", strconv.FormatBool(*opts.Filter.IacVersionNotAllowed))
+		}
 		if opts.Filter.Latest != "" {
 			params.Set("filter[latest]", opts.Filter.Latest)
 		}
@@ -179,9 +182,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 type ListOptions struct {
 	// The search string. Supports search by version or image of software version.
 	Query string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []ListSort
@@ -195,6 +198,8 @@ type ListOptions struct {
 type ListFilter struct {
 	// Deprecated sets filter[deprecated]. Filter software versions by deprecation flag.
 	Deprecated string
+	// IacVersionNotAllowed sets filter[iac-version-not-allowed]. Filter software versions by the allowed IaC version range of the account. Set to 'true' to show only versions outside the range, 'false' to exclude them.
+	IacVersionNotAllowed *bool
 	// Latest sets filter[latest]. Filter software versions by latest.
 	Latest string
 	// SoftwareType sets filter[software-type]. Filter software versions by software type.

@@ -211,9 +211,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 type ListOptions struct {
 	// The search string. Supports search by module name or parent module name.
 	Query string
-	// Page number.
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size.
+	// The maximum number of items to return per page.
 	PageSize int
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
@@ -349,8 +349,8 @@ func (c *Client) ListSourcesPage(ctx context.Context, opts *ListSourcesOptions) 
 type ListSourcesOptions struct {
 	// The search string. Supports search by module source.
 	Query string
-	// Page number.
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size.
+	// The maximum number of items to return per page.
 	PageSize int
 }

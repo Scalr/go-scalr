@@ -448,9 +448,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 
 // ListOptions holds the optional parameters of List. A nil value is valid.
 type ListOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []ListSort
@@ -586,9 +586,9 @@ func (c *Client) ListAgentPoolTokensPage(ctx context.Context, agentPool string, 
 
 // ListAgentPoolTokensOptions holds the optional parameters of ListAgentPoolTokens. A nil value is valid.
 type ListAgentPoolTokensOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []ListAgentPoolTokensSort
@@ -721,9 +721,9 @@ func (c *Client) ListServiceAccountTokensPage(ctx context.Context, serviceAccoun
 
 // ListServiceAccountTokensOptions holds the optional parameters of ListServiceAccountTokens. A nil value is valid.
 type ListServiceAccountTokensOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []ListServiceAccountTokensSort

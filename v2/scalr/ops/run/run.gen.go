@@ -367,6 +367,9 @@ func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response
 		for resourceType, fields := range opts.Fields {
 			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
 		}
+		if opts.Filter.AIAssisted != "" {
+			params.Set("filter[ai-assisted]", opts.Filter.AIAssisted)
+		}
 		if opts.Filter.Account != "" {
 			params.Set("filter[account]", opts.Filter.Account)
 		}
@@ -486,9 +489,9 @@ func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[
 
 // ListOptions holds the optional parameters of List. A nil value is valid.
 type ListOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []ListInclude
@@ -504,6 +507,8 @@ type ListOptions struct {
 
 // ListFilter holds the filters of List.
 type ListFilter struct {
+	// AIAssisted sets filter[ai-assisted]. Filter runs by `ai-assisted`: `true`, `false`, or `null` when unknown.
+	AIAssisted string
 	// Account sets filter[account]. The account ID to list runs for.
 	Account string
 	// Actor sets filter[actor]. Filter runs by who created them, e.g. `in:ai-agent,service-account`.
@@ -578,6 +583,9 @@ func (c *Client) listQueueRaw(ctx context.Context, opts *ListQueueOptions) (*htt
 		}
 		for resourceType, fields := range opts.Fields {
 			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
+		}
+		if opts.Filter.AIAssisted != "" {
+			params.Set("filter[ai-assisted]", opts.Filter.AIAssisted)
 		}
 		if opts.Filter.Account != "" {
 			params.Set("filter[account]", opts.Filter.Account)
@@ -698,9 +706,9 @@ func (c *Client) ListQueuePage(ctx context.Context, opts *ListQueueOptions) (*cl
 
 // ListQueueOptions holds the optional parameters of ListQueue. A nil value is valid.
 type ListQueueOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []ListQueueInclude
@@ -716,6 +724,8 @@ type ListQueueOptions struct {
 
 // ListQueueFilter holds the filters of ListQueue.
 type ListQueueFilter struct {
+	// AIAssisted sets filter[ai-assisted]. Filter runs by `ai-assisted`: `true`, `false`, or `null` when unknown.
+	AIAssisted string
 	// Account sets filter[account]. The account ID to list runs for.
 	Account string
 	// Actor sets filter[actor]. Filter runs by who created them, e.g. `in:ai-agent,service-account`.
