@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -16,27 +17,15 @@ type WebhookIntegration struct {
 	Type          string                          `json:"type"`
 	Attributes    WebhookIntegrationAttributes    `json:"attributes"`
 	Relationships WebhookIntegrationRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WebhookIntegration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WebhookIntegration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "webhook-integrations"
+	Links         *WebhookIntegrationLinks        `json:"links,omitempty"`
 }
 
 // WebhookIntegrationAttributes holds the attributes for WebhookIntegration (response)
 type WebhookIntegrationAttributes struct {
 	// Webhook can be turned off by setting to `false`.
-	Enabled    bool                      `json:"enabled"`
-	Headers    *[]map[string]interface{} `json:"headers"`
-	HttpMethod string                    `json:"http-method"`
+	Enabled    bool                        `json:"enabled"`
+	HTTPMethod string                      `json:"http-method"`
+	Headers    *[]WebhookIntegrationHeader `json:"headers"`
 	// Indicates whether the webhook is available in any environment of the account without directly linking it.
 	IsShared bool `json:"is-shared"`
 	// The Date/Time of the last notification.
@@ -52,7 +41,7 @@ type WebhookIntegrationAttributes struct {
 	// The HTTP transaction timeout.
 	Timeout int `json:"timeout"`
 	// HTTP(s) destination URL.
-	Url string `json:"url"`
+	URL string `json:"url"`
 }
 
 // WebhookIntegrationRelationships holds the relationships for WebhookIntegration (response)
@@ -136,67 +125,9 @@ func (r *WebhookIntegrationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *WebhookIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Events
-	if r.Events != nil {
-		for i, resource := range r.Events {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full EventDefinition
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Events[i] = &full
-					}
-				}
-			}
-		}
-	}
+// WebhookIntegrationLinks holds the resource links for WebhookIntegration (response only).
+type WebhookIntegrationLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -214,58 +145,92 @@ func (r WebhookIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "webhook-integrations"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WebhookIntegrationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WebhookIntegrationRequest) GetResourceType() string {
-	return "webhook-integrations"
+	return json.Marshal(Alias(r))
 }
 
 // WebhookIntegrationAttributesRequest holds the attributes for WebhookIntegration (request)
 type WebhookIntegrationAttributesRequest struct {
 	// Webhook can be turned off by setting to `false`.
-	Enabled *value.Value[bool]                     `json:"enabled,omitempty"`
-	Headers *value.Value[[]map[string]interface{}] `json:"headers,omitempty"`
+	Enabled *value.Value[bool]                              `json:"enabled,omitzero"`
+	Headers *value.Value[[]WebhookIntegrationHeaderRequest] `json:"headers,omitzero"`
 	// Indicates whether the webhook is available in any environment of the account without directly linking it.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// The number of retry attempts.
-	MaxAttempts *value.Value[int] `json:"max-attempts,omitempty"`
+	MaxAttempts *value.Value[int] `json:"max-attempts,omitzero"`
 	// The name of the webhook. Use your target application/component name for better discoverability.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The secret passphrase for HMAC signature.
-	SecretKey *value.Value[string] `json:"secret-key,omitempty"`
+	SecretKey *value.Value[string] `json:"secret-key,omitzero"`
 	// The HTTP transaction timeout.
-	Timeout *value.Value[int] `json:"timeout,omitempty"`
+	Timeout *value.Value[int] `json:"timeout,omitzero"`
 	// HTTP(s) destination URL.
-	Url *value.Value[string] `json:"url,omitempty"`
+	URL *value.Value[string] `json:"url,omitzero"`
 }
 
 // WebhookIntegrationRelationshipsRequest holds the relationships for WebhookIntegration (request)
 type WebhookIntegrationRelationshipsRequest struct {
 	// The account this webhook belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
 	// The list of environments this webhook is linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
 	// The list of events this webhook will be notified about. Use [List Event Definitions](/docs/webhooks) to obtain the list of all available events.
-	Events *value.Value[[]EventDefinition] `json:"events,omitempty"`
+	Events *value.Value[[]string] `json:"events,omitzero"` // IDs of the related event-definitions
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r WebhookIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	if r.Events.IsSet() {
+		rels["events"] = jsonapi.ToMany("event-definitions", r.Events)
+	}
+	return json.Marshal(rels)
+}
+
+type WebhookIntegrationHeader struct {
+	// A header name.
+	Name string `json:"name"`
+	// Whether the value is a sensitive.
+	Sensitive bool `json:"sensitive"`
+	// A header value. Not visible if sensitive.
+	Value *string `json:"value"`
 }
 
 // Webhook delivery statistics (delivered, failed and total) by periods: last hour, last day and last week
 type WebhookIntegrationStatistics struct {
-	LastDay  map[string]interface{} `json:"last-day"`
-	LastHour map[string]interface{} `json:"last-hour"`
-	LastWeek map[string]interface{} `json:"last-week"`
+	LastDay  WebhookIntegrationStatisticsLastDay  `json:"last-day"`
+	LastHour WebhookIntegrationStatisticsLastHour `json:"last-hour"`
+	LastWeek WebhookIntegrationStatisticsLastWeek `json:"last-week"`
 }
 
-// Webhook delivery statistics (delivered, failed and total) by periods: last hour, last day and last week (for requests)
-type WebhookIntegrationStatisticsRequest struct {
-	LastDay  *value.Value[map[string]interface{}] `json:"last-day,omitempty"`
-	LastHour *value.Value[map[string]interface{}] `json:"last-hour,omitempty"`
-	LastWeek *value.Value[map[string]interface{}] `json:"last-week,omitempty"`
+type WebhookIntegrationStatisticsLastDay struct {
+	Delivered int `json:"delivered"`
+	Failed    int `json:"failed"`
+	Total     int `json:"total"`
+}
+
+type WebhookIntegrationStatisticsLastHour struct {
+	Delivered int `json:"delivered"`
+	Failed    int `json:"failed"`
+	Total     int `json:"total"`
+}
+
+type WebhookIntegrationStatisticsLastWeek struct {
+	Delivered int `json:"delivered"`
+	Failed    int `json:"failed"`
+	Total     int `json:"total"`
+}
+
+type WebhookIntegrationHeaderRequest struct {
+	// A header name.
+	Name *value.Value[string] `json:"name,omitzero"`
+	// Whether the value is a sensitive.
+	Sensitive *value.Value[bool] `json:"sensitive,omitzero"`
+	// A header value. Not visible if sensitive.
+	Value *value.Value[string] `json:"value,omitzero"`
 }

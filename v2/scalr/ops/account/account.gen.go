@@ -8,10 +8,13 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -25,636 +28,488 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint adds provided [users](users.html#the-user-resource) to those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) AddSsoBypassUsersRaw(ctx context.Context, account string, req []schemas.User) (*client.Response, error) {
+// addSSOBypassUsersRaw sends the AddSSOBypassUsers request and returns the undecoded response; the caller closes its body.
+func (c *Client) addSSOBypassUsersRaw(ctx context.Context, account string, ids []string, opts *AddSSOBypassUsersOptions) (*http.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
+	if account == "" {
+		return nil, fmt.Errorf("account must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	body := jsonapi.Identifiers("users", ids)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint adds provided [users](users.html#the-user-resource) to those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) AddSsoBypassUsers(ctx context.Context, account string, req []schemas.User) error {
-	resp, err := c.AddSsoBypassUsersRaw(ctx, account, req)
+func (c *Client) AddSSOBypassUsers(ctx context.Context, account string, ids []string, opts *AddSSOBypassUsersOptions) error {
+	resp, err := c.addSSOBypassUsersRaw(ctx, account, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// This endpoint removes given [users](users.html#the-user-resource) from the list of those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) DeleteSsoBypassUsersRaw(ctx context.Context, account string, req []schemas.User) (*client.Response, error) {
+// AddSSOBypassUsersOptions holds the optional parameters of AddSSOBypassUsers. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type AddSSOBypassUsersOptions struct{}
+
+// deleteSSOBypassUsersRaw sends the DeleteSSOBypassUsers request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteSSOBypassUsersRaw(ctx context.Context, account string, ids []string, opts *DeleteSSOBypassUsersOptions) (*http.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
+	if account == "" {
+		return nil, fmt.Errorf("account must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Delete(ctx, path, body, nil)
+	body := jsonapi.Identifiers("users", ids)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes given [users](users.html#the-user-resource) from the list of those who can log in to the account via password, even when SSO is enforced.
-func (c *Client) DeleteSsoBypassUsers(ctx context.Context, account string, req []schemas.User) error {
-	resp, err := c.DeleteSsoBypassUsersRaw(ctx, account, req)
+func (c *Client) DeleteSSOBypassUsers(ctx context.Context, account string, ids []string, opts *DeleteSSOBypassUsersOptions) error {
+	resp, err := c.deleteSSOBypassUsersRaw(ctx, account, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// Show details of a specific account.
-func (c *Client) GetAccountRaw(ctx context.Context, account string, opts *GetAccountOptions) (*client.Response, error) {
+// DeleteSSOBypassUsersOptions holds the optional parameters of DeleteSSOBypassUsers. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteSSOBypassUsersOptions struct{}
+
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, account string, opts *GetOptions) (*http.Response, error) {
 	path := "/accounts/{account}"
+	if account == "" {
+		return nil, fmt.Errorf("account must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
 
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific account.
-func (c *Client) GetAccount(ctx context.Context, account string, opts *GetAccountOptions) (*schemas.Account, error) {
-	resp, err := c.GetAccountRaw(ctx, account, opts)
+func (c *Client) Get(ctx context.Context, account string, opts *GetOptions) (*schemas.Account, error) {
+	resp, err := c.getRaw(ctx, account, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Account          `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Account   `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// GetAccountOptions holds optional parameters for GetAccount
-type GetAccountOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	Filter  map[string]string
+	Include []GetInclude
 }
 
-func (c *Client) GetAccountsRaw(ctx context.Context, opts *GetAccountsOptions) (*client.Response, error) {
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
+
+// Values of GetInclude.
+const (
+	GetIncludeBillingPlan        GetInclude = "billing-plan"
+	GetIncludeIdentityProvider   GetInclude = "identity-provider"
+	GetIncludeOwner              GetInclude = "owner"
+	GetIncludeRunnerImageVersion GetInclude = "runner-image-version"
+)
+
+// getMetricsRaw sends the GetMetrics request and returns the undecoded response; the caller closes its body.
+func (c *Client) getMetricsRaw(ctx context.Context, account string, opts *GetMetricsOptions) (*http.Response, error) {
+	path := "/accounts/{account}/metrics"
+	if account == "" {
+		return nil, fmt.Errorf("account must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+func (c *Client) GetMetrics(ctx context.Context, account string, opts *GetMetricsOptions) (*schemas.AccountMetrics, error) {
+	resp, err := c.getMetricsRaw(ctx, account, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer client.CloseBody(resp.Body)
+
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
+	var result schemas.AccountMetrics
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// GetMetricsOptions holds the optional parameters of GetMetrics. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetMetricsOptions struct{}
+
+// getOpenMetricsRaw sends the GetOpenMetrics request and returns the undecoded response; the caller closes its body.
+func (c *Client) getOpenMetricsRaw(ctx context.Context, opts *GetOpenMetricsOptions) (*http.Response, error) {
+	path := "/metrics"
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetOpenMetrics(ctx context.Context, opts *GetOpenMetricsOptions) (io.ReadCloser, error) {
+	resp, err := c.getOpenMetricsRaw(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode == http.StatusNoContent {
+		client.CloseBody(resp.Body)
+		return nil, client.ErrNoContent
+	}
+	// The caller reads and closes the body.
+	return resp.Body, nil
+}
+
+// GetOpenMetricsOptions holds the optional parameters of GetOpenMetrics. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetOpenMetricsOptions struct{}
+
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/accounts"
 
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
-		// Handle parameter: Fields (map[string]interface{})
-		// Complex type map[string]interface{} - skip for now
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
+		}
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
-func (c *Client) GetAccounts(ctx context.Context, opts *GetAccountsOptions) ([]*schemas.Account, error) {
-	resp, err := c.GetAccountsRaw(ctx, opts)
+// List iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
+//
+//	for item, err := range c.List(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Account, error] {
+	var pageOpts ListOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Account], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListPage(ctx, &o)
+	})
+}
+
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Account], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Account `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
-	}
-
-	resources := make([]*schemas.Account, len(result.Data))
-	for i := range result.Data {
-		resources[i] = &result.Data[i]
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
-		}
-	}
-	return resources, nil
-}
-
-// GetAccountsIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Account.GetAccountsIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) GetAccountsIter(ctx context.Context, opts *GetAccountsOptions) iter.Seq2[schemas.Account, error] {
-	return func(yield func(schemas.Account, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Account{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &GetAccountsOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.GetAccountsRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Account{}, err)
-				return
-			}
-			defer resp.Body.Close()
-
-			// Decode response
-			var result struct {
-				Data []schemas.Account `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-				yield(schemas.Account{}, fmt.Errorf("failed to decode response: %w", err))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// GetAccountsPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Account.GetAccountsPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) GetAccountsPaged(ctx context.Context, opts *GetAccountsOptions) *client.Iterator[schemas.Account] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Account, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &GetAccountsOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.GetAccountsRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Account `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Account, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Account](ctx, pageSize, fetchPage)
-}
-
-// GetAccountsOptions holds optional parameters for GetAccounts
-type GetAccountsOptions struct {
-	// Page number
-	PageNumber int
-	// Page size
-	PageSize int
-	// The comma-separated list of relationship paths.
-	Include []string
-	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
-	Fields map[string]interface{}
-	Filter map[string]string
-}
-
-func (c *Client) GetMetricsRaw(ctx context.Context, account string) (*client.Response, error) {
-	path := "/accounts/{account}/metrics"
-	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
-
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
-	if err != nil {
+	if err := client.DecodeJSON(resp, &result); err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+
+	page := &client.Page[schemas.Account]{
+		Items:      make([]*schemas.Account, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
+	for i := range result.Data {
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
+		}
+		page.Items[i] = &result.Data[i]
+	}
+	return page, nil
 }
 
-func (c *Client) GetMetrics(ctx context.Context, account string) (string, error) {
-	resp, err := c.GetMetricsRaw(ctx, account)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
-	}
-	return string(bodyBytes), nil
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
+	// The page to return, starting at 1.
+	PageNumber int
+	// The maximum number of items to return per page.
+	PageSize int
+	// The comma-separated list of relationship paths.
+	Include []ListInclude
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListFilter
 }
 
-// This endpoint returns a list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced.
-func (c *Client) ListSsoBypassUsersRaw(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) (*client.Response, error) {
+// ListFilter holds the filters of List.
+type ListFilter struct {
+	// Name sets filter[name]. The account name filter.
+	Name string
+}
+
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
+
+// Values of ListInclude.
+const (
+	ListIncludeBillingPlan        ListInclude = "billing-plan"
+	ListIncludeIdentityProvider   ListInclude = "identity-provider"
+	ListIncludeOwner              ListInclude = "owner"
+	ListIncludeRunnerImageVersion ListInclude = "runner-image-version"
+)
+
+// listSSOBypassUsersRaw sends the ListSSOBypassUsers request and returns the undecoded response; the caller closes its body.
+func (c *Client) listSSOBypassUsersRaw(ctx context.Context, account string, opts *ListSSOBypassUsersOptions) (*http.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
+	if account == "" {
+		return nil, fmt.Errorf("account must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
 
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
-		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint returns a list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced.
-func (c *Client) ListSsoBypassUsers(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) ([]*schemas.User, error) {
-	resp, err := c.ListSsoBypassUsersRaw(ctx, account, opts)
+//
+// ListSSOBypassUsers iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListSSOBypassUsersPage to fetch a single page.
+//
+//	for item, err := range c.ListSSOBypassUsers(ctx, account, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) ListSSOBypassUsers(ctx context.Context, account string, opts *ListSSOBypassUsersOptions) iter.Seq2[*schemas.User, error] {
+	var pageOpts ListSSOBypassUsersOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.User], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListSSOBypassUsersPage(ctx, account, &o)
+	})
+}
+
+// ListSSOBypassUsersPage fetches a single page of results with its pagination metadata.
+// Use ListSSOBypassUsers to iterate over all results.
+func (c *Client) ListSSOBypassUsersPage(ctx context.Context, account string, opts *ListSSOBypassUsersOptions) (*client.Page[schemas.User], error) {
+	resp, err := c.listSSOBypassUsersRaw(ctx, account, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.User `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	resources := make([]*schemas.User, len(result.Data))
+	page := &client.Page[schemas.User]{
+		Items:      make([]*schemas.User, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
+	return page, nil
 }
 
-// ListSsoBypassUsersIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Account.ListSsoBypassUsersIter(ctx, account, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListSsoBypassUsersIter(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) iter.Seq2[schemas.User, error] {
-	return func(yield func(schemas.User, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.User{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListSsoBypassUsersOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListSsoBypassUsersRaw(ctx, account, pageOpts)
-			if err != nil {
-				yield(schemas.User{}, err)
-				return
-			}
-			defer resp.Body.Close()
-
-			// Decode response
-			var result struct {
-				Data []schemas.User `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-				yield(schemas.User{}, fmt.Errorf("failed to decode response: %w", err))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListSsoBypassUsersPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Account.ListSsoBypassUsersPaged(ctx, account, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListSsoBypassUsersPaged(ctx context.Context, account string, opts *ListSsoBypassUsersOptions) *client.Iterator[schemas.User] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.User, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListSsoBypassUsersOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListSsoBypassUsersRaw(ctx, account, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.User `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.User, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.User](ctx, pageSize, fetchPage)
-}
-
-// ListSsoBypassUsersOptions holds optional parameters for ListSsoBypassUsers
-type ListSsoBypassUsersOptions struct {
-	// Page number
+// ListSSOBypassUsersOptions holds the optional parameters of ListSSOBypassUsers. A nil value is valid.
+type ListSSOBypassUsersOptions struct {
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
-	Filter   map[string]string
 }
 
-// This endpoint completely replaces the list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced, with a provided list.
-func (c *Client) ReplaceSsoBypassUsersRaw(ctx context.Context, account string, req []schemas.User) (*client.Response, error) {
+// replaceSSOBypassUsersRaw sends the ReplaceSSOBypassUsers request and returns the undecoded response; the caller closes its body.
+func (c *Client) replaceSSOBypassUsersRaw(ctx context.Context, account string, ids []string, opts *ReplaceSSOBypassUsersOptions) (*http.Response, error) {
 	path := "/accounts/{account}/relationships/sso-bypass-users"
+	if account == "" {
+		return nil, fmt.Errorf("account must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
 
-	// This is a relationship operation - convert resources to relationship identifiers
-	relationshipData := make([]map[string]interface{}, len(req))
-	for i, item := range req {
-		relationshipData[i] = map[string]interface{}{
-			"id":   item.GetID(),
-			"type": item.GetResourceType(),
-		}
-	}
-	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	body := jsonapi.Identifiers("users", ids)
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint completely replaces the list of [users](users.html#the-user-resource) who can log in to the account via password, even when SSO is enforced, with a provided list.
-func (c *Client) ReplaceSsoBypassUsers(ctx context.Context, account string, req []schemas.User) error {
-	resp, err := c.ReplaceSsoBypassUsersRaw(ctx, account, req)
+func (c *Client) ReplaceSSOBypassUsers(ctx context.Context, account string, ids []string, opts *ReplaceSSOBypassUsersOptions) error {
+	resp, err := c.replaceSSOBypassUsersRaw(ctx, account, ids, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-func (c *Client) UpdateAccountRaw(ctx context.Context, account string, req *schemas.AccountRequest) (*client.Response, error) {
+// ReplaceSSOBypassUsersOptions holds the optional parameters of ReplaceSSOBypassUsers. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ReplaceSSOBypassUsersOptions struct{}
+
+// updateRaw sends the Update request and returns the undecoded response; the caller closes its body.
+func (c *Client) updateRaw(ctx context.Context, account string, req *schemas.AccountRequest, opts *UpdateOptions) (*http.Response, error) {
 	path := "/accounts/{account}"
+	if account == "" {
+		return nil, fmt.Errorf("account must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{account}", url.PathEscape(account))
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Patch(ctx, path, body, nil)
+	body := map[string]any{"data": req}
+	httpResp, err := c.httpClient.Do(ctx, "PATCH", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
-func (c *Client) UpdateAccount(ctx context.Context, account string, req *schemas.AccountRequest) (*schemas.Account, error) {
-	resp, err := c.UpdateAccountRaw(ctx, account, req)
+func (c *Client) Update(ctx context.Context, account string, req *schemas.AccountRequest, opts *UpdateOptions) (*schemas.Account, error) {
+	resp, err := c.updateRaw(ctx, account, req, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Account          `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Account   `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
+
+// UpdateOptions holds the optional parameters of Update. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type UpdateOptions struct{}

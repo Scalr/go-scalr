@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -17,23 +18,10 @@ type UsageStatistic struct {
 	Relationships UsageStatisticRelationships `json:"relationships"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r UsageStatistic) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r UsageStatistic) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "usage-statistics"
-}
-
 // UsageStatisticAttributes holds the attributes for UsageStatistic (response)
 type UsageStatisticAttributes struct {
 	// The identifier of a resource by which the usage is broken down
-	BreakdownId *string `json:"breakdown-id"`
+	BreakdownID *string `json:"breakdown-id"`
 	// The name of a resource by which the usage is broken down
 	BreakdownName *string `json:"breakdown-name"`
 	// The date when usage has been recorded
@@ -79,37 +67,6 @@ func (r *UsageStatisticRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *UsageStatisticRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 
 type UsageStatisticRequest struct {
@@ -125,35 +82,34 @@ func (r UsageStatisticRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "usage-statistics"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r UsageStatisticRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r UsageStatisticRequest) GetResourceType() string {
-	return "usage-statistics"
+	return json.Marshal(Alias(r))
 }
 
 // UsageStatisticAttributesRequest holds the attributes for UsageStatistic (request)
 type UsageStatisticAttributesRequest struct {
 	// The identifier of a resource by which the usage is broken down
-	BreakdownId *value.Value[string] `json:"breakdown-id,omitempty"`
+	BreakdownID *value.Value[string] `json:"breakdown-id,omitzero"`
 	// The name of a resource by which the usage is broken down
-	BreakdownName *value.Value[string] `json:"breakdown-name,omitempty"`
+	BreakdownName *value.Value[string] `json:"breakdown-name,omitzero"`
 	// The date when usage has been recorded
-	Date *value.Value[string] `json:"date,omitempty"`
+	Date *value.Value[string] `json:"date,omitzero"`
 	// The count of runs finished within the date
-	RunsCount *value.Value[int] `json:"runs-count,omitempty"`
+	RunsCount *value.Value[int] `json:"runs-count,omitzero"`
 	// The duration of runs in seconds within the date
-	RunsSeconds *value.Value[int] `json:"runs-seconds,omitempty"`
+	RunsSeconds *value.Value[int] `json:"runs-seconds,omitzero"`
 }
 
 // UsageStatisticRelationshipsRequest holds the relationships for UsageStatistic (request)
 type UsageStatisticRelationshipsRequest struct {
 	// The account id usage is reported for
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r UsageStatisticRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	return json.Marshal(rels)
 }

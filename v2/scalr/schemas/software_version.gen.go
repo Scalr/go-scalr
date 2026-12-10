@@ -15,12 +15,12 @@ type SoftwareVersionSoftwareType string
 
 // SoftwareVersionSoftwareType constants
 const (
-	SoftwareVersionSoftwareTypeOpa        SoftwareVersionSoftwareType = "opa"
-	SoftwareVersionSoftwareTypeTerraform  SoftwareVersionSoftwareType = "terraform"
-	SoftwareVersionSoftwareTypeInfracost  SoftwareVersionSoftwareType = "infracost"
-	SoftwareVersionSoftwareTypeOpentofu   SoftwareVersionSoftwareType = "opentofu"
-	SoftwareVersionSoftwareTypeTerragrunt SoftwareVersionSoftwareType = "terragrunt"
 	SoftwareVersionSoftwareTypeCheckov    SoftwareVersionSoftwareType = "checkov"
+	SoftwareVersionSoftwareTypeInfracost  SoftwareVersionSoftwareType = "infracost"
+	SoftwareVersionSoftwareTypeOpa        SoftwareVersionSoftwareType = "opa"
+	SoftwareVersionSoftwareTypeOpentofu   SoftwareVersionSoftwareType = "opentofu"
+	SoftwareVersionSoftwareTypeTerraform  SoftwareVersionSoftwareType = "terraform"
+	SoftwareVersionSoftwareTypeTerragrunt SoftwareVersionSoftwareType = "terragrunt"
 	SoftwareVersionSoftwareTypeWiz        SoftwareVersionSoftwareType = "wiz"
 )
 
@@ -30,10 +30,10 @@ type SoftwareVersionStatus string
 
 // SoftwareVersionStatus constants
 const (
-	SoftwareVersionStatusPending      SoftwareVersionStatus = "pending"
-	SoftwareVersionStatusFailed       SoftwareVersionStatus = "failed"
 	SoftwareVersionStatusActive       SoftwareVersionStatus = "active"
+	SoftwareVersionStatusFailed       SoftwareVersionStatus = "failed"
 	SoftwareVersionStatusNotAvailable SoftwareVersionStatus = "not-available"
+	SoftwareVersionStatusPending      SoftwareVersionStatus = "pending"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -42,19 +42,6 @@ type SoftwareVersion struct {
 	ID         string                    `json:"id"`
 	Type       string                    `json:"type"`
 	Attributes SoftwareVersionAttributes `json:"attributes"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SoftwareVersion) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SoftwareVersion) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "software-versions"
 }
 
 // SoftwareVersionAttributes holds the attributes for SoftwareVersion (response)
@@ -95,27 +82,17 @@ func (r SoftwareVersionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "software-versions"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SoftwareVersionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SoftwareVersionRequest) GetResourceType() string {
-	return "software-versions"
+	return json.Marshal(Alias(r))
 }
 
 // SoftwareVersionAttributesRequest holds the attributes for SoftwareVersion (request)
 type SoftwareVersionAttributesRequest struct {
 	// Indicates that this software-version is deprecated, and thus not available for new workspaces or policy-groups.
-	Deprecated *value.Value[bool] `json:"deprecated,omitempty"`
+	Deprecated *value.Value[bool] `json:"deprecated,omitzero"`
 	// Reference to a container image in OCI registry.
-	Image *value.Value[string] `json:"image,omitempty"`
+	Image *value.Value[string] `json:"image,omitzero"`
 	// The type of the software.
-	SoftwareType *value.Value[SoftwareVersionSoftwareType] `json:"software-type,omitempty"`
+	SoftwareType *value.Value[SoftwareVersionSoftwareType] `json:"software-type,omitzero"`
 	// Semantic Version.
-	Version *value.Value[string] `json:"version,omitempty"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }

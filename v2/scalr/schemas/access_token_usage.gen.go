@@ -26,8 +26,8 @@ type AccessTokenUsageOwnerType string
 
 // AccessTokenUsageOwnerType constants
 const (
-	AccessTokenUsageOwnerTypeUser           AccessTokenUsageOwnerType = "user"
 	AccessTokenUsageOwnerTypeServiceAccount AccessTokenUsageOwnerType = "service-account"
+	AccessTokenUsageOwnerTypeUser           AccessTokenUsageOwnerType = "user"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -36,19 +36,6 @@ type AccessTokenUsage struct {
 	ID         string                     `json:"id"`
 	Type       string                     `json:"type"`
 	Attributes AccessTokenUsageAttributes `json:"attributes"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AccessTokenUsage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AccessTokenUsage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "access-token-usages"
 }
 
 // AccessTokenUsageAttributes holds the attributes for AccessTokenUsage (response)
@@ -84,34 +71,24 @@ func (r AccessTokenUsageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "access-token-usages"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AccessTokenUsageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AccessTokenUsageRequest) GetResourceType() string {
-	return "access-token-usages"
+	return json.Marshal(Alias(r))
 }
 
 // AccessTokenUsageAttributesRequest holds the attributes for AccessTokenUsage (request)
 type AccessTokenUsageAttributesRequest struct {
 	// The time when the token was created.
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 	// The description of the token.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The UTC expiration datetime.
-	ExpiresAt *value.Value[time.Time] `json:"expires-at,omitempty"`
+	ExpiresAt *value.Value[time.Time] `json:"expires-at,omitzero"`
 	// The last 6 characters of the token
-	LastCharacters *value.Value[string] `json:"last-characters,omitempty"`
+	LastCharacters *value.Value[string] `json:"last-characters,omitzero"`
 	// The time when the token was last used.
-	LastUsedAt *value.Value[time.Time] `json:"last-used-at,omitempty"`
+	LastUsedAt *value.Value[time.Time] `json:"last-used-at,omitzero"`
 	// The name of the token.
-	Name        *value.Value[string]                      `json:"name,omitempty"`
-	OwnerEmail  *value.Value[string]                      `json:"owner-email,omitempty"`
-	OwnerStatus *value.Value[AccessTokenUsageOwnerStatus] `json:"owner-status,omitempty"`
-	OwnerType   *value.Value[AccessTokenUsageOwnerType]   `json:"owner-type,omitempty"`
+	Name        *value.Value[string]                      `json:"name,omitzero"`
+	OwnerEmail  *value.Value[string]                      `json:"owner-email,omitzero"`
+	OwnerStatus *value.Value[AccessTokenUsageOwnerStatus] `json:"owner-status,omitzero"`
+	OwnerType   *value.Value[AccessTokenUsageOwnerType]   `json:"owner-type,omitzero"`
 }

@@ -46,19 +46,7 @@ type GrafanaIntegration struct {
 	Type          string                          `json:"type"`
 	Attributes    GrafanaIntegrationAttributes    `json:"attributes"`
 	Relationships GrafanaIntegrationRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r GrafanaIntegration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r GrafanaIntegration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "grafana-integrations"
+	Links         *GrafanaIntegrationLinks        `json:"links,omitempty"`
 }
 
 // GrafanaIntegrationAttributes holds the attributes for GrafanaIntegration (response)
@@ -78,7 +66,7 @@ type GrafanaIntegrationAttributes struct {
 	// Status of the integration.
 	Status GrafanaIntegrationStatus `json:"status"`
 	// Loki tenant ID, for multi-tenant Loki only.
-	TenantId *string `json:"tenant-id"`
+	TenantID *string `json:"tenant-id"`
 	// Basic auth username. On Grafana Cloud, the numeric instance ID.
 	Username *string `json:"username"`
 }
@@ -118,35 +106,9 @@ func (r *GrafanaIntegrationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *GrafanaIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
+// GrafanaIntegrationLinks holds the resource links for GrafanaIntegration (response only).
+type GrafanaIntegrationLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -164,39 +126,34 @@ func (r GrafanaIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "grafana-integrations"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r GrafanaIntegrationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r GrafanaIntegrationRequest) GetResourceType() string {
-	return "grafana-integrations"
+	return json.Marshal(Alias(r))
 }
 
 // GrafanaIntegrationAttributesRequest holds the attributes for GrafanaIntegration (request)
 type GrafanaIntegrationAttributesRequest struct {
 	// Authentication scheme.
-	AuthType *value.Value[GrafanaIntegrationAuthType] `json:"auth-type,omitempty"`
+	AuthType *value.Value[GrafanaIntegrationAuthType] `json:"auth-type,omitzero"`
 	// Base OTLP URL, for example `https://otlp-gateway-prod-eu-west-2.grafana.net/otlp`.
-	Endpoint *value.Value[string] `json:"endpoint,omitempty"`
+	Endpoint *value.Value[string] `json:"endpoint,omitzero"`
 	// Grafana Cloud or a self-hosted Loki.
-	Kind *value.Value[GrafanaIntegrationKind] `json:"kind,omitempty"`
+	Kind *value.Value[GrafanaIntegrationKind] `json:"kind,omitzero"`
 	// Name of the Grafana integration.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Basic auth password or bearer token. On Grafana Cloud, an access policy token.
-	Secret *value.Value[string] `json:"secret,omitempty"`
+	Secret *value.Value[string] `json:"secret,omitzero"`
 	// Status of the integration.
-	Status *value.Value[GrafanaIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[GrafanaIntegrationStatus] `json:"status,omitzero"`
 	// Loki tenant ID, for multi-tenant Loki only.
-	TenantId *value.Value[string] `json:"tenant-id,omitempty"`
+	TenantID *value.Value[string] `json:"tenant-id,omitzero"`
 	// Basic auth username. On Grafana Cloud, the numeric instance ID.
-	Username *value.Value[string] `json:"username,omitempty"`
+	Username *value.Value[string] `json:"username,omitzero"`
 }
 
 // GrafanaIntegrationRelationshipsRequest holds the relationships for GrafanaIntegration (request)
-type GrafanaIntegrationRelationshipsRequest struct {
+type GrafanaIntegrationRelationshipsRequest struct{}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r GrafanaIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

@@ -8,10 +8,13 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -25,402 +28,421 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// This endpoint creates a Module from a VCS repository. The module's source code directory should follow the [standard module structure](https://www.terraform.io/docs/language/modules/develop/structure.html). Scalr extracts various meta information from the module's source: * It's important to provide each `variable` and `output` blocks with a meaningful descriptions, as they will be displayed in a Module and Workspace Variables pages for your internal users. * README or README.md file will be displayed on a Module page. * Nested modules from `modules/` directory will be searchable and available though the Registry just like top-level modules. Modules can be published on both `account` and `environment` scopes. If neither scope is specified in the request body, the module will be published in the same scope that the related `vcs-provider` is published.
-func (c *Client) CreateModuleRaw(ctx context.Context, req *schemas.ModuleRequest) (*client.Response, error) {
+// createRaw sends the Create request and returns the undecoded response; the caller closes its body.
+func (c *Client) createRaw(ctx context.Context, req *schemas.ModuleRequest, opts *CreateOptions) (*http.Response, error) {
 	path := "/modules"
 
 	// Wrap request in JSON:API envelope
-	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.Post(ctx, path, body, nil)
+	body := map[string]any{"data": req}
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, body, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint creates a Module from a VCS repository. The module's source code directory should follow the [standard module structure](https://www.terraform.io/docs/language/modules/develop/structure.html). Scalr extracts various meta information from the module's source: * It's important to provide each `variable` and `output` blocks with a meaningful descriptions, as they will be displayed in a Module and Workspace Variables pages for your internal users. * README or README.md file will be displayed on a Module page. * Nested modules from `modules/` directory will be searchable and available though the Registry just like top-level modules. Modules can be published on both `account` and `environment` scopes. If neither scope is specified in the request body, the module will be published in the same scope that the related `vcs-provider` is published.
-func (c *Client) CreateModule(ctx context.Context, req *schemas.ModuleRequest) (*schemas.Module, error) {
-	resp, err := c.CreateModuleRaw(ctx, req)
+func (c *Client) Create(ctx context.Context, req *schemas.ModuleRequest, opts *CreateOptions) (*schemas.Module, error) {
+	resp, err := c.createRaw(ctx, req, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Module           `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Module    `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// This endpoint removes the module from the registry.
-func (c *Client) DeleteModuleRaw(ctx context.Context, module string) (*client.Response, error) {
+// CreateOptions holds the optional parameters of Create. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type CreateOptions struct{}
+
+// deleteRaw sends the Delete request and returns the undecoded response; the caller closes its body.
+func (c *Client) deleteRaw(ctx context.Context, module string, opts *DeleteOptions) (*http.Response, error) {
 	path := "/modules/{module}"
+	if module == "" {
+		return nil, fmt.Errorf("module must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{module}", url.PathEscape(module))
 
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := c.httpClient.Do(ctx, "DELETE", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint removes the module from the registry.
-func (c *Client) DeleteModule(ctx context.Context, module string) error {
-	resp, err := c.DeleteModuleRaw(ctx, module)
+func (c *Client) Delete(ctx context.Context, module string, opts *DeleteOptions) error {
+	resp, err := c.deleteRaw(ctx, module, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
 
-// Show details of a specific terraform module.
-func (c *Client) GetModuleRaw(ctx context.Context, module string, opts *GetModuleOptions) (*client.Response, error) {
+// DeleteOptions holds the optional parameters of Delete. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type DeleteOptions struct{}
+
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, module string, opts *GetOptions) (*http.Response, error) {
 	path := "/modules/{module}"
+	if module == "" {
+		return nil, fmt.Errorf("module must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{module}", url.PathEscape(module))
 
 	params := url.Values{}
 	if opts != nil {
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
-		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific terraform module.
-func (c *Client) GetModule(ctx context.Context, module string, opts *GetModuleOptions) (*schemas.Module, error) {
-	resp, err := c.GetModuleRaw(ctx, module, opts)
+func (c *Client) Get(ctx context.Context, module string, opts *GetOptions) (*schemas.Module, error) {
+	resp, err := c.getRaw(ctx, module, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Module           `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Module    `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
 
-// GetModuleOptions holds optional parameters for GetModule
-type GetModuleOptions struct {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+type GetOptions struct {
 	// The comma-separated list of relationship paths.
-	Include []string
-	Filter  map[string]string
+	Include []GetInclude
 }
 
-// Returns the changelog content for the module.
-func (c *Client) GetModuleChangelogRaw(ctx context.Context, module string) (*client.Response, error) {
+// GetInclude is a value of the include parameter of Get.
+type GetInclude string
+
+// Values of GetInclude.
+const (
+	GetIncludeCreatedBy           GetInclude = "created-by"
+	GetIncludeDockerIntegration   GetInclude = "docker-integration"
+	GetIncludeEnvironment         GetInclude = "environment"
+	GetIncludeLatestModuleVersion GetInclude = "latest-module-version"
+	GetIncludeModuleVersions      GetInclude = "module-versions"
+	GetIncludeNamespace           GetInclude = "namespace"
+	GetIncludeVCSProvider         GetInclude = "vcs-provider"
+)
+
+// getChangelogRaw sends the GetChangelog request and returns the undecoded response; the caller closes its body.
+func (c *Client) getChangelogRaw(ctx context.Context, module string, opts *GetChangelogOptions) (*http.Response, error) {
 	path := "/modules/{module}/changelog"
+	if module == "" {
+		return nil, fmt.Errorf("module must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{module}", url.PathEscape(module))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Returns the changelog content for the module.
-func (c *Client) GetModuleChangelog(ctx context.Context, module string) (string, error) {
-	resp, err := c.GetModuleChangelogRaw(ctx, module)
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetChangelog(ctx context.Context, module string, opts *GetChangelogOptions) (io.ReadCloser, error) {
+	resp, err := c.getChangelogRaw(ctx, module, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		client.CloseBody(resp.Body)
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
-// This endpoint lists modules by various filters. To list modules accessible from a certain environment, `filter[environment]` has to be specified. Modules from the account which this environment belongs as well as globally published modules will be listed as well. To list modules accessible from a certain account, `filter[account]` has to be specified. Modules published globally will be listed as well. To list modules accessible globally, both `filter[account]=null` and `filter[environment]=null` have to be specified. If no filters were specified, all modules which the user has read access to will be listed.
-func (c *Client) ListModulesRaw(ctx context.Context, opts *ListModulesOptions) (*client.Response, error) {
+// GetChangelogOptions holds the optional parameters of GetChangelog. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetChangelogOptions struct{}
+
+// listRaw sends the List request and returns the undecoded response; the caller closes its body.
+func (c *Client) listRaw(ctx context.Context, opts *ListOptions) (*http.Response, error) {
 	path := "/modules"
 
 	params := url.Values{}
 	if opts != nil {
 		if opts.PageNumber > 0 {
-			params.Set("page[number]", fmt.Sprintf("%d", opts.PageNumber))
+			params.Set("page[number]", strconv.Itoa(opts.PageNumber))
 		}
 		if opts.PageSize > 0 {
-			params.Set("page[size]", fmt.Sprintf("%d", opts.PageSize))
+			params.Set("page[size]", strconv.Itoa(opts.PageSize))
 		}
-		// Handle parameter: Query (string)
 		if opts.Query != "" {
 			params.Set("query", opts.Query)
 		}
 		if len(opts.Include) > 0 {
-			params.Set("include", strings.Join(opts.Include, ","))
+			params.Set("include", client.JoinValues(opts.Include))
 		}
 		if len(opts.Sort) > 0 {
-			params.Set("sort", strings.Join(opts.Sort, ","))
+			params.Set("sort", client.JoinValues(opts.Sort))
 		}
-		// Handle parameter: Fields (map[string]interface{})
-		// Complex type map[string]interface{} - skip for now
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
+		for resourceType, fields := range opts.Fields {
+			params.Set("fields["+resourceType+"]", strings.Join(fields, ","))
+		}
+		if opts.Filter.Account != "" {
+			params.Set("filter[account]", opts.Filter.Account)
+		}
+		if opts.Filter.Environment != "" {
+			params.Set("filter[environment]", opts.Filter.Environment)
+		}
+		if opts.Filter.Module != "" {
+			params.Set("filter[module]", opts.Filter.Module)
+		}
+		if opts.Filter.ModuleNamespace != "" {
+			params.Set("filter[module-namespace]", opts.Filter.ModuleNamespace)
+		}
+		if opts.Filter.ModuleVersionsIsRootModule != "" {
+			params.Set("filter[module-versions][is-root-module]", opts.Filter.ModuleVersionsIsRootModule)
+		}
+		if opts.Filter.ModuleVersionsStatus != "" {
+			params.Set("filter[module-versions][status]", opts.Filter.ModuleVersionsStatus)
+		}
+		if opts.Filter.Name != "" {
+			params.Set("filter[name]", opts.Filter.Name)
+		}
+		if opts.Filter.NamespaceEnvironments != "" {
+			params.Set("filter[namespace][environments]", opts.Filter.NamespaceEnvironments)
+		}
+		if opts.Filter.Provider != "" {
+			params.Set("filter[provider]", opts.Filter.Provider)
+		}
+		if opts.Filter.Source != "" {
+			params.Set("filter[source]", opts.Filter.Source)
+		}
+		if opts.Filter.SourceType != "" {
+			params.Set("filter[source-type]", opts.Filter.SourceType)
+		}
+		if opts.Filter.Status != "" {
+			params.Set("filter[status]", opts.Filter.Status)
+		}
+		if opts.Filter.VCSProvider != "" {
+			params.Set("filter[vcs-provider]", opts.Filter.VCSProvider)
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // This endpoint lists modules by various filters. To list modules accessible from a certain environment, `filter[environment]` has to be specified. Modules from the account which this environment belongs as well as globally published modules will be listed as well. To list modules accessible from a certain account, `filter[account]` has to be specified. Modules published globally will be listed as well. To list modules accessible globally, both `filter[account]=null` and `filter[environment]=null` have to be specified. If no filters were specified, all modules which the user has read access to will be listed.
-func (c *Client) ListModules(ctx context.Context, opts *ListModulesOptions) ([]*schemas.Module, error) {
-	resp, err := c.ListModulesRaw(ctx, opts)
+//
+// List iterates over all results, fetching pages as needed. Stop early with break.
+// Iteration starts at opts.PageNumber (default 1), with opts.PageSize items per request
+// (default client.MaxPageSize). Use ListPage to fetch a single page.
+//
+//	for item, err := range c.List(ctx, opts) {
+//		if err != nil {
+//			return err
+//		}
+//		// use item
+//	}
+func (c *Client) List(ctx context.Context, opts *ListOptions) iter.Seq2[*schemas.Module, error] {
+	var pageOpts ListOptions
+	if opts != nil {
+		pageOpts = *opts
+	}
+	if pageOpts.PageSize <= 0 {
+		pageOpts.PageSize = client.MaxPageSize
+	}
+	return client.Paginate(ctx, max(pageOpts.PageNumber, 1), func(ctx context.Context, page int) (*client.Page[schemas.Module], error) {
+		o := pageOpts
+		o.PageNumber = page
+		return c.ListPage(ctx, &o)
+	})
+}
+
+// ListPage fetches a single page of results with its pagination metadata.
+// Use List to iterate over all results.
+func (c *Client) ListPage(ctx context.Context, opts *ListOptions) (*client.Page[schemas.Module], error) {
+	resp, err := c.listRaw(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	var result struct {
 		Data []schemas.Module `json:"data"`
 		Meta struct {
-			Pagination *client.Pagination `json:"pagination"`
+			Pagination client.Pagination `json:"pagination"`
 		} `json:"meta"`
-		Included []map[string]interface{} `json:"included"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	resources := make([]*schemas.Module, len(result.Data))
+	page := &client.Page[schemas.Module]{
+		Items:      make([]*schemas.Module, len(result.Data)),
+		Pagination: result.Meta.Pagination,
+	}
 	for i := range result.Data {
-		resources[i] = &result.Data[i]
-		// Populate included resources into relationships
-		if len(result.Included) > 0 {
-			resources[i].Relationships.PopulateIncludes(result.Included)
+		if err := jsonapi.PopulateIncludes(&result.Data[i].Relationships, result.Included); err != nil {
+			return nil, err
 		}
+		page.Items[i] = &result.Data[i]
 	}
-	return resources, nil
+	return page, nil
 }
 
-// ListModulesIter returns an iterator for paginated results using Go 1.23+ range over iter.Seq2 feature.
-// This is the recommended and simple way to iterate through all the results.
-//
-// The iterator automatically fetches pages as needed and handles errors inline.
-//
-// Example:
-//
-//	for item, err := range client.Module.ListModulesIter(ctx, opts) {
-//	    if err != nil {
-//	        return err
-//	    }
-//	    // Process item
-//	}
-func (c *Client) ListModulesIter(ctx context.Context, opts *ListModulesOptions) iter.Seq2[schemas.Module, error] {
-	return func(yield func(schemas.Module, error) bool) {
-		// Determine page size from opts or use default
-		pageSize := 20
-		if opts != nil && opts.PageSize > 0 {
-			pageSize = opts.PageSize
-		}
-
-		pageNum := 1
-
-		for {
-			// Check context
-			if err := ctx.Err(); err != nil {
-				yield(schemas.Module{}, err)
-				return
-			}
-
-			// Copy options and set page number
-			pageOpts := &ListModulesOptions{}
-			if opts != nil {
-				*pageOpts = *opts
-			}
-			pageOpts.PageNumber = pageNum
-			pageOpts.PageSize = pageSize
-
-			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.ListModulesRaw(ctx, pageOpts)
-			if err != nil {
-				yield(schemas.Module{}, err)
-				return
-			}
-			defer resp.Body.Close()
-
-			// Decode response
-			var result struct {
-				Data []schemas.Module `json:"data"`
-				Meta struct {
-					Pagination *client.Pagination `json:"pagination"`
-				} `json:"meta"`
-				Included []map[string]interface{} `json:"included"`
-			}
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-				yield(schemas.Module{}, fmt.Errorf("failed to decode response: %w", err))
-				return
-			}
-
-			// Yield each item
-			for i := range result.Data {
-				// Populate included resources into relationships
-				if len(result.Included) > 0 {
-					result.Data[i].Relationships.PopulateIncludes(result.Included)
-				}
-				if !yield(result.Data[i], nil) {
-					return // Consumer requested early exit
-				}
-			}
-
-			// Check if there are more pages
-			if result.Meta.Pagination == nil || result.Meta.Pagination.NextPage == nil {
-				break
-			}
-
-			pageNum++
-		}
-	}
-}
-
-// ListModulesPaged returns a stateful iterator with access to pagination metadata.
-// Use this when you need PageInfo(), Remaining(), or Collect() methods.
-//
-// Example:
-//
-//	iter := client.Module.ListModulesPaged(ctx, opts)
-//	for iter.Next() {
-//	    item := iter.Value()
-//	    fmt.Print(iter.PageInfo()) // -> "page 2/5"
-//	    fmt.Printf("%d items remaining", iter.Remaining())
-//	}
-//	if err := iter.Err(); err != nil {
-//	    // Handle error
-//	}
-func (c *Client) ListModulesPaged(ctx context.Context, opts *ListModulesOptions) *client.Iterator[schemas.Module] {
-	// Determine page size from opts or use default
-	pageSize := 20
-	if opts != nil && opts.PageSize > 0 {
-		pageSize = opts.PageSize
-	}
-
-	// Fetch function that will be called for each page
-	fetchPage := func(ctx context.Context, pageNum int) ([]*schemas.Module, *client.Pagination, error) {
-		// Copy options and set page number
-		pageOpts := &ListModulesOptions{}
-		if opts != nil {
-			*pageOpts = *opts
-		}
-		pageOpts.PageNumber = pageNum
-		pageOpts.PageSize = pageSize
-
-		// Call the Raw method to get pagination metadata
-		resp, err := c.ListModulesRaw(ctx, pageOpts)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer resp.Body.Close()
-
-		// Decode response
-		var result struct {
-			Data []schemas.Module `json:"data"`
-			Meta struct {
-				Pagination *client.Pagination `json:"pagination"`
-			} `json:"meta"`
-			Included []map[string]interface{} `json:"included"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-			return nil, nil, fmt.Errorf("failed to decode response: %w", err)
-		}
-
-		// Convert to slice of pointers and populate includes
-		items := make([]*schemas.Module, len(result.Data))
-		for i := range result.Data {
-			items[i] = &result.Data[i]
-			// Populate included resources into relationships
-			if len(result.Included) > 0 {
-				items[i].Relationships.PopulateIncludes(result.Included)
-			}
-		}
-
-		return items, result.Meta.Pagination, nil
-	}
-
-	return client.NewIterator[schemas.Module](ctx, pageSize, fetchPage)
-}
-
-// ListModulesOptions holds optional parameters for ListModules
-type ListModulesOptions struct {
-	// Page number
+// ListOptions holds the optional parameters of List. A nil value is valid.
+type ListOptions struct {
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// Query string, search by id, name, provider, namespace name, and submodules recursively
 	Query string
 	// The comma-separated list of relationship paths.
-	Include []string
+	Include []ListInclude
 	// The comma-separated list of attributes.
-	Sort []string
-	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
-	Fields map[string]interface{}
-	Filter map[string]string
+	Sort []ListSort
+	// Fields selects the attributes returned per resource type, e.g. {"workspaces": {"name"}}.
+	Fields map[string][]string
+	// Filter narrows the results. Unset fields are not sent.
+	Filter ListFilter
 }
 
-// Trigger resync of the Module associated with the VCS repository.
-func (c *Client) ResyncModuleRaw(ctx context.Context, module string, req *schemas.ModuleResyncRequest) (*client.Response, error) {
+// ListFilter holds the filters of List.
+type ListFilter struct {
+	// Account sets filter[account]. Filter modules by account
+	Account string
+	// Environment sets filter[environment]. Filter modules by environment
+	Environment string
+	// Module sets filter[module]. The ID(s) of the Module.
+	Module string
+	// ModuleNamespace sets filter[module-namespace]. Filter modules by namespace
+	ModuleNamespace string
+	// ModuleVersionsIsRootModule sets filter[module-versions][is-root-module]. Filter modules by module-version is-root-module
+	ModuleVersionsIsRootModule string
+	// ModuleVersionsStatus sets filter[module-versions][status]. Filter modules by module-version status
+	ModuleVersionsStatus string
+	// Name sets filter[name]. Filter modules by name
+	Name string
+	// NamespaceEnvironments sets filter[namespace][environments]. Filter modules by namespace environments
+	NamespaceEnvironments string
+	// Provider sets filter[provider]. Filter modules by provider
+	Provider string
+	// Source sets filter[source]. Filter modules by source
+	Source string
+	// SourceType sets filter[source-type]. Filter modules by source type
+	SourceType string
+	// Status sets filter[status]. Filter modules by status
+	Status string
+	// VCSProvider sets filter[vcs-provider]. The ID of the VCS provider
+	VCSProvider string
+}
+
+// ListInclude is a value of the include parameter of List.
+type ListInclude string
+
+// Values of ListInclude.
+const (
+	ListIncludeCreatedBy           ListInclude = "created-by"
+	ListIncludeDockerIntegration   ListInclude = "docker-integration"
+	ListIncludeEnvironment         ListInclude = "environment"
+	ListIncludeLatestModuleVersion ListInclude = "latest-module-version"
+	ListIncludeModuleVersions      ListInclude = "module-versions"
+	ListIncludeNamespace           ListInclude = "namespace"
+	ListIncludeVCSProvider         ListInclude = "vcs-provider"
+)
+
+// ListSort is a value of the sort parameter of List.
+// Use client.Desc for descending order.
+type ListSort string
+
+// Values of ListSort.
+const (
+	ListSortCreatedAt   ListSort = "created-at"
+	ListSortEnvironment ListSort = "environment"
+	ListSortName        ListSort = "name"
+	ListSortSourceType  ListSort = "source-type"
+)
+
+// resyncRaw sends the Resync request and returns the undecoded response; the caller closes its body.
+func (c *Client) resyncRaw(ctx context.Context, module string, req *schemas.ModuleResyncRequest, opts *ResyncOptions) (*http.Response, error) {
 	path := "/modules/{module}/actions/resync"
+	if module == "" {
+		return nil, fmt.Errorf("module must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{module}", url.PathEscape(module))
 
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
+	httpResp, err := c.httpClient.Do(ctx, "POST", path, req, headers)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Trigger resync of the Module associated with the VCS repository.
-func (c *Client) ResyncModule(ctx context.Context, module string, req *schemas.ModuleResyncRequest) error {
-	resp, err := c.ResyncModuleRaw(ctx, module, req)
+func (c *Client) Resync(ctx context.Context, module string, req *schemas.ModuleResyncRequest, opts *ResyncOptions) error {
+	resp, err := c.resyncRaw(ctx, module, req, opts)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
 	return nil
 }
+
+// ResyncOptions holds the optional parameters of Resync. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type ResyncOptions struct{}

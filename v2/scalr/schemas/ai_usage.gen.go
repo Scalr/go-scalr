@@ -6,64 +6,53 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// AiUsageModel represents the type for AiUsageModel
+// AIUsageModel represents the type for AIUsageModel
 // The AI model name used to process the request.
-type AiUsageModel string
+type AIUsageModel string
 
-// AiUsageModel constants
+// AIUsageModel constants
 const (
-	AiUsageModelClaude AiUsageModel = "claude"
+	AIUsageModelClaude AIUsageModel = "claude"
 )
 
-// AiUsageRequestType represents the type for AiUsageRequestType
+// AIUsageRequestType represents the type for AIUsageRequestType
 // The type of the AI action request.
-type AiUsageRequestType string
+type AIUsageRequestType string
 
-// AiUsageRequestType constants
+// AIUsageRequestType constants
 const (
-	AiUsageRequestTypeExplain   AiUsageRequestType = "explain"
-	AiUsageRequestTypeSummarize AiUsageRequestType = "summarize"
+	AIUsageRequestTypeExplain   AIUsageRequestType = "explain"
+	AIUsageRequestTypeSummarize AIUsageRequestType = "summarize"
 )
 
 // Response version - used when unmarshalling from API responses
 // Represents the AI usage item.
-type AiUsage struct {
+type AIUsage struct {
 	ID            string               `json:"id"`
 	Type          string               `json:"type"`
-	Attributes    AiUsageAttributes    `json:"attributes"`
-	Relationships AiUsageRelationships `json:"relationships"`
+	Attributes    AIUsageAttributes    `json:"attributes"`
+	Relationships AIUsageRelationships `json:"relationships"`
+	Links         *AIUsageLinks        `json:"links,omitempty"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AiUsage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AiUsage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "ai-usages"
-}
-
-// AiUsageAttributes holds the attributes for AiUsage (response)
-type AiUsageAttributes struct {
+// AIUsageAttributes holds the attributes for AIUsage (response)
+type AIUsageAttributes struct {
 	// The AI model name used to process the request.
-	Model AiUsageModel `json:"model"`
+	Model AIUsageModel `json:"model"`
 	// The type of the AI action request.
-	RequestType AiUsageRequestType `json:"request-type"`
+	RequestType AIUsageRequestType `json:"request-type"`
 	// The time when the AI action was requested.
 	RequestedAt time.Time `json:"requested-at"`
 	// The email of the user who requested the AI action.
 	RequestedByEmail *string `json:"requested-by-email"`
 }
 
-// AiUsageRelationships holds the relationships for AiUsage (response)
-type AiUsageRelationships struct {
+// AIUsageRelationships holds the relationships for AIUsage (response)
+type AIUsageRelationships struct {
 	// The account this resource belongs to.
 	Account *Account `json:"account"`
 	// The run for which the AI action was requested.
@@ -71,7 +60,7 @@ type AiUsageRelationships struct {
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
-func (r *AiUsageRelationships) UnmarshalJSON(data []byte) error {
+func (r *AIUsageRelationships) UnmarshalJSON(data []byte) error {
 	// Parse into temporary structure that matches JSON:API format
 	var temp map[string]json.RawMessage
 	if err := json.Unmarshal(data, &temp); err != nil {
@@ -117,93 +106,58 @@ func (r *AiUsageRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *AiUsageRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Run
-	if r.Run != nil && r.Run.ID != "" {
-		key := r.Run.Type + ":" + r.Run.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Run = &full
-			}
-		}
-	}
+// AIUsageLinks holds the resource links for AIUsage (response only).
+type AIUsageLinks struct {
+	// Link to download the run data sent to the AI.
+	Input *string `json:"input"`
 }
 
 // Request version - used when marshalling for API requests
 // Represents the AI usage item. (for requests)
-type AiUsageRequest struct {
+type AIUsageRequest struct {
 	ID            string                      `json:"id,omitempty"`
 	Type          string                      `json:"type,omitempty"`
-	Attributes    AiUsageAttributesRequest    `json:"attributes,omitempty"`
-	Relationships AiUsageRelationshipsRequest `json:"relationships,omitempty"`
+	Attributes    AIUsageAttributesRequest    `json:"attributes,omitempty"`
+	Relationships AIUsageRelationshipsRequest `json:"relationships,omitempty"`
 }
 
 // MarshalJSON automatically sets the Type field during marshalling
-func (r AiUsageRequest) MarshalJSON() ([]byte, error) {
-	type Alias AiUsageRequest
+func (r AIUsageRequest) MarshalJSON() ([]byte, error) {
+	type Alias AIUsageRequest
 	if r.Type == "" {
 		r.Type = "ai-usages"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AiUsageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AiUsageRequest) GetResourceType() string {
-	return "ai-usages"
-}
-
-// AiUsageAttributesRequest holds the attributes for AiUsage (request)
-type AiUsageAttributesRequest struct {
+// AIUsageAttributesRequest holds the attributes for AIUsage (request)
+type AIUsageAttributesRequest struct {
 	// The AI model name used to process the request.
-	Model *value.Value[AiUsageModel] `json:"model,omitempty"`
+	Model *value.Value[AIUsageModel] `json:"model,omitzero"`
 	// The type of the AI action request.
-	RequestType *value.Value[AiUsageRequestType] `json:"request-type,omitempty"`
+	RequestType *value.Value[AIUsageRequestType] `json:"request-type,omitzero"`
 	// The time when the AI action was requested.
-	RequestedAt *value.Value[time.Time] `json:"requested-at,omitempty"`
+	RequestedAt *value.Value[time.Time] `json:"requested-at,omitzero"`
 	// The email of the user who requested the AI action.
-	RequestedByEmail *value.Value[string] `json:"requested-by-email,omitempty"`
+	RequestedByEmail *value.Value[string] `json:"requested-by-email,omitzero"`
 }
 
-// AiUsageRelationshipsRequest holds the relationships for AiUsage (request)
-type AiUsageRelationshipsRequest struct {
+// AIUsageRelationshipsRequest holds the relationships for AIUsage (request)
+type AIUsageRelationshipsRequest struct {
 	// The account this resource belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
 	// The run for which the AI action was requested.
-	Run *value.Value[Run] `json:"run,omitempty"`
+	Run *value.Value[string] `json:"run,omitzero"` // ID of the related runs
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r AIUsageRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.Run.IsSet() {
+		rels["run"] = jsonapi.ToOne("runs", r.Run)
+	}
+	return json.Marshal(rels)
 }

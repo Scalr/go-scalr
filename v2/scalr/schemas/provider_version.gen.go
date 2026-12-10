@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -15,9 +16,9 @@ type ProviderVersionStatus string
 
 // ProviderVersionStatus constants
 const (
+	ProviderVersionStatusErrored  ProviderVersionStatus = "errored"
 	ProviderVersionStatusPending  ProviderVersionStatus = "pending"
 	ProviderVersionStatusUploaded ProviderVersionStatus = "uploaded"
-	ProviderVersionStatusErrored  ProviderVersionStatus = "errored"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -27,19 +28,7 @@ type ProviderVersion struct {
 	Type          string                       `json:"type"`
 	Attributes    ProviderVersionAttributes    `json:"attributes"`
 	Relationships ProviderVersionRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderVersion) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderVersion) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "provider-versions"
+	Links         *ProviderVersionLinks        `json:"links,omitempty"`
 }
 
 // ProviderVersionAttributes holds the attributes for ProviderVersion (response)
@@ -61,7 +50,7 @@ type ProviderVersionAttributes struct {
 // ProviderVersionRelationships holds the relationships for ProviderVersion (response)
 type ProviderVersionRelationships struct {
 	// The GPG key used to verify the signature of the provider version.
-	GpgKey *GPGKey `json:"gpg-key"`
+	GPGKey *GPGKey `json:"gpg-key"`
 	// The provider that the provider version belongs to.
 	Provider *Provider `json:"provider"`
 	// The README of the provider version.
@@ -88,7 +77,7 @@ func (r *ProviderVersionRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.GpgKey = &GPGKey{
+			r.GPGKey = &GPGKey{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -133,59 +122,11 @@ func (r *ProviderVersionRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ProviderVersionRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: GpgKey
-	if r.GpgKey != nil && r.GpgKey.ID != "" {
-		key := r.GpgKey.Type + ":" + r.GpgKey.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full GPGKey
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.GpgKey = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Provider
-	if r.Provider != nil && r.Provider.ID != "" {
-		key := r.Provider.Type + ":" + r.Provider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Provider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Provider = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Readme
-	if r.Readme != nil && r.Readme.ID != "" {
-		key := r.Readme.Type + ":" + r.Readme.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ProviderReadme
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Readme = &full
-			}
-		}
-	}
+// ProviderVersionLinks holds the resource links for ProviderVersion (response only).
+type ProviderVersionLinks struct {
+	Self string `json:"self"`
+	// The URL to upload the tar.gz archive with provider version release files. Available only in the `create-provider-version` response.
+	Upload *string `json:"upload"`
 }
 
 // Request version - used when marshalling for API requests
@@ -203,29 +144,31 @@ func (r ProviderVersionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "provider-versions"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderVersionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderVersionRequest) GetResourceType() string {
-	return "provider-versions"
+	return json.Marshal(Alias(r))
 }
 
 // ProviderVersionAttributesRequest holds the attributes for ProviderVersion (request)
 type ProviderVersionAttributesRequest struct {
 	// Semantic version.
-	Version *value.Value[string] `json:"version,omitempty"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }
 
 // ProviderVersionRelationshipsRequest holds the relationships for ProviderVersion (request)
 type ProviderVersionRelationshipsRequest struct {
 	// The GPG key used to verify the signature of the provider version.
-	GpgKey *value.Value[GPGKey] `json:"gpg-key,omitempty"`
+	GPGKey *value.Value[string] `json:"gpg-key,omitzero"` // ID of the related gpg-keys
 	// The provider that the provider version belongs to.
-	Provider *value.Value[Provider] `json:"provider,omitempty"`
+	Provider *value.Value[string] `json:"provider,omitzero"` // ID of the related providers
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ProviderVersionRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.GPGKey.IsSet() {
+		rels["gpg-key"] = jsonapi.ToOne("gpg-keys", r.GPGKey)
+	}
+	if r.Provider.IsSet() {
+		rels["provider"] = jsonapi.ToOne("providers", r.Provider)
+	}
+	return json.Marshal(rels)
 }

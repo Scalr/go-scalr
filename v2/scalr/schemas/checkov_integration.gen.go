@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -15,7 +16,7 @@ type CheckovIntegrationScanMode string
 // CheckovIntegrationScanMode constants
 const (
 	CheckovIntegrationScanModeConfigurationFiles CheckovIntegrationScanMode = "configuration-files"
-	CheckovIntegrationScanModePlanJson           CheckovIntegrationScanMode = "plan-json"
+	CheckovIntegrationScanModePlanJSON           CheckovIntegrationScanMode = "plan-json"
 )
 
 // CheckovIntegrationStatus represents the type for CheckovIntegrationStatus
@@ -37,19 +38,7 @@ type CheckovIntegration struct {
 	Type          string                          `json:"type"`
 	Attributes    CheckovIntegrationAttributes    `json:"attributes"`
 	Relationships CheckovIntegrationRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r CheckovIntegration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r CheckovIntegration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "checkov-integrations"
+	Links         *CheckovIntegrationLinks        `json:"links,omitempty"`
 }
 
 // CheckovIntegrationAttributes holds the attributes for CheckovIntegration (response)
@@ -68,7 +57,7 @@ type CheckovIntegrationAttributes struct {
 	ScanMode CheckovIntegrationScanMode `json:"scan-mode"`
 	// Status of the integration.
 	Status  CheckovIntegrationStatus   `json:"status"`
-	VcsRepo *CheckovIntegrationVcsRepo `json:"vcs-repo"`
+	VCSRepo *CheckovIntegrationVCSRepo `json:"vcs-repo"`
 	// Version of Checkov to use.
 	Version string `json:"version"`
 }
@@ -78,7 +67,7 @@ type CheckovIntegrationRelationships struct {
 	// The list of environments this integration is linked to.
 	Environments []*Environment `json:"environments"`
 	// The external checks VCS provider.
-	VcsProvider *VcsProvider `json:"vcs-provider"`
+	VCSProvider *VCSProvider `json:"vcs-provider"`
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
@@ -122,7 +111,7 @@ func (r *CheckovIntegrationRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsProvider = &VcsProvider{
+			r.VCSProvider = &VCSProvider{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -131,51 +120,9 @@ func (r *CheckovIntegrationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *CheckovIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: VcsProvider
-	if r.VcsProvider != nil && r.VcsProvider.ID != "" {
-		key := r.VcsProvider.Type + ":" + r.VcsProvider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VcsProvider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsProvider = &full
-			}
-		}
-	}
+// CheckovIntegrationLinks holds the resource links for CheckovIntegration (response only).
+type CheckovIntegrationLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -193,47 +140,49 @@ func (r CheckovIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "checkov-integrations"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r CheckovIntegrationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r CheckovIntegrationRequest) GetResourceType() string {
-	return "checkov-integrations"
+	return json.Marshal(Alias(r))
 }
 
 // CheckovIntegrationAttributesRequest holds the attributes for CheckovIntegration (request)
 type CheckovIntegrationAttributesRequest struct {
 	// CLI parameters to be passed to checkov command.
-	CliArgs *value.Value[string] `json:"cli-args,omitempty"`
+	CliArgs *value.Value[string] `json:"cli-args,omitzero"`
 	// Indicates whether external checks should be enabled.
-	ExternalChecksEnabled *value.Value[bool] `json:"external-checks-enabled,omitempty"`
+	ExternalChecksEnabled *value.Value[bool] `json:"external-checks-enabled,omitzero"`
 	// Indicates whether the integration is available in any existing or future environments of the account without directly linking it.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// Name of the Checkov integration.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// What Checkov scans. `configuration-files` scans the static configuration files before the plan. `plan-json` scans the plan JSON after the plan phase of OpenTofu run, so findings reflect the resources the run actually provisions. A `plan-json` scan is skipped when the plan has no changes.
-	ScanMode *value.Value[CheckovIntegrationScanMode] `json:"scan-mode,omitempty"`
+	ScanMode *value.Value[CheckovIntegrationScanMode] `json:"scan-mode,omitzero"`
 	// Status of the integration.
-	Status  *value.Value[CheckovIntegrationStatus]         `json:"status,omitempty"`
-	VcsRepo *value.Value[CheckovIntegrationVcsRepoRequest] `json:"vcs-repo,omitempty"`
+	Status  *value.Value[CheckovIntegrationStatus]         `json:"status,omitzero"`
+	VCSRepo *value.Value[CheckovIntegrationVCSRepoRequest] `json:"vcs-repo,omitzero"`
 	// Version of Checkov to use.
-	Version *value.Value[string] `json:"version,omitempty"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }
 
 // CheckovIntegrationRelationshipsRequest holds the relationships for CheckovIntegration (request)
 type CheckovIntegrationRelationshipsRequest struct {
 	// The list of environments this integration is linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
 	// The external checks VCS provider.
-	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitempty"`
+	VCSProvider *value.Value[string] `json:"vcs-provider,omitzero"` // ID of the related vcs-providers
 }
 
-type CheckovIntegrationVcsRepo struct {
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r CheckovIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	if r.VCSProvider.IsSet() {
+		rels["vcs-provider"] = jsonapi.ToOne("vcs-providers", r.VCSProvider)
+	}
+	return json.Marshal(rels)
+}
+
+type CheckovIntegrationVCSRepo struct {
 	// Branch of a repository the Checkov custom checks are associated with.
 	Branch string `json:"branch"`
 	// A reference to your VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. For Azure DevOps Services the format is `<org>/<project>/<repo>`.
@@ -242,11 +191,11 @@ type CheckovIntegrationVcsRepo struct {
 	Path *string `json:"path"`
 }
 
-type CheckovIntegrationVcsRepoRequest struct {
+type CheckovIntegrationVCSRepoRequest struct {
 	// Branch of a repository the Checkov custom checks are associated with.
-	Branch *value.Value[string] `json:"branch,omitempty"`
+	Branch *value.Value[string] `json:"branch,omitzero"`
 	// A reference to your VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. For Azure DevOps Services the format is `<org>/<project>/<repo>`.
-	Identifier *value.Value[string] `json:"identifier,omitempty"`
+	Identifier *value.Value[string] `json:"identifier,omitzero"`
 	// The sub-directory of the VCS repository where Checkov checks are stored. If omitted or submitted as an empty string, this defaults to the repository's root.
-	Path *value.Value[string] `json:"path,omitempty"`
+	Path *value.Value[string] `json:"path,omitzero"`
 }

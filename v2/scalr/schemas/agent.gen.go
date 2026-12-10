@@ -9,14 +9,14 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// AgentCpuPlatform represents the type for AgentCpuPlatform
+// AgentCPUPlatform represents the type for AgentCPUPlatform
 // The agent's CPU platform. The default value is `linux_amd64`.
-type AgentCpuPlatform string
+type AgentCPUPlatform string
 
-// AgentCpuPlatform constants
+// AgentCPUPlatform constants
 const (
-	AgentCpuPlatformLinuxAmd64 AgentCpuPlatform = "linux_amd64"
-	AgentCpuPlatformLinuxArm64 AgentCpuPlatform = "linux_arm64"
+	AgentCPUPlatformLinuxAmd64 AgentCPUPlatform = "linux_amd64"
+	AgentCPUPlatformLinuxArm64 AgentCPUPlatform = "linux_arm64"
 )
 
 // AgentDriver represents the type for AgentDriver
@@ -25,11 +25,11 @@ type AgentDriver string
 
 // AgentDriver constants
 const (
-	AgentDriverUnknown       AgentDriver = "unknown"
-	AgentDriverLocal         AgentDriver = "local"
 	AgentDriverDocker        AgentDriver = "docker"
 	AgentDriverKubernetes    AgentDriver = "kubernetes"
 	AgentDriverKubernetesJob AgentDriver = "kubernetes-job"
+	AgentDriverLocal         AgentDriver = "local"
+	AgentDriverUnknown       AgentDriver = "unknown"
 )
 
 // AgentKubernetesDriverMode represents the type for AgentKubernetesDriverMode
@@ -38,8 +38,8 @@ type AgentKubernetesDriverMode string
 
 // AgentKubernetesDriverMode constants
 const (
-	AgentKubernetesDriverModeDefault    AgentKubernetesDriverMode = "default"
 	AgentKubernetesDriverModeController AgentKubernetesDriverMode = "controller"
+	AgentKubernetesDriverModeDefault    AgentKubernetesDriverMode = "default"
 	AgentKubernetesDriverModeWorker     AgentKubernetesDriverMode = "worker"
 )
 
@@ -49,11 +49,11 @@ type AgentRuntime string
 
 // AgentRuntime constants
 const (
-	AgentRuntimeUnknown    AgentRuntime = "unknown"
 	AgentRuntimeDocker     AgentRuntime = "docker"
-	AgentRuntimeKubernetes AgentRuntime = "kubernetes"
-	AgentRuntimeVm         AgentRuntime = "vm"
 	AgentRuntimeFargate    AgentRuntime = "fargate"
+	AgentRuntimeKubernetes AgentRuntime = "kubernetes"
+	AgentRuntimeUnknown    AgentRuntime = "unknown"
+	AgentRuntimeVM         AgentRuntime = "vm"
 )
 
 // AgentStatus represents the type for AgentStatus
@@ -62,10 +62,10 @@ type AgentStatus string
 
 // AgentStatus constants
 const (
-	AgentStatusIdle    AgentStatus = "idle"
 	AgentStatusBusy    AgentStatus = "busy"
-	AgentStatusOffline AgentStatus = "offline"
 	AgentStatusErrored AgentStatus = "errored"
+	AgentStatusIdle    AgentStatus = "idle"
+	AgentStatusOffline AgentStatus = "offline"
 )
 
 // AgentUpgradeStatus represents the type for AgentUpgradeStatus
@@ -74,10 +74,10 @@ type AgentUpgradeStatus string
 
 // AgentUpgradeStatus constants
 const (
-	AgentUpgradeStatusNone   AgentUpgradeStatus = "none"
+	AgentUpgradeStatusHigh   AgentUpgradeStatus = "high"
 	AgentUpgradeStatusLow    AgentUpgradeStatus = "low"
 	AgentUpgradeStatusMedium AgentUpgradeStatus = "medium"
-	AgentUpgradeStatusHigh   AgentUpgradeStatus = "high"
+	AgentUpgradeStatusNone   AgentUpgradeStatus = "none"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -87,25 +87,13 @@ type Agent struct {
 	Type          string             `json:"type"`
 	Attributes    AgentAttributes    `json:"attributes"`
 	Relationships AgentRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Agent) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Agent) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "agents"
+	Links         *AgentLinks        `json:"links,omitempty"`
 }
 
 // AgentAttributes holds the attributes for Agent (response)
 type AgentAttributes struct {
 	// The agent's CPU platform. The default value is `linux_amd64`.
-	CpuPlatform AgentCpuPlatform `json:"cpu-platform"`
+	CPUPlatform AgentCPUPlatform `json:"cpu-platform"`
 	// The resource creation timestamp.
 	CreatedAt time.Time `json:"created-at"`
 	// The agent's driver: docker, kubernetes or local.
@@ -167,35 +155,9 @@ func (r *AgentRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *AgentRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Pool
-	if r.Pool != nil && r.Pool.ID != "" {
-		key := r.Pool.Type + ":" + r.Pool.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full AgentPool
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Pool = &full
-			}
-		}
-	}
+// AgentLinks holds the resource links for Agent (response only).
+type AgentLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -213,37 +175,32 @@ func (r AgentRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "agents"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AgentRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AgentRequest) GetResourceType() string {
-	return "agents"
+	return json.Marshal(Alias(r))
 }
 
 // AgentAttributesRequest holds the attributes for Agent (request)
 type AgentAttributesRequest struct {
 	// The agent's CPU platform. The default value is `linux_amd64`.
-	CpuPlatform *value.Value[AgentCpuPlatform] `json:"cpu-platform,omitempty"`
+	CPUPlatform *value.Value[AgentCPUPlatform] `json:"cpu-platform,omitzero"`
 	// The agent's driver: docker, kubernetes or local.
-	Driver *value.Value[AgentDriver] `json:"driver,omitempty"`
+	Driver *value.Value[AgentDriver] `json:"driver,omitzero"`
 	// The Kubernetes driver mode (default, controller, or worker). Defines the agent's role within the Kubernetes execution model.
-	KubernetesDriverMode *value.Value[AgentKubernetesDriverMode] `json:"kubernetes-driver-mode,omitempty"`
+	KubernetesDriverMode *value.Value[AgentKubernetesDriverMode] `json:"kubernetes-driver-mode,omitzero"`
 	// The name of the agent. This must be unique within the agent pool.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The agent's OS distribution name and version (ex: `centos_8`, `ubuntu_20`)
-	Os *value.Value[string] `json:"os,omitempty"`
+	Os *value.Value[string] `json:"os,omitzero"`
 	// The agent's runtime (docker, kubernetes, vm, fatgate, etc)
-	Runtime *value.Value[AgentRuntime] `json:"runtime,omitempty"`
+	Runtime *value.Value[AgentRuntime] `json:"runtime,omitzero"`
 	// The agent's version.
-	Version *value.Value[string] `json:"version,omitempty"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }
 
 // AgentRelationshipsRequest holds the relationships for Agent (request)
-type AgentRelationshipsRequest struct {
+type AgentRelationshipsRequest struct{}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r AgentRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

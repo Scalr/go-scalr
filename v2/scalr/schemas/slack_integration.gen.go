@@ -5,19 +5,20 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// SlackIntegrationEvents represents the type for SlackIntegrationEvents
+// SlackIntegrationEvent represents the type for SlackIntegrationEvent
 
-type SlackIntegrationEvents string
+type SlackIntegrationEvent string
 
-// SlackIntegrationEvents constants
+// SlackIntegrationEvent constants
 const (
-	SlackIntegrationEventsRunApprovalRequired SlackIntegrationEvents = "run_approval_required"
-	SlackIntegrationEventsRunSuccess          SlackIntegrationEvents = "run_success"
-	SlackIntegrationEventsRunErrored          SlackIntegrationEvents = "run_errored"
-	SlackIntegrationEventsDriftDetected       SlackIntegrationEvents = "drift_detected"
+	SlackIntegrationEventDriftDetected       SlackIntegrationEvent = "drift_detected"
+	SlackIntegrationEventRunApprovalRequired SlackIntegrationEvent = "run_approval_required"
+	SlackIntegrationEventRunErrored          SlackIntegrationEvent = "run_errored"
+	SlackIntegrationEventRunSuccess          SlackIntegrationEvent = "run_success"
 )
 
 // SlackIntegrationRunMode represents the type for SlackIntegrationRunMode
@@ -49,29 +50,17 @@ type SlackIntegration struct {
 	Type          string                        `json:"type"`
 	Attributes    SlackIntegrationAttributes    `json:"attributes"`
 	Relationships SlackIntegrationRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SlackIntegration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SlackIntegration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "slack-integrations"
+	Links         *SlackIntegrationLinks        `json:"links,omitempty"`
 }
 
 // SlackIntegrationAttributes holds the attributes for SlackIntegration (response)
 type SlackIntegrationAttributes struct {
 	// A Slack channel ID to which to send messages.
-	ChannelId string `json:"channel-id"`
+	ChannelID string `json:"channel-id"`
 	// Message from service that points to nature of a problem
 	ErrMessage *string `json:"err-message"`
 	// Events for which to get notifications.
-	Events []SlackIntegrationEvents `json:"events"`
+	Events []SlackIntegrationEvent `json:"events"`
 	// Whether to notify about success or failure from the apply step only
 	IsApplyOnly bool `json:"is-apply-only"`
 	// Name of Slack integration
@@ -183,79 +172,9 @@ func (r *SlackIntegrationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *SlackIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Connection
-	if r.Connection != nil && r.Connection.ID != "" {
-		key := r.Connection.Type + ":" + r.Connection.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full SlackConnection
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Connection = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Workspaces
-	if r.Workspaces != nil {
-		for i, resource := range r.Workspaces {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Workspace
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Workspaces[i] = &full
-					}
-				}
-			}
-		}
-	}
+// SlackIntegrationLinks holds the resource links for SlackIntegration (response only).
+type SlackIntegrationLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -273,43 +192,51 @@ func (r SlackIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "slack-integrations"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r SlackIntegrationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r SlackIntegrationRequest) GetResourceType() string {
-	return "slack-integrations"
+	return json.Marshal(Alias(r))
 }
 
 // SlackIntegrationAttributesRequest holds the attributes for SlackIntegration (request)
 type SlackIntegrationAttributesRequest struct {
 	// A Slack channel ID to which to send messages.
-	ChannelId *value.Value[string] `json:"channel-id,omitempty"`
+	ChannelID *value.Value[string] `json:"channel-id,omitzero"`
 	// Events for which to get notifications.
-	Events *value.Value[[]SlackIntegrationEvents] `json:"events,omitempty"`
+	Events *value.Value[[]SlackIntegrationEvent] `json:"events,omitzero"`
 	// Whether to notify about success or failure from the apply step only
-	IsApplyOnly *value.Value[bool] `json:"is-apply-only,omitempty"`
+	IsApplyOnly *value.Value[bool] `json:"is-apply-only,omitzero"`
 	// Name of Slack integration
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// What type of runs should be reported.
-	RunMode *value.Value[SlackIntegrationRunMode] `json:"run-mode,omitempty"`
+	RunMode *value.Value[SlackIntegrationRunMode] `json:"run-mode,omitzero"`
 	// Status of integration.
-	Status *value.Value[SlackIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[SlackIntegrationStatus] `json:"status,omitzero"`
 }
 
 // SlackIntegrationRelationshipsRequest holds the relationships for SlackIntegration (request)
 type SlackIntegrationRelationshipsRequest struct {
 	// The account this integration belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
 	// Associated Slack App connection.
-	Connection *value.Value[SlackConnection] `json:"connection,omitempty"`
+	Connection *value.Value[string] `json:"connection,omitzero"` // ID of the related slack-connections
 	// Environments source of events.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
 	// Workspaces source of events.
-	Workspaces *value.Value[[]Workspace] `json:"workspaces,omitempty"`
+	Workspaces *value.Value[[]string] `json:"workspaces,omitzero"` // IDs of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r SlackIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.Connection.IsSet() {
+		rels["connection"] = jsonapi.ToOne("slack-connections", r.Connection)
+	}
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	if r.Workspaces.IsSet() {
+		rels["workspaces"] = jsonapi.ToMany("workspaces", r.Workspaces)
+	}
+	return json.Marshal(rels)
 }

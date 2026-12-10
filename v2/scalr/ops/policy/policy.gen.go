@@ -6,10 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/schemas"
 )
 
@@ -23,37 +25,46 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Show details of a specific OPA policy.
-func (c *Client) GetPolicyRaw(ctx context.Context, policy string) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, policy string, opts *GetOptions) (*http.Response, error) {
 	path := "/policies/{policy}"
+	if policy == "" {
+		return nil, fmt.Errorf("policy must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{policy}", url.PathEscape(policy))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific OPA policy.
-func (c *Client) GetPolicy(ctx context.Context, policy string) (*schemas.Policy, error) {
-	resp, err := c.GetPolicyRaw(ctx, policy)
+func (c *Client) Get(ctx context.Context, policy string, opts *GetOptions) (*schemas.Policy, error) {
+	resp, err := c.getRaw(ctx, policy, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
+	}
 	var result struct {
-		Data     schemas.Policy           `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+		Data     schemas.Policy    `json:"data"`
+		Included []json.RawMessage `json:"included"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
-	// Populate included resources into relationships
-	if len(result.Included) > 0 {
-		result.Data.Relationships.PopulateIncludes(result.Included)
+	if err := jsonapi.PopulateIncludes(&result.Data.Relationships, result.Included); err != nil {
+		return nil, err
 	}
 	return &result.Data, nil
 }
+
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetOptions struct{}

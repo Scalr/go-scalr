@@ -1,4 +1,4 @@
-name: go-scalr v1 default
+name: 'v1 / Default'
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   lint:
-    name: lint
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -44,7 +44,7 @@ jobs:
       - name: Set API_BRANCH
         run: echo "API_BRANCH=${GITHUB_REF#refs/heads/}" >> $GITHUB_ENV
 
-      - name: Check if Same Branch Exists in Fatmouse Repository
+      - name: Check if Same Branch Exists in Scalr Repository
         id: check-branch
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
@@ -74,15 +74,15 @@ jobs:
               }
             }
 
-      - name: Clone Fatmouse Repository
+      - name: Clone Scalr Repository
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           repository: Scalr/scalr
-          path: fatmouse
+          path: scalr
           ref: ${{ steps.check-branch.outputs.branch }}
           token: ${{steps.generate_token.outputs.token}}
 
-      - uses: ./fatmouse/.github/actions/preview-env
+      - uses: ./scalr/.github/actions/preview-env
         name: Create preview environment
         id: create-preview-env
         env:
@@ -99,7 +99,7 @@ jobs:
           # The tests run on a GitHub-hosted runner, outside the networks the testenv VPN allows.
           vpn_enabled: "false"
           agent_pool_id: ${{ vars.TACO_APOOL_ID }}
-          working_directory: fatmouse
+          working_directory: scalr
           secrets_bucket: scalr-tacobell-secrets
           # The tests only use the API, and Vite builds the UI in seconds instead of minutes
           frontend_bundler: vite
@@ -139,7 +139,7 @@ jobs:
       - name: Delete Container
         id: delete
         if: ${{ always() }}
-        working-directory: fatmouse
+        working-directory: scalr
         shell: bash
         run: |
           python -u clickfile.py te rm --no-wait ${{ steps.create-preview-env.outputs.env_name }}

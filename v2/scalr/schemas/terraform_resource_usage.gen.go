@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -15,19 +16,6 @@ type TerraformResourceUsage struct {
 	Type          string                              `json:"type"`
 	Attributes    TerraformResourceUsageAttributes    `json:"attributes"`
 	Relationships TerraformResourceUsageRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformResourceUsage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformResourceUsage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "tf-resource-usages"
 }
 
 // TerraformResourceUsageAttributes holds the attributes for TerraformResourceUsage (response)
@@ -79,37 +67,6 @@ func (r *TerraformResourceUsageRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *TerraformResourceUsageRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // Represents terraform resource usage instance (for requests)
 type TerraformResourceUsageRequest struct {
@@ -125,35 +82,34 @@ func (r TerraformResourceUsageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "tf-resource-usages"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformResourceUsageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformResourceUsageRequest) GetResourceType() string {
-	return "tf-resource-usages"
+	return json.Marshal(Alias(r))
 }
 
 // TerraformResourceUsageAttributesRequest holds the attributes for TerraformResourceUsage (request)
 type TerraformResourceUsageAttributesRequest struct {
 	// The total number of resource instances which are present in the infrastructure.
-	ActiveInstancesCount *value.Value[int] `json:"active-instances-count,omitempty"`
+	ActiveInstancesCount *value.Value[int] `json:"active-instances-count,omitzero"`
 	// The total number of resource instances which are deleted from the infrastructure.
-	DeletedInstancesCount *value.Value[int] `json:"deleted-instances-count,omitempty"`
+	DeletedInstancesCount *value.Value[int] `json:"deleted-instances-count,omitzero"`
 	// Resource name.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Terraform provider by which resource is managed.
-	ProviderType *value.Value[string] `json:"provider-type,omitempty"`
+	ProviderType *value.Value[string] `json:"provider-type,omitzero"`
 	// The total number of workspaces where this resource is used.
-	WorkspacesCount *value.Value[int] `json:"workspaces-count,omitempty"`
+	WorkspacesCount *value.Value[int] `json:"workspaces-count,omitzero"`
 }
 
 // TerraformResourceUsageRelationshipsRequest holds the relationships for TerraformResourceUsage (request)
 type TerraformResourceUsageRelationshipsRequest struct {
 	// The account this resource belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r TerraformResourceUsageRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	return json.Marshal(rels)
 }

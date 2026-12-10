@@ -6,22 +6,23 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// AccountBillingPlanAddons represents the type for AccountBillingPlanAddons
+// AccountBillingPlanAddon represents the type for AccountBillingPlanAddon
 
-type AccountBillingPlanAddons string
+type AccountBillingPlanAddon string
 
-// AccountBillingPlanAddons constants
+// AccountBillingPlanAddon constants
 const (
-	AccountBillingPlanAddonsBfAuditLog        AccountBillingPlanAddons = "bf-audit-log"
-	AccountBillingPlanAddonsBfStorageProfiles AccountBillingPlanAddons = "bf-storage-profiles"
-	AccountBillingPlanAddonsBfScim            AccountBillingPlanAddons = "bf-scim"
-	AccountBillingPlanAddonsBfByok            AccountBillingPlanAddons = "bf-byok"
-	AccountBillingPlanAddonsBfControlTower    AccountBillingPlanAddons = "bf-control-tower"
-	AccountBillingPlanAddonsBfAiUsage         AccountBillingPlanAddons = "bf-ai-usage"
-	AccountBillingPlanAddonsBfAuditLogSp      AccountBillingPlanAddons = "bf-audit-log-sp"
+	AccountBillingPlanAddonBfAIUsage         AccountBillingPlanAddon = "bf-ai-usage"
+	AccountBillingPlanAddonBfAuditLog        AccountBillingPlanAddon = "bf-audit-log"
+	AccountBillingPlanAddonBfAuditLogSp      AccountBillingPlanAddon = "bf-audit-log-sp"
+	AccountBillingPlanAddonBfByok            AccountBillingPlanAddon = "bf-byok"
+	AccountBillingPlanAddonBfControlTower    AccountBillingPlanAddon = "bf-control-tower"
+	AccountBillingPlanAddonBfScim            AccountBillingPlanAddon = "bf-scim"
+	AccountBillingPlanAddonBfStorageProfiles AccountBillingPlanAddon = "bf-storage-profiles"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -31,30 +32,18 @@ type Account struct {
 	Type          string               `json:"type"`
 	Attributes    AccountAttributes    `json:"attributes"`
 	Relationships AccountRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Account) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Account) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "accounts"
+	Links         *AccountLinks        `json:"links,omitempty"`
 }
 
 // AccountAttributes holds the attributes for Account (response)
 type AccountAttributes struct {
 	// The list of allowed IP networks for IP fencing
-	AllowedIps []string `json:"allowed-ips"`
+	AllowedIPs []string `json:"allowed-ips"`
 	// Enterprise addon features active for this account's billing plan.
-	BillingPlanAddons  *[]AccountBillingPlanAddons `json:"billing-plan-addons"`
-	CreatedAt          time.Time                   `json:"created-at"`
-	LastLoginAttemptAt *time.Time                  `json:"last-login-attempt-at"`
-	LoginAttempts      *int                        `json:"login-attempts"`
+	BillingPlanAddons  *[]AccountBillingPlanAddon `json:"billing-plan-addons"`
+	CreatedAt          time.Time                  `json:"created-at"`
+	LastLoginAttemptAt *time.Time                 `json:"last-login-attempt-at"`
+	LoginAttempts      *int                       `json:"login-attempts"`
 	// The name of the account
 	Name string `json:"name"`
 	// The list of account's quotas
@@ -158,71 +147,9 @@ func (r *AccountRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *AccountRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: BillingPlan
-	if r.BillingPlan != nil && r.BillingPlan.ID != "" {
-		key := r.BillingPlan.Type + ":" + r.BillingPlan.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full BillingPlan
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.BillingPlan = &full
-			}
-		}
-	}
-	// Populate to-one relationship: IdentityProvider
-	if r.IdentityProvider != nil && r.IdentityProvider.ID != "" {
-		key := r.IdentityProvider.Type + ":" + r.IdentityProvider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full IdentityProvider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.IdentityProvider = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Owner
-	if r.Owner != nil && r.Owner.ID != "" {
-		key := r.Owner.Type + ":" + r.Owner.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Owner = &full
-			}
-		}
-	}
-	// Populate to-one relationship: RunnerImageVersion
-	if r.RunnerImageVersion != nil && r.RunnerImageVersion.ID != "" {
-		key := r.RunnerImageVersion.Type + ":" + r.RunnerImageVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ContainerImageVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.RunnerImageVersion = &full
-			}
-		}
-	}
+// AccountLinks holds the resource links for Account (response only).
+type AccountLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -240,39 +167,44 @@ func (r AccountRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "accounts"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AccountRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AccountRequest) GetResourceType() string {
-	return "accounts"
+	return json.Marshal(Alias(r))
 }
 
 // AccountAttributesRequest holds the attributes for Account (request)
 type AccountAttributesRequest struct {
 	// The list of allowed IP networks for IP fencing
-	AllowedIps *value.Value[[]string] `json:"allowed-ips,omitempty"`
+	AllowedIPs *value.Value[[]string] `json:"allowed-ips,omitzero"`
 	// The name of the account
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The list of account's quotas
-	Quotas *value.Value[AccountQuotasRequest] `json:"quotas,omitempty"`
+	Quotas *value.Value[AccountQuotasRequest] `json:"quotas,omitzero"`
 	// If enabled, Scalr support staff will be able to access the account for troubleshooting purposes.
-	SupportAccessEnabled *value.Value[bool] `json:"support-access-enabled,omitempty"`
+	SupportAccessEnabled *value.Value[bool] `json:"support-access-enabled,omitzero"`
 }
 
 // AccountRelationshipsRequest holds the relationships for Account (request)
 type AccountRelationshipsRequest struct {
 	// The identity provider of this account
-	IdentityProvider *value.Value[IdentityProvider] `json:"identity-provider,omitempty"`
+	IdentityProvider *value.Value[string] `json:"identity-provider,omitzero"` // ID of the related identity-providers
 	// The user that owns this account
-	Owner *value.Value[User] `json:"owner,omitempty"`
+	Owner *value.Value[string] `json:"owner,omitzero"` // ID of the related users
 	// Default runner image version for Scalr-managed agent pools.
-	RunnerImageVersion *value.Value[ContainerImageVersion] `json:"runner-image-version,omitempty"`
+	RunnerImageVersion *value.Value[string] `json:"runner-image-version,omitzero"` // ID of the related container-image-versions
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r AccountRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.IdentityProvider.IsSet() {
+		rels["identity-provider"] = jsonapi.ToOne("identity-providers", r.IdentityProvider)
+	}
+	if r.Owner.IsSet() {
+		rels["owner"] = jsonapi.ToOne("users", r.Owner)
+	}
+	if r.RunnerImageVersion.IsSet() {
+		rels["runner-image-version"] = jsonapi.ToOne("container-image-versions", r.RunnerImageVersion)
+	}
+	return json.Marshal(rels)
 }
 
 // The list of account's quotas
@@ -296,7 +228,7 @@ type AccountQuotas struct {
 	// The maximal number of users
 	Users int `json:"users"`
 	// The maximal number of VCS providers
-	VcsProviders int `json:"vcs-providers"`
+	VCSProviders int `json:"vcs-providers"`
 	// The maximal number of workspaces, -1 for unlimited
 	Workspaces int `json:"workspaces"`
 }
@@ -304,25 +236,25 @@ type AccountQuotas struct {
 // The list of account's quotas (for requests)
 type AccountQuotasRequest struct {
 	// The maximal number of agents
-	Agents *value.Value[int] `json:"agents,omitempty"`
+	Agents *value.Value[int] `json:"agents,omitzero"`
 	// The maximal number of environments
-	Environments *value.Value[int] `json:"environments,omitempty"`
+	Environments *value.Value[int] `json:"environments,omitzero"`
 	// The maximal number of concurrent runs on self-hosted agents, -1 for unlimited
-	MaxConcurrentAgentRuns *value.Value[int] `json:"max-concurrent-agent-runs,omitempty"`
+	MaxConcurrentAgentRuns *value.Value[int] `json:"max-concurrent-agent-runs,omitzero"`
 	// The maximal number of concurrent runs, -1 for unlimited
-	MaxConcurrentRuns *value.Value[int] `json:"max-concurrent-runs,omitempty"`
+	MaxConcurrentRuns *value.Value[int] `json:"max-concurrent-runs,omitzero"`
 	// Indicates if the policy group checks are available for an account
-	PolicyGroupChecksAvailable *value.Value[bool] `json:"policy-group-checks-available,omitempty"`
+	PolicyGroupChecksAvailable *value.Value[bool] `json:"policy-group-checks-available,omitzero"`
 	// The maximal number of policy groups
-	PolicyGroups *value.Value[int] `json:"policy-groups,omitempty"`
+	PolicyGroups *value.Value[int] `json:"policy-groups,omitzero"`
 	// The maximal number of registry modules
-	RegistryModules *value.Value[int] `json:"registry-modules,omitempty"`
+	RegistryModules *value.Value[int] `json:"registry-modules,omitzero"`
 	// The maximal number of run triggers
-	RunTriggers *value.Value[int] `json:"run-triggers,omitempty"`
+	RunTriggers *value.Value[int] `json:"run-triggers,omitzero"`
 	// The maximal number of users
-	Users *value.Value[int] `json:"users,omitempty"`
+	Users *value.Value[int] `json:"users,omitzero"`
 	// The maximal number of VCS providers
-	VcsProviders *value.Value[int] `json:"vcs-providers,omitempty"`
+	VCSProviders *value.Value[int] `json:"vcs-providers,omitzero"`
 	// The maximal number of workspaces, -1 for unlimited
-	Workspaces *value.Value[int] `json:"workspaces,omitempty"`
+	Workspaces *value.Value[int] `json:"workspaces,omitzero"`
 }

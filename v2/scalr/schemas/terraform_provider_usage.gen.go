@@ -16,19 +16,6 @@ type TerraformProviderUsage struct {
 	Attributes TerraformProviderUsageAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformProviderUsage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformProviderUsage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "tf-provider-usages"
-}
-
 // TerraformProviderUsageAttributes holds the attributes for TerraformProviderUsage (response)
 type TerraformProviderUsageAttributes struct {
 	Provider          string `json:"provider"`
@@ -51,23 +38,13 @@ func (r TerraformProviderUsageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "tf-provider-usages"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformProviderUsageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformProviderUsageRequest) GetResourceType() string {
-	return "tf-provider-usages"
+	return json.Marshal(Alias(r))
 }
 
 // TerraformProviderUsageAttributesRequest holds the attributes for TerraformProviderUsage (request)
 type TerraformProviderUsageAttributesRequest struct {
-	Provider          *value.Value[string] `json:"provider,omitempty"`
-	Source            *value.Value[string] `json:"source,omitempty"`
-	VersionsUsedCount *value.Value[int]    `json:"versions-used-count,omitempty"`
-	WorkspacesCount   *value.Value[int]    `json:"workspaces-count,omitempty"`
+	Provider          *value.Value[string] `json:"provider,omitzero"`
+	Source            *value.Value[string] `json:"source,omitzero"`
+	VersionsUsedCount *value.Value[int]    `json:"versions-used-count,omitzero"`
+	WorkspacesCount   *value.Value[int]    `json:"workspaces-count,omitzero"`
 }

@@ -15,19 +15,7 @@ type Provider struct {
 	Type          string                `json:"type"`
 	Attributes    ProviderAttributes    `json:"attributes"`
 	Relationships ProviderRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Provider) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Provider) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "providers"
+	Links         *ProviderLinks        `json:"links,omitempty"`
 }
 
 // ProviderAttributes holds the attributes for Provider (response)
@@ -95,47 +83,9 @@ func (r *ProviderRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ProviderRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: LatestProviderVersion
-	if r.LatestProviderVersion != nil && r.LatestProviderVersion.ID != "" {
-		key := r.LatestProviderVersion.Type + ":" + r.LatestProviderVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ProviderVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.LatestProviderVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: ProviderVersion
-	if r.ProviderVersion != nil && r.ProviderVersion.ID != "" {
-		key := r.ProviderVersion.Type + ":" + r.ProviderVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ProviderVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ProviderVersion = &full
-			}
-		}
-	}
+// ProviderLinks holds the resource links for Provider (response only).
+type ProviderLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -153,27 +103,22 @@ func (r ProviderRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "providers"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderRequest) GetResourceType() string {
-	return "providers"
+	return json.Marshal(Alias(r))
 }
 
 // ProviderAttributesRequest holds the attributes for Provider (request)
 type ProviderAttributesRequest struct {
 	// The description of the provider.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// The name of the provider.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // ProviderRelationshipsRequest holds the relationships for Provider (request)
-type ProviderRelationshipsRequest struct {
+type ProviderRelationshipsRequest struct{}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ProviderRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

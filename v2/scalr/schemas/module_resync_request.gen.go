@@ -2,7 +2,9 @@
 
 package schemas
 
+import "github.com/scalr/go-scalr/v2/scalr/value"
+
 // Represents a request to resync the object.
 type ModuleResyncRequest struct {
-	Force bool `json:"force,omitempty"`
+	Force *value.Value[bool] `json:"force,omitzero"`
 }

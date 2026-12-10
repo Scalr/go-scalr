@@ -4,6 +4,7 @@ package schemas
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
@@ -14,11 +15,11 @@ type CostEstimateStatus string
 
 // CostEstimateStatus constants
 const (
-	CostEstimateStatusPending     CostEstimateStatus = "pending"
-	CostEstimateStatusQueued      CostEstimateStatus = "queued"
-	CostEstimateStatusFinished    CostEstimateStatus = "finished"
 	CostEstimateStatusCanceled    CostEstimateStatus = "canceled"
 	CostEstimateStatusErrored     CostEstimateStatus = "errored"
+	CostEstimateStatusFinished    CostEstimateStatus = "finished"
+	CostEstimateStatusPending     CostEstimateStatus = "pending"
+	CostEstimateStatusQueued      CostEstimateStatus = "queued"
 	CostEstimateStatusUnreachable CostEstimateStatus = "unreachable"
 )
 
@@ -28,19 +29,8 @@ type CostEstimate struct {
 	ID         string                 `json:"id"`
 	Type       string                 `json:"type"`
 	Attributes CostEstimateAttributes `json:"attributes"`
-}
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r CostEstimate) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r CostEstimate) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "cost-estimates"
+	Links *CostEstimateLinks `json:"links,omitempty"`
 }
 
 // CostEstimateAttributes holds the attributes for CostEstimate (response)
@@ -60,9 +50,18 @@ type CostEstimateAttributes struct {
 	// The Cost estimate's current status. Transient states: * `pending` - Cost estimation has been created but not yet `queued`. * `queued` - Queued and waiting for capacity to be available. Final states: * `canceled` - The cost estimate has been canceled. * `errored` - The cost estimate has finished with an error. Attribute `error-message` contains the details. * `finished` - The cost estimate has completed successfully. * `unreachable` - The cost estimate will not run.
 	Status CostEstimateStatus `json:"status"`
 	// Date/Time of transition to each status that has occurred.
-	StatusTimestamps map[string]interface{} `json:"status-timestamps"`
+	StatusTimestamps map[string]time.Time `json:"status-timestamps"`
 	// The number of resources in the terraform plan that were excluded from the estimation.
 	UnmatchedResourcesCount *int `json:"unmatched-resources-count"`
+}
+
+// CostEstimateLinks holds the resource links for CostEstimate (response only).
+type CostEstimateLinks struct {
+	// Link to download the cost breakdown [JSON formatted output](https://www.infracost.io/docs/multi_project/report/#examples).
+	Breakdown *string `json:"breakdown"`
+	// Link to download the raw output of the cost estimation.
+	Output *string `json:"output"`
+	Self   string  `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -79,37 +78,27 @@ func (r CostEstimateRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "cost-estimates"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r CostEstimateRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r CostEstimateRequest) GetResourceType() string {
-	return "cost-estimates"
+	return json.Marshal(Alias(r))
 }
 
 // CostEstimateAttributesRequest holds the attributes for CostEstimate (request)
 type CostEstimateAttributesRequest struct {
 	// The change in the estimated cost ($) from the previous run (if any).
-	DeltaMonthlyCost *value.Value[string] `json:"delta-monthly-cost,omitempty"`
+	DeltaMonthlyCost *value.Value[string] `json:"delta-monthly-cost,omitzero"`
 	// When the cost estimate status is `errored`, this field contains the error description.
-	ErrorMessage *value.Value[string] `json:"error-message,omitempty"`
+	ErrorMessage *value.Value[string] `json:"error-message,omitzero"`
 	// The number of resources in the terraform plan, that were included into the estimation. Cost estimation in Scalr supports a number of terraform resources from major [cloud providers](https://docs.scalr.io/docs/cost-estimation)
-	MatchedResourcesCount *value.Value[int] `json:"matched-resources-count,omitempty"`
+	MatchedResourcesCount *value.Value[int] `json:"matched-resources-count,omitzero"`
 	// The estimated current monthly cost ($).
-	PriorMonthlyCost *value.Value[string] `json:"prior-monthly-cost,omitempty"`
+	PriorMonthlyCost *value.Value[string] `json:"prior-monthly-cost,omitzero"`
 	// The estimated monthly cost ($) if the plan is applied.
-	ProposedMonthlyCost *value.Value[string] `json:"proposed-monthly-cost,omitempty"`
+	ProposedMonthlyCost *value.Value[string] `json:"proposed-monthly-cost,omitzero"`
 	// The total number of resources in the terraform plan.
-	ResourcesCount *value.Value[int] `json:"resources-count,omitempty"`
+	ResourcesCount *value.Value[int] `json:"resources-count,omitzero"`
 	// The Cost estimate's current status. Transient states: * `pending` - Cost estimation has been created but not yet `queued`. * `queued` - Queued and waiting for capacity to be available. Final states: * `canceled` - The cost estimate has been canceled. * `errored` - The cost estimate has finished with an error. Attribute `error-message` contains the details. * `finished` - The cost estimate has completed successfully. * `unreachable` - The cost estimate will not run.
-	Status *value.Value[CostEstimateStatus] `json:"status,omitempty"`
+	Status *value.Value[CostEstimateStatus] `json:"status,omitzero"`
 	// Date/Time of transition to each status that has occurred.
-	StatusTimestamps *value.Value[map[string]interface{}] `json:"status-timestamps,omitempty"`
+	StatusTimestamps *value.Value[map[string]time.Time] `json:"status-timestamps,omitzero"`
 	// The number of resources in the terraform plan that were excluded from the estimation.
-	UnmatchedResourcesCount *value.Value[int] `json:"unmatched-resources-count,omitempty"`
+	UnmatchedResourcesCount *value.Value[int] `json:"unmatched-resources-count,omitzero"`
 }

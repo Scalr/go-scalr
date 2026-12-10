@@ -27,19 +27,7 @@ type DockerIntegration struct {
 	Type          string                         `json:"type"`
 	Attributes    DockerIntegrationAttributes    `json:"attributes"`
 	Relationships DockerIntegrationRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r DockerIntegration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r DockerIntegration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "docker-integrations"
+	Links         *DockerIntegrationLinks        `json:"links,omitempty"`
 }
 
 // DockerIntegrationAttributes holds the attributes for DockerIntegration (response)
@@ -53,7 +41,7 @@ type DockerIntegrationAttributes struct {
 	// Docker registry password or personal access token used for authentication.
 	Password *string `json:"password"`
 	// Docker registry URL. Use the registry endpoint used by the runtime. Its normalized host[:port] is used as the auth server address.
-	RegistryUrl string `json:"registry-url"`
+	RegistryURL string `json:"registry-url"`
 	// Integration status after the latest connection test.
 	Status DockerIntegrationStatus `json:"status"`
 	// Docker registry username used for authentication.
@@ -95,35 +83,9 @@ func (r *DockerIntegrationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *DockerIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
+// DockerIntegrationLinks holds the resource links for DockerIntegration (response only).
+type DockerIntegrationLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -141,35 +103,30 @@ func (r DockerIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "docker-integrations"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r DockerIntegrationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r DockerIntegrationRequest) GetResourceType() string {
-	return "docker-integrations"
+	return json.Marshal(Alias(r))
 }
 
 // DockerIntegrationAttributesRequest holds the attributes for DockerIntegration (request)
 type DockerIntegrationAttributesRequest struct {
 	// Whether registry credentials should be exported into the run pipeline for OpenTofu OCI module access.
-	ExportCredentials *value.Value[bool] `json:"export-credentials,omitempty"`
+	ExportCredentials *value.Value[bool] `json:"export-credentials,omitzero"`
 	// Name of the Docker integration.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Docker registry password or personal access token used for authentication.
-	Password *value.Value[string] `json:"password,omitempty"`
+	Password *value.Value[string] `json:"password,omitzero"`
 	// Docker registry URL. Use the registry endpoint used by the runtime. Its normalized host[:port] is used as the auth server address.
-	RegistryUrl *value.Value[string] `json:"registry-url,omitempty"`
+	RegistryURL *value.Value[string] `json:"registry-url,omitzero"`
 	// Integration status after the latest connection test.
-	Status *value.Value[DockerIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[DockerIntegrationStatus] `json:"status,omitzero"`
 	// Docker registry username used for authentication.
-	Username *value.Value[string] `json:"username,omitempty"`
+	Username *value.Value[string] `json:"username,omitzero"`
 }
 
 // DockerIntegrationRelationshipsRequest holds the relationships for DockerIntegration (request)
-type DockerIntegrationRelationshipsRequest struct {
+type DockerIntegrationRelationshipsRequest struct{}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r DockerIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

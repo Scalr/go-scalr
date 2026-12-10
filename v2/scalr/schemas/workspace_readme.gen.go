@@ -17,19 +17,6 @@ type WorkspaceReadme struct {
 	Attributes WorkspaceReadmeAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WorkspaceReadme) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WorkspaceReadme) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "workspace-readme"
-}
-
 // WorkspaceReadmeAttributes holds the attributes for WorkspaceReadme (response)
 type WorkspaceReadmeAttributes struct {
 	// The content of the readme file.
@@ -52,23 +39,13 @@ func (r WorkspaceReadmeRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "workspace-readme"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WorkspaceReadmeRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WorkspaceReadmeRequest) GetResourceType() string {
-	return "workspace-readme"
+	return json.Marshal(Alias(r))
 }
 
 // WorkspaceReadmeAttributesRequest holds the attributes for WorkspaceReadme (request)
 type WorkspaceReadmeAttributesRequest struct {
 	// The content of the readme file.
-	Content *value.Value[string] `json:"content,omitempty"`
+	Content *value.Value[string] `json:"content,omitzero"`
 	// The time when the readme record was created.
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 }

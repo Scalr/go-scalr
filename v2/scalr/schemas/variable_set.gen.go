@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -16,19 +17,7 @@ type VariableSet struct {
 	Type          string                   `json:"type"`
 	Attributes    VariableSetAttributes    `json:"attributes"`
 	Relationships VariableSetRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r VariableSet) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r VariableSet) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "var-sets"
+	Links         *VariableSetLinks        `json:"links,omitempty"`
 }
 
 // VariableSetAttributes holds the attributes for VariableSet (response)
@@ -130,67 +119,9 @@ func (r *VariableSetRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *VariableSetRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Owners
-	if r.Owners != nil {
-		for i, resource := range r.Owners {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Team
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Owners[i] = &full
-					}
-				}
-			}
-		}
-	}
+// VariableSetLinks holds the resource links for VariableSet (response only).
+type VariableSetLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -208,33 +139,35 @@ func (r VariableSetRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "var-sets"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r VariableSetRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r VariableSetRequest) GetResourceType() string {
-	return "var-sets"
+	return json.Marshal(Alias(r))
 }
 
 // VariableSetAttributesRequest holds the attributes for VariableSet (request)
 type VariableSetAttributesRequest struct {
 	// Optional description of the variable set.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// If true, the variable set is available in all current and future environments of the account without explicitly linking it to each environment.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// The name of the variable set. Unique within an account.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 }
 
 // VariableSetRelationshipsRequest holds the relationships for VariableSet (request)
 type VariableSetRelationshipsRequest struct {
 	// The list of environments this integration is directly linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
 	// The teams this variable set belongs to.
-	Owners *value.Value[[]Team] `json:"owners,omitempty"`
+	Owners *value.Value[[]string] `json:"owners,omitzero"` // IDs of the related teams
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r VariableSetRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	if r.Owners.IsSet() {
+		rels["owners"] = jsonapi.ToMany("teams", r.Owners)
+	}
+	return json.Marshal(rels)
 }

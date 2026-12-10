@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -15,13 +16,13 @@ type DriftReportStatus string
 
 // DriftReportStatus constants
 const (
-	DriftReportStatusPending              DriftReportStatus = "pending"
+	DriftReportStatusAcceptState          DriftReportStatus = "accept_state"
+	DriftReportStatusAwaitingManualAction DriftReportStatus = "awaiting_manual_action"
+	DriftReportStatusDiscarded            DriftReportStatus = "discarded"
 	DriftReportStatusErrored              DriftReportStatus = "errored"
 	DriftReportStatusInProgress           DriftReportStatus = "in_progress"
 	DriftReportStatusNoDriftDetected      DriftReportStatus = "no_drift_detected"
-	DriftReportStatusAwaitingManualAction DriftReportStatus = "awaiting_manual_action"
-	DriftReportStatusDiscarded            DriftReportStatus = "discarded"
-	DriftReportStatusAcceptState          DriftReportStatus = "accept_state"
+	DriftReportStatusPending              DriftReportStatus = "pending"
 	DriftReportStatusResetState           DriftReportStatus = "reset_state"
 	DriftReportStatusResolved             DriftReportStatus = "resolved"
 )
@@ -33,19 +34,6 @@ type DriftReport struct {
 	Type          string                   `json:"type"`
 	Attributes    DriftReportAttributes    `json:"attributes"`
 	Relationships DriftReportRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r DriftReport) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r DriftReport) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "drift-reports"
 }
 
 // DriftReportAttributes holds the attributes for DriftReport (response)
@@ -99,37 +87,6 @@ func (r *DriftReportRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *DriftReportRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Run
-	if r.Run != nil && r.Run.ID != "" {
-		key := r.Run.Type + ":" + r.Run.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Run = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 
 type DriftReportRequest struct {
@@ -145,37 +102,36 @@ func (r DriftReportRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "drift-reports"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r DriftReportRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r DriftReportRequest) GetResourceType() string {
-	return "drift-reports"
+	return json.Marshal(Alias(r))
 }
 
 // DriftReportAttributesRequest holds the attributes for DriftReport (request)
 type DriftReportAttributesRequest struct {
 	// Whether the drift-detection for the workspace is paused.
-	IsPaused *value.Value[bool] `json:"is-paused,omitempty"`
+	IsPaused *value.Value[bool] `json:"is-paused,omitzero"`
 	// Reason for pausing the drift-detection for the workspace.
-	PauseReason *value.Value[string] `json:"pause-reason,omitempty"`
+	PauseReason *value.Value[string] `json:"pause-reason,omitzero"`
 	// The reason for the drift report action.
-	Reason *value.Value[string] `json:"reason,omitempty"`
+	Reason *value.Value[string] `json:"reason,omitzero"`
 	// The status of the drift report.
-	Status *value.Value[DriftReportStatus] `json:"status,omitempty"`
+	Status *value.Value[DriftReportStatus] `json:"status,omitzero"`
 	// The resource last update timestamp.
-	UpdatedAt *value.Value[time.Time] `json:"updated-at,omitempty"`
+	UpdatedAt *value.Value[time.Time] `json:"updated-at,omitzero"`
 	// The email of the last user, that updated this drift report.
-	UpdatedByEmail *value.Value[string] `json:"updated-by-email,omitempty"`
+	UpdatedByEmail *value.Value[string] `json:"updated-by-email,omitzero"`
 }
 
 // DriftReportRelationshipsRequest holds the relationships for DriftReport (request)
 type DriftReportRelationshipsRequest struct {
 	// The run this drift report belongs to.
-	Run *value.Value[Run] `json:"run,omitempty"`
+	Run *value.Value[string] `json:"run,omitzero"` // ID of the related runs
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r DriftReportRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Run.IsSet() {
+		rels["run"] = jsonapi.ToOne("runs", r.Run)
+	}
+	return json.Marshal(rels)
 }

@@ -17,19 +17,6 @@ type ProviderConfigurationParameter struct {
 	Relationships ProviderConfigurationParameterRelationships `json:"relationships"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderConfigurationParameter) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderConfigurationParameter) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "provider-configuration-parameters"
-}
-
 // ProviderConfigurationParameterAttributes holds the attributes for ProviderConfigurationParameter (response)
 type ProviderConfigurationParameterAttributes struct {
 	// Variable description.
@@ -78,37 +65,6 @@ func (r *ProviderConfigurationParameterRelationships) UnmarshalJSON(data []byte)
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *ProviderConfigurationParameterRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: ProviderConfiguration
-	if r.ProviderConfiguration != nil && r.ProviderConfiguration.ID != "" {
-		key := r.ProviderConfiguration.Type + ":" + r.ProviderConfiguration.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ProviderConfiguration
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ProviderConfiguration = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // The argument of the provider configuration. (for requests)
 type ProviderConfigurationParameterRequest struct {
@@ -124,33 +80,28 @@ func (r ProviderConfigurationParameterRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "provider-configuration-parameters"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ProviderConfigurationParameterRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ProviderConfigurationParameterRequest) GetResourceType() string {
-	return "provider-configuration-parameters"
+	return json.Marshal(Alias(r))
 }
 
 // ProviderConfigurationParameterAttributesRequest holds the attributes for ProviderConfigurationParameter (request)
 type ProviderConfigurationParameterAttributesRequest struct {
 	// Variable description.
-	Description *value.Value[string] `json:"description,omitempty"`
+	Description *value.Value[string] `json:"description,omitzero"`
 	// Indicates whether the value of the variable is a string of HCL code.
-	Hcl *value.Value[bool] `json:"hcl,omitempty"`
+	Hcl *value.Value[bool] `json:"hcl,omitzero"`
 	// Parameter name.
-	Key *value.Value[string] `json:"key,omitempty"`
+	Key *value.Value[string] `json:"key,omitzero"`
 	// Indicates whether the value is sensitive. When set to `true` then the parameter is not visible after being written.
-	Sensitive *value.Value[bool] `json:"sensitive,omitempty"`
+	Sensitive *value.Value[bool] `json:"sensitive,omitzero"`
 	// Parameter value. Not visible if sensitive: true is enabled
-	Value *value.Value[string] `json:"value,omitempty"`
+	Value *value.Value[string] `json:"value,omitzero"`
 }
 
 // ProviderConfigurationParameterRelationshipsRequest holds the relationships for ProviderConfigurationParameter (request)
-type ProviderConfigurationParameterRelationshipsRequest struct {
+type ProviderConfigurationParameterRelationshipsRequest struct{}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r ProviderConfigurationParameterRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

@@ -15,12 +15,12 @@ type WorkloadIdentityProviderStatus string
 
 // WorkloadIdentityProviderStatus constants
 const (
-	WorkloadIdentityProviderStatusPending                 WorkloadIdentityProviderStatus = "pending"
 	WorkloadIdentityProviderStatusActive                  WorkloadIdentityProviderStatus = "active"
-	WorkloadIdentityProviderStatusInvalidProviderSettings WorkloadIdentityProviderStatus = "invalid_provider_settings"
 	WorkloadIdentityProviderStatusFetchJwksError          WorkloadIdentityProviderStatus = "fetch_jwks_error"
-	WorkloadIdentityProviderStatusNotSupportedJwks        WorkloadIdentityProviderStatus = "not_supported_jwks"
 	WorkloadIdentityProviderStatusInternalError           WorkloadIdentityProviderStatus = "internal_error"
+	WorkloadIdentityProviderStatusInvalidProviderSettings WorkloadIdentityProviderStatus = "invalid_provider_settings"
+	WorkloadIdentityProviderStatusNotSupportedJwks        WorkloadIdentityProviderStatus = "not_supported_jwks"
+	WorkloadIdentityProviderStatusPending                 WorkloadIdentityProviderStatus = "pending"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -30,19 +30,6 @@ type WorkloadIdentityProvider struct {
 	Type          string                                `json:"type"`
 	Attributes    WorkloadIdentityProviderAttributes    `json:"attributes"`
 	Relationships WorkloadIdentityProviderRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WorkloadIdentityProvider) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WorkloadIdentityProvider) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "workload-identity-providers"
 }
 
 // WorkloadIdentityProviderAttributes holds the attributes for WorkloadIdentityProvider (response)
@@ -58,7 +45,7 @@ type WorkloadIdentityProviderAttributes struct {
 	// The status of the workload identity provider.
 	Status WorkloadIdentityProviderStatus `json:"status"`
 	// The publicly available URL of the IdP (must start with "https://", not include a port number and not end with a trailing slash).
-	Url string `json:"url"`
+	URL string `json:"url"`
 }
 
 // WorkloadIdentityProviderRelationships holds the relationships for WorkloadIdentityProvider (response)
@@ -98,41 +85,6 @@ func (r *WorkloadIdentityProviderRelationships) UnmarshalJSON(data []byte) error
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *WorkloadIdentityProviderRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-many relationship: AssumeServiceAccountPolicies
-	if r.AssumeServiceAccountPolicies != nil {
-		for i, resource := range r.AssumeServiceAccountPolicies {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full AssumeServiceAccountPolicy
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.AssumeServiceAccountPolicies[i] = &full
-					}
-				}
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // External OpenID Connect 1.0 compliant identity provider. (for requests)
 type WorkloadIdentityProviderRequest struct {
@@ -148,29 +100,24 @@ func (r WorkloadIdentityProviderRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "workload-identity-providers"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WorkloadIdentityProviderRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WorkloadIdentityProviderRequest) GetResourceType() string {
-	return "workload-identity-providers"
+	return json.Marshal(Alias(r))
 }
 
 // WorkloadIdentityProviderAttributesRequest holds the attributes for WorkloadIdentityProvider (request)
 type WorkloadIdentityProviderAttributesRequest struct {
 	// A list of audiences allowed for the IdP tokens.
-	AllowedAudiences *value.Value[[]string] `json:"allowed-audiences,omitempty"`
+	AllowedAudiences *value.Value[[]string] `json:"allowed-audiences,omitzero"`
 	// The name of the workload identity provider.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The publicly available URL of the IdP (must start with "https://", not include a port number and not end with a trailing slash).
-	Url *value.Value[string] `json:"url,omitempty"`
+	URL *value.Value[string] `json:"url,omitzero"`
 }
 
 // WorkloadIdentityProviderRelationshipsRequest holds the relationships for WorkloadIdentityProvider (request)
-type WorkloadIdentityProviderRelationshipsRequest struct {
+type WorkloadIdentityProviderRelationshipsRequest struct{}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r WorkloadIdentityProviderRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	return json.Marshal(rels)
 }

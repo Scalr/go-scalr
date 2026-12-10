@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -16,19 +17,6 @@ type TerraformModuleVersionUsage struct {
 	Type          string                                   `json:"type"`
 	Attributes    TerraformModuleVersionUsageAttributes    `json:"attributes"`
 	Relationships TerraformModuleVersionUsageRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformModuleVersionUsage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformModuleVersionUsage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "tf-module-version-usages"
 }
 
 // TerraformModuleVersionUsageAttributes holds the attributes for TerraformModuleVersionUsage (response)
@@ -92,49 +80,6 @@ func (r *TerraformModuleVersionUsageRelationships) UnmarshalJSON(data []byte) er
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *TerraformModuleVersionUsageRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Workspace
-	if r.Workspace != nil && r.Workspace.ID != "" {
-		key := r.Workspace.Type + ":" + r.Workspace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Workspace = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // Represents terraform module version usage instance. (for requests)
 type TerraformModuleVersionUsageRequest struct {
@@ -150,29 +95,31 @@ func (r TerraformModuleVersionUsageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "tf-module-version-usages"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformModuleVersionUsageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformModuleVersionUsageRequest) GetResourceType() string {
-	return "tf-module-version-usages"
+	return json.Marshal(Alias(r))
 }
 
 // TerraformModuleVersionUsageAttributesRequest holds the attributes for TerraformModuleVersionUsage (request)
 type TerraformModuleVersionUsageAttributesRequest struct {
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
-	Version   *value.Value[string]    `json:"version,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
+	Version   *value.Value[string]    `json:"version,omitzero"`
 }
 
 // TerraformModuleVersionUsageRelationshipsRequest holds the relationships for TerraformModuleVersionUsage (request)
 type TerraformModuleVersionUsageRelationshipsRequest struct {
 	// The environment this usage instance belongs to.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[string] `json:"environment,omitzero"` // ID of the related environments
 	// The workspace this usage instance belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[string] `json:"workspace,omitzero"` // ID of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r TerraformModuleVersionUsageRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environment.IsSet() {
+		rels["environment"] = jsonapi.ToOne("environments", r.Environment)
+	}
+	if r.Workspace.IsSet() {
+		rels["workspace"] = jsonapi.ToOne("workspaces", r.Workspace)
+	}
+	return json.Marshal(rels)
 }

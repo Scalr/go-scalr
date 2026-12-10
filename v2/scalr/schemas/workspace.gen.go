@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -16,11 +17,11 @@ type WorkspaceAutoDestroyDays int
 // WorkspaceAutoDestroyDays constants
 const (
 	WorkspaceAutoDestroyDays1  WorkspaceAutoDestroyDays = 1
-	WorkspaceAutoDestroyDays2  WorkspaceAutoDestroyDays = 2
-	WorkspaceAutoDestroyDays7  WorkspaceAutoDestroyDays = 7
 	WorkspaceAutoDestroyDays14 WorkspaceAutoDestroyDays = 14
+	WorkspaceAutoDestroyDays2  WorkspaceAutoDestroyDays = 2
 	WorkspaceAutoDestroyDays30 WorkspaceAutoDestroyDays = 30
 	WorkspaceAutoDestroyDays60 WorkspaceAutoDestroyDays = 60
+	WorkspaceAutoDestroyDays7  WorkspaceAutoDestroyDays = 7
 	WorkspaceAutoDestroyDays90 WorkspaceAutoDestroyDays = 90
 )
 
@@ -32,8 +33,8 @@ type WorkspaceAutoQueueRuns string
 const (
 	WorkspaceAutoQueueRunsAlways       WorkspaceAutoQueueRuns = "always"
 	WorkspaceAutoQueueRunsNever        WorkspaceAutoQueueRuns = "never"
-	WorkspaceAutoQueueRunsSkipFirst    WorkspaceAutoQueueRuns = "skip_first"
 	WorkspaceAutoQueueRunsOnCreateOnly WorkspaceAutoQueueRuns = "on_create_only"
+	WorkspaceAutoQueueRunsSkipFirst    WorkspaceAutoQueueRuns = "skip_first"
 )
 
 // WorkspaceEnvironmentType represents the type for WorkspaceEnvironmentType
@@ -42,10 +43,10 @@ type WorkspaceEnvironmentType string
 
 // WorkspaceEnvironmentType constants
 const (
+	WorkspaceEnvironmentTypeDevelopment WorkspaceEnvironmentType = "development"
 	WorkspaceEnvironmentTypeProduction  WorkspaceEnvironmentType = "production"
 	WorkspaceEnvironmentTypeStaging     WorkspaceEnvironmentType = "staging"
 	WorkspaceEnvironmentTypeTesting     WorkspaceEnvironmentType = "testing"
-	WorkspaceEnvironmentTypeDevelopment WorkspaceEnvironmentType = "development"
 	WorkspaceEnvironmentTypeUnmapped    WorkspaceEnvironmentType = "unmapped"
 )
 
@@ -55,8 +56,8 @@ type WorkspaceExecutionMode string
 
 // WorkspaceExecutionMode constants
 const (
-	WorkspaceExecutionModeRemote WorkspaceExecutionMode = "remote"
 	WorkspaceExecutionModeLocal  WorkspaceExecutionMode = "local"
+	WorkspaceExecutionModeRemote WorkspaceExecutionMode = "remote"
 )
 
 // WorkspaceIacPlatform represents the type for WorkspaceIacPlatform
@@ -65,8 +66,8 @@ type WorkspaceIacPlatform string
 
 // WorkspaceIacPlatform constants
 const (
-	WorkspaceIacPlatformTerraform WorkspaceIacPlatform = "terraform"
 	WorkspaceIacPlatformOpentofu  WorkspaceIacPlatform = "opentofu"
+	WorkspaceIacPlatformTerraform WorkspaceIacPlatform = "terraform"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -76,19 +77,7 @@ type Workspace struct {
 	Type          string                 `json:"type"`
 	Attributes    WorkspaceAttributes    `json:"attributes"`
 	Relationships WorkspaceRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Workspace) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Workspace) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "workspaces"
+	Links         *WorkspaceLinks        `json:"links,omitempty"`
 }
 
 // WorkspaceAttributes holds the attributes for Workspace (response)
@@ -133,8 +122,8 @@ type WorkspaceAttributes struct {
 	// Workspace name which must be unique within the environment. Comprises letters, numbers, `-`, and `_` only.
 	Name string `json:"name"`
 	// The attribute `operations` is deprecated. Use `execution-mode` instead.
-	Operations  bool                   `json:"operations"`
-	Permissions map[string]interface{} `json:"permissions"`
+	Operations  bool           `json:"operations"`
+	Permissions map[string]any `json:"permissions"`
 	// Manages if Scalr exports the remote backend configuration and state storage for your infrastructure management. Disabling this feature will also prevent the ability to perform state locking, which ensures that concurrent operations do not conflict. Additionally, it will disable the capability to initiate CLI-driven runs through Scalr.
 	RemoteBackend bool `json:"remote-backend"`
 	// Specifies if the state is shared within the environment.
@@ -149,14 +138,14 @@ type WorkspaceAttributes struct {
 	// The resource last update timestamp.
 	UpdatedAt *time.Time `json:"updated-at"`
 	// The email of the last user, that updated this workspace.
-	UpdatedByEmail *string `json:"updated-by-email"`
-	// The list of Terraform variables files.
-	VarFiles *[]string         `json:"var-files"`
-	VcsRepo  *WorkspaceVcsRepo `json:"vcs-repo"`
+	UpdatedByEmail *string           `json:"updated-by-email"`
+	VCSRepo        *WorkspaceVCSRepo `json:"vcs-repo"`
 	// The last error the VCS returned for the workspace VCS repository. Null while the repository is accessible.
-	VcsRepoError *WorkspaceVcsRepoError `json:"vcs-repo-error"`
+	VCSRepoError *WorkspaceVCSRepoError `json:"vcs-repo-error"`
 	// True when the VCS provider can no longer access the workspace VCS repository (403 or 404 from the VCS). Configuration versions from this repository cannot be downloaded.
-	VcsRepoInaccessible bool `json:"vcs-repo-inaccessible"`
+	VCSRepoInaccessible bool `json:"vcs-repo-inaccessible"`
+	// The list of Terraform variables files.
+	VarFiles *[]string `json:"var-files"`
 	// A relative path where Terraform commands will execute in.
 	WorkingDirectory *string `json:"working-directory"`
 }
@@ -186,16 +175,16 @@ type WorkspaceRelationships struct {
 	// The ID of the module version.
 	ModuleVersion *ModuleVersion `json:"module-version"`
 	// The readme for the workspace.
-	ReadmeId *WorkspaceReadme `json:"readme-id"`
+	ReadmeID *WorkspaceReadme `json:"readme-id"`
 	// Workspace runner image version for Scalr-managed agent pools.
 	RunnerImageVersion *ContainerImageVersion `json:"runner-image-version"`
 	// The SSH key used to this workspace.
-	SshKey *SSHKey `json:"ssh-key"`
+	SSHKey *SSHKey `json:"ssh-key"`
 	Tags   []*Tag  `json:"tags"`
 	// The last user, that updated this workspace.
 	UpdatedBy *User `json:"updated-by"`
 	// VCS provider of the Run's workspace
-	VcsProvider *VcsProvider `json:"vcs-provider"`
+	VCSProvider *VCSProvider `json:"vcs-provider"`
 }
 
 // UnmarshalJSON implements custom unmarshalling for relationships
@@ -434,7 +423,7 @@ func (r *WorkspaceRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.ReadmeId = &WorkspaceReadme{
+			r.ReadmeID = &WorkspaceReadme{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -470,7 +459,7 @@ func (r *WorkspaceRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.SshKey = &SSHKey{
+			r.SSHKey = &SSHKey{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -527,7 +516,7 @@ func (r *WorkspaceRelationships) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if rel.Data != nil {
-			r.VcsProvider = &VcsProvider{
+			r.VCSProvider = &VCSProvider{
 				ID:   rel.Data.ID,
 				Type: rel.Data.Type,
 			}
@@ -536,243 +525,9 @@ func (r *WorkspaceRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *WorkspaceRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: AgentPool
-	if r.AgentPool != nil && r.AgentPool.ID != "" {
-		key := r.AgentPool.Type + ":" + r.AgentPool.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full AgentPool
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.AgentPool = &full
-			}
-		}
-	}
-	// Populate to-one relationship: ConfigurationVersion
-	if r.ConfigurationVersion != nil && r.ConfigurationVersion.ID != "" {
-		key := r.ConfigurationVersion.Type + ":" + r.ConfigurationVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ConfigurationVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ConfigurationVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: CreatedBy
-	if r.CreatedBy != nil && r.CreatedBy.ID != "" {
-		key := r.CreatedBy.Type + ":" + r.CreatedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.CreatedBy = &full
-			}
-		}
-	}
-	// Populate to-one relationship: CurrentRun
-	if r.CurrentRun != nil && r.CurrentRun.ID != "" {
-		key := r.CurrentRun.Type + ":" + r.CurrentRun.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.CurrentRun = &full
-			}
-		}
-	}
-	// Populate to-one relationship: DriftReport
-	if r.DriftReport != nil && r.DriftReport.ID != "" {
-		key := r.DriftReport.Type + ":" + r.DriftReport.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full DriftReport
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.DriftReport = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-	// Populate to-one relationship: LatestConfigurationVersion
-	if r.LatestConfigurationVersion != nil && r.LatestConfigurationVersion.ID != "" {
-		key := r.LatestConfigurationVersion.Type + ":" + r.LatestConfigurationVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ConfigurationVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.LatestConfigurationVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: LatestRun
-	if r.LatestRun != nil && r.LatestRun.ID != "" {
-		key := r.LatestRun.Type + ":" + r.LatestRun.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.LatestRun = &full
-			}
-		}
-	}
-	// Populate to-one relationship: LockedBy
-	if r.LockedBy != nil && r.LockedBy.ID != "" {
-		key := r.LockedBy.Type + ":" + r.LockedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.LockedBy = &full
-			}
-		}
-	}
-	// Populate to-one relationship: LockedByRun
-	if r.LockedByRun != nil && r.LockedByRun.ID != "" {
-		key := r.LockedByRun.Type + ":" + r.LockedByRun.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.LockedByRun = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Module
-	if r.Module != nil && r.Module.ID != "" {
-		key := r.Module.Type + ":" + r.Module.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Module
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Module = &full
-			}
-		}
-	}
-	// Populate to-one relationship: ModuleVersion
-	if r.ModuleVersion != nil && r.ModuleVersion.ID != "" {
-		key := r.ModuleVersion.Type + ":" + r.ModuleVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ModuleVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ModuleVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: ReadmeId
-	if r.ReadmeId != nil && r.ReadmeId.ID != "" {
-		key := r.ReadmeId.Type + ":" + r.ReadmeId.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full WorkspaceReadme
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.ReadmeId = &full
-			}
-		}
-	}
-	// Populate to-one relationship: RunnerImageVersion
-	if r.RunnerImageVersion != nil && r.RunnerImageVersion.ID != "" {
-		key := r.RunnerImageVersion.Type + ":" + r.RunnerImageVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full ContainerImageVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.RunnerImageVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: SshKey
-	if r.SshKey != nil && r.SshKey.ID != "" {
-		key := r.SshKey.Type + ":" + r.SshKey.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full SSHKey
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.SshKey = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Tags
-	if r.Tags != nil {
-		for i, resource := range r.Tags {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Tag
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Tags[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: UpdatedBy
-	if r.UpdatedBy != nil && r.UpdatedBy.ID != "" {
-		key := r.UpdatedBy.Type + ":" + r.UpdatedBy.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full User
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.UpdatedBy = &full
-			}
-		}
-	}
-	// Populate to-one relationship: VcsProvider
-	if r.VcsProvider != nil && r.VcsProvider.ID != "" {
-		key := r.VcsProvider.Type + ":" + r.VcsProvider.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full VcsProvider
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.VcsProvider = &full
-			}
-		}
-	}
+// WorkspaceLinks holds the resource links for Workspace (response only).
+type WorkspaceLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -790,71 +545,85 @@ func (r WorkspaceRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "workspaces"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WorkspaceRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WorkspaceRequest) GetResourceType() string {
-	return "workspaces"
+	return json.Marshal(Alias(r))
 }
 
 // WorkspaceAttributesRequest holds the attributes for Workspace (request)
 type WorkspaceAttributesRequest struct {
 	// Indicates whether `terraform apply` should automatically run when terraform plan ends without error. Default `false`.
-	AutoApply *value.Value[bool] `json:"auto-apply,omitempty"`
+	AutoApply *value.Value[bool] `json:"auto-apply,omitzero"`
 	// How many days should the workspace exist.
-	AutoDestroyDays *value.Value[WorkspaceAutoDestroyDays] `json:"auto-destroy-days,omitempty"`
+	AutoDestroyDays *value.Value[WorkspaceAutoDestroyDays] `json:"auto-destroy-days,omitzero"`
 	// Indicates if runs have to be queued automatically when a new configuration version is uploaded. `skip_first` - after the very first configuration version is uploaded into the workspace the run will not be triggered. But the following configurations will do. This is the default behavior. `on_create_only` - single run will be triggered only when the workspace is created and the first configuration version is uploaded. Subsequent configurations will not trigger runs. `always` - runs will be triggered automatically on every upload of the configuration version. `never` - configuration versions are uploaded into the workspace, but runs will not be triggered.
-	AutoQueueRuns *value.Value[WorkspaceAutoQueueRuns] `json:"auto-queue-runs,omitempty"`
+	AutoQueueRuns *value.Value[WorkspaceAutoQueueRuns] `json:"auto-queue-runs,omitzero"`
 	// Designates whether deletion protection is enabled.
-	DeletionProtectionEnabled *value.Value[bool] `json:"deletion-protection-enabled,omitempty"`
+	DeletionProtectionEnabled *value.Value[bool] `json:"deletion-protection-enabled,omitzero"`
 	// The type of the Scalr Workspace environment.
-	EnvironmentType *value.Value[WorkspaceEnvironmentType] `json:"environment-type,omitempty"`
+	EnvironmentType *value.Value[WorkspaceEnvironmentType] `json:"environment-type,omitzero"`
 	// Which execution mode to use. Valid values are `remote` and `local`. When set to `local`, the workspace will be used for state storage only.
-	ExecutionMode *value.Value[WorkspaceExecutionMode] `json:"execution-mode,omitempty"`
+	ExecutionMode *value.Value[WorkspaceExecutionMode] `json:"execution-mode,omitzero"`
 	// Indicates whether `force run` should automatically apply to latest run. Default `false`.
-	ForceLatestRun *value.Value[bool]                  `json:"force-latest-run,omitempty"`
-	Hooks          *value.Value[WorkspaceHooksRequest] `json:"hooks,omitempty"`
+	ForceLatestRun *value.Value[bool]                  `json:"force-latest-run,omitzero"`
+	Hooks          *value.Value[WorkspaceHooksRequest] `json:"hooks,omitzero"`
 	// The IaC platform of this workspace.
-	IacPlatform *value.Value[WorkspaceIacPlatform] `json:"iac-platform,omitempty"`
+	IacPlatform *value.Value[WorkspaceIacPlatform] `json:"iac-platform,omitzero"`
 	// Workspace name which must be unique within the environment. Comprises letters, numbers, `-`, and `_` only.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The attribute `operations` is deprecated. Use `execution-mode` instead.
-	Operations *value.Value[bool] `json:"operations,omitempty"`
+	Operations *value.Value[bool] `json:"operations,omitzero"`
 	// Manages if Scalr exports the remote backend configuration and state storage for your infrastructure management. Disabling this feature will also prevent the ability to perform state locking, which ensures that concurrent operations do not conflict. Additionally, it will disable the capability to initiate CLI-driven runs through Scalr.
-	RemoteBackend *value.Value[bool] `json:"remote-backend,omitempty"`
+	RemoteBackend *value.Value[bool] `json:"remote-backend,omitzero"`
 	// Specifies if the state is shared within the environment.
-	RemoteStateSharing *value.Value[bool] `json:"remote-state-sharing,omitempty"`
+	RemoteStateSharing *value.Value[bool] `json:"remote-state-sharing,omitzero"`
 	// The timeout for the Terraform Run operations (in minutes).
-	RunOperationTimeout *value.Value[int] `json:"run-operation-timeout,omitempty"`
+	RunOperationTimeout *value.Value[int] `json:"run-operation-timeout,omitzero"`
 	// The version of Terraform the workspace performs runs on. If omitted, the system default version is assigned.
-	TerraformVersion *value.Value[string]                     `json:"terraform-version,omitempty"`
-	Terragrunt       *value.Value[WorkspaceTerragruntRequest] `json:"terragrunt,omitempty"`
+	TerraformVersion *value.Value[string]                     `json:"terraform-version,omitzero"`
+	Terragrunt       *value.Value[WorkspaceTerragruntRequest] `json:"terragrunt,omitzero"`
+	VCSRepo          *value.Value[WorkspaceVCSRepoRequest]    `json:"vcs-repo,omitzero"`
 	// The list of Terraform variables files.
-	VarFiles *value.Value[[]string]                `json:"var-files,omitempty"`
-	VcsRepo  *value.Value[WorkspaceVcsRepoRequest] `json:"vcs-repo,omitempty"`
+	VarFiles *value.Value[[]string] `json:"var-files,omitzero"`
 	// A relative path where Terraform commands will execute in.
-	WorkingDirectory *value.Value[string] `json:"working-directory,omitempty"`
+	WorkingDirectory *value.Value[string] `json:"working-directory,omitzero"`
 }
 
 // WorkspaceRelationshipsRequest holds the relationships for Workspace (request)
 type WorkspaceRelationshipsRequest struct {
 	// The ID of the agent pool used to execute run stages. Overrides the default account-level and environment-level pools.
-	AgentPool *value.Value[AgentPool] `json:"agent-pool,omitempty"`
+	AgentPool *value.Value[string] `json:"agent-pool,omitzero"` // ID of the related agent-pools
 	// The environment this workspace belongs to.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[string] `json:"environment,omitzero"` // ID of the related environments
 	// The ID of the module version.
-	ModuleVersion *value.Value[ModuleVersion] `json:"module-version,omitempty"`
+	ModuleVersion *value.Value[string] `json:"module-version,omitzero"` // ID of the related module-versions
 	// Workspace runner image version for Scalr-managed agent pools.
-	RunnerImageVersion *value.Value[ContainerImageVersion] `json:"runner-image-version,omitempty"`
-	Tags               *value.Value[[]Tag]                 `json:"tags,omitempty"`
+	RunnerImageVersion *value.Value[string]   `json:"runner-image-version,omitzero"` // ID of the related container-image-versions
+	Tags               *value.Value[[]string] `json:"tags,omitzero"`                 // IDs of the related tags
 	// VCS provider of the Run's workspace
-	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitempty"`
+	VCSProvider *value.Value[string] `json:"vcs-provider,omitzero"` // ID of the related vcs-providers
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r WorkspaceRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.AgentPool.IsSet() {
+		rels["agent-pool"] = jsonapi.ToOne("agent-pools", r.AgentPool)
+	}
+	if r.Environment.IsSet() {
+		rels["environment"] = jsonapi.ToOne("environments", r.Environment)
+	}
+	if r.ModuleVersion.IsSet() {
+		rels["module-version"] = jsonapi.ToOne("module-versions", r.ModuleVersion)
+	}
+	if r.RunnerImageVersion.IsSet() {
+		rels["runner-image-version"] = jsonapi.ToOne("container-image-versions", r.RunnerImageVersion)
+	}
+	if r.Tags.IsSet() {
+		rels["tags"] = jsonapi.ToMany("tags", r.Tags)
+	}
+	if r.VCSProvider.IsSet() {
+		rels["vcs-provider"] = jsonapi.ToOne("vcs-providers", r.VCSProvider)
+	}
+	return json.Marshal(rels)
 }
 
 type WorkspaceHooks struct {
@@ -879,7 +648,7 @@ type WorkspaceTerragrunt struct {
 	Version string `json:"version"`
 }
 
-type WorkspaceVcsRepo struct {
+type WorkspaceVCSRepo struct {
 	// Branch of a repository the workspace is associated with. If omitted, the repository default branch will be used. This option conflicts with `version_constraint`.
 	Branch *string `json:"branch"`
 	// When true once a pull request into the vcs-repo.branch is opened, every push to a pull request's branch will trigger a dry run in the workspace. Default `true`
@@ -899,7 +668,7 @@ type WorkspaceVcsRepo struct {
 }
 
 // The last error the VCS returned for the workspace VCS repository. Null while the repository is accessible.
-type WorkspaceVcsRepoError struct {
+type WorkspaceVCSRepoError struct {
 	// The description of the error, with the VCS response when there is one.
 	Message string `json:"message"`
 	// The HTTP status the VCS returned.
@@ -908,49 +677,41 @@ type WorkspaceVcsRepoError struct {
 
 type WorkspaceHooksRequest struct {
 	// Command that should be run after terraform apply operation executed.
-	PostApply *value.Value[string] `json:"post-apply,omitempty"`
+	PostApply *value.Value[string] `json:"post-apply,omitzero"`
 	// Command that should be run after terraform plan operation executed.
-	PostPlan *value.Value[string] `json:"post-plan,omitempty"`
+	PostPlan *value.Value[string] `json:"post-plan,omitzero"`
 	// Command that should be run before terraform apply operation executed.
-	PreApply *value.Value[string] `json:"pre-apply,omitempty"`
+	PreApply *value.Value[string] `json:"pre-apply,omitzero"`
 	// Command that should be run before terraform init operation executed.
-	PreInit *value.Value[string] `json:"pre-init,omitempty"`
+	PreInit *value.Value[string] `json:"pre-init,omitzero"`
 	// Command that should be run before terraform plan operation executed.
-	PrePlan *value.Value[string] `json:"pre-plan,omitempty"`
+	PrePlan *value.Value[string] `json:"pre-plan,omitzero"`
 }
 
 type WorkspaceTerragruntRequest struct {
 	// Indicates whether the workspace includes external dependencies.
-	IncludeExternalDependencies *value.Value[bool] `json:"include-external-dependencies,omitempty"`
+	IncludeExternalDependencies *value.Value[bool] `json:"include-external-dependencies,omitzero"`
 	// Indicates whether the workspace uses `terragrunt run-all`.
-	UseRunAll *value.Value[bool] `json:"use-run-all,omitempty"`
+	UseRunAll *value.Value[bool] `json:"use-run-all,omitzero"`
 	// The version of Terragrunt the workspace performs runs on.
-	Version *value.Value[string] `json:"version,omitempty"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }
 
-// The last error the VCS returned for the workspace VCS repository. Null while the repository is accessible. (for requests)
-type WorkspaceVcsRepoErrorRequest struct {
-	// The description of the error, with the VCS response when there is one.
-	Message *value.Value[string] `json:"message,omitempty"`
-	// The HTTP status the VCS returned.
-	StatusCode *value.Value[int] `json:"status-code,omitempty"`
-}
-
-type WorkspaceVcsRepoRequest struct {
+type WorkspaceVCSRepoRequest struct {
 	// Branch of a repository the workspace is associated with. If omitted, the repository default branch will be used. This option conflicts with `version_constraint`.
-	Branch *value.Value[string] `json:"branch,omitempty"`
+	Branch *value.Value[string] `json:"branch,omitzero"`
 	// When true once a pull request into the vcs-repo.branch is opened, every push to a pull request's branch will trigger a dry run in the workspace. Default `true`
-	DryRunsEnabled *value.Value[bool] `json:"dry-runs-enabled,omitempty"`
+	DryRunsEnabled *value.Value[bool] `json:"dry-runs-enabled,omitzero"`
 	// A reference to your VCS repository. For GitHub, GitHub Enterprise and GitLab the format is `<org>/<repo>`. Azure DevOps Services has the format `<org>/<project>/<repo>`.
-	Identifier *value.Value[string] `json:"identifier,omitempty"`
+	Identifier *value.Value[string] `json:"identifier,omitzero"`
 	// Specifies whether git submodules should be fetched when cloning the VCS repository.
-	IngressSubmodules *value.Value[bool] `json:"ingress-submodules,omitempty"`
+	IngressSubmodules *value.Value[bool] `json:"ingress-submodules,omitzero"`
 	// The attribute `vcs-repo.path` is deprecated. Use working-directory and trigger-prefixes instead.
-	Path *value.Value[string] `json:"path,omitempty"`
+	Path *value.Value[string] `json:"path,omitzero"`
 	// List of path patterns in gitignore format, whose changes will trigger a run for the workspace using this binding when the CV is created. Conflicts with 'trigger-prefixes'. If 'trigger-patterns' and 'trigger-prefixes' are omitted, any change in the configuration version root will trigger a new run.
-	TriggerPatterns *value.Value[string] `json:"trigger-patterns,omitempty"`
+	TriggerPatterns *value.Value[string] `json:"trigger-patterns,omitzero"`
 	// List of paths (relative to the configuration version root), whose changes will trigger a run for the workspace using this binding when the CV is created. Conflicts with 'trigger-patterns'. If 'trigger-patterns' and 'trigger-prefixes' are omitted, any change in the configuration version root will trigger a new run.
-	TriggerPrefixes *value.Value[[]string] `json:"trigger-prefixes,omitempty"`
+	TriggerPrefixes *value.Value[[]string] `json:"trigger-prefixes,omitzero"`
 	// Terraform-like version constraint used to trigger a run for matching Git tags. Only stable tags are supported in version ranges. Pre-release tags (e.g. `-rc`, `-beta`) must be specified exactly, e.g. `1.2.0-rc1`, to trigger a run. This option conflicts with `branch`.
-	VersionConstraint *value.Value[string] `json:"version-constraint,omitempty"`
+	VersionConstraint *value.Value[string] `json:"version-constraint,omitzero"`
 }

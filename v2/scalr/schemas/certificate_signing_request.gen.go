@@ -2,11 +2,15 @@
 
 package schemas
 
-import "time"
+import (
+	"time"
+
+	"github.com/scalr/go-scalr/v2/scalr/value"
+)
 
 // Request body for agent pool CSR signing.
 type CertificateSigningRequest struct {
-	Csr                 string    `json:"csr,omitempty"`
-	NotValidAfter       time.Time `json:"not-valid-after,omitempty"`
-	ReplaceFingerprints bool      `json:"replace-fingerprints,omitempty"`
+	CSR                 *value.Value[string]    `json:"csr,omitzero"`
+	NotValidAfter       *value.Value[time.Time] `json:"not-valid-after,omitzero"`
+	ReplaceFingerprints *value.Value[bool]      `json:"replace-fingerprints,omitzero"`
 }

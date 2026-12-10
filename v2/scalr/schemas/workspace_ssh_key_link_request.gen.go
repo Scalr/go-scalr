@@ -2,6 +2,8 @@
 
 package schemas
 
+import "github.com/scalr/go-scalr/v2/scalr/value"
+
 type WorkspaceSSHKeyLinkRequest struct {
-	SshKey string `json:"ssh-key,omitempty"`
+	SSHKey *value.Value[string] `json:"ssh-key,omitzero"`
 }

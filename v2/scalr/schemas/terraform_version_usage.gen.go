@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -15,8 +16,8 @@ type TerraformVersionUsageIacPlatform string
 
 // TerraformVersionUsageIacPlatform constants
 const (
-	TerraformVersionUsageIacPlatformTerraform TerraformVersionUsageIacPlatform = "terraform"
 	TerraformVersionUsageIacPlatformOpentofu  TerraformVersionUsageIacPlatform = "opentofu"
+	TerraformVersionUsageIacPlatformTerraform TerraformVersionUsageIacPlatform = "terraform"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -26,19 +27,6 @@ type TerraformVersionUsage struct {
 	Type          string                             `json:"type"`
 	Attributes    TerraformVersionUsageAttributes    `json:"attributes"`
 	Relationships TerraformVersionUsageRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformVersionUsage) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformVersionUsage) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "tf-version-usages"
 }
 
 // TerraformVersionUsageAttributes holds the attributes for TerraformVersionUsage (response)
@@ -126,61 +114,6 @@ func (r *TerraformVersionUsageRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *TerraformVersionUsageRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Workspace
-	if r.Workspace != nil && r.Workspace.ID != "" {
-		key := r.Workspace.Type + ":" + r.Workspace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Workspace = &full
-			}
-		}
-	}
-}
-
 // Request version - used when marshalling for API requests
 // Represents terraform version usage instance. (for requests)
 type TerraformVersionUsageRequest struct {
@@ -196,35 +129,40 @@ func (r TerraformVersionUsageRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "tf-version-usages"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r TerraformVersionUsageRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r TerraformVersionUsageRequest) GetResourceType() string {
-	return "tf-version-usages"
+	return json.Marshal(Alias(r))
 }
 
 // TerraformVersionUsageAttributesRequest holds the attributes for TerraformVersionUsage (request)
 type TerraformVersionUsageAttributesRequest struct {
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 	// The IaC platform of the usage instance.
-	IacPlatform *value.Value[TerraformVersionUsageIacPlatform] `json:"iac-platform,omitempty"`
+	IacPlatform *value.Value[TerraformVersionUsageIacPlatform] `json:"iac-platform,omitzero"`
 	// Indicates whether the version is auto-detected
-	IsAuto  *value.Value[bool]   `json:"is-auto,omitempty"`
-	Version *value.Value[string] `json:"version,omitempty"`
+	IsAuto  *value.Value[bool]   `json:"is-auto,omitzero"`
+	Version *value.Value[string] `json:"version,omitzero"`
 }
 
 // TerraformVersionUsageRelationshipsRequest holds the relationships for TerraformVersionUsage (request)
 type TerraformVersionUsageRelationshipsRequest struct {
 	// The account this usage instance belongs to.
-	Account *value.Value[Account] `json:"account,omitempty"`
+	Account *value.Value[string] `json:"account,omitzero"` // ID of the related accounts
 	// The environment this usage instance belongs to.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[string] `json:"environment,omitzero"` // ID of the related environments
 	// The workspace this usage instance belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[string] `json:"workspace,omitzero"` // ID of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r TerraformVersionUsageRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Account.IsSet() {
+		rels["account"] = jsonapi.ToOne("accounts", r.Account)
+	}
+	if r.Environment.IsSet() {
+		rels["environment"] = jsonapi.ToOne("environments", r.Environment)
+	}
+	if r.Workspace.IsSet() {
+		rels["workspace"] = jsonapi.ToOne("workspaces", r.Workspace)
+	}
+	return json.Marshal(rels)
 }

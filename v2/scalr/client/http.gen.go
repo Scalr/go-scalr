@@ -5,12 +5,18 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"math/rand"
+	"net"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -23,17 +29,18 @@ type HTTPClient struct {
 	timeout           time.Duration
 	defaultHeaders    map[string]string
 	retryServerErrors bool
-	logger            Logger
+	logger            *slog.Logger
 	userAgent         string
-	sleepFunc         func(time.Duration) // For testing - allows mocking sleep
+	sleep             func(context.Context, time.Duration) error // Waits between retries; replaced in tests
 }
 
+// HTTPClientOption is a functional option for configuring an HTTPClient.
 type HTTPClientOption func(*HTTPClient)
 
-// WithRetryMax sets the maximum number of retries. Default: 5
-func WithRetryMax(max int) HTTPClientOption {
+// WithRetryMax sets the maximum number of retries. Zero (or less) disables retries. Default: 5
+func WithRetryMax(n int) HTTPClientOption {
 	return func(c *HTTPClient) {
-		c.retryMax = max
+		c.retryMax = max(n, 0)
 	}
 }
 
@@ -44,14 +51,22 @@ func WithRetryServerErrors(retry bool) HTTPClientOption {
 	}
 }
 
-// WithLogger sets a custom logger for the HTTP client
-func WithLogger(logger Logger) HTTPClientOption {
+// WithLogger sets the logger the client reports request attempts (debug) and retries
+// (warn) to; the request context is passed along. Errors are returned, not logged.
+// By default nothing is logged. To log requests and responses on the wire, wrap the
+// transport of the client given to WithHTTPClient.
+func WithLogger(logger *slog.Logger) HTTPClientOption {
 	return func(c *HTTPClient) {
-		c.logger = logger
+		if logger != nil {
+			c.logger = logger
+		}
 	}
 }
 
-// WithTimeout sets the request timeout. Default: 30 seconds
+// WithTimeout sets the time limit for a single attempt of a request, from sending it
+// until its response body is closed. Each retry gets a fresh limit; use the context
+// passed to the operation to bound the call as a whole: a retry that would start after
+// its deadline is not attempted. Zero means no limit. Default: 30 seconds
 func WithTimeout(timeout time.Duration) HTTPClientOption {
 	return func(c *HTTPClient) {
 		c.timeout = timeout
@@ -100,34 +115,65 @@ func WithAppInfo(appName, appVersion string) HTTPClientOption {
 	}
 }
 
-// withSleepFunc sets a custom sleep function (for testing only - not exported)
+// withSleepFunc replaces the wait between retries with fn (for testing only - not exported).
+// The wait still reports a cancelled context.
 func withSleepFunc(fn func(time.Duration)) HTTPClientOption {
 	return func(c *HTTPClient) {
-		c.sleepFunc = fn
+		c.sleep = func(ctx context.Context, d time.Duration) error {
+			fn(d)
+			return ctx.Err()
+		}
+	}
+}
+
+// sleepContext waits for d or until ctx is done, whichever comes first.
+func sleepContext(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
 	}
 }
 
 // NewHTTPClient creates a new HTTP client
 func NewHTTPClient(baseURL, token string, opts ...HTTPClientOption) *HTTPClient {
+	// Clone the default transport and raise MaxIdleConnsPerHost to match MaxIdleConns.
+	// Because this client talks to a single host, the default cap of 2 idle connections per host
+	// would cause connection thrashing under concurrent use.
+	//nolint:forcetypeassert // DefaultTransport is always *http.Transport; this is a well-known Go idiom.
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.MaxIdleConnsPerHost = transport.MaxIdleConns
+
 	client := &HTTPClient{
 		baseURL:        baseURL,
 		token:          token,
 		retryMax:       5,
 		timeout:        30 * time.Second,
-		httpClient:     &http.Client{},
+		httpClient:     &http.Client{Transport: transport},
 		defaultHeaders: make(map[string]string),
-		logger:         NewNoOpLogger(), // Default: no logging
-		userAgent:      UserAgent(),     // Default User-Agent
-		sleepFunc:      time.Sleep,      // Default: real sleep
+		logger:         slog.New(slog.DiscardHandler),
+		userAgent:      UserAgent(), // Default User-Agent
+		sleep:          sleepContext,
 	}
 
 	for _, opt := range opts {
 		opt(client)
 	}
 
-	client.httpClient.Timeout = client.timeout
+	// Do NOT set httpClient.Timeout: it may belong to the caller (WithHTTPClient).
+	// The timeout is applied per attempt as a context deadline in Do instead, so
+	// timeouts surface as context.DeadlineExceeded.
 
 	return client
+}
+
+// Close releases idle connections held by the underlying transport.
+// Call this when the client is no longer needed to free resources promptly.
+func (c *HTTPClient) Close() {
+	c.httpClient.CloseIdleConnections()
 }
 
 // WithHeader creates a new HTTPClient with an additional default header
@@ -142,7 +188,7 @@ func (c *HTTPClient) WithHeader(key, value string) *HTTPClient {
 		retryServerErrors: c.retryServerErrors,
 		logger:            c.logger,
 		userAgent:         c.userAgent,
-		sleepFunc:         c.sleepFunc,
+		sleep:             c.sleep,
 	}
 
 	// Copy existing default headers
@@ -156,115 +202,87 @@ func (c *HTTPClient) WithHeader(key, value string) *HTTPClient {
 	return newClient
 }
 
-// Get performs a GET request
-func (c *HTTPClient) Get(ctx context.Context, path string, headers map[string]string) (*http.Response, error) {
-	return c.do(ctx, "GET", path, nil, headers)
-}
-
-// Post performs a POST request
-func (c *HTTPClient) Post(ctx context.Context, path string, body interface{}, headers map[string]string) (*http.Response, error) {
-	return c.do(ctx, "POST", path, body, headers)
-}
-
-// Patch performs a PATCH request
-func (c *HTTPClient) Patch(ctx context.Context, path string, body interface{}, headers map[string]string) (*http.Response, error) {
-	return c.do(ctx, "PATCH", path, body, headers)
-}
-
-// Put performs a PUT request
-func (c *HTTPClient) Put(ctx context.Context, path string, body interface{}, headers map[string]string) (*http.Response, error) {
-	return c.do(ctx, "PUT", path, body, headers)
-}
-
-// Delete performs a DELETE request
-func (c *HTTPClient) Delete(ctx context.Context, path string, body interface{}, headers map[string]string) (*http.Response, error) {
-	return c.do(ctx, "DELETE", path, body, headers)
-}
-
-func (c *HTTPClient) do(ctx context.Context, method, path string, body interface{}, headers map[string]string) (*http.Response, error) {
+// Do performs a request with the given HTTP method. A nil body sends no request body.
+// Generated operations call Do with the method from the OpenAPI spec, so the method
+// sent always matches the spec, whether or not the operation has a request body.
+func (c *HTTPClient) Do(
+	ctx context.Context,
+	method, path string,
+	body interface{},
+	headers map[string]string,
+) (*http.Response, error) {
 	url := c.baseURL + path
 
-	// Log request start
-	c.logger.Debug("Starting HTTP request",
-		"method", method,
-		"path", path,
-		"url", sanitizeURL(url),
-	)
-
+	// Marshal the body once; retries reuse the same bytes.
+	var marshaledBody []byte
 	var bodyReader io.Reader
 	if body != nil {
-		bodyBytes, err := json.Marshal(body)
+		var err error
+		marshaledBody, err = json.Marshal(body)
 		if err != nil {
-			c.logger.Error("Failed to marshal request body",
-				"error", err,
-				"method", method,
-				"path", path,
-			)
 			return nil, fmt.Errorf("failed to marshal request body: %w", err)
 		}
-		bodyReader = bytes.NewReader(bodyBytes)
+		bodyReader = bytes.NewReader(marshaledBody)
 
-		c.logger.Debug("Request body prepared",
-			"method", method,
-			"path", path,
-			"bodySize", len(bodyBytes),
-		)
 	}
 
-	var lastErr error
-	var lastStatusCode int
+	var lastErr error            // why the last attempt failed; returned once retries run out
+	var retryAfter time.Duration // server-requested delay before the next attempt
 
 	for attempt := 0; attempt <= c.retryMax; attempt++ {
 		if attempt > 0 {
-			// Exponential backoff with jitter: base * 2^attempt + jitter
-			// e.g., attempt 1: 1-2s, attempt 2: 2-4s, attempt 3: 4-8s
-			base := time.Second
-			maxBackoff := base * time.Duration(math.Pow(2, float64(attempt)))
-			jitter := time.Duration(rand.Int63n(int64(maxBackoff)))
-			backoff := maxBackoff + jitter
+			var backoff time.Duration
+			if retryAfter > 0 {
+				// Honour the server's requested delay
+				backoff = retryAfter
+				retryAfter = 0
+			} else {
+				// Exponential backoff with jitter: base * 2^attempt + jitter
+				// e.g., attempt 1: 1-2s, attempt 2: 2-4s, attempt 3: 4-8s
+				base := time.Second
+				maxBackoff := base * time.Duration(math.Pow(2, float64(attempt)))
+				jitter := time.Duration(rand.Int63n(int64(maxBackoff)))
+				backoff = maxBackoff + jitter
 
-			// Cap backoff at 32 seconds
-			if backoff > 32*time.Second {
-				backoff = 32*time.Second + time.Duration(rand.Int63n(int64(time.Second)))
+				// Cap backoff at 32 seconds
+				if backoff > 32*time.Second {
+					backoff = 32*time.Second + time.Duration(rand.Int63n(int64(time.Second)))
+				}
 			}
 
-			// Log retry attempt
-			c.logger.Warn("Retrying HTTP request",
-				"attempt", attempt,
-				"maxRetries", c.retryMax,
+			// Give up now if the wait would outlast the caller's deadline: the retry could
+			// never run. Both the deadline and the last failure stay matchable with errors.Is.
+			if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < backoff {
+				return nil, fmt.Errorf("%w: no time left to retry after %s (last attempt: %w)",
+					context.DeadlineExceeded, backoff, lastErr)
+			}
+
+			c.logger.WarnContext(ctx, "retrying request",
 				"method", method,
 				"path", path,
-				"lastStatus", lastStatusCode,
-				"backoff", backoff.String(),
+				"attempt", attempt,
+				"max_retries", c.retryMax,
+				"backoff", backoff,
+				"error", lastErr,
 			)
 
-			// Check if context is cancelled before sleeping
-			if ctx.Err() != nil {
-				c.logger.Error("Request cancelled before retry backoff",
-					"method", method,
-					"path", path,
-					"error", ctx.Err(),
-				)
-				return nil, ctx.Err()
+			if err := c.sleep(ctx, backoff); err != nil {
+				return nil, fmt.Errorf("%w (last attempt: %w)", err, lastErr)
 			}
 
-			// Sleep (can be mocked in tests)
-			c.sleepFunc(backoff)
-
-			// Reset body reader for retry
-			if body != nil {
-				bodyBytes, _ := json.Marshal(body)
-				bodyReader = bytes.NewReader(bodyBytes)
+			// Reset body reader for retry (reuse already-marshaled bytes)
+			if marshaledBody != nil {
+				bodyReader = bytes.NewReader(marshaledBody)
 			}
 		}
 
-		req, err := http.NewRequestWithContext(ctx, method, url, bodyReader)
+		// Each attempt gets its own deadline. It is released when the response body is
+		// closed (success), or before Do moves on (error or retry).
+		attemptCtx, cancel := c.attemptContext(ctx)
+
+		req, err := http.NewRequestWithContext(attemptCtx, method, url, bodyReader)
 		if err != nil {
-			c.logger.Error("Failed to create HTTP request",
-				"error", err,
-				"method", method,
-				"path", path,
-			)
+			cancel()
 			return nil, fmt.Errorf("failed to create request: %w", err)
 		}
 
@@ -285,172 +303,188 @@ func (c *HTTPClient) do(ctx context.Context, method, path string, body interface
 			req.Header.Set(key, value)
 		}
 
-		c.logger.Debug("Sending HTTP request",
-			"method", method,
-			"path", path,
-		)
+		c.logger.DebugContext(ctx, "sending request", "method", method, "path", path, "attempt", attempt)
 
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
-			lastErr = err
-			c.logger.Error("HTTP request failed",
-				"error", err,
-				"method", method,
-				"path", path,
-				"attempt", attempt,
-			)
-			continue
-		}
-
-		c.logger.Debug("Received HTTP response",
-			"method", method,
-			"path", path,
-			"status", resp.StatusCode,
-			"statusText", resp.Status,
-		)
-
-		if c.shouldRetry(resp.StatusCode) {
-			lastStatusCode = resp.StatusCode
-			_ = resp.Body.Close() // Ignore error on retry
-
-			if resp.StatusCode == 429 {
-				c.logger.Warn("Rate limit encountered",
-					"method", method,
-					"path", path,
-					"status", 429,
-					"willRetry", true,
-				)
-			} else if resp.StatusCode >= 500 {
-				c.logger.Warn("Server error encountered",
-					"method", method,
-					"path", path,
-					"status", resp.StatusCode,
-					"willRetry", true,
-				)
+			cancel()
+			// The caller's context ended: never retry.
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
 			}
-
-			lastErr = fmt.Errorf("request failed with status %d", resp.StatusCode)
+			if !c.shouldRetryNetworkError(method, err) {
+				return nil, fmt.Errorf("request failed: %w", err)
+			}
+			lastErr = err
 			continue
 		}
+
+		c.logger.DebugContext(ctx, "received response", "method", method, "path", path, "status", resp.StatusCode)
 
 		if resp.StatusCode >= 400 {
-			defer func() { _ = resp.Body.Close() }()
+			// Decoding reads and closes the body, so the connection can be reused.
+			apiErr := responseError(method, path, resp)
+			cancel()
 
-			bodyBytes, err := io.ReadAll(resp.Body)
-			if err != nil {
-				c.logger.Error("Failed to read error response body",
-					"error", err,
-					"method", method,
-					"path", path,
-					"status", resp.StatusCode,
-				)
-				return nil, &HTTPError{
-					StatusCode: resp.StatusCode,
-					Message:    "failed to read error response",
-					Err:        err,
-				}
+			if c.shouldRetry(method, resp.StatusCode) {
+				lastErr = apiErr
+				retryAfter = apiErr.RetryAfter
+				continue
 			}
 
-			// Try to parse JSON:API error
-			var doc JSONAPIDocument
-			var underlyingErr error
-			message := string(bodyBytes)
-			if err := json.Unmarshal(bodyBytes, &doc); err == nil && len(doc.Errors) > 0 {
-				underlyingErr = doc.Errors[0]
-				message = doc.Errors[0].Error()
-			}
-
-			c.logger.Error("HTTP request returned error",
-				"method", method,
-				"path", path,
-				"status", resp.StatusCode,
-				"message", message,
-			)
-
-			// Return specific error types for common status codes
-			switch resp.StatusCode {
-			case 401:
-				return nil, &UnauthorizedError{
-					Message:    message,
-					StatusCode: resp.StatusCode,
-					Err:        underlyingErr,
-				}
-			case 403:
-				return nil, &ForbiddenError{
-					Message:    message,
-					StatusCode: resp.StatusCode,
-					Err:        underlyingErr,
-				}
-			case 404:
-				return nil, &NotFoundError{
-					Message:    message,
-					StatusCode: resp.StatusCode,
-					Err:        underlyingErr,
-				}
-			case 409:
-				return nil, &ConflictError{
-					Message:    message,
-					StatusCode: resp.StatusCode,
-					Err:        underlyingErr,
-				}
-			case 422:
-				return nil, &UnprocessableEntityError{
-					Message:    message,
-					StatusCode: resp.StatusCode,
-					Err:        underlyingErr,
-				}
-			case 429:
-				return nil, &TooManyRequestsError{
-					Message:    message,
-					StatusCode: resp.StatusCode,
-					Err:        underlyingErr,
-				}
-			default:
-				// For other status codes, return generic HTTPError
-				return nil, &HTTPError{
-					StatusCode: resp.StatusCode,
-					Message:    message,
-					Err:        underlyingErr,
-				}
-			}
+			return nil, apiErr
 		}
 
-		c.logger.Info("HTTP request completed successfully",
-			"method", method,
-			"path", path,
-			"status", resp.StatusCode,
-			"attempts", attempt+1,
-		)
-
+		resp.Body = &cancelOnClose{ReadCloser: resp.Body, cancel: cancel}
 		return resp, nil
 	}
 
 	// All retries exhausted
-	c.logger.Error("HTTP request failed after all retries",
-		"method", method,
-		"path", path,
-		"maxRetries", c.retryMax,
-		"lastError", lastErr,
-		"lastStatus", lastStatusCode,
-	)
 
-	if lastErr != nil {
-		return nil, fmt.Errorf("request failed after %d retries: %w", c.retryMax, lastErr)
-	}
-
-	return nil, fmt.Errorf("request failed after %d retries", c.retryMax)
+	// lastErr keeps the type of the last failure (e.g. *TooManyRequestsError, *HTTPError)
+	// so callers can still match it with errors.Is/As.
+	return nil, fmt.Errorf("request failed after %d retries: %w", c.retryMax, lastErr)
 }
 
-func (c *HTTPClient) shouldRetry(statusCode int) bool {
-	// Always retry on 429 (rate limit)
-	if statusCode == 429 {
-		return true
+// responseError reads (up to 1 MiB) and closes an error response body and returns it as
+// an *APIError, keeping every JSON:API error from the body. path may include a query
+// string, which is left out of the error.
+func responseError(method, path string, resp *http.Response) *APIError {
+	defer func() { _ = resp.Body.Close() }()
+
+	apiErr := &APIError{
+		StatusCode: resp.StatusCode,
+		Method:     method,
+		Path:       strings.SplitN(path, "?", 2)[0],
+		Header:     resp.Header,
+		RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After")),
 	}
 
-	// Optionally retry on 5xx server errors
-	if statusCode >= 500 && c.retryServerErrors {
-		return true
-	}
+	// A failed read still leaves the bytes read so far; the status is what matters most.
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 
-	return false
+	var doc jsonapiDocument
+	if err := json.Unmarshal(body, &doc); err == nil && len(doc.Errors) > 0 {
+		apiErr.Errors = make([]JSONAPIError, 0, len(doc.Errors))
+		for _, e := range doc.Errors {
+			if e != nil {
+				apiErr.Errors = append(apiErr.Errors, *e)
+			}
+		}
+	} else {
+		apiErr.Body = string(body)
+	}
+	return apiErr
+}
+
+// attemptContext derives the context for a single attempt, bounded by the client timeout.
+func (c *HTTPClient) attemptContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if c.timeout > 0 {
+		return context.WithTimeout(ctx, c.timeout)
+	}
+	return context.WithCancel(ctx)
+}
+
+// cancelOnClose releases an attempt's context once the caller closes the response body,
+// so the attempt timeout keeps covering the body read and nothing outlives the response.
+type cancelOnClose struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+// Close closes the body and releases the attempt's context.
+func (b *cancelOnClose) Close() error {
+	err := b.ReadCloser.Close()
+	b.cancel()
+	return err
+}
+
+// isRetryableNetworkError returns true if the error is a transient network condition
+// worth retrying. Permanent failures (DNS not found, TLS certificate errors) return
+// false so the caller gets an immediate result instead of waiting through backoff.
+func isRetryableNetworkError(err error) bool {
+	// Context cancellation/deadline exceeded is never retryable.
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	// DNS errors: only retry if the resolver itself says it's temporary.
+	// A not-found or authoritative NXDOMAIN will never succeed on retry.
+	var dnsErr *net.DNSError
+	if errors.As(err, &dnsErr) {
+		return dnsErr.Temporary()
+	}
+	// TLS certificate errors are permanent — retrying won't fix an invalid cert.
+	var certInvalid x509.CertificateInvalidError
+	if errors.As(err, &certInvalid) {
+		return false
+	}
+	var unknownAuth x509.UnknownAuthorityError
+	if errors.As(err, &unknownAuth) {
+		return false
+	}
+	// All other network errors (connection reset, brief timeout, etc.) are
+	// treated as transient and worth retrying.
+	return true
+}
+
+// parseRetryAfter parses the Retry-After header value and returns the duration to wait.
+// Supports both integer (seconds) and HTTP-date formats per RFC 7231.
+// Returns 0 if the header is absent, malformed, or in the past.
+func parseRetryAfter(header string) time.Duration {
+	if header == "" {
+		return 0
+	}
+	// Try integer format first (number of seconds)
+	if secs, err := strconv.Atoi(header); err == nil && secs > 0 {
+		return time.Duration(secs) * time.Second
+	}
+	// Try HTTP-date format
+	if t, err := http.ParseTime(header); err == nil {
+		d := time.Until(t)
+		if d > 0 {
+			return d
+		}
+	}
+	return 0
+}
+
+// shouldRetry reports whether an error response is worth retrying.
+// A 429 means the server rejected the request without processing it, so it is safe
+// to retry for any method. A 5xx may come after the server applied the request, so
+// it is retried (when enabled) only for idempotent methods.
+func (c *HTTPClient) shouldRetry(method string, statusCode int) bool {
+	switch {
+	case statusCode == http.StatusTooManyRequests:
+		return true
+	case statusCode >= 500:
+		return c.retryServerErrors && isIdempotent(method)
+	default:
+		return false
+	}
+}
+
+// shouldRetryNetworkError reports whether a failed attempt is worth retrying.
+// The error must be transient (an attempt timeout or a retryable network error), and the
+// retry must be safe: the method is idempotent, or the request never reached the server.
+func (c *HTTPClient) shouldRetryNetworkError(method string, err error) bool {
+	transient := errors.Is(err, context.DeadlineExceeded) || isRetryableNetworkError(err)
+	return transient && (isIdempotent(method) || isDialError(err))
+}
+
+// isIdempotent reports whether repeating a request with this method has the same effect
+// as sending it once. It follows net/http, which retries only these methods on its own.
+func isIdempotent(method string) bool {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace, http.MethodPut, http.MethodDelete:
+		return true
+	default:
+		return false
+	}
+}
+
+// isDialError reports whether err happened while connecting, i.e. before any part
+// of the request was sent.
+func isDialError(err error) bool {
+	var opErr *net.OpError
+	return errors.As(err, &opErr) && opErr.Op == "dial"
 }

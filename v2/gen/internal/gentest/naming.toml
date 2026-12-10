@@ -1,0 +1,10 @@
+# Naming configuration of the fixture client; exercises the features of ../../naming.toml.
+initialisms = ["ID", "JSON", "URL"]
+
+skip = ["login"]
+
+[operations.ping]
+resource = "System"
+
+[resources.System]
+field = "System"

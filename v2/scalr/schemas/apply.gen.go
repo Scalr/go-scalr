@@ -4,6 +4,7 @@ package schemas
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
@@ -14,12 +15,12 @@ type ApplyStatus string
 
 // ApplyStatus constants
 const (
+	ApplyStatusCanceled    ApplyStatus = "canceled"
+	ApplyStatusErrored     ApplyStatus = "errored"
+	ApplyStatusFinished    ApplyStatus = "finished"
 	ApplyStatusPending     ApplyStatus = "pending"
 	ApplyStatusQueued      ApplyStatus = "queued"
 	ApplyStatusRunning     ApplyStatus = "running"
-	ApplyStatusFinished    ApplyStatus = "finished"
-	ApplyStatusCanceled    ApplyStatus = "canceled"
-	ApplyStatusErrored     ApplyStatus = "errored"
 	ApplyStatusUnreachable ApplyStatus = "unreachable"
 )
 
@@ -29,25 +30,14 @@ type Apply struct {
 	ID         string          `json:"id"`
 	Type       string          `json:"type"`
 	Attributes ApplyAttributes `json:"attributes"`
-}
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r Apply) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r Apply) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "applies"
+	Links *ApplyLinks `json:"links,omitempty"`
 }
 
 // ApplyAttributes holds the attributes for Apply (response)
 type ApplyAttributes struct {
 	// Apply execution details.
-	ExecutionDetails map[string]interface{} `json:"execution-details"`
+	ExecutionDetails map[string]string `json:"execution-details"`
 	// The number of resources added.
 	ResourceAdditions *int `json:"resource-additions"`
 	// The number of resources updated.
@@ -61,7 +51,14 @@ type ApplyAttributes struct {
 	// The Apply's current status. Transient states: * `pending` - Apply has been created but not yet `queued`. * `queued` - Queued and waiting for capacity/and or quota to be available. * `running` - Running. Final states: * `canceled` - Apply canceled in some way. * `errored` - An error occurred during the apply. See `output` for details. * `finished` - Apply completed successfully. * `unreachable` - Apply will not be run.
 	Status ApplyStatus `json:"status"`
 	// Date/Time of transition to each status that has occurred.
-	StatusTimestamps map[string]interface{} `json:"status-timestamps"`
+	StatusTimestamps map[string]time.Time `json:"status-timestamps"`
+}
+
+// ApplyLinks holds the resource links for Apply (response only).
+type ApplyLinks struct {
+	// URL to download the apply output.
+	Output *string `json:"output"`
+	Self   string  `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -78,35 +75,25 @@ func (r ApplyRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "applies"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r ApplyRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r ApplyRequest) GetResourceType() string {
-	return "applies"
+	return json.Marshal(Alias(r))
 }
 
 // ApplyAttributesRequest holds the attributes for Apply (request)
 type ApplyAttributesRequest struct {
 	// Apply execution details.
-	ExecutionDetails *value.Value[map[string]interface{}] `json:"execution-details,omitempty"`
+	ExecutionDetails *value.Value[map[string]string] `json:"execution-details,omitzero"`
 	// The number of resources added.
-	ResourceAdditions *value.Value[int] `json:"resource-additions,omitempty"`
+	ResourceAdditions *value.Value[int] `json:"resource-additions,omitzero"`
 	// The number of resources updated.
-	ResourceChanges *value.Value[int] `json:"resource-changes,omitempty"`
+	ResourceChanges *value.Value[int] `json:"resource-changes,omitzero"`
 	// The number of resources destroyed.
-	ResourceDestructions *value.Value[int] `json:"resource-destructions,omitempty"`
+	ResourceDestructions *value.Value[int] `json:"resource-destructions,omitzero"`
 	// The number of resources forgotten.
-	ResourceForgets *value.Value[int] `json:"resource-forgets,omitempty"`
+	ResourceForgets *value.Value[int] `json:"resource-forgets,omitzero"`
 	// The number of resources imported.
-	ResourceImports *value.Value[int] `json:"resource-imports,omitempty"`
+	ResourceImports *value.Value[int] `json:"resource-imports,omitzero"`
 	// The Apply's current status. Transient states: * `pending` - Apply has been created but not yet `queued`. * `queued` - Queued and waiting for capacity/and or quota to be available. * `running` - Running. Final states: * `canceled` - Apply canceled in some way. * `errored` - An error occurred during the apply. See `output` for details. * `finished` - Apply completed successfully. * `unreachable` - Apply will not be run.
-	Status *value.Value[ApplyStatus] `json:"status,omitempty"`
+	Status *value.Value[ApplyStatus] `json:"status,omitzero"`
 	// Date/Time of transition to each status that has occurred.
-	StatusTimestamps *value.Value[map[string]interface{}] `json:"status-timestamps,omitempty"`
+	StatusTimestamps *value.Value[map[string]time.Time] `json:"status-timestamps,omitzero"`
 }

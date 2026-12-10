@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -15,8 +16,8 @@ type WizIntegrationEndpointMode string
 // WizIntegrationEndpointMode constants
 const (
 	WizIntegrationEndpointModeCommercial WizIntegrationEndpointMode = "commercial"
-	WizIntegrationEndpointModeGovcloud   WizIntegrationEndpointMode = "govcloud"
 	WizIntegrationEndpointModeFedramp    WizIntegrationEndpointMode = "fedramp"
+	WizIntegrationEndpointModeGovcloud   WizIntegrationEndpointMode = "govcloud"
 )
 
 // WizIntegrationStatus represents the type for WizIntegrationStatus
@@ -38,19 +39,7 @@ type WizIntegration struct {
 	Type          string                      `json:"type"`
 	Attributes    WizIntegrationAttributes    `json:"attributes"`
 	Relationships WizIntegrationRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WizIntegration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WizIntegration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "wiz-integrations"
+	Links         *WizIntegrationLinks        `json:"links,omitempty"`
 }
 
 // WizIntegrationAttributes holds the attributes for WizIntegration (response)
@@ -58,7 +47,7 @@ type WizIntegrationAttributes struct {
 	// Block the run when the Wiz scan fails or cannot run. When disabled, Wiz failures are represented in the following Scalr policy check and do not block the Wiz stage.
 	Autofail bool `json:"autofail"`
 	// Wiz service-account client ID.
-	ClientId string `json:"client-id"`
+	ClientID string `json:"client-id"`
 	// Wiz service-account client secret. Accepted on create and update, and returned as null in responses.
 	ClientSecret *string `json:"client-secret"`
 	// Wiz policy names passed to wizcli (--policies), one list item per policy.
@@ -115,39 +104,9 @@ func (r *WizIntegrationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *WizIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
+// WizIntegrationLinks holds the resource links for WizIntegration (response only).
+type WizIntegrationLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -165,43 +124,42 @@ func (r WizIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "wiz-integrations"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r WizIntegrationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r WizIntegrationRequest) GetResourceType() string {
-	return "wiz-integrations"
+	return json.Marshal(Alias(r))
 }
 
 // WizIntegrationAttributesRequest holds the attributes for WizIntegration (request)
 type WizIntegrationAttributesRequest struct {
 	// Block the run when the Wiz scan fails or cannot run. When disabled, Wiz failures are represented in the following Scalr policy check and do not block the Wiz stage.
-	Autofail *value.Value[bool] `json:"autofail,omitempty"`
+	Autofail *value.Value[bool] `json:"autofail,omitzero"`
 	// Wiz service-account client ID.
-	ClientId *value.Value[string] `json:"client-id,omitempty"`
+	ClientID *value.Value[string] `json:"client-id,omitzero"`
 	// Wiz service-account client secret. Accepted on create and update, and returned as null in responses.
-	ClientSecret *value.Value[string] `json:"client-secret,omitempty"`
+	ClientSecret *value.Value[string] `json:"client-secret,omitzero"`
 	// Wiz policy names passed to wizcli (--policies), one list item per policy.
-	DefaultPolicies *value.Value[[]string] `json:"default-policies,omitempty"`
+	DefaultPolicies *value.Value[[]string] `json:"default-policies,omitzero"`
 	// Default scan name passed to wizcli (--name). When unset, scans are named `{workspace}-{run}`.
-	DefaultScanName *value.Value[string] `json:"default-scan-name,omitempty"`
+	DefaultScanName *value.Value[string] `json:"default-scan-name,omitzero"`
 	// Wiz tenant region: the commercial, GovCloud, or FedRAMP auth/API host.
-	EndpointMode *value.Value[WizIntegrationEndpointMode] `json:"endpoint-mode,omitempty"`
+	EndpointMode *value.Value[WizIntegrationEndpointMode] `json:"endpoint-mode,omitzero"`
 	// Indicates whether the integration is available in any existing or future environment of the account without directly linking it.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// Name of the Wiz integration.
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Status of the integration.
-	Status *value.Value[WizIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[WizIntegrationStatus] `json:"status,omitzero"`
 }
 
 // WizIntegrationRelationshipsRequest holds the relationships for WizIntegration (request)
 type WizIntegrationRelationshipsRequest struct {
 	// The list of environments this integration is linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r WizIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	return json.Marshal(rels)
 }

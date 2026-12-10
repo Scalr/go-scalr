@@ -9,104 +9,81 @@ import (
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// McpConnectionStatus represents the type for McpConnectionStatus
+// MCPConnectionStatus represents the type for MCPConnectionStatus
 // Whether authorization was terminated; does not indicate transport connectivity.
-type McpConnectionStatus string
+type MCPConnectionStatus string
 
-// McpConnectionStatus constants
+// MCPConnectionStatus constants
 const (
-	McpConnectionStatusActive     McpConnectionStatus = "active"
-	McpConnectionStatusTerminated McpConnectionStatus = "terminated"
+	MCPConnectionStatusActive     MCPConnectionStatus = "active"
+	MCPConnectionStatusTerminated MCPConnectionStatus = "terminated"
 )
 
 // Response version - used when unmarshalling from API responses
 
-type McpConnection struct {
+type MCPConnection struct {
 	ID         string                  `json:"id"`
 	Type       string                  `json:"type"`
-	Attributes McpConnectionAttributes `json:"attributes"`
+	Attributes MCPConnectionAttributes `json:"attributes"`
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r McpConnection) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r McpConnection) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "mcp-connections"
-}
-
-// McpConnectionAttributes holds the attributes for McpConnection (response)
-type McpConnectionAttributes struct {
+// MCPConnectionAttributes holds the attributes for MCPConnection (response)
+type MCPConnectionAttributes struct {
 	// The registered application name. Names are not unique.
 	ApplicationName string                    `json:"application-name"`
-	AuthorizedBy    McpConnectionAuthorizedBy `json:"authorized-by"`
+	AuthorizedBy    MCPConnectionAuthorizedBy `json:"authorized-by"`
 	Callback        *string                   `json:"callback"`
 	// The public OAuth client registration UUID.
-	ClientId  string    `json:"client-id"`
+	ClientID  string    `json:"client-id"`
 	CreatedAt time.Time `json:"created-at"`
 	// Last accepted authenticated MCP operation. Unknown for unused legacy grants.
 	LastActivityAt *time.Time `json:"last-activity-at"`
 	// Whether authorization was terminated; does not indicate transport connectivity.
-	Status       McpConnectionStatus `json:"status"`
+	Status       MCPConnectionStatus `json:"status"`
 	TerminatedAt *time.Time          `json:"terminated-at"`
 }
 
 // Request version - used when marshalling for API requests
 
-type McpConnectionRequest struct {
+type MCPConnectionRequest struct {
 	ID         string                         `json:"id,omitempty"`
 	Type       string                         `json:"type,omitempty"`
-	Attributes McpConnectionAttributesRequest `json:"attributes,omitempty"`
+	Attributes MCPConnectionAttributesRequest `json:"attributes,omitempty"`
 }
 
 // MarshalJSON automatically sets the Type field during marshalling
-func (r McpConnectionRequest) MarshalJSON() ([]byte, error) {
-	type Alias McpConnectionRequest
+func (r MCPConnectionRequest) MarshalJSON() ([]byte, error) {
+	type Alias MCPConnectionRequest
 	if r.Type == "" {
 		r.Type = "mcp-connections"
 	}
-	return json.Marshal((Alias)(r))
+	return json.Marshal(Alias(r))
 }
 
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r McpConnectionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r McpConnectionRequest) GetResourceType() string {
-	return "mcp-connections"
-}
-
-// McpConnectionAttributesRequest holds the attributes for McpConnection (request)
-type McpConnectionAttributesRequest struct {
+// MCPConnectionAttributesRequest holds the attributes for MCPConnection (request)
+type MCPConnectionAttributesRequest struct {
 	// The registered application name. Names are not unique.
-	ApplicationName *value.Value[string]                           `json:"application-name,omitempty"`
-	AuthorizedBy    *value.Value[McpConnectionAuthorizedByRequest] `json:"authorized-by,omitempty"`
-	Callback        *value.Value[string]                           `json:"callback,omitempty"`
+	ApplicationName *value.Value[string]                           `json:"application-name,omitzero"`
+	AuthorizedBy    *value.Value[MCPConnectionAuthorizedByRequest] `json:"authorized-by,omitzero"`
+	Callback        *value.Value[string]                           `json:"callback,omitzero"`
 	// The public OAuth client registration UUID.
-	ClientId  *value.Value[string]    `json:"client-id,omitempty"`
-	CreatedAt *value.Value[time.Time] `json:"created-at,omitempty"`
+	ClientID  *value.Value[string]    `json:"client-id,omitzero"`
+	CreatedAt *value.Value[time.Time] `json:"created-at,omitzero"`
 	// Last accepted authenticated MCP operation. Unknown for unused legacy grants.
-	LastActivityAt *value.Value[time.Time] `json:"last-activity-at,omitempty"`
+	LastActivityAt *value.Value[time.Time] `json:"last-activity-at,omitzero"`
 	// Whether authorization was terminated; does not indicate transport connectivity.
-	Status       *value.Value[McpConnectionStatus] `json:"status,omitempty"`
-	TerminatedAt *value.Value[time.Time]           `json:"terminated-at,omitempty"`
+	Status       *value.Value[MCPConnectionStatus] `json:"status,omitzero"`
+	TerminatedAt *value.Value[time.Time]           `json:"terminated-at,omitzero"`
 }
 
-type McpConnectionAuthorizedBy struct {
+type MCPConnectionAuthorizedBy struct {
 	Email    string  `json:"email"`
 	FullName *string `json:"full-name"`
-	Id       string  `json:"id"`
+	ID       string  `json:"id"`
 }
 
-type McpConnectionAuthorizedByRequest struct {
-	Email    *value.Value[string] `json:"email,omitempty"`
-	FullName *value.Value[string] `json:"full-name,omitempty"`
-	Id       *value.Value[string] `json:"id,omitempty"`
+type MCPConnectionAuthorizedByRequest struct {
+	Email    *value.Value[string] `json:"email,omitzero"`
+	FullName *value.Value[string] `json:"full-name,omitzero"`
+	ID       *value.Value[string] `json:"id,omitzero"`
 }

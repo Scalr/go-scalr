@@ -6,16 +6,17 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
-// AgentPoolFeatures represents the type for AgentPoolFeatures
+// AgentPoolFeature represents the type for AgentPoolFeature
 
-type AgentPoolFeatures string
+type AgentPoolFeature string
 
-// AgentPoolFeatures constants
+// AgentPoolFeature constants
 const (
-	AgentPoolFeaturesRelay AgentPoolFeatures = "relay"
+	AgentPoolFeatureRelay AgentPoolFeature = "relay"
 )
 
 // Response version - used when unmarshalling from API responses
@@ -25,19 +26,7 @@ type AgentPool struct {
 	Type          string                 `json:"type"`
 	Attributes    AgentPoolAttributes    `json:"attributes"`
 	Relationships AgentPoolRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AgentPool) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AgentPool) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "agent-pools"
+	Links         *AgentPoolLinks        `json:"links,omitempty"`
 }
 
 // AgentPoolAttributes holds the attributes for AgentPool (response)
@@ -45,7 +34,7 @@ type AgentPoolAttributes struct {
 	// Default agent pool for the entire account. Used by a workspace if no default pool is set at the environment level and no other pool is explicitly linked at the workspace level.
 	Default bool `json:"default"`
 	// The features enabled for all agents in the agent pool.
-	Features []AgentPoolFeatures `json:"features"`
+	Features []AgentPoolFeature `json:"features"`
 	// Indicates whether the pool is used by any workspace.
 	InUse bool `json:"in-use"`
 	// Indicates whether the pool is managed by Scalr.
@@ -53,15 +42,15 @@ type AgentPoolAttributes struct {
 	// Indicates whether the pool is available in any environment of the account without being directly linked to it.
 	IsShared bool `json:"is-shared"`
 	// Indicates whether mTLS client certificate enforcement is enabled for this pool.
-	MtlsEnforcement bool `json:"mtls-enforcement"`
+	MTLSEnforcement bool `json:"mtls-enforcement"`
 	// The active mTLS certificate fingerprints accepted for this pool.
-	MtlsFingerprints []string `json:"mtls-fingerprints"`
+	MTLSFingerprints []string `json:"mtls-fingerprints"`
 	// The name of the agent pool. This must be unique within a Scalr scope (e.g. account or environment).
 	Name string `json:"name"`
 	// The time in minutes a run waits for an agent of the pool to pick it up. When it expires, the run is canceled.
 	RunAcquisitionTimeout int `json:"run-acquisition-timeout"`
 	// Indicates whether the VCS support is enabled for agents in the pool.
-	VcsEnabled bool `json:"vcs-enabled"`
+	VCSEnabled bool `json:"vcs-enabled"`
 	// PEM-encoded client certificate presented to the webhook endpoint for mTLS. Requires an HTTPS URL and `webhook-client-key`. Returned only when explicitly requested via sparse fields.
 	WebhookClientCertificate *string `json:"webhook-client-certificate"`
 	// The identity of `webhook-client-certificate`, parsed when it was saved. `null` when the pool has no client certificate.
@@ -73,11 +62,11 @@ type AgentPoolAttributes struct {
 	// Indicates whether the serverless agent support is enabled. If enabled, provided url will be informed about new work available for agent.
 	WebhookEnabled bool `json:"webhook-enabled"`
 	// A list of HTTP headers to be included in the request.
-	WebhookHeaders *[]map[string]interface{} `json:"webhook-headers"`
+	WebhookHeaders *[]AgentPoolWebhookHeader `json:"webhook-headers"`
 	// The UTC datetime of the last successful webhook delivery.
 	WebhookLastDeliveryAt *time.Time `json:"webhook-last-delivery-at"`
 	// HTTP(s) destination URL.
-	WebhookUrl *string `json:"webhook-url"`
+	WebhookURL *string `json:"webhook-url"`
 }
 
 // AgentPoolRelationships holds the relationships for AgentPool (response)
@@ -227,111 +216,9 @@ func (r *AgentPoolRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *AgentPoolRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: Account
-	if r.Account != nil && r.Account.ID != "" {
-		key := r.Account.Type + ":" + r.Account.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Account
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Account = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Agents
-	if r.Agents != nil {
-		for i, resource := range r.Agents {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Agent
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Agents[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: DefaultEnvironments
-	if r.DefaultEnvironments != nil {
-		for i, resource := range r.DefaultEnvironments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.DefaultEnvironments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-one relationship: Environment
-	if r.Environment != nil && r.Environment.ID != "" {
-		key := r.Environment.Type + ":" + r.Environment.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Environment
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Environment = &full
-			}
-		}
-	}
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
-	// Populate to-many relationship: Workspaces
-	if r.Workspaces != nil {
-		for i, resource := range r.Workspaces {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Workspace
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Workspaces[i] = &full
-					}
-				}
-			}
-		}
-	}
+// AgentPoolLinks holds the resource links for AgentPool (response only).
+type AgentPoolLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -349,51 +236,56 @@ func (r AgentPoolRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "agent-pools"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r AgentPoolRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r AgentPoolRequest) GetResourceType() string {
-	return "agent-pools"
+	return json.Marshal(Alias(r))
 }
 
 // AgentPoolAttributesRequest holds the attributes for AgentPool (request)
 type AgentPoolAttributesRequest struct {
 	// Default agent pool for the entire account. Used by a workspace if no default pool is set at the environment level and no other pool is explicitly linked at the workspace level.
-	Default *value.Value[bool] `json:"default,omitempty"`
+	Default *value.Value[bool] `json:"default,omitzero"`
 	// Indicates whether the pool is available in any environment of the account without being directly linked to it.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// The name of the agent pool. This must be unique within a Scalr scope (e.g. account or environment).
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// The time in minutes a run waits for an agent of the pool to pick it up. When it expires, the run is canceled.
-	RunAcquisitionTimeout *value.Value[int] `json:"run-acquisition-timeout,omitempty"`
+	RunAcquisitionTimeout *value.Value[int] `json:"run-acquisition-timeout,omitzero"`
 	// Indicates whether the VCS support is enabled for agents in the pool.
-	VcsEnabled *value.Value[bool] `json:"vcs-enabled,omitempty"`
+	VCSEnabled *value.Value[bool] `json:"vcs-enabled,omitzero"`
 	// PEM-encoded client certificate presented to the webhook endpoint for mTLS. Requires an HTTPS URL and `webhook-client-key`. Returned only when explicitly requested via sparse fields.
-	WebhookClientCertificate *value.Value[string] `json:"webhook-client-certificate,omitempty"`
+	WebhookClientCertificate *value.Value[string] `json:"webhook-client-certificate,omitzero"`
 	// PEM-encoded unencrypted private key of `webhook-client-certificate`. Write-only: it is never returned. Omit it or send null on update to keep the stored key.
-	WebhookClientKey *value.Value[string] `json:"webhook-client-key,omitempty"`
+	WebhookClientKey *value.Value[string] `json:"webhook-client-key,omitzero"`
 	// Indicates whether the serverless agent support is enabled. If enabled, provided url will be informed about new work available for agent.
-	WebhookEnabled *value.Value[bool] `json:"webhook-enabled,omitempty"`
+	WebhookEnabled *value.Value[bool] `json:"webhook-enabled,omitzero"`
 	// A list of HTTP headers to be included in the request.
-	WebhookHeaders *value.Value[[]map[string]interface{}] `json:"webhook-headers,omitempty"`
+	WebhookHeaders *value.Value[[]AgentPoolWebhookHeaderRequest] `json:"webhook-headers,omitzero"`
 	// HTTP(s) destination URL.
-	WebhookUrl *value.Value[string] `json:"webhook-url,omitempty"`
+	WebhookURL *value.Value[string] `json:"webhook-url,omitzero"`
 }
 
 // AgentPoolRelationshipsRequest holds the relationships for AgentPool (request)
 type AgentPoolRelationshipsRequest struct {
 	// The environment the agent pool belongs to. This relationship is deprecated.
-	Environment *value.Value[Environment] `json:"environment,omitempty"`
+	Environment *value.Value[string] `json:"environment,omitzero"` // ID of the related environments
 	// The list of environments this pool is directly linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
 	// The list of workspaces attached to the pool. Can be used to bulk link/unlink workspaces.
-	Workspaces *value.Value[[]Workspace] `json:"workspaces,omitempty"`
+	Workspaces *value.Value[[]string] `json:"workspaces,omitzero"` // IDs of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r AgentPoolRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environment.IsSet() {
+		rels["environment"] = jsonapi.ToOne("environments", r.Environment)
+	}
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	if r.Workspaces.IsSet() {
+		rels["workspaces"] = jsonapi.ToMany("workspaces", r.Workspaces)
+	}
+	return json.Marshal(rels)
 }
 
 // The identity of `webhook-client-certificate`, parsed when it was saved. `null` when the pool has no client certificate.
@@ -410,16 +302,20 @@ type AgentPoolWebhookClientCertificateIdentity struct {
 	Subject string `json:"subject"`
 }
 
-// The identity of `webhook-client-certificate`, parsed when it was saved. `null` when the pool has no client certificate. (for requests)
-type AgentPoolWebhookClientCertificateIdentityRequest struct {
-	// The SHA-256 fingerprint of the certificate as a hex string.
-	Fingerprint *value.Value[string] `json:"fingerprint,omitempty"`
-	// The certificate issuer as an RFC 4514 string.
-	Issuer *value.Value[string] `json:"issuer,omitempty"`
-	// The UTC datetime after which the certificate expires.
-	NotValidAfter *value.Value[time.Time] `json:"not-valid-after,omitempty"`
-	// The certificate serial number as a hexadecimal string.
-	SerialNumber *value.Value[string] `json:"serial-number,omitempty"`
-	// The certificate subject as an RFC 4514 string.
-	Subject *value.Value[string] `json:"subject,omitempty"`
+type AgentPoolWebhookHeader struct {
+	// A header name.
+	Name string `json:"name"`
+	// Whether the value is a sensitive.
+	Sensitive bool `json:"sensitive"`
+	// A header value. Not visible if sensitive.
+	Value *string `json:"value"`
+}
+
+type AgentPoolWebhookHeaderRequest struct {
+	// A header name.
+	Name *value.Value[string] `json:"name,omitzero"`
+	// Whether the value is a sensitive.
+	Sensitive *value.Value[bool] `json:"sensitive,omitzero"`
+	// A header value. Not visible if sensitive.
+	Value *value.Value[string] `json:"value,omitzero"`
 }

@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/scalr/go-scalr/v2/scalr/client"
@@ -24,184 +26,192 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Download JSON formatted execution plan.
-func (c *Client) GetJsonOutputRaw(ctx context.Context, plan string, opts *GetJsonOutputOptions) (*client.Response, error) {
-	path := "/plans/{plan}/json-output"
-	path = strings.ReplaceAll(path, "{plan}", url.PathEscape(plan))
-
-	params := url.Values{}
-	if opts != nil {
-		// Handle parameter: Format (string)
-		if opts.Format != "" {
-			params.Set("format", opts.Format)
-		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
-		}
-	}
-	if len(params) > 0 {
-		path += "?" + params.Encode()
-	}
-
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
-	if err != nil {
-		return nil, err
-	}
-	return &client.Response{Response: httpResp}, nil
-}
-
-// Download JSON formatted execution plan.
-func (c *Client) GetJsonOutput(ctx context.Context, plan string, opts *GetJsonOutputOptions) (string, error) {
-	resp, err := c.GetJsonOutputRaw(ctx, plan, opts)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
-	}
-	return string(bodyBytes), nil
-}
-
-// GetJsonOutputOptions holds optional parameters for GetJsonOutput
-type GetJsonOutputOptions struct {
-	// Format of the response.
-	Format string
-	Filter map[string]string
-}
-
-// Show details of a specific Terraform Plan stage.
-func (c *Client) GetPlanRaw(ctx context.Context, plan string) (*client.Response, error) {
+// getRaw sends the Get request and returns the undecoded response; the caller closes its body.
+func (c *Client) getRaw(ctx context.Context, plan string, opts *GetOptions) (*http.Response, error) {
 	path := "/plans/{plan}"
+	if plan == "" {
+		return nil, fmt.Errorf("plan must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{plan}", url.PathEscape(plan))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Show details of a specific Terraform Plan stage.
-func (c *Client) GetPlan(ctx context.Context, plan string) (*schemas.Plan, error) {
-	resp, err := c.GetPlanRaw(ctx, plan)
+func (c *Client) Get(ctx context.Context, plan string, opts *GetOptions) (*schemas.Plan, error) {
+	resp, err := c.getRaw(ctx, plan, opts)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer client.CloseBody(resp.Body)
 
-	var result struct {
-		Data     schemas.Plan             `json:"data"`
-		Included []map[string]interface{} `json:"included"`
+	if resp.StatusCode == http.StatusNoContent {
+		return nil, client.ErrNoContent
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+	var result struct {
+		Data     schemas.Plan      `json:"data"`
+		Included []json.RawMessage `json:"included"`
+	}
+	if err := client.DecodeJSON(resp, &result); err != nil {
+		return nil, err
 	}
 
 	return &result.Data, nil
 }
 
-// Download the raw output of the terraform plan stage.
-func (c *Client) GetPlanLogRaw(ctx context.Context, plan string, opts *GetPlanLogOptions) (*client.Response, error) {
+// GetOptions holds the optional parameters of Get. A nil value is valid.
+// It has no fields yet; it exists so that parameters added to the API later don't change the method signature.
+type GetOptions struct{}
+
+// getJSONOutputRaw sends the GetJSONOutput request and returns the undecoded response; the caller closes its body.
+func (c *Client) getJSONOutputRaw(ctx context.Context, plan string, opts *GetJSONOutputOptions) (*http.Response, error) {
+	path := "/plans/{plan}/json-output"
+	if plan == "" {
+		return nil, fmt.Errorf("plan must not be empty")
+	}
+	path = strings.ReplaceAll(path, "{plan}", url.PathEscape(plan))
+
+	params := url.Values{}
+	if opts != nil {
+		if opts.Format != "" {
+			params.Set("format", opts.Format)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
+
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return httpResp, nil
+}
+
+// Download JSON formatted execution plan.
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetJSONOutput(ctx context.Context, plan string, opts *GetJSONOutputOptions) (io.ReadCloser, error) {
+	resp, err := c.getJSONOutputRaw(ctx, plan, opts)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode == http.StatusNoContent {
+		client.CloseBody(resp.Body)
+		return nil, client.ErrNoContent
+	}
+	// The caller reads and closes the body.
+	return resp.Body, nil
+}
+
+// GetJSONOutputOptions holds the optional parameters of GetJSONOutput. A nil value is valid.
+type GetJSONOutputOptions struct {
+	// Format of the response.
+	Format string
+}
+
+// getLogRaw sends the GetLog request and returns the undecoded response; the caller closes its body.
+func (c *Client) getLogRaw(ctx context.Context, plan string, opts *GetLogOptions) (*http.Response, error) {
 	path := "/plans/{plan}/output"
+	if plan == "" {
+		return nil, fmt.Errorf("plan must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{plan}", url.PathEscape(plan))
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Clean (bool)
-		params.Set("clean", fmt.Sprintf("%t", opts.Clean))
-		// Handle parameter: Format (string)
+		if opts.Clean != nil {
+			params.Set("clean", strconv.FormatBool(*opts.Clean))
+		}
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
-		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Download the raw output of the terraform plan stage.
-func (c *Client) GetPlanLog(ctx context.Context, plan string, opts *GetPlanLogOptions) (string, error) {
-	resp, err := c.GetPlanLogRaw(ctx, plan, opts)
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetLog(ctx context.Context, plan string, opts *GetLogOptions) (io.ReadCloser, error) {
+	resp, err := c.getLogRaw(ctx, plan, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		client.CloseBody(resp.Body)
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
-// GetPlanLogOptions holds optional parameters for GetPlanLog
-type GetPlanLogOptions struct {
+// GetLogOptions holds the optional parameters of GetLog. A nil value is valid.
+type GetLogOptions struct {
 	// Strip ANSI escape codes.
-	Clean bool
+	Clean *bool
 	// Format of the response.
 	Format string
-	Filter map[string]string
 }
 
-// Download plan file in machine-readable format with sanitized sensitive values.
-func (c *Client) GetSanitizedJsonOutputRaw(ctx context.Context, plan string, opts *GetSanitizedJsonOutputOptions) (*client.Response, error) {
+// getSanitizedJSONOutputRaw sends the GetSanitizedJSONOutput request and returns the undecoded response; the caller closes its body.
+func (c *Client) getSanitizedJSONOutputRaw(ctx context.Context, plan string, opts *GetSanitizedJSONOutputOptions) (*http.Response, error) {
 	path := "/plans/{plan}/sanitized-json-output"
+	if plan == "" {
+		return nil, fmt.Errorf("plan must not be empty")
+	}
 	path = strings.ReplaceAll(path, "{plan}", url.PathEscape(plan))
 
 	params := url.Values{}
 	if opts != nil {
-		// Handle parameter: Format (string)
 		if opts.Format != "" {
 			params.Set("format", opts.Format)
-		}
-		// Add filters
-		for k, v := range opts.Filter {
-			params.Set("filter["+k+"]", v)
 		}
 	}
 	if len(params) > 0 {
 		path += "?" + params.Encode()
 	}
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Do(ctx, "GET", path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &client.Response{Response: httpResp}, nil
+	return httpResp, nil
 }
 
 // Download plan file in machine-readable format with sanitized sensitive values.
-func (c *Client) GetSanitizedJsonOutput(ctx context.Context, plan string, opts *GetSanitizedJsonOutputOptions) (string, error) {
-	resp, err := c.GetSanitizedJsonOutputRaw(ctx, plan, opts)
+//
+// The returned body streams the response content; the caller must close it.
+// It returns client.ErrNoContent if the server has no content (yet).
+func (c *Client) GetSanitizedJSONOutput(ctx context.Context, plan string, opts *GetSanitizedJSONOutputOptions) (io.ReadCloser, error) {
+	resp, err := c.getSanitizedJSONOutputRaw(ctx, plan, opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("failed to read response body: %w", err)
+	if resp.StatusCode == http.StatusNoContent {
+		client.CloseBody(resp.Body)
+		return nil, client.ErrNoContent
 	}
-	return string(bodyBytes), nil
+	// The caller reads and closes the body.
+	return resp.Body, nil
 }
 
-// GetSanitizedJsonOutputOptions holds optional parameters for GetSanitizedJsonOutput
-type GetSanitizedJsonOutputOptions struct {
+// GetSanitizedJSONOutputOptions holds the optional parameters of GetSanitizedJSONOutput. A nil value is valid.
+type GetSanitizedJSONOutputOptions struct {
 	// Format of the response.
 	Format string
-	Filter map[string]string
 }

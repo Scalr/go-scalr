@@ -5,6 +5,7 @@ package schemas
 import (
 	"encoding/json"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -26,25 +27,13 @@ type InfracostIntegration struct {
 	Type          string                            `json:"type"`
 	Attributes    InfracostIntegrationAttributes    `json:"attributes"`
 	Relationships InfracostIntegrationRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r InfracostIntegration) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r InfracostIntegration) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "infracost-integration"
+	Links         *InfracostIntegrationLinks        `json:"links,omitempty"`
 }
 
 // InfracostIntegrationAttributes holds the attributes for InfracostIntegration (response)
 type InfracostIntegrationAttributes struct {
 	// The API key.
-	ApiKey *string `json:"api-key"`
+	APIKey *string `json:"api-key"`
 	// Message from service that points to the nature of a problem
 	ErrMessage *string `json:"err-message"`
 	// Indicates whether the integration is available in any environment of the account without directly linking it.
@@ -93,39 +82,9 @@ func (r *InfracostIntegrationRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *InfracostIntegrationRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-many relationship: Environments
-	if r.Environments != nil {
-		for i, resource := range r.Environments {
-			if resource != nil && resource.ID != "" {
-				key := resource.Type + ":" + resource.ID
-				if fullResource, ok := includedMap[key]; ok {
-					// Unmarshal the full resource
-					data, _ := json.Marshal(fullResource)
-					var full Environment
-					if err := json.Unmarshal(data, &full); err == nil {
-						r.Environments[i] = &full
-					}
-				}
-			}
-		}
-	}
+// InfracostIntegrationLinks holds the resource links for InfracostIntegration (response only).
+type InfracostIntegrationLinks struct {
+	Self string `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -143,33 +102,32 @@ func (r InfracostIntegrationRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "infracost-integration"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r InfracostIntegrationRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r InfracostIntegrationRequest) GetResourceType() string {
-	return "infracost-integration"
+	return json.Marshal(Alias(r))
 }
 
 // InfracostIntegrationAttributesRequest holds the attributes for InfracostIntegration (request)
 type InfracostIntegrationAttributesRequest struct {
 	// The API key.
-	ApiKey *value.Value[string] `json:"api-key,omitempty"`
+	APIKey *value.Value[string] `json:"api-key,omitzero"`
 	// Indicates whether the integration is available in any environment of the account without directly linking it.
-	IsShared *value.Value[bool] `json:"is-shared,omitempty"`
+	IsShared *value.Value[bool] `json:"is-shared,omitzero"`
 	// Name of the Infracost integration
-	Name *value.Value[string] `json:"name,omitempty"`
+	Name *value.Value[string] `json:"name,omitzero"`
 	// Status of the integration.
-	Status *value.Value[InfracostIntegrationStatus] `json:"status,omitempty"`
+	Status *value.Value[InfracostIntegrationStatus] `json:"status,omitzero"`
 }
 
 // InfracostIntegrationRelationshipsRequest holds the relationships for InfracostIntegration (request)
 type InfracostIntegrationRelationshipsRequest struct {
 	// The list of environments this integration is linked to.
-	Environments *value.Value[[]Environment] `json:"environments,omitempty"`
+	Environments *value.Value[[]string] `json:"environments,omitzero"` // IDs of the related environments
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r InfracostIntegrationRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Environments.IsSet() {
+		rels["environments"] = jsonapi.ToMany("environments", r.Environments)
+	}
+	return json.Marshal(rels)
 }

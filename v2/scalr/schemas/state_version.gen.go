@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/scalr/go-scalr/v2/scalr/internal/jsonapi"
 	"github.com/scalr/go-scalr/v2/scalr/value"
 )
 
@@ -16,19 +17,7 @@ type StateVersion struct {
 	Type          string                    `json:"type"`
 	Attributes    StateVersionAttributes    `json:"attributes"`
 	Relationships StateVersionRelationships `json:"relationships"`
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r StateVersion) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r StateVersion) GetResourceType() string {
-	if r.Type != "" {
-		return r.Type
-	}
-	return "state-versions"
+	Links         *StateVersionLinks        `json:"links,omitempty"`
 }
 
 // StateVersionAttributes holds the attributes for StateVersion (response)
@@ -43,13 +32,13 @@ type StateVersionAttributes struct {
 	// The MD5 hash of the terraform.tfstate.
 	Md5 string `json:"md5"`
 	// The list of modules. This attribute is deprecated and will be removed. Parse the state file from blob download link instead.
-	Modules map[string]interface{} `json:"modules"`
+	Modules map[string]map[string]int `json:"modules"`
 	// The list of output values.
-	Outputs *[]map[string]interface{} `json:"outputs"`
+	Outputs *[]StateVersionOutput `json:"outputs"`
 	// The list of providers. This attribute is deprecated and will be removed. Parse the state file from blob download link instead.
-	Providers map[string]interface{} `json:"providers"`
+	Providers map[string]map[string]int `json:"providers"`
 	// The list of resources. This attribute is deprecated and will be removed. Parse the state file from blob download link instead.
-	Resources []map[string]interface{} `json:"resources"`
+	Resources []StateVersionResource `json:"resources"`
 	// The serial of the state version which must match the `serial` value from the `terraform.tfstate`.
 	Serial int `json:"serial"`
 	// Size of the `terraform.tfstate` in bytes. `null` while `status` is `pending`.
@@ -155,71 +144,11 @@ func (r *StateVersionRelationships) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// PopulateIncludes merges included resources into the relationships
-func (r *StateVersionRelationships) PopulateIncludes(included []map[string]interface{}) {
-	if r == nil || len(included) == 0 {
-		return
-	}
-
-	// Build a map of included resources by type+id for fast lookup
-	includedMap := make(map[string]map[string]interface{})
-	for _, inc := range included {
-		if id, ok := inc["id"].(string); ok {
-			if typ, ok := inc["type"].(string); ok {
-				key := typ + ":" + id
-				includedMap[key] = inc
-			}
-		}
-	}
-
-	// Populate to-one relationship: NextStateVersion
-	if r.NextStateVersion != nil && r.NextStateVersion.ID != "" {
-		key := r.NextStateVersion.Type + ":" + r.NextStateVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full StateVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.NextStateVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: PreviousStateVersion
-	if r.PreviousStateVersion != nil && r.PreviousStateVersion.ID != "" {
-		key := r.PreviousStateVersion.Type + ":" + r.PreviousStateVersion.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full StateVersion
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.PreviousStateVersion = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Run
-	if r.Run != nil && r.Run.ID != "" {
-		key := r.Run.Type + ":" + r.Run.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Run
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Run = &full
-			}
-		}
-	}
-	// Populate to-one relationship: Workspace
-	if r.Workspace != nil && r.Workspace.ID != "" {
-		key := r.Workspace.Type + ":" + r.Workspace.ID
-		if fullResource, ok := includedMap[key]; ok {
-			// Unmarshal the full resource
-			data, _ := json.Marshal(fullResource)
-			var full Workspace
-			if err := json.Unmarshal(data, &full); err == nil {
-				r.Workspace = &full
-			}
-		}
-	}
+// StateVersionLinks holds the resource links for StateVersion (response only).
+type StateVersionLinks struct {
+	// The URL to download the `terraform.tfstate`.
+	Download *string `json:"download"`
+	Self     string  `json:"self"`
 }
 
 // Request version - used when marshalling for API requests
@@ -237,36 +166,51 @@ func (r StateVersionRequest) MarshalJSON() ([]byte, error) {
 	if r.Type == "" {
 		r.Type = "state-versions"
 	}
-	return json.Marshal((Alias)(r))
-}
-
-// GetID returns the resource ID (implements client.ResourceLike)
-func (r StateVersionRequest) GetID() string {
-	return r.ID
-}
-
-// GetResourceType returns the JSON:API resource type (implements client.ResourceLike)
-func (r StateVersionRequest) GetResourceType() string {
-	return "state-versions"
+	return json.Marshal(Alias(r))
 }
 
 // StateVersionAttributesRequest holds the attributes for StateVersion (request)
 type StateVersionAttributesRequest struct {
-	Force *value.Value[bool] `json:"force,omitempty"`
+	Force *value.Value[bool] `json:"force,omitzero"`
 	// Lineage of the state version. Should match the lineage extracted from the `terraform.tfstate`.
-	Lineage *value.Value[string] `json:"lineage,omitempty"`
+	Lineage *value.Value[string] `json:"lineage,omitzero"`
 	// The MD5 hash of the terraform.tfstate.
-	Md5 *value.Value[string] `json:"md5,omitempty"`
+	Md5 *value.Value[string] `json:"md5,omitzero"`
 	// The serial of the state version which must match the `serial` value from the `terraform.tfstate`.
-	Serial *value.Value[int] `json:"serial,omitempty"`
+	Serial *value.Value[int] `json:"serial,omitzero"`
 	// Base64 encoded `terraform.tfstate`
-	State *value.Value[string] `json:"state,omitempty"`
+	State *value.Value[string] `json:"state,omitzero"`
 }
 
 // StateVersionRelationshipsRequest holds the relationships for StateVersion (request)
 type StateVersionRelationshipsRequest struct {
 	// The optional run associated with the state version.
-	Run *value.Value[Run] `json:"run,omitempty"`
+	Run *value.Value[string] `json:"run,omitzero"` // ID of the related runs
 	// The workspace, this state version belongs to.
-	Workspace *value.Value[Workspace] `json:"workspace,omitempty"`
+	Workspace *value.Value[string] `json:"workspace,omitzero"` // ID of the related workspaces
+}
+
+// MarshalJSON writes the set relationships as JSON:API relationship objects.
+func (r StateVersionRelationshipsRequest) MarshalJSON() ([]byte, error) {
+	rels := make(map[string]any)
+	if r.Run.IsSet() {
+		rels["run"] = jsonapi.ToOne("runs", r.Run)
+	}
+	if r.Workspace.IsSet() {
+		rels["workspace"] = jsonapi.ToOne("workspaces", r.Workspace)
+	}
+	return json.Marshal(rels)
+}
+
+type StateVersionOutput struct {
+	Name      string           `json:"name"`
+	Sensitive bool             `json:"sensitive"`
+	Value     *json.RawMessage `json:"value"`
+}
+
+type StateVersionResource struct {
+	Address string           `json:"address"`
+	Index   *json.RawMessage `json:"index"`
+	Module  *string          `json:"module"`
+	Type    string           `json:"type"`
 }
