@@ -3,8 +3,8 @@ name: 'v2 / Release'
 on:
   workflow_dispatch:
     inputs:
-      fatmouse-ref:
-        description: 'Fatmouse git ref (tag/SHA) to fetch spec from. Leave empty to download from production URL.'
+      scalr-ref:
+        description: 'Scalr git ref (tag/SHA) to fetch spec from. Leave empty to download from production URL.'
         required: false
         type: string
       api-version:
@@ -44,29 +44,29 @@ jobs:
 
       - name: Sudo GitHub Token
         id: token
-        if: inputs.fatmouse-ref != ''
+        if: inputs.scalr-ref != ''
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.SUDO_GHA_APP_ID }}
           private-key: ${{ secrets.SUDO_GHA_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
 
-      - name: Checkout fatmouse
-        if: inputs.fatmouse-ref != ''
+      - name: Checkout scalr
+        if: inputs.scalr-ref != ''
         uses: actions/checkout@v5
         with:
-          repository: Scalr/fatmouse
+          repository: Scalr/scalr
           token: ${{ steps.token.outputs.token }}
-          ref: ${{ inputs.fatmouse-ref }}
-          path: _fatmouse
+          ref: ${{ inputs.scalr-ref }}
+          path: _scalr
           sparse-checkout: taco/openapi
 
-      - name: Copy spec from fatmouse
-        if: inputs.fatmouse-ref != ''
-        run: cp _fatmouse/taco/openapi/openapi-public.yml v2/openapi-public.yml.new
+      - name: Copy spec from scalr
+        if: inputs.scalr-ref != ''
+        run: cp _scalr/taco/openapi/openapi-public.yml v2/openapi-public.yml.new
 
       - name: Download spec from production URL
-        if: inputs.fatmouse-ref == ''
+        if: inputs.scalr-ref == ''
         run: curl -sSfL https://scalr.io/api/iacp/v3/openapi-public.yml -o v2/openapi-public.yml.new
 
       - name: Check spec changed
@@ -204,22 +204,22 @@ jobs:
           cache: true
           cache-dependency-path: v2/gen/go.sum
 
-      - name: Checkout fatmouse
-        if: inputs.fatmouse-ref != ''
+      - name: Checkout scalr
+        if: inputs.scalr-ref != ''
         uses: actions/checkout@v5
         with:
-          repository: Scalr/fatmouse
+          repository: Scalr/scalr
           token: ${{ steps.token.outputs.token }}
-          ref: ${{ inputs.fatmouse-ref }}
-          path: _fatmouse
+          ref: ${{ inputs.scalr-ref }}
+          path: _scalr
           sparse-checkout: taco/openapi
 
-      - name: Copy spec from fatmouse
-        if: inputs.fatmouse-ref != ''
-        run: cp _fatmouse/taco/openapi/openapi-public.yml v2/openapi-public.yml.new
+      - name: Copy spec from scalr
+        if: inputs.scalr-ref != ''
+        run: cp _scalr/taco/openapi/openapi-public.yml v2/openapi-public.yml.new
 
       - name: Download spec from production URL
-        if: inputs.fatmouse-ref == ''
+        if: inputs.scalr-ref == ''
         run: curl -sSfL https://scalr.io/api/iacp/v3/openapi-public.yml -o v2/openapi-public.yml.new
 
       - name: Replace committed spec
