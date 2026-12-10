@@ -39,6 +39,8 @@ type AssumeServiceAccountPolicyAttributes struct {
 	CreatedAt time.Time `json:"created-at"`
 	// Email of the user who created assume service account policy.
 	CreatedByEmail *string `json:"created-by-email"`
+	// Whether the policy has an 'eq' claim condition on a claim other than 'aud' or 'iss', as the anchored assume policy conditions security rule requires.
+	HasAnchoredCondition bool `json:"has-anchored-condition"`
 	// The maximum validity period, in seconds, for the token generated during the impersonation operation. Default: 3600 seconds or 1 hour. Range: 3600-43200 seconds (1-12 hours).
 	MaximumSessionDuration *int `json:"maximum-session-duration"`
 	// The assume service account policy name.

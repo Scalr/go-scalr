@@ -515,9 +515,9 @@ func (c *Client) GetRunsPaged(ctx context.Context, opts *GetRunsOptions) *client
 
 // GetRunsOptions holds optional parameters for GetRuns
 type GetRunsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []string
@@ -749,9 +749,9 @@ func (c *Client) GetRunsQueuePaged(ctx context.Context, opts *GetRunsQueueOption
 
 // GetRunsQueueOptions holds optional parameters for GetRunsQueue
 type GetRunsQueueOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []string

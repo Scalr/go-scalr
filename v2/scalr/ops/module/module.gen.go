@@ -385,9 +385,9 @@ func (c *Client) ListModulesPaged(ctx context.Context, opts *ListModulesOptions)
 
 // ListModulesOptions holds optional parameters for ListModules
 type ListModulesOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// Query string, search by id, name, provider, namespace name, and submodules recursively
 	Query string

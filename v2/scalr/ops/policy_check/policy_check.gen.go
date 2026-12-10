@@ -140,7 +140,7 @@ func (c *Client) OverridePolicyRaw(ctx context.Context, policyCheck string) (*cl
 	path := "/policy-checks/{policy_check}/actions/override"
 	path = strings.ReplaceAll(path, "{policy_check}", url.PathEscape(policyCheck))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

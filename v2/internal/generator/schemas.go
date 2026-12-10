@@ -700,7 +700,7 @@ func (g *Generator) generateDocumentSchema(name string, schema *openapi3.Schema,
 
 			goFieldName := strcase.ToCamel(fieldName)
 			fieldType := g.schemaToGoType(propRef.Value)
-			jsonTag := fmt.Sprintf("`json:\"%s,omitempty\"`", fieldName)
+			jsonTag := plainJSONTag(fieldName, fieldType)
 			field := fmt.Sprintf("\t%s %s %s", goFieldName, fieldType, jsonTag)
 			fields = append(fields, field)
 		}
@@ -781,7 +781,7 @@ func (g *Generator) generateSimpleSchema(name string, schema *openapi3.Schema, o
 
 		goFieldName := strcase.ToCamel(sanitizeGoName(fieldName))
 		fieldType := g.schemaToGoType(propRef.Value)
-		jsonTag := fmt.Sprintf("`json:\"%s,omitempty\"`", fieldName)
+		jsonTag := plainJSONTag(fieldName, fieldType)
 
 		field := fmt.Sprintf("\t%s %s %s", goFieldName, fieldType, jsonTag)
 		fields = append(fields, field)
@@ -827,4 +827,13 @@ func (g *Generator) generateSimpleSchema(name string, schema *openapi3.Schema, o
 	}
 
 	return os.WriteFile(filePath, buf.Bytes(), 0644)
+}
+
+// plainJSONTag returns the JSON tag of an optional field in a plain JSON schema. A zero time.Time
+// is kept by omitempty and an API rejects it as a date in the past, so it is left out by omitzero.
+func plainJSONTag(fieldName, fieldType string) string {
+	if fieldType == "time.Time" {
+		return fmt.Sprintf("`json:\"%s,omitzero\"`", fieldName)
+	}
+	return fmt.Sprintf("`json:\"%s,omitempty\"`", fieldName)
 }

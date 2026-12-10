@@ -361,9 +361,9 @@ func (c *Client) ListHooksPaged(ctx context.Context, opts *ListHooksOptions) *cl
 
 // ListHooksOptions holds optional parameters for ListHooks
 type ListHooksOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The search string. Supports search by name/id of the Hook.
 	Query string
@@ -381,7 +381,7 @@ func (c *Client) ResyncHookRaw(ctx context.Context, hook string) (*client.Respon
 	path := "/hooks/{hook}/actions/resync"
 	path = strings.ReplaceAll(path, "{hook}", url.PathEscape(hook))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

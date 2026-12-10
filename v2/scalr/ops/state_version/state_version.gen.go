@@ -369,9 +369,9 @@ func (c *Client) ListStateVersionsPaged(ctx context.Context, opts *ListStateVers
 
 // ListStateVersionsOptions holds optional parameters for ListStateVersions
 type ListStateVersionsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string

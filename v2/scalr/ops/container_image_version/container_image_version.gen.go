@@ -298,9 +298,9 @@ func (c *Client) ListContainerImageVersionsPaged(ctx context.Context, opts *List
 
 // ListContainerImageVersionsOptions holds optional parameters for ListContainerImageVersions
 type ListContainerImageVersionsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string

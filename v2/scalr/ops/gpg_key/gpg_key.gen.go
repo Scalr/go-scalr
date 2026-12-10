@@ -335,9 +335,9 @@ func (c *Client) ListGpgKeysPaged(ctx context.Context, opts *ListGpgKeysOptions)
 type ListGpgKeysOptions struct {
 	// The search string. Supports searching by GPG key name and id.
 	Query string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string

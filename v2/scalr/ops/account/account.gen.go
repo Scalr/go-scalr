@@ -354,9 +354,9 @@ func (c *Client) GetAccountsPaged(ctx context.Context, opts *GetAccountsOptions)
 
 // GetAccountsOptions holds optional parameters for GetAccounts
 type GetAccountsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []string
@@ -585,9 +585,9 @@ func (c *Client) ListSsoBypassUsersPaged(ctx context.Context, account string, op
 
 // ListSsoBypassUsersOptions holds optional parameters for ListSsoBypassUsers
 type ListSsoBypassUsersOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	Filter   map[string]string
 }

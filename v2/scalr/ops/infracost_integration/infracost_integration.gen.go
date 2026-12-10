@@ -370,9 +370,9 @@ func (c *Client) ListInfracostIntegrationsPaged(ctx context.Context, opts *ListI
 
 // ListInfracostIntegrationsOptions holds optional parameters for ListInfracostIntegrations
 type ListInfracostIntegrationsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []string

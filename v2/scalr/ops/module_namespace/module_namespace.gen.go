@@ -383,9 +383,9 @@ func (c *Client) ListModuleNamespacesPaged(ctx context.Context, opts *ListModule
 
 // ListModuleNamespacesOptions holds optional parameters for ListModuleNamespaces
 type ListModuleNamespacesOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort   []string

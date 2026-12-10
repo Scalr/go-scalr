@@ -30,7 +30,7 @@ func (c *Client) DisableMtlsEnforcementRaw(ctx context.Context, agentPool string
 	path := "/agent-pools/{agent_pool}/actions/disable-mtls-enforcement"
 	path = strings.ReplaceAll(path, "{agent_pool}", url.PathEscape(agentPool))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func (c *Client) EnableMtlsEnforcementRaw(ctx context.Context, agentPool string)
 	path := "/agent-pools/{agent_pool}/actions/enable-mtls-enforcement"
 	path = strings.ReplaceAll(path, "{agent_pool}", url.PathEscape(agentPool))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -287,9 +287,9 @@ func (c *Client) ListMtlsCertificatesPaged(ctx context.Context, agentPool string
 type ListMtlsCertificatesOptions struct {
 	// Search certificates by partial SHA-256 fingerprint.
 	Query string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort   []string
@@ -302,7 +302,7 @@ func (c *Client) RevokeMtlsCertificateRaw(ctx context.Context, agentPool string,
 	path = strings.ReplaceAll(path, "{agent_pool}", url.PathEscape(agentPool))
 	path = strings.ReplaceAll(path, "{certificate_id}", url.PathEscape(certificateId))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

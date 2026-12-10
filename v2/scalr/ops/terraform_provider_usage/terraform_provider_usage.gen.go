@@ -331,9 +331,9 @@ func (c *Client) ListTerraformProviderUsagesPaged(ctx context.Context, opts *Lis
 
 // ListTerraformProviderUsagesOptions holds optional parameters for ListTerraformProviderUsages
 type ListTerraformProviderUsagesOptions struct {
-	// Page number.
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size.
+	// The maximum number of items to return per page.
 	PageSize int
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string

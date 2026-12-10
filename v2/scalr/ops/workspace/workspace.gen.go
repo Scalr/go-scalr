@@ -94,7 +94,7 @@ func (c *Client) AddWorkspaceToFavoritesRaw(ctx context.Context, workspace strin
 	path := "/workspaces/{workspace}/actions/favorite"
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -635,9 +635,9 @@ func (c *Client) GetWorkspacesPaged(ctx context.Context, opts *GetWorkspacesOpti
 
 // GetWorkspacesOptions holds optional parameters for GetWorkspaces
 type GetWorkspacesOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// Query string, search by id, name.
 	Query string
@@ -847,9 +847,9 @@ func (c *Client) ListRemoteStateConsumersPaged(ctx context.Context, workspace st
 
 // ListRemoteStateConsumersOptions holds optional parameters for ListRemoteStateConsumers
 type ListRemoteStateConsumersOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	Filter   map[string]string
 }
@@ -1049,9 +1049,9 @@ func (c *Client) ListWorkspaceTagsPaged(ctx context.Context, workspace string, o
 
 // ListWorkspaceTagsOptions holds optional parameters for ListWorkspaceTags
 type ListWorkspaceTagsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	Filter   map[string]string
 }
@@ -1251,9 +1251,9 @@ func (c *Client) ListWorkspaceVariableSetsPaged(ctx context.Context, workspace s
 
 // ListWorkspaceVariableSetsOptions holds optional parameters for ListWorkspaceVariableSets
 type ListWorkspaceVariableSetsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	Filter   map[string]string
 }
@@ -1300,7 +1300,7 @@ func (c *Client) RemoveWorkspaceFromFavoritesRaw(ctx context.Context, workspace 
 	path := "/workspaces/{workspace}/actions/unfavorite"
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1430,7 +1430,7 @@ func (c *Client) ResumeScheduleRaw(ctx context.Context, workspace string) (*clie
 	path := "/workspaces/{workspace}/actions/resume-schedule"
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1452,7 +1452,7 @@ func (c *Client) ResyncWorkspaceRaw(ctx context.Context, workspace string) (*cli
 	path := "/workspaces/{workspace}/actions/resync"
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1524,7 +1524,7 @@ func (c *Client) UnlockWorkspaceRaw(ctx context.Context, workspace string) (*cli
 	path := "/workspaces/{workspace}/actions/unlock"
 	path = strings.ReplaceAll(path, "{workspace}", url.PathEscape(workspace))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
