@@ -189,9 +189,9 @@ func (c *Client) ListDriftedWorkspacesForEnvironment(ctx context.Context, enviro
 type ListDriftedWorkspacesForEnvironmentOptions struct {
 	// The search string. Supports search by workspace id or workspace name.
 	Query string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes. `status` sorts by priority: `awaiting_manual_action` and `errored` first, `no_drift_detected` last. Ties are ordered by workspace name.
 	Sort []string
@@ -274,9 +274,24 @@ type OauthSigninOptions struct {
 	Filter         map[string]string
 }
 
-func (c *Client) OauthSignupRaw(ctx context.Context, provider string) (*client.Response, error) {
+func (c *Client) OauthSignupRaw(ctx context.Context, provider string, opts *OauthSignupOptions) (*client.Response, error) {
 	path := "/iam/signup/{provider}"
 	path = strings.ReplaceAll(path, "{provider}", url.PathEscape(provider))
+
+	params := url.Values{}
+	if opts != nil {
+		// Handle parameter: ClickRef (string)
+		if opts.ClickRef != "" {
+			params.Set("click_ref", opts.ClickRef)
+		}
+		// Add filters
+		for k, v := range opts.Filter {
+			params.Set("filter["+k+"]", v)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
 
 	httpResp, err := c.httpClient.Get(ctx, path, nil)
 	if err != nil {
@@ -285,14 +300,21 @@ func (c *Client) OauthSignupRaw(ctx context.Context, provider string) (*client.R
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) OauthSignup(ctx context.Context, provider string) error {
-	resp, err := c.OauthSignupRaw(ctx, provider)
+func (c *Client) OauthSignup(ctx context.Context, provider string, opts *OauthSignupOptions) error {
+	resp, err := c.OauthSignupRaw(ctx, provider, opts)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
 	return nil
+}
+
+// OauthSignupOptions holds optional parameters for OauthSignup
+type OauthSignupOptions struct {
+	// Optional click reference from the website signup link.
+	ClickRef string
+	Filter   map[string]string
 }
 
 // Checks the connection to the API server

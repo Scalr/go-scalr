@@ -99,6 +99,12 @@ func (c *Client) {{ .Name }}Raw(ctx context.Context{{range .PathParameters}}, {{
 	{{else -}}
 	{{if eq .Method "DELETE" -}}
 	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	{{else if eq .Method "POST" -}}
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
+	{{else if eq .Method "PATCH" -}}
+	httpResp, err := c.httpClient.Patch(ctx, path, nil, nil)
+	{{else if eq .Method "PUT" -}}
+	httpResp, err := c.httpClient.Put(ctx, path, nil, nil)
 	{{else -}}
 	httpResp, err := c.httpClient.Get(ctx, path, nil)
 	{{end -}}

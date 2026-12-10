@@ -376,9 +376,9 @@ func (c *Client) GetTeamsPaged(ctx context.Context, opts *GetTeamsOptions) *clie
 
 // GetTeamsOptions holds optional parameters for GetTeams
 type GetTeamsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []string

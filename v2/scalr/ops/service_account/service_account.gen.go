@@ -515,9 +515,9 @@ func (c *Client) GetServiceAccountsPaged(ctx context.Context, opts *GetServiceAc
 
 // GetServiceAccountsOptions holds optional parameters for GetServiceAccounts
 type GetServiceAccountsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []string
@@ -746,9 +746,9 @@ func (c *Client) ListAssumeServiceAccountPoliciesPaged(ctx context.Context, opts
 type ListAssumeServiceAccountPoliciesOptions struct {
 	// The comma-separated list of relationship paths.
 	Include []string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string

@@ -253,9 +253,9 @@ func (c *Client) GetProviderConfigurationWorkspaceUsage(ctx context.Context, pro
 
 // GetProviderConfigurationWorkspaceUsageOptions holds optional parameters for GetProviderConfigurationWorkspaceUsage
 type GetProviderConfigurationWorkspaceUsageOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort   []string
@@ -457,9 +457,9 @@ func (c *Client) ListProviderConfigurationTagsPaged(ctx context.Context, provide
 
 // ListProviderConfigurationTagsOptions holds optional parameters for ListProviderConfigurationTags
 type ListProviderConfigurationTagsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	Filter   map[string]string
 }
@@ -678,9 +678,9 @@ func (c *Client) ListProviderConfigurationsPaged(ctx context.Context, opts *List
 
 // ListProviderConfigurationsOptions holds optional parameters for ListProviderConfigurations
 type ListProviderConfigurationsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string

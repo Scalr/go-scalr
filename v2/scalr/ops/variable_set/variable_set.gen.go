@@ -386,9 +386,9 @@ func (c *Client) ListVarSetsPaged(ctx context.Context, opts *ListVarSetsOptions)
 
 // ListVarSetsOptions holds optional parameters for ListVarSets
 type ListVarSetsOptions struct {
-	// Page number.
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size.
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string

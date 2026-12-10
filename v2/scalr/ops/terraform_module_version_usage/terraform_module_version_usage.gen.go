@@ -249,9 +249,9 @@ func (c *Client) ListTerraformModuleUsagePaged(ctx context.Context, opts *ListTe
 type ListTerraformModuleUsageOptions struct {
 	// The search string. Supports search by workspace name.
 	Query string
-	// Page number.
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size.
+	// The maximum number of items to return per page.
 	PageSize int
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
