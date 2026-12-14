@@ -124,8 +124,15 @@ type ResourceClientData struct {
 	Operations     []Operation
 }
 
+// operationOptions captures SDK behavior that the OpenAPI spec cannot express.
+type operationOptions struct {
+	KeepOptionlessSignature bool // Preserve a released method when its first optional query parameter is added.
+	RetryRateLimitsOnly     bool // Repeating the operation after a lost response could duplicate a write.
+}
+
 // Operation represents an API operation
 type Operation struct {
+	operationOptions
 	Name                 string
 	Method               string
 	Path                 string
@@ -165,10 +172,11 @@ type QueryParam struct {
 // parseOperation parses an OpenAPI operation
 func (g *Generator) parseOperation(path, method string, op *openapi3.Operation, doc *openapi3.T, resourceName string) Operation {
 	operation := Operation{
-		Name:        strcase.ToCamel(op.OperationID),
-		Method:      strings.ToUpper(method),
-		Path:        path,
-		Description: cleanDescription(op.Description),
+		operationOptions: g.operationOptions[op.OperationID],
+		Name:             strcase.ToCamel(op.OperationID),
+		Method:           strings.ToUpper(method),
+		Path:             path,
+		Description:      cleanDescription(op.Description),
 	}
 
 	// Parse path parameters

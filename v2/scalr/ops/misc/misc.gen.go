@@ -274,7 +274,15 @@ type OauthSigninOptions struct {
 	Filter         map[string]string
 }
 
-func (c *Client) OauthSignupRaw(ctx context.Context, provider string, opts *OauthSignupOptions) (*client.Response, error) {
+func (c *Client) OauthSignupRaw(ctx context.Context, provider string) (*client.Response, error) {
+	return c.OauthSignupWithOptionsRaw(ctx, provider, nil)
+}
+
+func (c *Client) OauthSignup(ctx context.Context, provider string) error {
+	return c.OauthSignupWithOptions(ctx, provider, nil)
+}
+
+func (c *Client) OauthSignupWithOptionsRaw(ctx context.Context, provider string, opts *OauthSignupOptions) (*client.Response, error) {
 	path := "/iam/signup/{provider}"
 	path = strings.ReplaceAll(path, "{provider}", url.PathEscape(provider))
 
@@ -300,8 +308,8 @@ func (c *Client) OauthSignupRaw(ctx context.Context, provider string, opts *Oaut
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) OauthSignup(ctx context.Context, provider string, opts *OauthSignupOptions) error {
-	resp, err := c.OauthSignupRaw(ctx, provider, opts)
+func (c *Client) OauthSignupWithOptions(ctx context.Context, provider string, opts *OauthSignupOptions) error {
+	resp, err := c.OauthSignupWithOptionsRaw(ctx, provider, opts)
 	if err != nil {
 		return err
 	}

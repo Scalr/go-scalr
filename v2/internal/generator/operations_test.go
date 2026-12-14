@@ -1,68 +1,74 @@
 package generator
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
-// TestGetHTTPMethod tests HTTP method extraction from operations
 func TestGetHTTPMethod(t *testing.T) {
-	pathItem := &openapi3.PathItem{
-		Get:    &openapi3.Operation{OperationID: "get"},
-		Post:   &openapi3.Operation{OperationID: "post"},
-		Patch:  &openapi3.Operation{OperationID: "patch"},
-		Delete: &openapi3.Operation{OperationID: "delete"},
-		Put:    &openapi3.Operation{OperationID: "put"},
-	}
-
-	tests := []struct {
-		name           string
-		operation      *openapi3.Operation
-		expectedMethod string
-	}{
-		{
-			name:           "GET operation",
-			operation:      pathItem.Get,
-			expectedMethod: "GET",
-		},
-		{
-			name:           "POST operation",
-			operation:      pathItem.Post,
-			expectedMethod: "POST",
-		},
-		{
-			name:           "PATCH operation",
-			operation:      pathItem.Patch,
-			expectedMethod: "PATCH",
-		},
-		{
-			name:           "DELETE operation",
-			operation:      pathItem.Delete,
-			expectedMethod: "DELETE",
-		},
-		{
-			name:           "PUT operation",
-			operation:      pathItem.Put,
-			expectedMethod: "PUT",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var method string
-			for m, op := range pathItem.Operations() {
-				if op == tt.operation {
-					method = strings.ToUpper(m)
-					break
-				}
+	for method, want := range map[string]string{
+		"GET":    "c.httpClient.Get(ctx, path, nil)",
+		"POST":   "c.httpClient.Post(ctx, path, nil, nil)",
+		"PUT":    "c.httpClient.Put(ctx, path, nil, nil)",
+		"PATCH":  "c.httpClient.Patch(ctx, path, nil, nil)",
+		"DELETE": "c.httpClient.Delete(ctx, path, nil, nil)",
+	} {
+		t.Run(method, func(t *testing.T) {
+			item := &openapi3.PathItem{}
+			item.SetOperation(method, &openapi3.Operation{OperationID: "action"})
+			paths := openapi3.NewPaths()
+			paths.Set("/action", item)
+			dir := t.TempDir()
+			if err := New(dir, "scalr").generateOperations(&openapi3.T{Paths: paths}, dir); err != nil {
+				t.Fatal(err)
 			}
-
-			if method != tt.expectedMethod {
-				t.Errorf("Expected method %q, got %q", tt.expectedMethod, method)
+			src, err := os.ReadFile(filepath.Join(dir, "misc", "misc.gen.go"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(src), want) {
+				t.Errorf("expected bodyless call %s", want)
 			}
 		})
+	}
+}
+
+func TestOperationOptions(t *testing.T) {
+	dir := t.TempDir()
+	g := New(dir, "scalr")
+	g.operationOptions["publish"] = operationOptions{KeepOptionlessSignature: true, RetryRateLimitsOnly: true}
+	paths := openapi3.NewPaths()
+	paths.Set("/items/{item}/publish", &openapi3.PathItem{Post: &openapi3.Operation{
+		OperationID: "publish",
+		Parameters: openapi3.Parameters{
+			{Value: openapi3.NewPathParameter("item")},
+			{Value: openapi3.NewQueryParameter("label")},
+		},
+		RequestBody: &openapi3.RequestBodyRef{Value: openapi3.NewRequestBody().WithJSONSchemaRef(
+			&openapi3.SchemaRef{Ref: "#/components/schemas/Publication"},
+		)},
+	}})
+	if err := g.generateOperations(&openapi3.T{Paths: paths}, dir); err != nil {
+		t.Fatal(err)
+	}
+	src, err := os.ReadFile(filepath.Join(dir, "misc", "misc.gen.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"Publish(ctx context.Context, item string, req *schemas.Publication)",
+		"return c.PublishWithOptions(ctx, item, req, nil)",
+		"return c.PublishWithOptionsRaw(ctx, item, req, nil)",
+		"PublishWithOptions(ctx context.Context, item string, req *schemas.Publication, opts *PublishOptions)",
+		"c.httpClient.WithRateLimitRetriesOnly().Post(ctx, path, req, headers)",
+	} {
+		if !strings.Contains(string(src), want) {
+			t.Errorf("missing %q", want)
+		}
 	}
 }
 

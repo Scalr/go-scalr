@@ -327,7 +327,7 @@ func (c *Client) SignCsrRaw(ctx context.Context, agentPool string, req *schemas.
 
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.Post(ctx, path, req, headers)
+	httpResp, err := c.httpClient.WithRateLimitRetriesOnly().Post(ctx, path, req, headers)
 	if err != nil {
 		return nil, err
 	}
