@@ -378,9 +378,9 @@ func (c *Client) GetVariablesPaged(ctx context.Context, opts *GetVariablesOption
 
 // GetVariablesOptions holds optional parameters for GetVariables
 type GetVariablesOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []string

@@ -373,9 +373,9 @@ func (c *Client) ListWebhookIntegrationsPaged(ctx context.Context, opts *ListWeb
 
 // ListWebhookIntegrationsOptions holds optional parameters for ListWebhookIntegrations
 type ListWebhookIntegrationsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string

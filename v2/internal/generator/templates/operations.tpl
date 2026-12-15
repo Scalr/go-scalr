@@ -27,9 +27,25 @@ func New(httpClient *client.HTTPClient) *Client {
 }
 
 {{range .Operations -}}
+{{$method := .Name -}}
+{{if and .KeepOptionlessSignature .QueryParams -}}
+{{$method = printf "%sWithOptions" .Name -}}
+func (c *Client) {{ .Name }}Raw(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}) (*client.Response, error) {
+	return c.{{ $method }}Raw(ctx{{range .PathParameters}}, {{.GoName}}{{end}}{{if .HasBody}}, req{{end}}, nil)
+}
+
+func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}) ({{if .ReturnsData}}{{.Returns}}, {{end}}error) {
+	return c.{{ $method }}(ctx{{range .PathParameters}}, {{.GoName}}{{end}}{{if .HasBody}}, req{{end}}, nil)
+}
+
+{{end -}}
+{{$httpClient := "c.httpClient" -}}
+{{if .RetryRateLimitsOnly -}}
+{{$httpClient = "c.httpClient.WithRateLimitRetriesOnly()" -}}
+{{end -}}
 {{if .Description}}// {{ .Description }}
 {{end -}}
-func (c *Client) {{ .Name }}Raw(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}{{if .QueryParams}}, opts *{{ .Name }}Options{{end}}) (*client.Response, error) {
+func (c *Client) {{ $method }}Raw(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}{{if .QueryParams}}, opts *{{ .Name }}Options{{end}}) (*client.Response, error) {
 	path := "{{ .Path }}"
 	{{range .PathParameters -}}
 	path = strings.ReplaceAll(path, "{{`{`}}{{.Name}}{{`}`}}", url.PathEscape({{.GoName}}))
@@ -79,7 +95,7 @@ func (c *Client) {{ .Name }}Raw(ctx context.Context{{range .PathParameters}}, {{
 	{{if .UsesPlainJSON -}}
 	// Plain JSON request (not JSON:API)
 	headers := map[string]string{"Content-Type": "application/json"}
-	httpResp, err := c.httpClient.{{if eq .Method "POST"}}Post{{else if eq .Method "PATCH"}}Patch{{else if eq .Method "PUT"}}Put{{else if eq .Method "DELETE"}}Delete{{else}}Post{{end}}(ctx, path, req, headers)
+	httpResp, err := {{ $httpClient }}.{{if eq .Method "POST"}}Post{{else if eq .Method "PATCH"}}Patch{{else if eq .Method "PUT"}}Put{{else if eq .Method "DELETE"}}Delete{{else}}Post{{end}}(ctx, path, req, headers)
 	{{else if .IsRelationshipOp -}}
 	// This is a relationship operation - convert resources to relationship identifiers
 	relationshipData := make([]map[string]interface{}, len(req))
@@ -90,17 +106,23 @@ func (c *Client) {{ .Name }}Raw(ctx context.Context{{range .PathParameters}}, {{
 		}
 	}
 	body := map[string]interface{}{"data": relationshipData}
-	httpResp, err := c.httpClient.{{if eq .Method "POST"}}Post{{else if eq .Method "PATCH"}}Patch{{else if eq .Method "PUT"}}Put{{else if eq .Method "DELETE"}}Delete{{else}}Post{{end}}(ctx, path, body, nil)
+	httpResp, err := {{ $httpClient }}.{{if eq .Method "POST"}}Post{{else if eq .Method "PATCH"}}Patch{{else if eq .Method "PUT"}}Put{{else if eq .Method "DELETE"}}Delete{{else}}Post{{end}}(ctx, path, body, nil)
 	{{else -}}
 	// Wrap request in JSON:API envelope
 	body := map[string]interface{}{"data": req}
-	httpResp, err := c.httpClient.{{if eq .Method "POST"}}Post{{else if eq .Method "PATCH"}}Patch{{else if eq .Method "PUT"}}Put{{else if eq .Method "DELETE"}}Delete{{else}}Post{{end}}(ctx, path, body, nil)
+	httpResp, err := {{ $httpClient }}.{{if eq .Method "POST"}}Post{{else if eq .Method "PATCH"}}Patch{{else if eq .Method "PUT"}}Put{{else if eq .Method "DELETE"}}Delete{{else}}Post{{end}}(ctx, path, body, nil)
 	{{end -}}
 	{{else -}}
 	{{if eq .Method "DELETE" -}}
-	httpResp, err := c.httpClient.Delete(ctx, path, nil, nil)
+	httpResp, err := {{ $httpClient }}.Delete(ctx, path, nil, nil)
+	{{else if eq .Method "POST" -}}
+	httpResp, err := {{ $httpClient }}.Post(ctx, path, nil, nil)
+	{{else if eq .Method "PATCH" -}}
+	httpResp, err := {{ $httpClient }}.Patch(ctx, path, nil, nil)
+	{{else if eq .Method "PUT" -}}
+	httpResp, err := {{ $httpClient }}.Put(ctx, path, nil, nil)
 	{{else -}}
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := {{ $httpClient }}.Get(ctx, path, nil)
 	{{end -}}
 	{{end -}}
 	if err != nil {
@@ -111,8 +133,8 @@ func (c *Client) {{ .Name }}Raw(ctx context.Context{{range .PathParameters}}, {{
 
 {{if .Description}}// {{ .Description }}
 {{end -}}
-func (c *Client) {{ .Name }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}{{if .QueryParams}}, opts *{{ .Name }}Options{{end}}) ({{if .ReturnsData}}{{.Returns}}, {{end}}error) {
-	resp, err := c.{{ .Name }}Raw(ctx{{range .PathParameters}}, {{.GoName}}{{end}}{{if .HasBody}}, req{{end}}{{if .QueryParams}}, opts{{end}})
+func (c *Client) {{ $method }}(ctx context.Context{{range .PathParameters}}, {{.GoName}} {{.Type}}{{end}}{{if .HasBody}}, req {{.RequestType}}{{end}}{{if .QueryParams}}, opts *{{ .Name }}Options{{end}}) ({{if .ReturnsData}}{{.Returns}}, {{end}}error) {
+	resp, err := c.{{ $method }}Raw(ctx{{range .PathParameters}}, {{.GoName}}{{end}}{{if .HasBody}}, req{{end}}{{if .QueryParams}}, opts{{end}})
 	if err != nil {
 		return {{if .ReturnsData}}{{if .ReturnsText}}"", {{else}}nil, {{end}}{{end}}err
 	}
@@ -219,7 +241,7 @@ func (c *Client) {{ .Name }}Iter(ctx context.Context{{range .PathParameters}}, {
 			pageOpts.PageSize = pageSize
 
 			// Fetch page using Raw method to get pagination metadata
-			resp, err := c.{{ .Name }}Raw(ctx{{range .PathParameters}}, {{.GoName}}{{end}}, pageOpts)
+			resp, err := c.{{ $method }}Raw(ctx{{range .PathParameters}}, {{.GoName}}{{end}}, pageOpts)
 			if err != nil {
 				yield({{trimPrefix .Returns "[]*"}}{}, err)
 				return
@@ -294,7 +316,7 @@ func (c *Client) {{ .Name }}Paged(ctx context.Context{{range .PathParameters}}, 
 		pageOpts.PageSize = pageSize
 
 		// Call the Raw method to get pagination metadata
-		resp, err := c.{{ .Name }}Raw(ctx{{range .PathParameters}}, {{.GoName}}{{end}}, pageOpts)
+		resp, err := c.{{ $method }}Raw(ctx{{range .PathParameters}}, {{.GoName}}{{end}}, pageOpts)
 		if err != nil {
 			return nil, nil, err
 		}

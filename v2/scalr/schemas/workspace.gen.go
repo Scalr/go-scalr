@@ -888,7 +888,7 @@ type WorkspaceVcsRepo struct {
 	Identifier string `json:"identifier"`
 	// Specifies whether git submodules should be fetched when cloning the VCS repository.
 	IngressSubmodules bool `json:"ingress-submodules"`
-	// The attribute `vcs-repo.path` is deprecated. Use working-directory and trigger-prefixes instead.
+	// Repository subdirectory used as the root for VCS configuration versions. You cannot set a new path or replace a saved one. On update, omit `path` or send its current value to keep it. Send `null` or `""` to clear it permanently. Use `working-directory` and `trigger-prefixes` for new configurations.
 	Path *string `json:"path"`
 	// List of path patterns in gitignore format, whose changes will trigger a run for the workspace using this binding when the CV is created. Conflicts with 'trigger-prefixes'. If 'trigger-patterns' and 'trigger-prefixes' are omitted, any change in the configuration version root will trigger a new run.
 	TriggerPatterns *string `json:"trigger-patterns"`
@@ -945,7 +945,7 @@ type WorkspaceVcsRepoRequest struct {
 	Identifier *value.Value[string] `json:"identifier,omitempty"`
 	// Specifies whether git submodules should be fetched when cloning the VCS repository.
 	IngressSubmodules *value.Value[bool] `json:"ingress-submodules,omitempty"`
-	// The attribute `vcs-repo.path` is deprecated. Use working-directory and trigger-prefixes instead.
+	// Repository subdirectory used as the root for VCS configuration versions. You cannot set a new path or replace a saved one. On update, omit `path` or send its current value to keep it. Send `null` or `""` to clear it permanently. Use `working-directory` and `trigger-prefixes` for new configurations.
 	Path *value.Value[string] `json:"path,omitempty"`
 	// List of path patterns in gitignore format, whose changes will trigger a run for the workspace using this binding when the CV is created. Conflicts with 'trigger-prefixes'. If 'trigger-patterns' and 'trigger-prefixes' are omitted, any change in the configuration version root will trigger a new run.
 	TriggerPatterns *value.Value[string] `json:"trigger-patterns,omitempty"`

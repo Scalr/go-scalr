@@ -325,9 +325,9 @@ func (c *Client) ListDatadogIntegrationsPaged(ctx context.Context, opts *ListDat
 
 // ListDatadogIntegrationsOptions holds optional parameters for ListDatadogIntegrations
 type ListDatadogIntegrationsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort   []string

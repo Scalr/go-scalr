@@ -361,9 +361,9 @@ func (c *Client) ListContainerImagesPaged(ctx context.Context, opts *ListContain
 
 // ListContainerImagesOptions holds optional parameters for ListContainerImages
 type ListContainerImagesOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string
@@ -381,7 +381,7 @@ func (c *Client) SyncContainerImageRaw(ctx context.Context, containerImage strin
 	path := "/container-images/{container_image}/actions/sync"
 	path = strings.ReplaceAll(path, "{container_image}", url.PathEscape(containerImage))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

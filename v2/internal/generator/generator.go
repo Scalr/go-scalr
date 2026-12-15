@@ -14,12 +14,13 @@ import (
 
 // Generator generates Go API client from OpenAPI specs
 type Generator struct {
-	outputDir       string
-	pkgName         string
-	typeToSchemaMap map[string]string // JSON:API type to Schema name mapping ("workspaces" -> "Workspace")
-	basePath        string            // /api/iacp/v3
-	serverVariable  string
-	preferHeader    string // Value for Prefer header if required
+	outputDir        string
+	pkgName          string
+	typeToSchemaMap  map[string]string // JSON:API type to Schema name mapping ("workspaces" -> "Workspace")
+	operationOptions map[string]operationOptions
+	basePath         string // /api/iacp/v3
+	serverVariable   string
+	preferHeader     string // Value for Prefer header if required
 }
 
 // New creates a new generator
@@ -28,6 +29,10 @@ func New(out, pkg string) *Generator {
 		outputDir:       out,
 		pkgName:         pkg,
 		typeToSchemaMap: make(map[string]string),
+		operationOptions: map[string]operationOptions{
+			"oauth_signup": {KeepOptionlessSignature: true},
+			"sign_csr":     {RetryRateLimitsOnly: true},
+		},
 	}
 }
 

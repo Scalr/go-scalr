@@ -136,9 +136,9 @@ func (c *Client) ListTerraformModuleSources(ctx context.Context, opts *ListTerra
 type ListTerraformModuleSourcesOptions struct {
 	// The search string. Supports search by module source.
 	Query string
-	// Page number.
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size.
+	// The maximum number of items to return per page.
 	PageSize int
 	Filter   map[string]string
 }
@@ -367,9 +367,9 @@ func (c *Client) ListTerraformModuleUsagesPaged(ctx context.Context, opts *ListT
 type ListTerraformModuleUsagesOptions struct {
 	// The search string. Supports search by module name or parent module name.
 	Query string
-	// Page number.
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size.
+	// The maximum number of items to return per page.
 	PageSize int
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string

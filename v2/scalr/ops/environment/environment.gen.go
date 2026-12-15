@@ -61,7 +61,7 @@ func (c *Client) AddEnvironmentToFavoritesRaw(ctx context.Context, environment s
 	path := "/environments/{environment}/actions/favorite"
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -521,9 +521,9 @@ func (c *Client) ListEnvironmentTagsPaged(ctx context.Context, environment strin
 
 // ListEnvironmentTagsOptions holds optional parameters for ListEnvironmentTags
 type ListEnvironmentTagsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	Filter   map[string]string
 }
@@ -750,9 +750,9 @@ func (c *Client) ListEnvironmentsPaged(ctx context.Context, opts *ListEnvironmen
 
 // ListEnvironmentsOptions holds optional parameters for ListEnvironments
 type ListEnvironmentsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// Query string, search by id, name.
 	Query string
@@ -960,9 +960,9 @@ func (c *Client) ListFederatedEnvironmentsPaged(ctx context.Context, environment
 
 // ListFederatedEnvironmentsOptions holds optional parameters for ListFederatedEnvironments
 type ListFederatedEnvironmentsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	Filter   map[string]string
 }
@@ -1009,7 +1009,7 @@ func (c *Client) RemoveEnvironmentFromFavoritesRaw(ctx context.Context, environm
 	path := "/environments/{environment}/actions/unfavorite"
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1106,7 +1106,7 @@ func (c *Client) UnlockEnvironmentRaw(ctx context.Context, environment string) (
 	path := "/environments/{environment}/actions/unlock"
 	path = strings.ReplaceAll(path, "{environment}", url.PathEscape(environment))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -318,9 +318,9 @@ func (c *Client) GetAccessPoliciesPaged(ctx context.Context, opts *GetAccessPoli
 
 // GetAccessPoliciesOptions holds optional parameters for GetAccessPolicies
 type GetAccessPoliciesOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// Query string
 	Query string

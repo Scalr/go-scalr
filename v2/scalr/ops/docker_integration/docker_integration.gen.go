@@ -349,9 +349,9 @@ func (c *Client) ListDockerIntegrationsPaged(ctx context.Context, opts *ListDock
 
 // ListDockerIntegrationsOptions holds optional parameters for ListDockerIntegrations
 type ListDockerIntegrationsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string

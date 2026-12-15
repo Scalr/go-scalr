@@ -361,9 +361,9 @@ func (c *Client) ListHookEnvironmentLinksPaged(ctx context.Context, opts *ListHo
 
 // ListHookEnvironmentLinksOptions holds optional parameters for ListHookEnvironmentLinks
 type ListHookEnvironmentLinksOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The search string. Supports search by name/id of the Hook.
 	Query string

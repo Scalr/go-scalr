@@ -363,9 +363,9 @@ func (c *Client) ListProviderVersionsPaged(ctx context.Context, opts *ListProvid
 type ListProviderVersionsOptions struct {
 	// The search string. Supports searching by semantic version.
 	Query string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string

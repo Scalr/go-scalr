@@ -370,9 +370,9 @@ func (c *Client) ListCheckovIntegrationsPaged(ctx context.Context, opts *ListChe
 
 // ListCheckovIntegrationsOptions holds optional parameters for ListCheckovIntegrations
 type ListCheckovIntegrationsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []string
@@ -385,7 +385,7 @@ func (c *Client) ResyncCheckovIntegrationRaw(ctx context.Context, integration st
 	path := "/integrations/checkov/{integration}/actions/resync"
 	path = strings.ReplaceAll(path, "{integration}", url.PathEscape(integration))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -46,6 +46,8 @@ type TestConfigurationAttributes struct {
 	Enabled bool `json:"enabled"`
 	// The failure behavior for the test configuration.
 	FailureBehavior TestConfigurationFailureBehavior `json:"failure-behavior"`
+	// The OpenTofu version test runs use: a version such as `1.7.0`, `latest` for the latest OpenTofu version at the time of the test run, or `auto` for the highest version that satisfies the module's `required_version` constraint. When the `software-version` relationship is also sent, both must name the same version.
+	TofuVersion string `json:"tofu-version"`
 	// Indicates whether the test run should be triggered when new module version is synced.
 	TriggerOnNewVersionEnabled bool `json:"trigger-on-new-version-enabled"`
 	// Indicates whether the test configuration should be triggered on PR activity.
@@ -56,7 +58,7 @@ type TestConfigurationAttributes struct {
 type TestConfigurationRelationships struct {
 	// The module this test configuration belongs to.
 	Module *Module `json:"module"`
-	// The software version this test configuration belongs to.
+	// The software version this test configuration belongs to. Use the `tofu-version` attribute instead.
 	SoftwareVersion *SoftwareVersion `json:"software-version"`
 }
 
@@ -184,6 +186,8 @@ type TestConfigurationAttributesRequest struct {
 	Enabled *value.Value[bool] `json:"enabled,omitempty"`
 	// The failure behavior for the test configuration.
 	FailureBehavior *value.Value[TestConfigurationFailureBehavior] `json:"failure-behavior,omitempty"`
+	// The OpenTofu version test runs use: a version such as `1.7.0`, `latest` for the latest OpenTofu version at the time of the test run, or `auto` for the highest version that satisfies the module's `required_version` constraint. When the `software-version` relationship is also sent, both must name the same version.
+	TofuVersion *value.Value[string] `json:"tofu-version,omitempty"`
 	// Indicates whether the test run should be triggered when new module version is synced.
 	TriggerOnNewVersionEnabled *value.Value[bool] `json:"trigger-on-new-version-enabled,omitempty"`
 	// Indicates whether the test configuration should be triggered on PR activity.
@@ -192,6 +196,6 @@ type TestConfigurationAttributesRequest struct {
 
 // TestConfigurationRelationshipsRequest holds the relationships for TestConfiguration (request)
 type TestConfigurationRelationshipsRequest struct {
-	// The software version this test configuration belongs to.
+	// The software version this test configuration belongs to. Use the `tofu-version` attribute instead.
 	SoftwareVersion *value.Value[SoftwareVersion] `json:"software-version,omitempty"`
 }
