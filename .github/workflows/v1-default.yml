@@ -22,7 +22,8 @@ jobs:
           version: v1.45.2
   tests:
     name: Tests
-    runs-on: ubuntu-latest
+    # scalr-iacp lets GitHub-hosted runners in only from the static addresses of this runner.
+    runs-on: ubuntu-static-ip
     env:
       SCALR_TOKEN: ${{ secrets.SCALR_TOKEN }}
       UPSTREAM_ID: ${{ github.run_number }}

@@ -37,7 +37,8 @@ on:
 jobs:
   tests:
     name: Tests
-    runs-on: ubuntu-latest
+    # scalr-iacp lets GitHub-hosted runners in only from the static addresses of this runner.
+    runs-on: ubuntu-static-ip
     env:
       SCALR_TOKEN: ${{ secrets.scalr_token }}
     steps:
