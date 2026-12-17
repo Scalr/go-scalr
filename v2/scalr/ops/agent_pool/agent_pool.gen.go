@@ -384,9 +384,9 @@ func (c *Client) GetAgentPoolsPaged(ctx context.Context, opts *GetAgentPoolsOpti
 type GetAgentPoolsOptions struct {
 	// Query string, search by ID or name.
 	Query string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []string

@@ -24,7 +24,7 @@ func New(httpClient *client.HTTPClient) *Client {
 	return &Client{httpClient: httpClient}
 }
 
-// Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) user owned by the account from the request hostname. The admin API accepts an explicit account instead. To grant access, invite the user through /accounts/:id/actions/invite.
+// Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) user owned by the account from the request hostname. The admin API requires an explicit account instead. To grant access, invite the user through /accounts/:id/actions/invite.
 func (c *Client) CreateUserRaw(ctx context.Context, req *schemas.CreateUserRequest, opts *CreateUserOptions) (*client.Response, error) {
 	path := "/users"
 
@@ -51,7 +51,7 @@ func (c *Client) CreateUserRaw(ctx context.Context, req *schemas.CreateUserReque
 	return &client.Response{Response: httpResp}, nil
 }
 
-// Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) user owned by the account from the request hostname. The admin API accepts an explicit account instead. To grant access, invite the user through /accounts/:id/actions/invite.
+// Create a new [IAM](https://docs.scalr.io/docs/identity-and-access-management) user owned by the account from the request hostname. The admin API requires an explicit account instead. To grant access, invite the user through /accounts/:id/actions/invite.
 func (c *Client) CreateUser(ctx context.Context, req *schemas.CreateUserRequest, opts *CreateUserOptions) (*schemas.CreateUser, error) {
 	resp, err := c.CreateUserRaw(ctx, req, opts)
 	if err != nil {
@@ -322,9 +322,9 @@ func (c *Client) GetAccountUsersPaged(ctx context.Context, opts *GetAccountUsers
 type GetAccountUsersOptions struct {
 	// Query string
 	Query string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string
@@ -609,9 +609,9 @@ func (c *Client) GetUsersPaged(ctx context.Context, opts *GetUsersOptions) *clie
 
 // GetUsersOptions holds optional parameters for GetUsers
 type GetUsersOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of relationship paths.
 	Include []string

@@ -1,11 +1,43 @@
 package generator
 
 import (
+	"os"
+	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
+
+func TestPlainJSONDateFields(t *testing.T) {
+	date := openapi3.NewDateTimeSchema()
+	schema := openapi3.NewObjectSchema().
+		WithProperty("start", date).
+		WithProperty("end", date).
+		WithRequired([]string{"start"})
+	dir := t.TempDir()
+	g := New(dir, "scalr")
+	for name, generate := range map[string]func(string, *openapi3.Schema, string) error{
+		"document": g.generateDocumentSchema,
+		"simple":   g.generateSimpleSchema,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := generate(name, schema, dir); err != nil {
+				t.Fatal(err)
+			}
+			src, err := os.ReadFile(filepath.Join(dir, name+".gen.go"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range []string{`json:"start"`, `json:"end,omitzero"`} {
+				if !strings.Contains(string(src), want) {
+					t.Errorf("missing %s in %s", want, src)
+				}
+			}
+		})
+	}
+}
 
 // TestFieldOrdering tests that struct fields are generated in consistent order
 func TestFieldOrdering(t *testing.T) {

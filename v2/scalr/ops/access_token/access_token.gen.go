@@ -521,9 +521,9 @@ func (c *Client) ListAccessTokensPaged(ctx context.Context, opts *ListAccessToke
 
 // ListAccessTokensOptions holds optional parameters for ListAccessTokens
 type ListAccessTokensOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string
@@ -749,9 +749,9 @@ func (c *Client) ListAgentPoolAccessTokensPaged(ctx context.Context, agentPool s
 
 // ListAgentPoolAccessTokensOptions holds optional parameters for ListAgentPoolAccessTokens
 type ListAgentPoolAccessTokensOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string
@@ -979,9 +979,9 @@ func (c *Client) ListServiceAccountAccessTokensPaged(ctx context.Context, servic
 
 // ListServiceAccountAccessTokensOptions holds optional parameters for ListServiceAccountAccessTokens
 type ListServiceAccountAccessTokensOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string

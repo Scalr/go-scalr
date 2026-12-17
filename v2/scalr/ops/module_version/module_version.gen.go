@@ -294,9 +294,9 @@ func (c *Client) ListModuleVersionsPaged(ctx context.Context, opts *ListModuleVe
 
 // ListModuleVersionsOptions holds optional parameters for ListModuleVersions
 type ListModuleVersionsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string
@@ -312,7 +312,7 @@ func (c *Client) ResyncModuleVersionRaw(ctx context.Context, moduleVersion strin
 	path := "/module-versions/{module_version}/actions/resync"
 	path = strings.ReplaceAll(path, "{module_version}", url.PathEscape(moduleVersion))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -224,9 +224,9 @@ func (c *Client) ListMcpConnectionsPaged(ctx context.Context, opts *ListMcpConne
 
 // ListMcpConnectionsOptions holds optional parameters for ListMcpConnections
 type ListMcpConnectionsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// Search application name, user name, user email or callback URI.
 	Query string
@@ -240,7 +240,7 @@ func (c *Client) TerminateMcpConnectionRaw(ctx context.Context, mcpConnection st
 	path := "/integrations/mcp/connections/{mcp_connection}/actions/terminate"
 	path = strings.ReplaceAll(path, "{mcp_connection}", url.PathEscape(mcpConnection))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

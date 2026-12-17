@@ -302,9 +302,9 @@ func (c *Client) ListAiUsagePaged(ctx context.Context, opts *ListAiUsageOptions)
 
 // ListAiUsageOptions holds optional parameters for ListAiUsage
 type ListAiUsageOptions struct {
-	// Page number.
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size.
+	// The maximum number of items to return per page.
 	PageSize int
 	// Query by run id.
 	Query string

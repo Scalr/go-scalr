@@ -326,9 +326,9 @@ func (c *Client) ListProviderConfigurationParametersPaged(ctx context.Context, p
 
 // ListProviderConfigurationParametersOptions holds optional parameters for ListProviderConfigurationParameters
 type ListProviderConfigurationParametersOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	Filter   map[string]string
 }

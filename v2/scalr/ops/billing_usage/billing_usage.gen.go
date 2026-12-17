@@ -237,9 +237,9 @@ type ListBillingUsageOptions struct {
 	BreakdownBy []string
 	// Search by workspace/environment name or ID.
 	Query string
-	// Page number.
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size.
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort   []string

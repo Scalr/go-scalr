@@ -325,9 +325,9 @@ func (c *Client) ListAwsEventBridgeIntegrationsPaged(ctx context.Context, opts *
 
 // ListAwsEventBridgeIntegrationsOptions holds optional parameters for ListAwsEventBridgeIntegrations
 type ListAwsEventBridgeIntegrationsOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort   []string

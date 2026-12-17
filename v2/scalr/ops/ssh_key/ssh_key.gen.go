@@ -333,9 +333,9 @@ func (c *Client) ListSshKeysPaged(ctx context.Context, opts *ListSshKeysOptions)
 
 // ListSshKeysOptions holds optional parameters for ListSshKeys
 type ListSshKeysOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The search string. Supports search by name of the SSH key.
 	Query string

@@ -436,9 +436,9 @@ type ListPolicyGroupsOptions struct {
 	Query string
 	// The comma-separated list of attributes.
 	Sort []string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The value of the fields[resource-type] parameter is a comma-separated list that refers to the name of the fields to be returned for the resource. An empty value indicates that no fields should be returned.
 	Fields map[string]interface{}
@@ -676,9 +676,9 @@ type ListPullRequestPolicyCheckResultsOptions struct {
 	Query string
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// The comma-separated list of attributes.
 	Sort []string
@@ -694,7 +694,7 @@ func (c *Client) ResyncPolicyGroupRaw(ctx context.Context, policyGroup string) (
 	path := "/policy-groups/{policy_group}/actions/resync"
 	path = strings.ReplaceAll(path, "{policy_group}", url.PathEscape(policyGroup))
 
-	httpResp, err := c.httpClient.Get(ctx, path, nil)
+	httpResp, err := c.httpClient.Post(ctx, path, nil, nil)
 	if err != nil {
 		return nil, err
 	}

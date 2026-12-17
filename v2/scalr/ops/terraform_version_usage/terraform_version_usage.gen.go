@@ -249,9 +249,9 @@ func (c *Client) ListTerraformVersionsUsagePaged(ctx context.Context, opts *List
 type ListTerraformVersionsUsageOptions struct {
 	// The search string. Supports search by workspace name of terraform version usage.
 	Query string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// Format of the response. It can be 'json' or 'csv'.
 	Format string
@@ -315,9 +315,9 @@ func (c *Client) ListTerraformVersionsUsageVersions(ctx context.Context, opts *L
 type ListTerraformVersionsUsageVersionsOptions struct {
 	// Query string.
 	Query string
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	Filter   map[string]string
 }

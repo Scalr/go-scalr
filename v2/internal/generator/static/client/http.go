@@ -21,6 +21,7 @@ type HTTPClient struct {
 	timeout           time.Duration
 	defaultHeaders    map[string]string
 	retryServerErrors bool
+	retryIOErrors     bool
 	logger            Logger
 	userAgent         string
 	sleepFunc         func(time.Duration) // For testing - allows mocking sleep
@@ -111,6 +112,7 @@ func NewHTTPClient(baseURL, token string, opts ...HTTPClientOption) *HTTPClient 
 		baseURL:        baseURL,
 		token:          token,
 		retryMax:       5,
+		retryIOErrors:  true,
 		timeout:        30 * time.Second,
 		httpClient:     &http.Client{},
 		defaultHeaders: make(map[string]string),
@@ -138,6 +140,7 @@ func (c *HTTPClient) WithHeader(key, value string) *HTTPClient {
 		httpClient:        c.httpClient,
 		defaultHeaders:    make(map[string]string),
 		retryServerErrors: c.retryServerErrors,
+		retryIOErrors:     c.retryIOErrors,
 		logger:            c.logger,
 		userAgent:         c.userAgent,
 		sleepFunc:         c.sleepFunc,
@@ -152,6 +155,15 @@ func (c *HTTPClient) WithHeader(key, value string) *HTTPClient {
 	newClient.defaultHeaders[key] = value
 
 	return newClient
+}
+
+// WithRateLimitRetriesOnly returns a client that retries only HTTP 429 responses.
+// Use it when a lost response could mean a write already succeeded.
+func (c *HTTPClient) WithRateLimitRetriesOnly() *HTTPClient {
+	clone := *c
+	clone.retryIOErrors = false
+	clone.retryServerErrors = false
+	return &clone
 }
 
 // Get performs a GET request
@@ -297,6 +309,9 @@ func (c *HTTPClient) do(ctx context.Context, method, path string, body interface
 				"path", path,
 				"attempt", attempt,
 			)
+			if !c.retryIOErrors {
+				return nil, err
+			}
 			continue
 		}
 

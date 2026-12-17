@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -385,6 +386,53 @@ func TestHTTPClientRetryOn5xx(t *testing.T) {
 
 	if attempts != 2 {
 		t.Errorf("Expected 2 attempts, got %d", attempts)
+	}
+}
+
+func TestHTTPClientWithRateLimitRetriesOnly(t *testing.T) {
+	for _, tt := range []struct {
+		name         string
+		status       int
+		wantAttempts int32
+		wantError    bool
+	}{
+		{"lost response", 0, 1, true},
+		{"gateway error", http.StatusBadGateway, 1, true},
+		{"rate limited", http.StatusTooManyRequests, 2, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var attempts atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if attempts.Add(1) > 1 {
+					w.WriteHeader(http.StatusCreated)
+					return
+				}
+				if tt.status == 0 {
+					panic(http.ErrAbortHandler)
+				}
+				w.WriteHeader(tt.status)
+			}))
+			defer server.Close()
+			c := NewHTTPClient(server.URL, "test", WithRetryServerErrors(true), withSleepFunc(func(time.Duration) {}))
+			resp, err := c.WithRateLimitRetriesOnly().Post(t.Context(), "/action", nil, nil)
+			if resp != nil {
+				_ = resp.Body.Close()
+			}
+			if got := attempts.Load(); got != tt.wantAttempts || (err != nil) != tt.wantError {
+				t.Errorf("got %d attempts and error %v", got, err)
+			}
+
+			// Other operations share the original client's retry policy.
+			attempts.Store(0)
+			resp, err = c.Post(t.Context(), "/action", nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = resp.Body.Close()
+			if got := attempts.Load(); got != 2 {
+				t.Errorf("original client made %d attempts, want 2", got)
+			}
+		})
 	}
 }
 

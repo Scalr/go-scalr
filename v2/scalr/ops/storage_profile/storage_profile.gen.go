@@ -311,9 +311,9 @@ func (c *Client) ListStorageProfilesPaged(ctx context.Context, opts *ListStorage
 
 // ListStorageProfilesOptions holds optional parameters for ListStorageProfiles
 type ListStorageProfilesOptions struct {
-	// Page number
+	// The page to return, starting at 1.
 	PageNumber int
-	// Page size
+	// The maximum number of items to return per page.
 	PageSize int
 	// Query string
 	Query string
