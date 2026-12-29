@@ -69,6 +69,16 @@ const (
 	WorkspaceIacPlatformOpentofu  WorkspaceIacPlatform = "opentofu"
 )
 
+// WorkspaceRemoteBackendType represents the type for WorkspaceRemoteBackendType
+// The block runs get for the Scalr remote backend when `remote-backend` is enabled. With `remote`, `terraform.workspace` returns `default`; with `cloud`, it returns the workspace name. Terraform before 1.1.0 always gets `remote`. A `remote` or `cloud` block in the configuration and a `SCALR_RUNNER_BACKEND` shell variable take precedence.
+type WorkspaceRemoteBackendType string
+
+// WorkspaceRemoteBackendType constants
+const (
+	WorkspaceRemoteBackendTypeRemote WorkspaceRemoteBackendType = "remote"
+	WorkspaceRemoteBackendTypeCloud  WorkspaceRemoteBackendType = "cloud"
+)
+
 // Response version - used when unmarshalling from API responses
 // A Workspace is where Terraform runs are performed for a specific configuration, and where the resulting state file(s) are stored. Workspaces belong to environments and can have `variables` configured to provide inputs to the configuration, authenticate providers etc. The extra fields below are not available in response by default. Ask for them explicitly in the query parameter `fields[workspaces]`: * module
 type Workspace struct {
@@ -137,6 +147,8 @@ type WorkspaceAttributes struct {
 	Permissions map[string]interface{} `json:"permissions"`
 	// Manages if Scalr exports the remote backend configuration and state storage for your infrastructure management. Disabling this feature will also prevent the ability to perform state locking, which ensures that concurrent operations do not conflict. Additionally, it will disable the capability to initiate CLI-driven runs through Scalr.
 	RemoteBackend bool `json:"remote-backend"`
+	// The block runs get for the Scalr remote backend when `remote-backend` is enabled. With `remote`, `terraform.workspace` returns `default`; with `cloud`, it returns the workspace name. Terraform before 1.1.0 always gets `remote`. A `remote` or `cloud` block in the configuration and a `SCALR_RUNNER_BACKEND` shell variable take precedence.
+	RemoteBackendType WorkspaceRemoteBackendType `json:"remote-backend-type"`
 	// Specifies if the state is shared within the environment.
 	RemoteStateSharing bool `json:"remote-state-sharing"`
 	// The timeout for the Terraform Run operations (in minutes).
@@ -828,6 +840,8 @@ type WorkspaceAttributesRequest struct {
 	Operations *value.Value[bool] `json:"operations,omitempty"`
 	// Manages if Scalr exports the remote backend configuration and state storage for your infrastructure management. Disabling this feature will also prevent the ability to perform state locking, which ensures that concurrent operations do not conflict. Additionally, it will disable the capability to initiate CLI-driven runs through Scalr.
 	RemoteBackend *value.Value[bool] `json:"remote-backend,omitempty"`
+	// The block runs get for the Scalr remote backend when `remote-backend` is enabled. With `remote`, `terraform.workspace` returns `default`; with `cloud`, it returns the workspace name. Terraform before 1.1.0 always gets `remote`. A `remote` or `cloud` block in the configuration and a `SCALR_RUNNER_BACKEND` shell variable take precedence.
+	RemoteBackendType *value.Value[WorkspaceRemoteBackendType] `json:"remote-backend-type,omitempty"`
 	// Specifies if the state is shared within the environment.
 	RemoteStateSharing *value.Value[bool] `json:"remote-state-sharing,omitempty"`
 	// The timeout for the Terraform Run operations (in minutes).
