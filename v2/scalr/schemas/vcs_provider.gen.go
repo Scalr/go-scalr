@@ -18,6 +18,16 @@ const (
 	VcsProviderAuthTypePersonalToken VcsProviderAuthType = "personal_token"
 )
 
+// VcsProviderCommentDiffMode represents the type for VcsProviderCommentDiffMode
+// Designates how run changes are shown in PR comments: `compact` lists changed resources and outputs, `execution-log` shows the plan log. A log that does not fit the VCS comment size limit is shortened to its last lines.
+type VcsProviderCommentDiffMode string
+
+// VcsProviderCommentDiffMode constants
+const (
+	VcsProviderCommentDiffModeCompact      VcsProviderCommentDiffMode = "compact"
+	VcsProviderCommentDiffModeExecutionLog VcsProviderCommentDiffMode = "execution-log"
+)
+
 // VcsProviderCompareStrategy represents the type for VcsProviderCompareStrategy
 // Designates which commit is compared with the head commit to produce diff changes.
 type VcsProviderCompareStrategy string
@@ -94,6 +104,8 @@ type VcsProviderAttributes struct {
 	AuthType VcsProviderAuthType `json:"auth-type"`
 	// Designates whether to automatically merge the base branch into the head before run execution.
 	AutoMerge bool `json:"auto-merge"`
+	// Designates how run changes are shown in PR comments: `compact` lists changed resources and outputs, `execution-log` shows the plan log. A log that does not fit the VCS comment size limit is shortened to its last lines.
+	CommentDiffMode VcsProviderCommentDiffMode `json:"comment-diff-mode"`
 	// Indicates whether commenting on PRs is enabled for this VCS provider.
 	CommentsEnabled bool `json:"comments-enabled"`
 	// Designates which commit is compared with the head commit to produce diff changes.
@@ -299,6 +311,8 @@ type VcsProviderAttributesRequest struct {
 	AuthType *value.Value[VcsProviderAuthType] `json:"auth-type,omitempty"`
 	// Designates whether to automatically merge the base branch into the head before run execution.
 	AutoMerge *value.Value[bool] `json:"auto-merge,omitempty"`
+	// Designates how run changes are shown in PR comments: `compact` lists changed resources and outputs, `execution-log` shows the plan log. A log that does not fit the VCS comment size limit is shortened to its last lines.
+	CommentDiffMode *value.Value[VcsProviderCommentDiffMode] `json:"comment-diff-mode,omitempty"`
 	// Indicates whether commenting on PRs is enabled for this VCS provider.
 	CommentsEnabled *value.Value[bool] `json:"comments-enabled,omitempty"`
 	// Designates which commit is compared with the head commit to produce diff changes.

@@ -106,8 +106,21 @@ func (c *Client) DeleteWorkspaceSshKeyLink(ctx context.Context, workspace string
 	return nil
 }
 
-func (c *Client) GetOpenMetricsRaw(ctx context.Context) (*client.Response, error) {
+func (c *Client) GetOpenMetricsRaw(ctx context.Context, opts *GetOpenMetricsOptions) (*client.Response, error) {
 	path := "/metrics"
+
+	params := url.Values{}
+	if opts != nil {
+		// Handle parameter: Breakdown ([]string)
+		// Complex type []string - skip for now
+		// Add filters
+		for k, v := range opts.Filter {
+			params.Set("filter["+k+"]", v)
+		}
+	}
+	if len(params) > 0 {
+		path += "?" + params.Encode()
+	}
 
 	httpResp, err := c.httpClient.Get(ctx, path, nil)
 	if err != nil {
@@ -116,8 +129,8 @@ func (c *Client) GetOpenMetricsRaw(ctx context.Context) (*client.Response, error
 	return &client.Response{Response: httpResp}, nil
 }
 
-func (c *Client) GetOpenMetrics(ctx context.Context) (string, error) {
-	resp, err := c.GetOpenMetricsRaw(ctx)
+func (c *Client) GetOpenMetrics(ctx context.Context, opts *GetOpenMetricsOptions) (string, error) {
+	resp, err := c.GetOpenMetricsRaw(ctx, opts)
 	if err != nil {
 		return "", err
 	}
@@ -128,6 +141,13 @@ func (c *Client) GetOpenMetrics(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("failed to read response body: %w", err)
 	}
 	return string(bodyBytes), nil
+}
+
+// GetOpenMetricsOptions holds optional parameters for GetOpenMetrics
+type GetOpenMetricsOptions struct {
+	// Comma-separated dimensions to split the metrics by. A metric is split only by the dimensions that apply to it.
+	Breakdown []string
+	Filter    map[string]string
 }
 
 // This endpoint lists drifted workspaces.

@@ -56,6 +56,8 @@ func (r PolicyGroup) GetResourceType() string {
 type PolicyGroupAttributes struct {
 	// An absolute path from the repository root to the folder that contains common rego functions.
 	CommonFunctionsFolder *string `json:"common-functions-folder"`
+	// Restricts the workspaces/runs the policy group is evaluated in. A workspace/run matches a condition when it matches any of that condition's values; `strategy` combines the conditions with one another.
+	Conditions *PolicyGroupConditions `json:"conditions"`
 	// Date/Time the policy group was created.
 	CreatedAt time.Time `json:"created-at"`
 	// This field contains the error description when the group's status is `errored`.
@@ -313,6 +315,8 @@ func (r PolicyGroupRequest) GetResourceType() string {
 type PolicyGroupAttributesRequest struct {
 	// An absolute path from the repository root to the folder that contains common rego functions.
 	CommonFunctionsFolder *value.Value[string] `json:"common-functions-folder,omitempty"`
+	// Restricts the workspaces/runs the policy group is evaluated in. A workspace/run matches a condition when it matches any of that condition's values; `strategy` combines the conditions with one another.
+	Conditions *value.Value[PolicyGroupConditionsRequest] `json:"conditions,omitempty"`
 	// The stage of the run to evaluate the policy group.
 	ExecuteAs *value.Value[PolicyGroupExecuteAs] `json:"execute-as,omitempty"`
 	// Indicates whether the policy group is enforced in all environments.
@@ -332,6 +336,16 @@ type PolicyGroupRelationshipsRequest struct {
 	VcsProvider *value.Value[VcsProvider] `json:"vcs-provider,omitempty"`
 }
 
+// Restricts the workspaces/runs the policy group is evaluated in. A workspace/run matches a condition when it matches any of that condition's values; `strategy` combines the conditions with one another.
+type PolicyGroupConditions struct {
+	// The workspace types to evaluate the policy group in.
+	EnvironmentTypes *[]string `json:"environment-types"`
+	// How the submitted conditions are combined. * `all` - the policy group is evaluated in a workspace that matches every condition. * `one-of` - the policy group is evaluated in a workspace that matches any condition.
+	Strategy string `json:"strategy"`
+	// The identifiers of the account tags a workspace must carry.
+	Tags *[]string `json:"tags"`
+}
+
 type PolicyGroupVcsRepo struct {
 	// Branch of a repository the policy group is associated with. Every push to this branch updates the policies. If omitted, the repository default branch will be used. Empty while the policy group is pinned to a `tag`. This option conflicts with `tag`.
 	Branch *string `json:"branch"`
@@ -341,6 +355,16 @@ type PolicyGroupVcsRepo struct {
 	Path *string `json:"path"`
 	// Git tag the policy group is pinned to. While pinned, the policy group tracks no branch: the policies stay at this tag and pushes to the repository do not change them. Submit another tag to promote the policy group, or submit `null` or a `branch` to go back to tracking a branch. This option conflicts with `branch`.
 	Tag *string `json:"tag"`
+}
+
+// Restricts the workspaces/runs the policy group is evaluated in. A workspace/run matches a condition when it matches any of that condition's values; `strategy` combines the conditions with one another. (for requests)
+type PolicyGroupConditionsRequest struct {
+	// The workspace types to evaluate the policy group in.
+	EnvironmentTypes *value.Value[[]string] `json:"environment-types,omitempty"`
+	// How the submitted conditions are combined. * `all` - the policy group is evaluated in a workspace that matches every condition. * `one-of` - the policy group is evaluated in a workspace that matches any condition.
+	Strategy *value.Value[string] `json:"strategy,omitempty"`
+	// The identifiers of the account tags a workspace must carry.
+	Tags *value.Value[[]string] `json:"tags,omitempty"`
 }
 
 type PolicyGroupVcsRepoRequest struct {
